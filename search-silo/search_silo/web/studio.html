@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search Silo Studio — 2027 SEO/GEO &amp; Langflow</title>
+<style>
+  :root { --bg:#0b1020; --panel:#121a30; --border:#233154; --text:#e8eefc; --muted:#9fb0d6; --accent:#4f8cff; --ok:#2ecc71; --warn:#f39c12; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:14px 22px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; background:#0e1529; }
+  header h1 { margin:0; font-size:18px; letter-spacing:.2px; }
+  header .badge { font-size:12px; color:#b9d2ff; background:#19284d; padding:4px 10px; border-radius:999px; border:1px solid var(--border); }
+  .grid { display:grid; grid-template-columns: 360px 1fr; gap:16px; padding:16px; max-width:1600px; margin:0 auto; }
+  @media (max-width: 960px) { .grid { grid-template-columns:1fr; } }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:16px; }
+  .card h2 { margin:0 0 10px; font-size:15px; color:#d7e5ff; }
+  label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; }
+  input, textarea, select { width:100%; background:#0b1122; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:9px 10px; font:inherit; font-size:13px; }
+  textarea { min-height:84px; resize:vertical; }
+  .row { display:flex; gap:8px; align-items:center; margin-top:10px; }
+  button { background:var(--accent); color:#fff; border:none; border-radius:8px; padding:9px 14px; font-weight:600; cursor:pointer; font-size:13px; }
+  button.sec { background:#1d2a4d; color:#d7e5ff; border:1px solid var(--border); }
+  button:disabled { opacity:.55; cursor:not-allowed; }
+  .chat-log { height:280px; overflow:auto; background:#090e1c; border:1px solid var(--border); border-radius:8px; padding:12px; font-size:13px; line-height:1.5; }
+  .msg { margin:0 0 10px; padding:8px 10px; border-radius:8px; }
+  .msg.user { background:#1a2b52; margin-left:28px; }
+  .msg.bot { background:#111930; border:1px solid #1f2c4f; margin-right:28px; white-space:pre-wrap; }
+  .tabs { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+  .tab { padding:6px 12px; border-radius:8px; background:#162241; color:var(--muted); border:1px solid var(--border); cursor:pointer; font-size:12px; }
+  .tab.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .silo-box { border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:12px; background:#0d1428; }
+  .silo-box h3 { margin:0 0 6px; font-size:14px; color:#8ec0ff; }
+  .pill { display:inline-block; font-size:11px; padding:2px 8px; border-radius:999px; background:#19284d; color:#c8dcff; margin-right:6px; margin-bottom:4px; }
+  .pill.low { background:#153d2a; color:#7ff0b0; }
+  .pill.medium { background:#403314; color:#ffd479; }
+  .pill.high, .pill.very_high { background:#451b22; color:#ff9aa8; }
+  pre { background:#080d1a; border:1px solid var(--border); border-radius:8px; padding:12px; overflow:auto; max-height:460px; font-size:12px; color:#cfe0ff; }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid #1d2a49; }
+  th { color:var(--muted); font-weight:600; }
+  .muted { color:var(--muted); font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Search Silo Studio &mdash; 2027 SEO/GEO &amp; Langflow</h1>
+  <div>
+    <span class="badge" id="user-badge" style="display:none"></span>
+    <span class="badge" id="lf-badge">Langflow v1.14.1</span>
+    <span class="badge" id="langfuse-badge">Langfuse: Ready</span>
+    <span class="badge" id="project-badge">SEO-GEO-2027</span>
+    <a id="logout-link" href="/auth/logout" class="badge" style="display:none;color:#ffd0d6;text-decoration:none">Sign out</a>
+  </div>
+</header>
+
+<div class="grid">
+  <div>
+    <div class="card">
+      <h2>1. Target Site &amp; Services</h2>
+      <div id="token-box">
+        <label for="token">API Token (not needed when signed in with Gmail)</label>
+        <input id="token" type="password" placeholder="Optional machine token">
+      </div>
+      <label for="brand">Brand / Business Name</label>
+      <input id="brand" type="text" placeholder="e.g. Costs &amp; Contracts">
+      <label for="domain">Website Domain (optional)</label>
+      <input id="domain" type="text" placeholder="e.g. example.co.uk">
+      <div class="row">
+        <div style="flex:1">
+          <label for="country">Country</label>
+          <select id="country"><option value="gb">UK (gb)</option><option value="us">US (us)</option><option value="au">AU (au)</option><option value="ca">CA (ca)</option><option value="ie">IE (ie)</option></select>
+        </div>
+        <div style="flex:1">
+          <label for="live">Live SERP + Gemini</label>
+          <select id="live"><option value="true">Yes (Brave + Gemini)</option><option value="false">Fast Blueprint Only</option></select>
+        </div>
+      </div>
+      <label for="services">Services (one per line)</label>
+      <textarea id="services" placeholder="Construction Adjudication&#10;JCT Contract Review&#10;Final Account Dispute Resolution"></textarea>
+      <div class="row">
+        <button id="btn-build" style="flex:1">Generate Full 2027 Silo Map</button>
+        <button id="btn-download" class="sec" disabled>Export JSON</button>
+      </div>
+      <p class="muted" id="build-status" style="margin-top:8px"></p>
+    </div>
+
+    <div class="card">
+      <h2>2. Langflow Runner (v1.14.1 + Langfuse)</h2>
+      <label for="flow-id">Langflow Flow ID (pre-filled with dedicated 2027 Silo Flow)</label>
+      <input id="flow-id" type="text" placeholder="Dedicated Langflow 1.14 flow UUID">
+      <div class="row">
+        <a id="lf-link" href="#" target="_blank" rel="noopener" class="muted" style="color:#8ec0ff;text-decoration:none">Open Langflow 1.14 Designer &rarr;</a>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>Silo Research &amp; Strategy Chat</h2>
+      <div class="chat-log" id="chat-log">
+        <div class="msg bot">Enter your services on the left to build a reusable 2027 SEO/GEO Silo Map Schema, or chat here to refine topics, subtopics, competitiveness, and Langflow workflows.</div>
+      </div>
+      <div class="row">
+        <input id="chat-input" type="text" placeholder="Ask about topics, subtopics, keyword competitiveness, JSON-LD, or run a Langflow flow...">
+        <button id="btn-send">Send</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="tabs">
+        <button class="tab active" data-view="tree">Silo Map &amp; Topics</button>
+        <button class="tab" data-view="keywords">Keyword Competitiveness</button>
+        <button class="tab" data-view="schema">2027 JSON-LD Templates</button>
+        <button class="tab" data-view="raw">Full Reusable JSON</button>
+      </div>
+      <div id="view-out"><p class="muted">No silo map generated yet. Add one or more services on the left and click <strong>Generate Full 2027 Silo Map</strong>.</p></div>
+    </div>
+  </div>
+</div>
+
+<script>
+let LAST_MAP = null;
+let ACTIVE_VIEW = "tree";
+const $ = id => document.getElementById(id);
+
+const savedTok = sessionStorage.getItem("silo_token");
+if (savedTok) $("token").value = savedTok;
+$("token").addEventListener("change", () => sessionStorage.setItem("silo_token", $("token").value.trim()));
+
+fetch("/ui/config").then(r => r.json()).then(cfg => {
+  if (cfg.google_auth_enabled && cfg.user_email) {
+    $("user-badge").textContent = cfg.user_email;
+    $("user-badge").style.display = "inline-block";
+    $("logout-link").style.display = "inline-block";
+    $("token-box").style.display = "none";
+  }
+  if (cfg.langflow_url) {
+    $("lf-link").href = cfg.langflow_url;
+    $("lf-badge").textContent = "Langflow v" + (cfg.langflow_version || "1.14.1");
+  } else {
+    $("lf-link").style.display = "none";
+  }
+  if (cfg.default_flow_id && !$("flow-id").value) {
+    $("flow-id").value = cfg.default_flow_id;
+  }
+  if (cfg.langfuse && cfg.langfuse.enabled) {
+    $("langfuse-badge").textContent = "Langfuse: Active";
+  }
+  if (cfg.project) {
+    $("project-badge").textContent = cfg.project;
+  }
+}).catch(() => {});
+
+function headers() {
+  const t = $("token").value.trim();
+  const h = { "Content-Type": "application/json" };
+  if (t) {
+    // Use X-Silo-Token only so Cloud Run's Google frontend never tries to validate it as a GCP OIDC JWT
+    h["X-Silo-Token"] = t;
+  }
+  return h;
+}
+
+function addMsg(role, text) {
+  const div = document.createElement("div");
+  div.className = "msg " + role;
+  div.textContent = text;
+  $("chat-log").appendChild(div);
+  $("chat-log").scrollTop = $("chat-log").scrollHeight;
+}
+
+function renderView() {
+  const out = $("view-out");
+  if (!LAST_MAP) return;
+  if (ACTIVE_VIEW === "raw") {
+    out.innerHTML = "<pre>" + escapeHtml(JSON.stringify(LAST_MAP, null, 2)) + "</pre>";
+    return;
+  }
+  if (ACTIVE_VIEW === "schema") {
+    const blocks = LAST_MAP.silos.map(s =>
+      `<div class="silo-box"><h3>${escapeHtml(s.service)} &mdash; 2027 JSON-LD</h3><pre>${escapeHtml(JSON.stringify(s.jsonld_templates, null, 2))}</pre></div>`
+    ).join("");
+    out.innerHTML = blocks;
+    return;
+  }
+  if (ACTIVE_VIEW === "keywords") {
+    const rows = LAST_MAP.keyword_competitiveness_matrix.map(k => {
+      const c = k.competitiveness || {};
+      const band = c.band || "unmeasured";
+      const score = c.score != null ? `${c.score}/100 (${band})` : band;
+      return `<tr><td>${escapeHtml(k.service)}</td><td>${escapeHtml(k.keyword)}</td><td>${escapeHtml(k.intent)}</td><td><span class="pill ${escapeHtml(band)}">${escapeHtml(score)}</span></td><td><code>${escapeHtml(k.target_slug)}</code></td></tr>`;
+    }).join("");
+    out.innerHTML = `<table><thead><tr><th>Service</th><th>Primary Keyword</th><th>Intent</th><th>Competitiveness</th><th>Target URL</th></tr></thead><tbody>${rows}</tbody></table>`;
+    return;
+  }
+  // Tree view
+  out.innerHTML = LAST_MAP.silos.map(s => {
+    const comp = s.pillar.competitiveness || {};
+    const band = comp.band || "unmeasured";
+    const scoreText = comp.score != null ? `Competitiveness: ${comp.score}/100 (${band})` : "Competitiveness: blueprint";
+    const subs = s.subtopics.map(st =>
+      `<li><strong>${escapeHtml(st.title)}</strong> <span class="pill">${escapeHtml(st.intent)}</span> <code>${escapeHtml(st.slug)}</code><br><span class="muted">KW: ${escapeHtml(st.primary_keyword)} | Fan-out: ${escapeHtml((st.query_fanout || []).slice(0,2).join(" • "))}</span></li>`
+    ).join("");
+    const serp = (s.pillar.live_serp_top_domains || []).length ? `<p class="muted">Top SERP domains: ${escapeHtml(s.pillar.live_serp_top_domains.slice(0,5).join(", "))}</p>` : "";
+    const ai = (s.pillar.live_ai_cited_domains || []).length ? `<p class="muted">Gemini AI cited: ${escapeHtml(s.pillar.live_ai_cited_domains.slice(0,5).join(", "))}</p>` : "";
+    return `<div class="silo-box"><h3>${escapeHtml(s.pillar.title)}</h3>
+      <div><span class="pill">Pillar: ${escapeHtml(s.pillar.slug)}</span><span class="pill ${escapeHtml(band)}">${escapeHtml(scoreText)}</span></div>
+      ${serp}${ai}<ul>${subs}</ul></div>`;
+  }).join("");
+}
+
+function escapeHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", () => {
+  document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  ACTIVE_VIEW = btn.dataset.view;
+  renderView();
+}));
+
+$("btn-build").addEventListener("click", async () => {
+  const services = $("services").value.split("\n").map(x => x.trim()).filter(Boolean);
+  if (!services.length) { $("build-status").textContent = "Enter at least one service first."; return; }
+  $("btn-build").disabled = true;
+  $("build-status").textContent = "Building 2027 silo map schema...";
+  try {
+    const res = await fetch("/silo/map", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({
+        services,
+        brand_name: $("brand").value.trim(),
+        own_domain: $("domain").value.trim(),
+        country: $("country").value,
+        live_research: $("live").value === "true"
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Request failed (" + res.status + ")");
+    LAST_MAP = data;
+    $("btn-download").disabled = false;
+    $("build-status").textContent = `Generated ${data.summary.services_count} silo(s), ${data.summary.total_pages} pages, ${data.summary.total_keywords_mapped} keywords.`;
+    renderView();
+    addMsg("bot", `Built 2027 Silo Map for ${services.join(", ")}: ${data.summary.total_pages} pages mapped with JSON-LD templates, internal links, and fan-out queries.`);
+  } catch (e) {
+    $("build-status").textContent = "Error: " + e.message;
+  } finally {
+    $("btn-build").disabled = false;
+  }
+});
+
+$("btn-download").addEventListener("click", () => {
+  if (!LAST_MAP) return;
+  const blob = new Blob([JSON.stringify(LAST_MAP, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "silo-map-2027.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+});
+
+async function sendChat() {
+  const text = $("chat-input").value.trim();
+  if (!text) return;
+  $("chat-input").value = "";
+  addMsg("user", text);
+  $("btn-send").disabled = true;
+  try {
+    const res = await fetch("/silo/chat", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({
+        message: text,
+        flow_id: $("flow-id").value.trim() || null,
+        silo_context: LAST_MAP ? { summary: LAST_MAP.summary, site: LAST_MAP.site, services: LAST_MAP.silos.map(s => s.service) } : null
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Chat failed (" + res.status + ")");
+    addMsg("bot", data.reply || JSON.stringify(data, null, 2));
+  } catch (e) {
+    addMsg("bot", "Error: " + e.message);
+  } finally {
+    $("btn-send").disabled = false;
+  }
+}
+
+$("btn-send").addEventListener("click", sendChat);
+$("chat-input").addEventListener("keydown", e => { if (e.key === "Enter") sendChat(); });
+</script>
+</body>
+</html>

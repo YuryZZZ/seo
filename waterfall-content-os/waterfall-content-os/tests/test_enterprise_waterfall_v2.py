@@ -5224,6 +5224,131 @@ class TestV485DeferredMediaColdStartAndFrameworkUpgrades(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("27 passed, 0 failed", proc.stdout)
 
+    def test_v487_proxy_invocations_inject_caller_service_header(self) -> None:
+        """All 3 outbound LLM proxy callers must inject X-Caller-Service for hourly budget isolation."""
+        import io
+        import os
+        from unittest import mock
+
+        sr = _load_script_cached("run_enterprise_waterfall_7stage.py")
+        captured_headers: list[dict[str, str]] = []
+
+        class _FakeResp(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def _fake_urlopen(req, timeout=None):
+            captured_headers.append({k.lower(): v for k, v in req.header_items()})
+            return _FakeResp(b'{"choices":[{"message":{"content":"{\\"ok\\":true}"}}]}')
+
+        with mock.patch.dict(os.environ, {"LLM_PROXY_CALLER_SERVICE": "seo-waterfall-v2-runner"}, clear=False):
+            with mock.patch("urllib.request.urlopen", side_effect=_fake_urlopen):
+                sr._invoke_proxy_model(
+                    "https://proxy.example/v1/chat/completions",
+                    "test-key",
+                    {"model": "qwen3.8-flash-token-plan", "messages": [{"role": "user", "content": "hi"}]},
+                )
+        self.assertEqual(len(captured_headers), 1)
+        self.assertEqual(captured_headers[0].get("x-caller-service"), "seo-waterfall-v2-runner")
+
+        for rel in ("dynamic_prompt_evolver.py", "run_5agent_prompt_approval.py"):
+            src = (SCRIPTS_DIR / rel).read_text(encoding="utf-8")
+            self.assertIn("X-Caller-Service", src, f"{rel} missing X-Caller-Service header")
+
+    def test_v487_proxy_429_budget_exceeded_fails_fast_without_backoff_sleep(self) -> None:
+        """HTTP 429 budget_exceeded must fail fast without burning retry sleeps or poisoning model circuit breaker."""
+        import io
+        import urllib.error
+        from unittest import mock
+
+        sr = _load_script_cached("run_enterprise_waterfall_7stage.py")
+        err_bytes = b'{"error":{"status_code":429,"code":"budget_exceeded","scope":"caller_service"}}'
+        calls = 0
+
+        def _fake_429(req, timeout=None):
+            nonlocal calls
+            calls += 1
+            raise urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", {}, io.BytesIO(err_bytes))
+
+        sr.clear_depleted_models()
+        with mock.patch("urllib.request.urlopen", side_effect=_fake_429):
+            with mock.patch("time.sleep") as mock_sleep:
+                with self.assertRaises(RuntimeError) as ctx:
+                    sr._invoke_proxy_model(
+                        "https://proxy.example/v1/chat/completions",
+                        "test-key",
+                        {"model": "qwen3.8-flash-token-plan", "messages": [{"role": "user", "content": "hi"}]},
+                        max_retries=3,
+                    )
+                mock_sleep.assert_not_called()
+        self.assertEqual(calls, 1)
+        self.assertIn("budget_exceeded", str(ctx.exception))
+        self.assertFalse(sr.is_model_depleted("qwen3.8-flash-token-plan"))
+
+    def test_v488_hf_anti_ai_slop_allows_meta_banlist_on_l1_905_but_blocks_l4_prose(self) -> None:
+        """L1-905 quoting banned words inside negative guardrails must not false-positive HF_ANTI_AI_SLOP, while L4 prose still fails."""
+        sr = _load_script_cached("run_enterprise_waterfall_7stage.py")
+        bundle = sr.load_enterprise_bundle(force_reload=True)
+        l1_905 = bundle["fields_by_id"]["L1-905"]
+        meta_payload = {
+            "inferred_subject_vertical": "Grid-scale battery storage analytics",
+            "is_regulated_ymyl": False,
+            "adapted_system_directive": "Do not use AI-slop clichés such as 'game-changer' or 'delve into'.",
+            "adapted_prompt_framing": "Ground all BESS revenue stacking explanations in market rules.",
+            "brand_voice_and_persona": "Practitioner analyst; avoid 'tapestry' or hype.",
+            "compliance_guardrails": [
+                "Avoid all forbidden AI-slop terminology including 'game-changer', 'tapestry', and 'nestled'.",
+            ],
+            "visual_style_seed": "Clean technical grid charts with high contrast.",
+        }
+        v_meta = sr.validate_field_output(l1_905, meta_payload, bundle["rules"])
+        self.assertIn("HF_ANTI_AI_SLOP", v_meta["rules_checked"])
+        self.assertTrue(v_meta["passed"], f"False positive on L1-905: {v_meta}")
+        self.assertEqual(v_meta["hard_failures"], [])
+
+        l4_901 = bundle["fields_by_id"]["L4-901"]
+        bad_prose = {
+            "summary": "Intro section",
+            "heading_h2": "Why BESS Is Important",
+            "prose_markdown": "Battery storage is a true game-changer in today's fast-paced digital landscape. " * 40,
+            "word_count": 560,
+        }
+        v_l4 = sr.validate_field_output(l4_901, bad_prose, bundle["rules"])
+        self.assertTrue(v_l4["hard_fail"], f"L4 prose with AI slop must fail HF_ANTI_AI_SLOP: {v_l4}")
+        self.assertTrue(any("HF_ANTI_AI_SLOP" in str(x) for x in v_l4["hard_failures"]))
+
+    def test_v489_async_job_defer_media_skips_stage5_and_scores_content_first(self) -> None:
+        """POST /v2/jobs/start with defer_media=True must skip Stage 5 and score content_first_deferred_media."""
+        srv = _load_script_cached("waterfall_v2_cloudrun_server.py")
+        code, resp = srv.dispatch_request(
+            "POST",
+            "/v2/jobs/start",
+            {
+                "mode": "masterpiece",
+                "content_type": "main_service_page",
+                "keyword": "industrial heat pump engineering",
+                "location": "United Kingdom",
+                "topic": "Decarbonisation heat recovery",
+                "desired_outcome": "Book survey",
+                "site_description": "Chartered industrial HVAC engineering contractor.",
+                "defer_media": True,
+                "dry_run": True,
+                "run_synchronously": True,
+                "persist_gcs": False,
+            },
+        )
+        self.assertEqual(code, 200, resp)
+        job = resp["job"]
+        self.assertEqual(job["status"], "SUCCEEDED")
+        self.assertEqual(job["media_status"], "DEFERRED_TO_LATER_STAGE")
+        self.assertEqual(job["completed_stages"], [1, 2, 3, 4, 6, 7])
+        self.assertNotIn(5, job["completed_stages"])
+        self.assertEqual(job["total_columns"], 46)
+        self.assertEqual(job["masterpiece_score"]["scoring_mode"], "content_first_deferred_media")
+
 
 if __name__ == "__main__":
     unittest.main()

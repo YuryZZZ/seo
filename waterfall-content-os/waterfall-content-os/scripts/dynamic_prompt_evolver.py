@@ -1112,7 +1112,8 @@ def _call_llm_for_evolution(
         proxy_url = proxy_url.rstrip("/") + ("/chat/completions" if lower.endswith("/v1") else "/v1/chat/completions")
 
     api_key = os.environ.get("LLM_PROXY_API_KEY", "").split(",")[0].strip()
-    headers = {"Content-Type": "application/json"}
+    caller_svc = (os.environ.get("LLM_PROXY_CALLER_SERVICE") or os.environ.get("K_SERVICE") or "seo-waterfall-v2-runner").strip()
+    headers = {"Content-Type": "application/json", "X-Caller-Service": caller_svc}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
 

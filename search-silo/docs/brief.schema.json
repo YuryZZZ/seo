@@ -1,0 +1,238 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Search silo research brief",
+  "description": "One keyword's research brief, as returned by search_silo.export_brief.keyword_brief and written by export_briefs. Built only from database rows; a value that cannot be measured is null, an empty list or an empty object, and is named in missing_data. Counts are integers, averages are numbers.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "keyword", "own_domain", "country", "generated_at", "data_completeness", "serp", "own",
+               "competitors", "benchmark", "gaps", "ai_citations", "missing_data", "missing_data_map"],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "description": "Waterfall v4.8 research_brief contract version."
+    },
+    "keyword": {
+      "type": "string",
+      "description": "The keyword, lower-cased."
+    },
+    "own_domain": {
+      "type": "string",
+      "description": "The own site's host name, without scheme or 'www.'."
+    },
+    "country": {
+      "type": ["string", "null"],
+      "description": "The country code the brief was built from. Null when the keyword has no SERP snapshot at all."
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC timestamp, ISO 8601 with seconds."
+    },
+    "data_completeness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["serp", "competitor_pages", "owned_metrics", "ai_citations"],
+      "properties": {
+        "serp": {"type": "boolean", "description": "At least one engine has a successful SERP snapshot with results."},
+        "competitor_pages": {"type": "boolean", "description": "At least one competitor page has a stored audit."},
+        "owned_metrics": {"type": "boolean", "description": "Search Console rows exist for this keyword and own site."},
+        "ai_citations": {"type": "boolean", "description": "At least one engine has a successful AI answer for this keyword."}
+      }
+    },
+    "serp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["engines", "people_also_ask", "related_searches"],
+      "properties": {
+        "engines": {
+          "type": "object",
+          "description": "Engine name to its top results (latest successful snapshot in the chosen country). Engines with no successful snapshot are absent.",
+          "additionalProperties": {"type": "array", "items": {"$ref": "#/$defs/serpItem"}}
+        },
+        "people_also_ask": {
+          "type": "array",
+          "description": "Questions merged across engines, de-duplicated ignoring case, in engine-name order.",
+          "items": {"type": "string"}
+        },
+        "related_searches": {
+          "type": "array",
+          "description": "Related searches merged across engines, de-duplicated ignoring case.",
+          "items": {"type": "string"}
+        }
+      }
+    },
+    "own": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["positions", "ranking_url", "search_console", "ai_feature_clicks"],
+      "properties": {
+        "positions": {
+          "type": "object",
+          "description": "Engine name to the own site's best position on that engine. Engines where the own site is absent are not listed.",
+          "additionalProperties": {"type": "integer", "minimum": 1}
+        },
+        "ranking_url": {
+          "type": ["string", "null"],
+          "description": "URL of the own site's best-placed result across engines. Null when the own site does not rank."
+        },
+        "search_console": {
+          "$ref": "#/$defs/searchConsole"
+        },
+        "ai_feature_clicks": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "description": "Clicks from generative AI features (Search Console) for this keyword, summed. Stored as REAL, so a whole value can appear as 1.0. Null when there are no rows."
+        }
+      }
+    },
+    "competitors": {
+      "type": "array",
+      "description": "Competing domains with a SERP position within top_n, best position first, then domain name.",
+      "items": {"$ref": "#/$defs/competitor"}
+    },
+    "benchmark": {
+      "$ref": "#/$defs/benchmark"
+    },
+    "gaps": {
+      "type": "array",
+      "description": "Where the own page falls short of the benchmark, or other issues. Empty when there is no benchmark.",
+      "items": {"$ref": "#/$defs/gap"}
+    },
+    "ai_citations": {
+      "type": "object",
+      "description": "Engine name to the latest successful AI answer for this exact keyword. Empty when no answer was recorded.",
+      "additionalProperties": {"$ref": "#/$defs/aiCitation"}
+    },
+    "missing_data": {
+      "type": "array",
+      "description": "Plain-language reasons for every input that could not be filled.",
+      "items": {"type": "string"}
+    },
+    "missing_data_map": {
+      "type": "object",
+      "description": "Machine-readable missing-data reasons keyed by source/engine (e.g. provider_unbound).",
+      "additionalProperties": {"type": "string"}
+    }
+  },
+  "$defs": {
+    "serpItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["position", "url", "domain", "title"],
+      "properties": {
+        "position": {"type": "integer", "minimum": 1},
+        "url": {"type": "string"},
+        "domain": {"type": "string", "description": "Host name of url, without 'www.'."},
+        "title": {"type": "string"}
+      }
+    },
+    "searchConsole": {
+      "type": ["object", "null"],
+      "description": "Totals over the most recent stored Search Console window for this keyword and own site. Null when there are no rows.",
+      "additionalProperties": false,
+      "required": ["clicks", "impressions", "avg_position"],
+      "properties": {
+        "clicks": {"type": "number", "minimum": 0,
+                   "description": "Sum of clicks. The database stores clicks as REAL, so the value is a JSON number even when whole (8.0)."},
+        "impressions": {"type": "number", "minimum": 0,
+                        "description": "Sum of impressions. Stored as REAL, like clicks."},
+        "avg_position": {"type": ["number", "null"], "minimum": 1,
+                         "description": "Average position weighted by impressions, two decimals. Null when no row has a position."}
+      }
+    },
+    "competitor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["domain", "best_position", "url", "word_count", "h2_count", "schema_types", "has_author", "date_modified"],
+      "properties": {
+        "domain": {"type": "string"},
+        "best_position": {"type": "integer", "minimum": 1},
+        "url": {"type": "string", "description": "The competitor URL that holds the best position."},
+        "word_count": {"type": ["integer", "null"], "minimum": 0, "description": "Null when the page has no stored audit."},
+        "h2_count": {"type": ["integer", "null"], "minimum": 0, "description": "Null when the page has no stored audit."},
+        "schema_types": {"type": ["array", "null"], "items": {"type": "string"},
+                         "description": "Sorted schema.org types found on the page. Null when the page has no stored audit."},
+        "has_author": {"type": ["boolean", "null"], "description": "Null when the page has no stored audit."},
+        "date_modified": {"type": ["string", "null"], "description": "Modified date found on the page, as written. Null when absent or not measured."}
+      }
+    },
+    "benchmark": {
+      "type": "object",
+      "description": "Medians across measured competitor pages. Empty object when no competitor page is measured.",
+      "additionalProperties": false,
+      "properties": {
+        "word_count": {"type": "number", "minimum": 0},
+        "h2_count": {"type": "number", "minimum": 0},
+        "h3_count": {"type": "number", "minimum": 0},
+        "images": {"type": "number", "minimum": 0},
+        "internal_links": {"type": "number", "minimum": 0},
+        "external_links": {"type": "number", "minimum": 0},
+        "tables": {"type": "number", "minimum": 0},
+        "lists": {"type": "number", "minimum": 0},
+        "videos": {"type": "number", "minimum": 0},
+        "common_schema_types": {"type": "array", "items": {"type": "string"},
+                                "description": "Schema types on at least half of the measured competitor pages."},
+        "share_with_author": {"type": "number", "minimum": 0, "maximum": 1},
+        "share_with_dates": {"type": "number", "minimum": 0, "maximum": 1}
+      },
+      "anyOf": [
+        {"maxProperties": 0},
+        {"required": ["word_count", "h2_count", "h3_count", "images", "internal_links", "external_links",
+                       "tables", "lists", "videos", "common_schema_types", "share_with_author", "share_with_dates"]}
+      ]
+    },
+    "gap": {
+      "description": "One gap. The issue names the kind; the other fields depend on it.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["issue", "detail"],
+          "properties": {
+            "issue": {"const": "not_ranking"},
+            "detail": {"type": "string"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["issue", "own", "competitor_median"],
+          "properties": {
+            "issue": {"enum": ["word_count", "h2_count", "h3_count", "images", "internal_links",
+                               "external_links", "tables", "lists", "videos"]},
+            "own": {"type": "number", "minimum": 0, "description": "The own page's value."},
+            "competitor_median": {"type": "number", "minimum": 0}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["issue", "detail"],
+          "properties": {
+            "issue": {"const": "schema_types_missing"},
+            "detail": {"type": "array", "items": {"type": "string"},
+                       "description": "Common schema types the own page does not have."}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["issue"],
+          "properties": {
+            "issue": {"const": "no_author_markup"}
+          }
+        }
+      ]
+    },
+    "aiCitation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["own_cited", "cited_domains"],
+      "properties": {
+        "own_cited": {"type": "boolean", "description": "The own site is among the cited domains."},
+        "cited_domains": {"type": "array", "items": {"type": "string"},
+                          "description": "Distinct cited domains, in citation order."}
+      }
+    }
+  }
+}

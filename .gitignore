@@ -107,3 +107,7 @@ $RECYCLE.BIN/
 .codebase-map.db-shm
 .codebase-map.db-wal
 .codebase-map.json
+
+# Node / pnpm dependencies
+node_modules/
+.pnpm-store/

@@ -753,7 +753,15 @@ def _execute_async_job(job_id: str, payload: dict[str, Any]) -> dict[str, Any]:
                 "max_rows": int(payload.get("max_rows", 25)),
             }
             sig = inspect.signature(mod.run_excel_batch)
-            for opt in ("compile_deliverables_per_row", "site_base_url", "upload_gcs", "gcs_bucket", "gcs_prefix"):
+            for opt in (
+                "compile_deliverables_per_row",
+                "site_base_url",
+                "upload_gcs",
+                "gcs_bucket",
+                "gcs_prefix",
+                "defer_media",
+                "media_only",
+            ):
                 if opt in payload and opt in sig.parameters:
                     batch_kwargs[opt] = payload[opt]
             batch_res = mod.run_excel_batch(**batch_kwargs)
@@ -770,10 +778,19 @@ def _execute_async_job(job_id: str, payload: dict[str, Any]) -> dict[str, Any]:
             return rec
 
         # Default mode == "masterpiece": execute stage-by-stage with checkpoints
+        defer_media = bool(payload.get("defer_media", False))
+        media_only = bool(payload.get("media_only", False))
+        if defer_media and media_only:
+            raise ValueError("defer_media and media_only cannot both be True.")
         intake = _intake(payload)
         content_type = intake["content_type"]
-        manifest = STAGE_RUNNER.get_stage_manifest(content_type=content_type)
-        total_cols = int(manifest.get("total_active_fields", 60))
+        waves_for_count = _build_server_wave_plan(
+            content_type,
+            max_llm_cols_per_wave=4,
+            defer_media=defer_media,
+            media_only=media_only,
+        )
+        total_cols = sum(int(w.get("column_count", len(w.get("field_ids", [])))) for w in waves_for_count)
         state = payload.get("state") or STAGE_RUNNER.init_pipeline_state(
             content_type=content_type,
             keyword=intake["keyword"],
@@ -786,12 +803,28 @@ def _execute_async_job(job_id: str, payload: dict[str, Any]) -> dict[str, Any]:
             excel_base_brief=intake.get("excel_base_brief"),
             initial_inputs=intake.get("initial_inputs"),
         )
+        if isinstance(payload.get("prior_fields"), dict) and payload["prior_fields"]:
+            state.setdefault("fields", {}).update(payload["prior_fields"])
+        state["defer_media"] = defer_media
+        state["media_only"] = media_only
+        state["media_status"] = (
+            "DEFERRED_TO_LATER_STAGE"
+            if defer_media
+            else ("MEDIA_ONLY_RENDER_PASS" if media_only else "INLINE_WITH_PIPELINE")
+        )
+        rec["defer_media"] = defer_media
+        rec["media_only"] = media_only
+        rec["media_status"] = state["media_status"]
         rec["total_columns"] = total_cols
         rec["completed_stages"] = []
         rec["completed_columns"] = 0
         _persist_job_record(rec, persist_gcs=persist_gcs)
 
-        for lvl in range(start_stage, end_stage + 1):
+        stages_to_run = [5] if media_only else [
+            lvl for lvl in range(start_stage, end_stage + 1) if not (defer_media and lvl == 5)
+        ]
+        halted_hard_fail = False
+        for lvl in stages_to_run:
             stage_res = STAGE_RUNNER.run_stage(
                 lvl,
                 state,
@@ -807,17 +840,27 @@ def _execute_async_job(job_id: str, payload: dict[str, Any]) -> dict[str, Any]:
                 skip_completed=bool(payload.get("skip_completed", False)),
             )
             state = stage_res["state"]
+            state["defer_media"] = defer_media
+            state["media_only"] = media_only
+            state["media_status"] = rec["media_status"]
             rec["completed_stages"].append(lvl)
             rec["completed_columns"] = len(state.get("fields") or {})
             rec["current_stage"] = f"L{lvl}"
             rec["updated_at"] = _utc_now_iso()
             _persist_job_record(rec, persist_gcs=persist_gcs)
+            if stage_res.get("status") == "HARD_FAIL" and intake["strict_hard_fail"]:
+                halted_hard_fail = True
+                rec["halted_stage"] = lvl
+                break
 
         score_payload = {
             "content_type": content_type,
             "keyword": state.get("keyword", ""),
             "location": state.get("location", ""),
             "fields": state.get("fields", {}),
+            "defer_media": defer_media,
+            "media_only": media_only,
+            "media_status": rec["media_status"],
             "stage_reports": list((state.get("stage_reports") or {}).values())
             if isinstance(state.get("stage_reports"), dict)
             else (state.get("stage_reports") or []),
@@ -825,10 +868,13 @@ def _execute_async_job(job_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         ms = MASTERPIECE_MOD.score_pipeline_output(score_payload)
         state["masterpiece_score"] = ms
         pipeline_result = {
-            "status": "PASS",
+            "status": "HARD_FAIL" if halted_hard_fail else "PASS",
             "content_type": content_type,
             "keyword": state.get("keyword", ""),
             "location": state.get("location", ""),
+            "defer_media": defer_media,
+            "media_only": media_only,
+            "media_status": rec["media_status"],
             "fields": state.get("fields", {}),
             "stage_reports": state.get("stage_reports", {}),
             "masterpiece_score": ms,
@@ -837,7 +883,8 @@ def _execute_async_job(job_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         summary, deliverables, gcs_upload = _assemble_response(pipeline_result, payload, upload_gcs)
         rec.update(
             {
-                "status": "SUCCEEDED",
+                "status": "FAILED" if halted_hard_fail else "SUCCEEDED",
+                "pipeline_status": pipeline_result["status"],
                 "masterpiece_score": ms,
                 "summary": summary,
                 "deliverables": deliverables if bool(payload.get("include_deliverables", True)) else None,

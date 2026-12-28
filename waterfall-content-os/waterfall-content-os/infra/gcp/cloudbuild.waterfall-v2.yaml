@@ -42,11 +42,13 @@ steps:
       - --region=${_REGION}
       - --no-allow-unauthenticated
       - --min-instances=0
-      - --max-instances=10
-      - --memory=2Gi
-      - --cpu=2
-      - --timeout=900
-      - --set-env-vars=^@^LLM_PROXY_URL=https://stateless-llm-proxy-nrlzg5ezsa-uc.a.run.app/v1/chat/completions@GCS_ASSETS_BUCKET=legalai-480809-seo-waterfall-v2-assets@WATERFALL_EMERGENCY_FALLBACK_MODELS=qwen3.8-flash-token-plan,qwen3.8-max-token-plan,dola-seed-2.0-lite
+      - --max-instances=40
+      - --concurrency=2
+      - --no-cpu-throttling
+      - --memory=4Gi
+      - --cpu=4
+      - --timeout=3600
+      - --set-env-vars=^@^LLM_PROXY_URL=https://stateless-llm-proxy-nrlzg5ezsa-uc.a.run.app/v1/chat/completions@LLM_PROXY_CALLER_SERVICE=seo-waterfall-v2-runner@DEPLETED_MODELS=glm-5.3-flash@GCS_ASSETS_BUCKET=legalai-480809-seo-waterfall-v2-assets@WATERFALL_EMERGENCY_FALLBACK_MODELS=qwen3.8-flash-token-plan,qwen3.8-max-token-plan,dola-seed-2.0-lite
       - --set-secrets=LANGFUSE_HOST=LANGFUSE_HOST:latest,LANGFUSE_PUBLIC_KEY=LANGFUSE_PUBLIC_KEY:latest,LANGFUSE_SECRET_KEY=LANGFUSE_SECRET_KEY:latest,LLM_PROXY_API_KEY=stateless-proxy-authorized-keys:latest
 
 images:
