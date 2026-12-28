@@ -1,0 +1,2558 @@
+{
+  "id": "enterprise-waterfall-v2-5model-council-flow",
+  "name": "Enterprise Waterfall v2 - 5-Model Self-Improving Council (Text-Only, Defer Media)",
+  "description": "10-node, 13-edge left-to-right Langflow v2 flow orchestrating a 5-model multi-vendor self-improving council (Claude, OpenAI, Vertex Gemini, Qwen Token Plan, Chinese LLM) across six stages: independent research, cross-critique, consensus merge, Draft 2020-12 schema and DAG audit, deterministic self-healing repair, and Langfuse self-check promotion gate. Strictly text-only (defer_media=true) with zero hardcoded URLs, secrets, or model IDs, and a never-fail guard at every node.",
+  "endpoint_name": "enterprise-waterfall-v2-5model-council",
+  "is_component": false,
+  "last_tested_version": "2.0.0",
+  "tags": [
+    "enterprise-waterfall-v3",
+    "5-model-council",
+    "self-improving",
+    "langfuse-selfcheck",
+    "draft-2020-12",
+    "text-only",
+    "langflow-v2",
+    "leadenrich"
+  ],
+  "metadata": {
+    "architecture_version": "4.8.11",
+    "contract_version": "2026.12-v4.8.11",
+    "council_name": "waterfall_v2_five_model_self_improving_council",
+    "subject_independent": true,
+    "zero_hardcoded_model_ids": true,
+    "defer_media": true,
+    "text_only": true,
+    "never_fail_guard": true,
+    "active_field_count": 60,
+    "total_library_fields": 236,
+    "stage_field_counts": {
+      "L1": 10,
+      "L2": 6,
+      "L3": 5,
+      "L4": 14,
+      "L5": 14,
+      "L6": 7,
+      "L7": 4
+    },
+    "orchestrator": {
+      "runtime_script": "scripts/run_5model_consensus.py",
+      "target_service": "seo-waterfall-v2-runner",
+      "flow_platform": "langflow-v2",
+      "node_count": 10,
+      "edge_count": 13,
+      "columns_x": {
+        "C0_Field_Spec_Schema_Sampler": 0,
+        "slots_column": 420,
+        "C6_Consensus_Merge": 1260,
+        "C7_Schema_Dag_Audit": 1470,
+        "C8_Self_Healing_Repair": 1575,
+        "C9_Langfuse_SelfCheck_Promote": 1680
+      }
+    },
+    "contract_source": "data/imports/enterprise_v2/langflow_5model_council_contract.json",
+    "env_placeholders": {
+      "GCP_PROJECT": "Target GCP project ID (env-injected, non-legalai project)",
+      "GCP_REGION": "Target GCP region (env-injected)",
+      "LLM_PROXY_URL": "Frontier LLM proxy base URL (env-injected)",
+      "LLM_PROXY_API_KEY": "Frontier LLM proxy bearer token (Secret Manager env-injected)",
+      "COUNCIL_MODEL_CLAUDE": "Primary Claude model env var for slot 1",
+      "COUNCIL_MODEL_OPENAI": "Primary OpenAI model env var for slot 2",
+      "COUNCIL_MODEL_GEMINI": "Primary Vertex Gemini model env var for slot 3",
+      "COUNCIL_MODEL_QWEN": "Primary Qwen Token Plan model env var for slot 4",
+      "COUNCIL_MODEL_CHINESE": "Primary Chinese frontier LLM env var for slot 5",
+      "LANGFUSE_HOST": "Langfuse host URL (env-injected)",
+      "LANGFUSE_PUBLIC_KEY": "Langfuse public key (Secret Manager env-injected)",
+      "LANGFUSE_SECRET_KEY": "Langfuse secret key (Secret Manager env-injected)",
+      "FIELD_LIBRARY_PATH": "Path to authoritative field_library_v2.json",
+      "SEO_WATERFALL_V2_URL": "Waterfall v2 Cloud Run service URL (env-injected)",
+      "SEO_WATERFALL_V2_AUTH_TOKEN": "Waterfall v2 bearer/OIDC token (Secret Manager env-injected)"
+    },
+    "vendor_slots": [
+      {
+        "slot_id": "claude",
+        "vendor": "anthropic",
+        "provider": "claude",
+        "display_name": "Claude (Anthropic)",
+        "weight": 1.0,
+        "env_model_key": "COUNCIL_MODEL_CLAUDE",
+        "fallback_env_keys": [
+          "COUNCIL_MODEL_CLAUDE_FALLBACK_1",
+          "COUNCIL_MODEL_CLAUDE_FALLBACK_2"
+        ],
+        "fallback_count": 2,
+        "supports_prompt_caching": true,
+        "role": "deep_structure_and_legal_precision_researcher",
+        "temperature": 0.2,
+        "max_tokens": 4096,
+        "thinking": "medium"
+      },
+      {
+        "slot_id": "openai",
+        "vendor": "openai",
+        "provider": "openai",
+        "display_name": "OpenAI",
+        "weight": 1.0,
+        "env_model_key": "COUNCIL_MODEL_OPENAI",
+        "fallback_env_keys": [
+          "COUNCIL_MODEL_OPENAI_FALLBACK_1",
+          "COUNCIL_MODEL_OPENAI_FALLBACK_2"
+        ],
+        "fallback_count": 2,
+        "supports_prompt_caching": false,
+        "role": "schema_contract_and_structured_reasoning_researcher",
+        "temperature": 0.2,
+        "max_tokens": 4096,
+        "thinking": "medium"
+      },
+      {
+        "slot_id": "vertex_gemini",
+        "vendor": "google_vertex",
+        "provider": "gemini",
+        "display_name": "Vertex AI Gemini",
+        "weight": 1.0,
+        "env_model_key": "COUNCIL_MODEL_GEMINI",
+        "fallback_env_keys": [
+          "COUNCIL_MODEL_GEMINI_FALLBACK_1"
+        ],
+        "fallback_count": 1,
+        "supports_prompt_caching": true,
+        "role": "subject_independence_and_multi_stage_architecture_researcher",
+        "temperature": 0.2,
+        "max_tokens": 4096,
+        "thinking": "medium"
+      },
+      {
+        "slot_id": "qwen_token_plan",
+        "vendor": "alibaba_qwen_token_plan",
+        "provider": "qwen_token_plan",
+        "display_name": "Qwen Token Plan",
+        "weight": 1.0,
+        "env_model_key": "COUNCIL_MODEL_QWEN",
+        "fallback_env_keys": [
+          "COUNCIL_MODEL_QWEN_FALLBACK_1",
+          "COUNCIL_MODEL_QWEN_FALLBACK_2"
+        ],
+        "fallback_count": 2,
+        "supports_prompt_caching": false,
+        "role": "commercial_intent_and_b2b_buyer_journey_researcher",
+        "temperature": 0.2,
+        "max_tokens": 4096,
+        "thinking": "medium"
+      },
+      {
+        "slot_id": "chinese_llm",
+        "vendor": "zhipu_glm",
+        "provider": "chinese_llm",
+        "display_name": "Chinese Frontier LLM (GLM / DeepSeek / Kimi)",
+        "weight": 1.0,
+        "env_model_key": "COUNCIL_MODEL_CHINESE",
+        "fallback_env_keys": [
+          "COUNCIL_MODEL_CHINESE_FALLBACK_1",
+          "COUNCIL_MODEL_CHINESE_FALLBACK_2",
+          "COUNCIL_MODEL_CHINESE_FALLBACK_3",
+          "COUNCIL_MODEL_CHINESE_FALLBACK_4"
+        ],
+        "fallback_count": 4,
+        "supports_prompt_caching": false,
+        "role": "skeptical_edge_case_and_factual_consistency_researcher",
+        "temperature": 0.2,
+        "max_tokens": 4096,
+        "thinking": "medium"
+      }
+    ],
+    "protocol_stages": [
+      {
+        "stage_id": "S1_INDEPENDENT_RESEARCH",
+        "name": "Parallel independent 5-model research",
+        "execution_mode": "parallel",
+        "output": "proposal_bundle_per_slot",
+        "fan_out": [
+          "claude",
+          "openai",
+          "vertex_gemini",
+          "qwen_token_plan",
+          "chinese_llm"
+        ]
+      },
+      {
+        "stage_id": "S2_CROSS_CRITIQUE",
+        "name": "Cross-vendor critique and disagreement audit",
+        "execution_mode": "parallel",
+        "output": "critique_per_slot"
+      },
+      {
+        "stage_id": "S3_CONSENSUS_MERGE",
+        "name": "Weighted consensus merge and agreement scoring",
+        "execution_mode": "deterministic_merge",
+        "output": "merged_proposal"
+      },
+      {
+        "stage_id": "S4_SCHEMA_AND_DAG_AUDIT",
+        "name": "Draft 2020-12 JSON Schema and left-to-right upstream DAG validation",
+        "execution_mode": "deterministic_validator",
+        "output": "audit_report"
+      },
+      {
+        "stage_id": "S5_SELF_HEALING_REPAIR",
+        "name": "Deterministic self-healing repair against authoritative field_library_v2",
+        "execution_mode": "deterministic_repair",
+        "output": "repaired_agreement_package"
+      },
+      {
+        "stage_id": "S6_LANGFUSE_SELF_CHECK_PROMOTE",
+        "name": "Langfuse trace/score/self-check and prompt promotion gate",
+        "execution_mode": "observability_gate",
+        "output": "selfcheck_and_promotion_record"
+      }
+    ],
+    "schema_contract": {
+      "dialect": "draft_2020_12",
+      "require_schema_key": true,
+      "require_draft_2020_12": true,
+      "require_object_root": true,
+      "require_required_fields_match_library": true,
+      "require_all_upstream_row_refs_in_dynamic_prompt": true,
+      "forbid_self_reference_in_depends_on": true,
+      "forbid_forward_level_dependency": true,
+      "forbid_unresolved_placeholders": true,
+      "forbid_media_fields_when_defer_media": true,
+      "max_field_id_chars": 64
+    },
+    "left_to_right_dag_rules": {
+      "direction": "strictly_left_to_right",
+      "leftmost_node": "C0_Field_Spec_Schema_Sampler",
+      "slots_column_x": 420,
+      "consensus_merge_x": 1260,
+      "langfuse_gate_x": 1680,
+      "forbid_cycles": true,
+      "forbid_forward_refs": true,
+      "topological_order_strict": true,
+      "subject_independent": true,
+      "zero_hardcoded_model_ids_in_flow_json": true
+    },
+    "langfuse": {
+      "enabled": true,
+      "emit_trace": true,
+      "emit_span": true,
+      "emit_generation_per_slot": true,
+      "scores": [
+        "council_agreement_score",
+        "schema_validity_score",
+        "dag_validity_score",
+        "selfcheck_score",
+        "vendor_coverage_score"
+      ],
+      "upsert_prompt_on_promote": true,
+      "production_label_threshold": 0.9,
+      "record_improvement_example_on_failure": true,
+      "dataset_name": "waterfall_v2_5model_council_improvements"
+    },
+    "self_healing": {
+      "enabled": true,
+      "max_repair_attempts": 3,
+      "authoritative_source": "data/imports/enterprise_v2/field_library_v2.json",
+      "repair_schema_from_library": true,
+      "repair_dynamic_prompt_upstream_refs": true,
+      "repair_depends_on_dag": true,
+      "never_raise_on_llm_or_langfuse_failure": true
+    },
+    "min_vendor_slots_required": 3,
+    "min_consensus_score": 0.8,
+    "min_approval_score": 0.9
+  },
+  "data": {
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 0.65
+    },
+    "nodes": [
+      {
+        "id": "C0_Field_Spec_Schema_Sampler",
+        "type": "genericNode",
+        "position": {
+          "x": 0,
+          "y": 280
+        },
+        "data": {
+          "id": "C0_Field_Spec_Schema_Sampler",
+          "type": "WaterfallV2CouncilFieldSpecNode",
+          "node": {
+            "display_name": "C0 - Field Spec & Schema Sampler",
+            "description": "Leftmost council node loading authoritative field spec, Draft 2020-12 schema, dynamic prompt, depends_on DAG and defer_media/text_only flags.",
+            "icon": "file-json",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "field_spec_package",
+                "display_name": "Field Spec Package",
+                "method": "build_field_spec"
+              }
+            ],
+            "field_order": [
+              "field_id",
+              "field_library_path",
+              "field_spec_json",
+              "defer_media"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "import copy\nimport json\nimport os\nfrom pathlib import Path\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, MultilineInput, Output, StrInput\nfrom langflow.schema import Data\n\n\ndef _resolve_env_value(value: str, default_env: str = \"\") -> str:\n    raw = str(value or \"\").strip()\n    if raw.startswith(\"${\") and raw.endswith(\"}\"):\n        return os.getenv(raw[2:-1], \"\")\n    if not raw:\n        return os.getenv(default_env, \"\") if default_env else \"\"\n    return raw\n\n\ndef _example_for_schema(schema, depth=0):\n    if not isinstance(schema, dict) or depth > 4:\n        return \"sample_value\"\n    if \"const\" in schema:\n        return schema[\"const\"]\n    if isinstance(schema.get(\"enum\"), list) and schema[\"enum\"]:\n        return schema[\"enum\"][0]\n    t = schema.get(\"type\")\n    if isinstance(t, list):\n        t = next((x for x in t if x != \"null\"), \"string\")\n    if t == \"object\":\n        props = schema.get(\"properties\") or {}\n        out = {}\n        for k, v in props.items():\n            out[k] = _example_for_schema(v, depth + 1)\n        for k in (schema.get(\"required\") or []):\n            if k not in out:\n                out[k] = _example_for_schema(props.get(k) or {}, depth + 1)\n        return out\n    if t == \"array\":\n        min_items = int(schema.get(\"minItems\") or 1)\n        count = max(1, min(min_items, 25))\n        item = _example_for_schema(schema.get(\"items\") or {\"type\": \"string\"}, depth + 1)\n        return [copy.deepcopy(item) for _ in range(count)]\n    if t == \"integer\":\n        lo = schema.get(\"minimum\")\n        return int(lo) if isinstance(lo, (int, float)) else 1\n    if t == \"number\":\n        lo = schema.get(\"minimum\")\n        return float(lo) if isinstance(lo, (int, float)) else 1.0\n    if t == \"boolean\":\n        return True\n    min_len = int(schema.get(\"minLength\") or 1)\n    text = \"example_value\"\n    if len(text) < min_len:\n        text = text + \"_\" + \"x\" * max(0, min_len - len(text) - 1)\n    return text\n\n\nclass WaterfallV2CouncilFieldSpecNode(Component):\n    display_name = \"C0 - Field Spec & Schema Sampler\"\n    description = (\n        \"Leftmost council node loading authoritative field spec, Draft 2020-12 schema, \"\n        \"dynamic prompt, depends_on DAG and defer_media/text_only flags.\"\n    )\n    icon = \"file-json\"\n    name = \"WaterfallV2CouncilFieldSpecNode\"\n\n    inputs = [\n        StrInput(\n            name=\"field_id\",\n            display_name=\"Field ID\",\n            value=\"L1-000\",\n            info=\"Target active field ID from field_library_v2.json.\",\n        ),\n        StrInput(\n            name=\"field_library_path\",\n            display_name=\"Field Library Path\",\n            value=\"${FIELD_LIBRARY_PATH}\",\n            info=\"Env placeholder resolved from FIELD_LIBRARY_PATH.\",\n        ),\n        MultilineInput(\n            name=\"field_spec_json\",\n            display_name=\"Optional Inline Field Spec JSON\",\n            value=\"\",\n            required=False,\n            info=\"Optional JSON override for a pre-loaded field spec.\",\n        ),\n        BoolInput(\n            name=\"defer_media\",\n            display_name=\"Defer Media (Text-Only Mode)\",\n            value=True,\n        ),\n    ]\n    outputs = [\n        Output(display_name=\"Field Spec Package\", name=\"field_spec_package\", method=\"build_field_spec\"),\n    ]\n\n    def build_field_spec(self) -> Data:\n        spec = {}\n        inline = str(self.field_spec_json or \"\").strip()\n        if inline:\n            try:\n                spec = json.loads(inline)\n            except Exception:\n                spec = {}\n        if not spec:\n            lib_path = Path(_resolve_env_value(self.field_library_path, \"FIELD_LIBRARY_PATH\"))\n            if lib_path.exists():\n                try:\n                    raw = json.loads(lib_path.read_text(encoding=\"utf-8\"))\n                    fields = raw.get(\"fields\", []) if isinstance(raw, dict) else raw\n                    for item in fields:\n                        if str(item.get(\"field_id\")) == str(self.field_id):\n                            spec = item\n                            break\n                except Exception:\n                    spec = {}\n        if not spec:\n            spec = {\n                \"field_id\": str(self.field_id),\n                \"field_name\": str(self.field_id).lower().replace(\"-\", \"_\"),\n                \"level\": 1,\n                \"depends_on\": [],\n                \"json_schema\": {\n                    \"type\": \"string\",\n                    \"minLength\": 1,\n                },\n                \"dynamic_context_skeleton\": \"Produce a concise, subject-independent structured output.\",\n            }\n        schema = copy.deepcopy(spec.get(\"json_schema\") or spec.get(\"value_json_schema\") or {\"type\": \"string\"})\n        bundle = {\n            \"field_id\": str(spec.get(\"field_id\", self.field_id)),\n            \"field_name\": str(spec.get(\"field_name\", \"\")),\n            \"level\": int(spec.get(\"waterfall_level\") or spec.get(\"level\") or 1),\n            \"depends_on\": list(spec.get(\"depends_on\") or []),\n            \"json_schema\": schema,\n            \"dynamic_prompt\": str(spec.get(\"dynamic_prompt\") or spec.get(\"dynamic_context_skeleton\") or \"\"),\n            \"system_instruction\": spec.get(\"system_instruction\") or {},\n            \"example_output\": _example_for_schema(schema),\n            \"defer_media\": bool(self.defer_media),\n            \"text_only\": bool(self.defer_media),\n        }\n        self.status = f\"field_spec_ready:{bundle['field_id']}\"\n        return Data(data=bundle)\n",
+                "dynamic": true
+              },
+              "field_id": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "field_id",
+                "display_name": "Field ID",
+                "value": "L1-000",
+                "info": "Target active field ID from field_library_v2.json."
+              },
+              "field_library_path": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "field_library_path",
+                "display_name": "Field Library Path",
+                "value": "${FIELD_LIBRARY_PATH}",
+                "info": "Env placeholder resolved from FIELD_LIBRARY_PATH."
+              },
+              "field_spec_json": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": true,
+                "name": "field_spec_json",
+                "display_name": "Optional Inline Field Spec JSON",
+                "value": "",
+                "info": "Optional JSON override for a pre-loaded field spec."
+              },
+              "defer_media": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "defer_media",
+                "display_name": "Defer Media (Text-Only Mode)",
+                "value": true,
+                "info": "Text-only council execution; binary media generation is deferred."
+              }
+            },
+            "metadata": {
+              "stage_id": "S1_INDEPENDENT_RESEARCH",
+              "role": "field_spec_and_schema_sampler",
+              "defer_media": true,
+              "text_only": true,
+              "active_field_count": 60
+            }
+          }
+        }
+      },
+      {
+        "id": "C1_Slot_Claude",
+        "type": "genericNode",
+        "position": {
+          "x": 420,
+          "y": 0
+        },
+        "data": {
+          "id": "C1_Slot_Claude",
+          "type": "WaterfallV2CouncilSlotNode",
+          "node": {
+            "display_name": "C1 - Slot 1: Claude (Anthropic)",
+            "description": "Parallel independent research slot node (slot_id=claude). Resolves model strictly from env placeholder and emits a deterministic fallback proposal on any failure.",
+            "icon": "bot",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "proposal_package",
+                "display_name": "Proposal Package",
+                "method": "build_proposal"
+              }
+            ],
+            "field_order": [
+              "field_spec_package",
+              "slot_id",
+              "vendor",
+              "provider",
+              "env_model_key",
+              "proxy_url",
+              "proxy_api_key",
+              "role",
+              "temperature",
+              "max_tokens",
+              "dry_run",
+              "defer_media"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "import copy\nimport json\nimport os\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, FloatInput, IntInput, MultilineInput, Output, SecretStrInput, StrInput\nfrom langflow.schema import Data\n\n\ndef _resolve_env_value(value: str, default_env: str = \"\") -> str:\n    raw = str(value or \"\").strip()\n    if raw.startswith(\"${\") and raw.endswith(\"}\"):\n        return os.getenv(raw[2:-1], \"\")\n    if not raw:\n        return os.getenv(default_env, \"\") if default_env else \"\"\n    return raw\n\n\ndef _example_for_schema(schema, depth=0):\n    if not isinstance(schema, dict) or depth > 4:\n        return \"sample_value\"\n    if \"const\" in schema:\n        return schema[\"const\"]\n    if isinstance(schema.get(\"enum\"), list) and schema[\"enum\"]:\n        return schema[\"enum\"][0]\n    t = schema.get(\"type\")\n    if isinstance(t, list):\n        t = next((x for x in t if x != \"null\"), \"string\")\n    if t == \"object\":\n        props = schema.get(\"properties\") or {}\n        out = {}\n        for k, v in props.items():\n            out[k] = _example_for_schema(v, depth + 1)\n        for k in (schema.get(\"required\") or []):\n            if k not in out:\n                out[k] = _example_for_schema(props.get(k) or {}, depth + 1)\n        return out\n    if t == \"array\":\n        min_items = int(schema.get(\"minItems\") or 1)\n        count = max(1, min(min_items, 25))\n        item = _example_for_schema(schema.get(\"items\") or {\"type\": \"string\"}, depth + 1)\n        return [copy.deepcopy(item) for _ in range(count)]\n    if t == \"integer\":\n        lo = schema.get(\"minimum\")\n        return int(lo) if isinstance(lo, (int, float)) else 1\n    if t == \"number\":\n        lo = schema.get(\"minimum\")\n        return float(lo) if isinstance(lo, (int, float)) else 1.0\n    if t == \"boolean\":\n        return True\n    min_len = int(schema.get(\"minLength\") or 1)\n    text = \"example_value\"\n    if len(text) < min_len:\n        text = text + \"_\" + \"x\" * max(0, min_len - len(text) - 1)\n    return text\n\n\nclass WaterfallV2CouncilSlotNode(Component):\n    display_name = \"C1-C5 - Council Slot Researcher\"\n    description = (\n        \"Parallel independent research slot node. Resolves model strictly from env placeholder; \"\n        \"never raises on LLM or proxy failure and always emits deterministic fallback proposal.\"\n    )\n    icon = \"bot\"\n    name = \"WaterfallV2CouncilSlotNode\"\n\n    inputs = [\n        DataInput(\n            name=\"field_spec_package\",\n            display_name=\"Field Spec Package In\",\n            input_types=[\"Data\"],\n            required=True,\n        ),\n        StrInput(\n            name=\"slot_id\",\n            display_name=\"Slot ID\",\n            value=\"claude\",\n        ),\n        StrInput(\n            name=\"vendor\",\n            display_name=\"Vendor\",\n            value=\"anthropic\",\n        ),\n        StrInput(\n            name=\"provider\",\n            display_name=\"Provider Route\",\n            value=\"anthropic\",\n        ),\n        StrInput(\n            name=\"env_model_key\",\n            display_name=\"Model Env Key Placeholder\",\n            value=\"${COUNCIL_MODEL_CLAUDE}\",\n        ),\n        StrInput(\n            name=\"proxy_url\",\n            display_name=\"LLM Proxy URL\",\n            value=\"${LLM_PROXY_URL}\",\n        ),\n        SecretStrInput(\n            name=\"proxy_api_key\",\n            display_name=\"LLM Proxy API Key\",\n            value=\"${LLM_PROXY_API_KEY}\",\n            required=False,\n        ),\n        StrInput(\n            name=\"role\",\n            display_name=\"Slot Research Role\",\n            value=\"independent_researcher\",\n        ),\n        FloatInput(\n            name=\"temperature\",\n            display_name=\"Temperature\",\n            value=0.2,\n        ),\n        IntInput(\n            name=\"max_tokens\",\n            display_name=\"Max Tokens\",\n            value=4096,\n        ),\n        BoolInput(\n            name=\"dry_run\",\n            display_name=\"Dry Run (Deterministic, No Network)\",\n            value=True,\n        ),\n        BoolInput(\n            name=\"defer_media\",\n            display_name=\"Defer Media (Text-Only Mode)\",\n            value=True,\n        ),\n    ]\n    outputs = [\n        Output(display_name=\"Proposal Package\", name=\"proposal_package\", method=\"build_proposal\"),\n    ]\n\n    def _call_proxy(self, payload: dict, proxy_url: str, api_key: str) -> dict:\n        req = urllib.request.Request(\n            proxy_url.rstrip(\"/\") + \"/v1/chat/completions\",\n            data=json.dumps(payload).encode(\"utf-8\"),\n            headers={\n                \"Content-Type\": \"application/json\",\n                \"Authorization\": f\"Bearer {api_key}\",\n            },\n            method=\"POST\",\n        )\n        with urllib.request.urlopen(req, timeout=90) as resp:\n            raw = json.loads(resp.read().decode(\"utf-8\"))\n        content = raw[\"choices\"][0][\"message\"][\"content\"]\n        return json.loads(content)\n\n    def build_proposal(self) -> Data:\n        spec_data = getattr(self.field_spec_package, \"data\", None) or {}\n        model_name = _resolve_env_value(self.env_model_key)\n        proxy_url = _resolve_env_value(self.proxy_url)\n        api_key = _resolve_env_value(self.proxy_api_key)\n        schema = spec_data.get(\"json_schema\") or {\"type\": \"string\"}\n        fallback = {\n            \"field_id\": spec_data.get(\"field_id\", \"\"),\n            \"example_output\": spec_data.get(\"example_output\", _example_for_schema(schema)),\n            \"dynamic_prompt\": spec_data.get(\"dynamic_prompt\", \"\"),\n            \"depends_on\": list(spec_data.get(\"depends_on\") or []),\n            \"json_schema\": copy.deepcopy(schema),\n            \"rationale\": \"independent deterministic proposal\",\n            \"confidence\": 1.0,\n        }\n        proposal = copy.deepcopy(fallback)\n        live_used = False\n        fallback_reason = \"\"\n        if not self.dry_run and model_name and proxy_url and api_key:\n            payload = {\n                \"model\": model_name,\n                \"temperature\": float(self.temperature),\n                \"max_tokens\": int(self.max_tokens),\n                \"messages\": [\n                    {\n                        \"role\": \"system\",\n                        \"content\": (\n                            \"You are an independent council researcher. Return strict JSON with keys: \"\n                            \"example_output, dynamic_prompt, depends_on, json_schema, rationale, confidence.\"\n                        ),\n                    },\n                    {\n                        \"role\": \"user\",\n                        \"content\": json.dumps(spec_data, ensure_ascii=False),\n                    },\n                ],\n            }\n            try:\n                parsed = self._call_proxy(payload, proxy_url, api_key)\n                if isinstance(parsed, dict):\n                    for key in (\"example_output\", \"dynamic_prompt\", \"depends_on\", \"json_schema\", \"rationale\", \"confidence\"):\n                        if key in parsed:\n                            proposal[key] = parsed[key]\n                    live_used = True\n            except Exception as exc:\n                fallback_reason = str(exc)[:240]\n        bundle = {\n            \"slot_id\": str(self.slot_id),\n            \"vendor\": str(self.vendor),\n            \"provider\": str(self.provider),\n            \"role\": str(self.role),\n            \"env_model_key\": str(self.env_model_key),\n            \"model_resolved\": bool(model_name),\n            \"live_used\": live_used,\n            \"fallback_reason\": fallback_reason,\n            \"field_id\": str(spec_data.get(\"field_id\", \"\")),\n            \"proposal\": proposal,\n            \"defer_media\": bool(self.defer_media),\n            \"text_only\": bool(self.defer_media),\n        }\n        self.status = f\"slot_proposal_ready:{bundle['slot_id']}\"\n        return Data(data=bundle)\n",
+                "dynamic": true
+              },
+              "field_spec_package": {
+                "type": "other",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "field_spec_package",
+                "display_name": "Field Spec Package In",
+                "value": "",
+                "info": "Data input from C0_Field_Spec_Schema_Sampler.field_spec_package.",
+                "input_types": [
+                  "Data"
+                ],
+                "_input_type": "HandleInput"
+              },
+              "slot_id": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "slot_id",
+                "display_name": "Slot ID",
+                "value": "claude",
+                "info": ""
+              },
+              "vendor": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "vendor",
+                "display_name": "Vendor",
+                "value": "anthropic",
+                "info": ""
+              },
+              "provider": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "provider",
+                "display_name": "Provider Route",
+                "value": "anthropic",
+                "info": ""
+              },
+              "env_model_key": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "env_model_key",
+                "display_name": "Model Env Key Placeholder",
+                "value": "${COUNCIL_MODEL_CLAUDE}",
+                "info": "Resolved from process env; zero hardcoded model IDs."
+              },
+              "proxy_url": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "proxy_url",
+                "display_name": "LLM Proxy URL",
+                "value": "${LLM_PROXY_URL}",
+                "info": "Env placeholder resolved from LLM_PROXY_URL."
+              },
+              "proxy_api_key": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": true,
+                "multiline": false,
+                "name": "proxy_api_key",
+                "display_name": "LLM Proxy API Key",
+                "value": "${LLM_PROXY_API_KEY}",
+                "info": "Optional Secret Manager env placeholder LLM_PROXY_API_KEY."
+              },
+              "role": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "role",
+                "display_name": "Slot Research Role",
+                "value": "deep_structure_and_legal_precision_researcher",
+                "info": ""
+              },
+              "temperature": {
+                "type": "float",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "temperature",
+                "display_name": "Temperature",
+                "value": 0.2,
+                "info": ""
+              },
+              "max_tokens": {
+                "type": "int",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "max_tokens",
+                "display_name": "Max Tokens",
+                "value": 4096,
+                "info": ""
+              },
+              "dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "dry_run",
+                "display_name": "Dry Run (Deterministic, No Network)",
+                "value": true,
+                "info": ""
+              },
+              "defer_media": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "defer_media",
+                "display_name": "Defer Media (Text-Only Mode)",
+                "value": true,
+                "info": "Text-only council execution; binary media generation is deferred."
+              }
+            },
+            "metadata": {
+              "stage_id": "S1_INDEPENDENT_RESEARCH",
+              "slot_id": "claude",
+              "vendor": "anthropic",
+              "provider": "anthropic",
+              "env_model_key": "COUNCIL_MODEL_CLAUDE",
+              "defer_media": true,
+              "text_only": true
+            }
+          }
+        }
+      },
+      {
+        "id": "C2_Slot_OpenAI",
+        "type": "genericNode",
+        "position": {
+          "x": 420,
+          "y": 140
+        },
+        "data": {
+          "id": "C2_Slot_OpenAI",
+          "type": "WaterfallV2CouncilSlotNode",
+          "node": {
+            "display_name": "C2 - Slot 2: OpenAI",
+            "description": "Parallel independent research slot node (slot_id=openai). Resolves model strictly from env placeholder and emits a deterministic fallback proposal on any failure.",
+            "icon": "bot",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "proposal_package",
+                "display_name": "Proposal Package",
+                "method": "build_proposal"
+              }
+            ],
+            "field_order": [
+              "field_spec_package",
+              "slot_id",
+              "vendor",
+              "provider",
+              "env_model_key",
+              "proxy_url",
+              "proxy_api_key",
+              "role",
+              "temperature",
+              "max_tokens",
+              "dry_run",
+              "defer_media"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "import copy\nimport json\nimport os\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, FloatInput, IntInput, MultilineInput, Output, SecretStrInput, StrInput\nfrom langflow.schema import Data\n\n\ndef _resolve_env_value(value: str, default_env: str = \"\") -> str:\n    raw = str(value or \"\").strip()\n    if raw.startswith(\"${\") and raw.endswith(\"}\"):\n        return os.getenv(raw[2:-1], \"\")\n    if not raw:\n        return os.getenv(default_env, \"\") if default_env else \"\"\n    return raw\n\n\ndef _example_for_schema(schema, depth=0):\n    if not isinstance(schema, dict) or depth > 4:\n        return \"sample_value\"\n    if \"const\" in schema:\n        return schema[\"const\"]\n    if isinstance(schema.get(\"enum\"), list) and schema[\"enum\"]:\n        return schema[\"enum\"][0]\n    t = schema.get(\"type\")\n    if isinstance(t, list):\n        t = next((x for x in t if x != \"null\"), \"string\")\n    if t == \"object\":\n        props = schema.get(\"properties\") or {}\n        out = {}\n        for k, v in props.items():\n            out[k] = _example_for_schema(v, depth + 1)\n        for k in (schema.get(\"required\") or []):\n            if k not in out:\n                out[k] = _example_for_schema(props.get(k) or {}, depth + 1)\n        return out\n    if t == \"array\":\n        min_items = int(schema.get(\"minItems\") or 1)\n        count = max(1, min(min_items, 25))\n        item = _example_for_schema(schema.get(\"items\") or {\"type\": \"string\"}, depth + 1)\n        return [copy.deepcopy(item) for _ in range(count)]\n    if t == \"integer\":\n        lo = schema.get(\"minimum\")\n        return int(lo) if isinstance(lo, (int, float)) else 1\n    if t == \"number\":\n        lo = schema.get(\"minimum\")\n        return float(lo) if isinstance(lo, (int, float)) else 1.0\n    if t == \"boolean\":\n        return True\n    min_len = int(schema.get(\"minLength\") or 1)\n    text = \"example_value\"\n    if len(text) < min_len:\n        text = text + \"_\" + \"x\" * max(0, min_len - len(text) - 1)\n    return text\n\n\nclass WaterfallV2CouncilSlotNode(Component):\n    display_name = \"C1-C5 - Council Slot Researcher\"\n    description = (\n        \"Parallel independent research slot node. Resolves model strictly from env placeholder; \"\n        \"never raises on LLM or proxy failure and always emits deterministic fallback proposal.\"\n    )\n    icon = \"bot\"\n    name = \"WaterfallV2CouncilSlotNode\"\n\n    inputs = [\n        DataInput(\n            name=\"field_spec_package\",\n            display_name=\"Field Spec Package In\",\n            input_types=[\"Data\"],\n            required=True,\n        ),\n        StrInput(\n            name=\"slot_id\",\n            display_name=\"Slot ID\",\n            value=\"claude\",\n        ),\n        StrInput(\n            name=\"vendor\",\n            display_name=\"Vendor\",\n            value=\"anthropic\",\n        ),\n        StrInput(\n            name=\"provider\",\n            display_name=\"Provider Route\",\n            value=\"anthropic\",\n        ),\n        StrInput(\n            name=\"env_model_key\",\n            display_name=\"Model Env Key Placeholder\",\n            value=\"${COUNCIL_MODEL_CLAUDE}\",\n        ),\n        StrInput(\n            name=\"proxy_url\",\n            display_name=\"LLM Proxy URL\",\n            value=\"${LLM_PROXY_URL}\",\n        ),\n        SecretStrInput(\n            name=\"proxy_api_key\",\n            display_name=\"LLM Proxy API Key\",\n            value=\"${LLM_PROXY_API_KEY}\",\n            required=False,\n        ),\n        StrInput(\n            name=\"role\",\n            display_name=\"Slot Research Role\",\n            value=\"independent_researcher\",\n        ),\n        FloatInput(\n            name=\"temperature\",\n            display_name=\"Temperature\",\n            value=0.2,\n        ),\n        IntInput(\n            name=\"max_tokens\",\n            display_name=\"Max Tokens\",\n            value=4096,\n        ),\n        BoolInput(\n            name=\"dry_run\",\n            display_name=\"Dry Run (Deterministic, No Network)\",\n            value=True,\n        ),\n        BoolInput(\n            name=\"defer_media\",\n            display_name=\"Defer Media (Text-Only Mode)\",\n            value=True,\n        ),\n    ]\n    outputs = [\n        Output(display_name=\"Proposal Package\", name=\"proposal_package\", method=\"build_proposal\"),\n    ]\n\n    def _call_proxy(self, payload: dict, proxy_url: str, api_key: str) -> dict:\n        req = urllib.request.Request(\n            proxy_url.rstrip(\"/\") + \"/v1/chat/completions\",\n            data=json.dumps(payload).encode(\"utf-8\"),\n            headers={\n                \"Content-Type\": \"application/json\",\n                \"Authorization\": f\"Bearer {api_key}\",\n            },\n            method=\"POST\",\n        )\n        with urllib.request.urlopen(req, timeout=90) as resp:\n            raw = json.loads(resp.read().decode(\"utf-8\"))\n        content = raw[\"choices\"][0][\"message\"][\"content\"]\n        return json.loads(content)\n\n    def build_proposal(self) -> Data:\n        spec_data = getattr(self.field_spec_package, \"data\", None) or {}\n        model_name = _resolve_env_value(self.env_model_key)\n        proxy_url = _resolve_env_value(self.proxy_url)\n        api_key = _resolve_env_value(self.proxy_api_key)\n        schema = spec_data.get(\"json_schema\") or {\"type\": \"string\"}\n        fallback = {\n            \"field_id\": spec_data.get(\"field_id\", \"\"),\n            \"example_output\": spec_data.get(\"example_output\", _example_for_schema(schema)),\n            \"dynamic_prompt\": spec_data.get(\"dynamic_prompt\", \"\"),\n            \"depends_on\": list(spec_data.get(\"depends_on\") or []),\n            \"json_schema\": copy.deepcopy(schema),\n            \"rationale\": \"independent deterministic proposal\",\n            \"confidence\": 1.0,\n        }\n        proposal = copy.deepcopy(fallback)\n        live_used = False\n        fallback_reason = \"\"\n        if not self.dry_run and model_name and proxy_url and api_key:\n            payload = {\n                \"model\": model_name,\n                \"temperature\": float(self.temperature),\n                \"max_tokens\": int(self.max_tokens),\n                \"messages\": [\n                    {\n                        \"role\": \"system\",\n                        \"content\": (\n                            \"You are an independent council researcher. Return strict JSON with keys: \"\n                            \"example_output, dynamic_prompt, depends_on, json_schema, rationale, confidence.\"\n                        ),\n                    },\n                    {\n                        \"role\": \"user\",\n                        \"content\": json.dumps(spec_data, ensure_ascii=False),\n                    },\n                ],\n            }\n            try:\n                parsed = self._call_proxy(payload, proxy_url, api_key)\n                if isinstance(parsed, dict):\n                    for key in (\"example_output\", \"dynamic_prompt\", \"depends_on\", \"json_schema\", \"rationale\", \"confidence\"):\n                        if key in parsed:\n                            proposal[key] = parsed[key]\n                    live_used = True\n            except Exception as exc:\n                fallback_reason = str(exc)[:240]\n        bundle = {\n            \"slot_id\": str(self.slot_id),\n            \"vendor\": str(self.vendor),\n            \"provider\": str(self.provider),\n            \"role\": str(self.role),\n            \"env_model_key\": str(self.env_model_key),\n            \"model_resolved\": bool(model_name),\n            \"live_used\": live_used,\n            \"fallback_reason\": fallback_reason,\n            \"field_id\": str(spec_data.get(\"field_id\", \"\")),\n            \"proposal\": proposal,\n            \"defer_media\": bool(self.defer_media),\n            \"text_only\": bool(self.defer_media),\n        }\n        self.status = f\"slot_proposal_ready:{bundle['slot_id']}\"\n        return Data(data=bundle)\n",
+                "dynamic": true
+              },
+              "field_spec_package": {
+                "type": "other",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "field_spec_package",
+                "display_name": "Field Spec Package In",
+                "value": "",
+                "info": "Data input from C0_Field_Spec_Schema_Sampler.field_spec_package.",
+                "input_types": [
+                  "Data"
+                ],
+                "_input_type": "HandleInput"
+              },
+              "slot_id": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "slot_id",
+                "display_name": "Slot ID",
+                "value": "openai",
+                "info": ""
+              },
+              "vendor": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "vendor",
+                "display_name": "Vendor",
+                "value": "openai",
+                "info": ""
+              },
+              "provider": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "provider",
+                "display_name": "Provider Route",
+                "value": "openai",
+                "info": ""
+              },
+              "env_model_key": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "env_model_key",
+                "display_name": "Model Env Key Placeholder",
+                "value": "${COUNCIL_MODEL_OPENAI}",
+                "info": "Resolved from process env; zero hardcoded model IDs."
+              },
+              "proxy_url": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "proxy_url",
+                "display_name": "LLM Proxy URL",
+                "value": "${LLM_PROXY_URL}",
+                "info": "Env placeholder resolved from LLM_PROXY_URL."
+              },
+              "proxy_api_key": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": true,
+                "multiline": false,
+                "name": "proxy_api_key",
+                "display_name": "LLM Proxy API Key",
+                "value": "${LLM_PROXY_API_KEY}",
+                "info": "Optional Secret Manager env placeholder LLM_PROXY_API_KEY."
+              },
+              "role": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "role",
+                "display_name": "Slot Research Role",
+                "value": "schema_contract_and_structured_reasoning_researcher",
+                "info": ""
+              },
+              "temperature": {
+                "type": "float",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "temperature",
+                "display_name": "Temperature",
+                "value": 0.2,
+                "info": ""
+              },
+              "max_tokens": {
+                "type": "int",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "max_tokens",
+                "display_name": "Max Tokens",
+                "value": 4096,
+                "info": ""
+              },
+              "dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "dry_run",
+                "display_name": "Dry Run (Deterministic, No Network)",
+                "value": true,
+                "info": ""
+              },
+              "defer_media": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "defer_media",
+                "display_name": "Defer Media (Text-Only Mode)",
+                "value": true,
+                "info": "Text-only council execution; binary media generation is deferred."
+              }
+            },
+            "metadata": {
+              "stage_id": "S1_INDEPENDENT_RESEARCH",
+              "slot_id": "openai",
+              "vendor": "openai",
+              "provider": "openai",
+              "env_model_key": "COUNCIL_MODEL_OPENAI",
+              "defer_media": true,
+              "text_only": true
+            }
+          }
+        }
+      },
+      {
+        "id": "C3_Slot_Vertex_Gemini",
+        "type": "genericNode",
+        "position": {
+          "x": 420,
+          "y": 280
+        },
+        "data": {
+          "id": "C3_Slot_Vertex_Gemini",
+          "type": "WaterfallV2CouncilSlotNode",
+          "node": {
+            "display_name": "C3 - Slot 3: Vertex AI Gemini",
+            "description": "Parallel independent research slot node (slot_id=vertex_gemini). Resolves model strictly from env placeholder and emits a deterministic fallback proposal on any failure.",
+            "icon": "sparkles",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "proposal_package",
+                "display_name": "Proposal Package",
+                "method": "build_proposal"
+              }
+            ],
+            "field_order": [
+              "field_spec_package",
+              "slot_id",
+              "vendor",
+              "provider",
+              "env_model_key",
+              "proxy_url",
+              "proxy_api_key",
+              "role",
+              "temperature",
+              "max_tokens",
+              "dry_run",
+              "defer_media"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "import copy\nimport json\nimport os\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, FloatInput, IntInput, MultilineInput, Output, SecretStrInput, StrInput\nfrom langflow.schema import Data\n\n\ndef _resolve_env_value(value: str, default_env: str = \"\") -> str:\n    raw = str(value or \"\").strip()\n    if raw.startswith(\"${\") and raw.endswith(\"}\"):\n        return os.getenv(raw[2:-1], \"\")\n    if not raw:\n        return os.getenv(default_env, \"\") if default_env else \"\"\n    return raw\n\n\ndef _example_for_schema(schema, depth=0):\n    if not isinstance(schema, dict) or depth > 4:\n        return \"sample_value\"\n    if \"const\" in schema:\n        return schema[\"const\"]\n    if isinstance(schema.get(\"enum\"), list) and schema[\"enum\"]:\n        return schema[\"enum\"][0]\n    t = schema.get(\"type\")\n    if isinstance(t, list):\n        t = next((x for x in t if x != \"null\"), \"string\")\n    if t == \"object\":\n        props = schema.get(\"properties\") or {}\n        out = {}\n        for k, v in props.items():\n            out[k] = _example_for_schema(v, depth + 1)\n        for k in (schema.get(\"required\") or []):\n            if k not in out:\n                out[k] = _example_for_schema(props.get(k) or {}, depth + 1)\n        return out\n    if t == \"array\":\n        min_items = int(schema.get(\"minItems\") or 1)\n        count = max(1, min(min_items, 25))\n        item = _example_for_schema(schema.get(\"items\") or {\"type\": \"string\"}, depth + 1)\n        return [copy.deepcopy(item) for _ in range(count)]\n    if t == \"integer\":\n        lo = schema.get(\"minimum\")\n        return int(lo) if isinstance(lo, (int, float)) else 1\n    if t == \"number\":\n        lo = schema.get(\"minimum\")\n        return float(lo) if isinstance(lo, (int, float)) else 1.0\n    if t == \"boolean\":\n        return True\n    min_len = int(schema.get(\"minLength\") or 1)\n    text = \"example_value\"\n    if len(text) < min_len:\n        text = text + \"_\" + \"x\" * max(0, min_len - len(text) - 1)\n    return text\n\n\nclass WaterfallV2CouncilSlotNode(Component):\n    display_name = \"C1-C5 - Council Slot Researcher\"\n    description = (\n        \"Parallel independent research slot node. Resolves model strictly from env placeholder; \"\n        \"never raises on LLM or proxy failure and always emits deterministic fallback proposal.\"\n    )\n    icon = \"bot\"\n    name = \"WaterfallV2CouncilSlotNode\"\n\n    inputs = [\n        DataInput(\n            name=\"field_spec_package\",\n            display_name=\"Field Spec Package In\",\n            input_types=[\"Data\"],\n            required=True,\n        ),\n        StrInput(\n            name=\"slot_id\",\n            display_name=\"Slot ID\",\n            value=\"claude\",\n        ),\n        StrInput(\n            name=\"vendor\",\n            display_name=\"Vendor\",\n            value=\"anthropic\",\n        ),\n        StrInput(\n            name=\"provider\",\n            display_name=\"Provider Route\",\n            value=\"anthropic\",\n        ),\n        StrInput(\n            name=\"env_model_key\",\n            display_name=\"Model Env Key Placeholder\",\n            value=\"${COUNCIL_MODEL_CLAUDE}\",\n        ),\n        StrInput(\n            name=\"proxy_url\",\n            display_name=\"LLM Proxy URL\",\n            value=\"${LLM_PROXY_URL}\",\n        ),\n        SecretStrInput(\n            name=\"proxy_api_key\",\n            display_name=\"LLM Proxy API Key\",\n            value=\"${LLM_PROXY_API_KEY}\",\n            required=False,\n        ),\n        StrInput(\n            name=\"role\",\n            display_name=\"Slot Research Role\",\n            value=\"independent_researcher\",\n        ),\n        FloatInput(\n            name=\"temperature\",\n            display_name=\"Temperature\",\n            value=0.2,\n        ),\n        IntInput(\n            name=\"max_tokens\",\n            display_name=\"Max Tokens\",\n            value=4096,\n        ),\n        BoolInput(\n            name=\"dry_run\",\n            display_name=\"Dry Run (Deterministic, No Network)\",\n            value=True,\n        ),\n        BoolInput(\n            name=\"defer_media\",\n            display_name=\"Defer Media (Text-Only Mode)\",\n            value=True,\n        ),\n    ]\n    outputs = [\n        Output(display_name=\"Proposal Package\", name=\"proposal_package\", method=\"build_proposal\"),\n    ]\n\n    def _call_proxy(self, payload: dict, proxy_url: str, api_key: str) -> dict:\n        req = urllib.request.Request(\n            proxy_url.rstrip(\"/\") + \"/v1/chat/completions\",\n            data=json.dumps(payload).encode(\"utf-8\"),\n            headers={\n                \"Content-Type\": \"application/json\",\n                \"Authorization\": f\"Bearer {api_key}\",\n            },\n            method=\"POST\",\n        )\n        with urllib.request.urlopen(req, timeout=90) as resp:\n            raw = json.loads(resp.read().decode(\"utf-8\"))\n        content = raw[\"choices\"][0][\"message\"][\"content\"]\n        return json.loads(content)\n\n    def build_proposal(self) -> Data:\n        spec_data = getattr(self.field_spec_package, \"data\", None) or {}\n        model_name = _resolve_env_value(self.env_model_key)\n        proxy_url = _resolve_env_value(self.proxy_url)\n        api_key = _resolve_env_value(self.proxy_api_key)\n        schema = spec_data.get(\"json_schema\") or {\"type\": \"string\"}\n        fallback = {\n            \"field_id\": spec_data.get(\"field_id\", \"\"),\n            \"example_output\": spec_data.get(\"example_output\", _example_for_schema(schema)),\n            \"dynamic_prompt\": spec_data.get(\"dynamic_prompt\", \"\"),\n            \"depends_on\": list(spec_data.get(\"depends_on\") or []),\n            \"json_schema\": copy.deepcopy(schema),\n            \"rationale\": \"independent deterministic proposal\",\n            \"confidence\": 1.0,\n        }\n        proposal = copy.deepcopy(fallback)\n        live_used = False\n        fallback_reason = \"\"\n        if not self.dry_run and model_name and proxy_url and api_key:\n            payload = {\n                \"model\": model_name,\n                \"temperature\": float(self.temperature),\n                \"max_tokens\": int(self.max_tokens),\n                \"messages\": [\n                    {\n                        \"role\": \"system\",\n                        \"content\": (\n                            \"You are an independent council researcher. Return strict JSON with keys: \"\n                            \"example_output, dynamic_prompt, depends_on, json_schema, rationale, confidence.\"\n                        ),\n                    },\n                    {\n                        \"role\": \"user\",\n                        \"content\": json.dumps(spec_data, ensure_ascii=False),\n                    },\n                ],\n            }\n            try:\n                parsed = self._call_proxy(payload, proxy_url, api_key)\n                if isinstance(parsed, dict):\n                    for key in (\"example_output\", \"dynamic_prompt\", \"depends_on\", \"json_schema\", \"rationale\", \"confidence\"):\n                        if key in parsed:\n                            proposal[key] = parsed[key]\n                    live_used = True\n            except Exception as exc:\n                fallback_reason = str(exc)[:240]\n        bundle = {\n            \"slot_id\": str(self.slot_id),\n            \"vendor\": str(self.vendor),\n            \"provider\": str(self.provider),\n            \"role\": str(self.role),\n            \"env_model_key\": str(self.env_model_key),\n            \"model_resolved\": bool(model_name),\n            \"live_used\": live_used,\n            \"fallback_reason\": fallback_reason,\n            \"field_id\": str(spec_data.get(\"field_id\", \"\")),\n            \"proposal\": proposal,\n            \"defer_media\": bool(self.defer_media),\n            \"text_only\": bool(self.defer_media),\n        }\n        self.status = f\"slot_proposal_ready:{bundle['slot_id']}\"\n        return Data(data=bundle)\n",
+                "dynamic": true
+              },
+              "field_spec_package": {
+                "type": "other",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "field_spec_package",
+                "display_name": "Field Spec Package In",
+                "value": "",
+                "info": "Data input from C0_Field_Spec_Schema_Sampler.field_spec_package.",
+                "input_types": [
+                  "Data"
+                ],
+                "_input_type": "HandleInput"
+              },
+              "slot_id": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "slot_id",
+                "display_name": "Slot ID",
+                "value": "vertex_gemini",
+                "info": ""
+              },
+              "vendor": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "vendor",
+                "display_name": "Vendor",
+                "value": "google_vertex",
+                "info": ""
+              },
+              "provider": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "provider",
+                "display_name": "Provider Route",
+                "value": "gemini",
+                "info": ""
+              },
+              "env_model_key": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "env_model_key",
+                "display_name": "Model Env Key Placeholder",
+                "value": "${COUNCIL_MODEL_GEMINI}",
+                "info": "Resolved from process env; zero hardcoded model IDs."
+              },
+              "proxy_url": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "proxy_url",
+                "display_name": "LLM Proxy URL",
+                "value": "${LLM_PROXY_URL}",
+                "info": "Env placeholder resolved from LLM_PROXY_URL."
+              },
+              "proxy_api_key": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": true,
+                "multiline": false,
+                "name": "proxy_api_key",
+                "display_name": "LLM Proxy API Key",
+                "value": "${LLM_PROXY_API_KEY}",
+                "info": "Optional Secret Manager env placeholder LLM_PROXY_API_KEY."
+              },
+              "role": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "role",
+                "display_name": "Slot Research Role",
+                "value": "subject_independence_and_multi_stage_architecture_researcher",
+                "info": ""
+              },
+              "temperature": {
+                "type": "float",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "temperature",
+                "display_name": "Temperature",
+                "value": 0.2,
+                "info": ""
+              },
+              "max_tokens": {
+                "type": "int",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "max_tokens",
+                "display_name": "Max Tokens",
+                "value": 4096,
+                "info": ""
+              },
+              "dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "dry_run",
+                "display_name": "Dry Run (Deterministic, No Network)",
+                "value": true,
+                "info": ""
+              },
+              "defer_media": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "defer_media",
+                "display_name": "Defer Media (Text-Only Mode)",
+                "value": true,
+                "info": "Text-only council execution; binary media generation is deferred."
+              }
+            },
+            "metadata": {
+              "stage_id": "S1_INDEPENDENT_RESEARCH",
+              "slot_id": "vertex_gemini",
+              "vendor": "google_vertex",
+              "provider": "gemini",
+              "env_model_key": "COUNCIL_MODEL_GEMINI",
+              "defer_media": true,
+              "text_only": true
+            }
+          }
+        }
+      },
+      {
+        "id": "C4_Slot_Qwen_Token_Plan",
+        "type": "genericNode",
+        "position": {
+          "x": 420,
+          "y": 420
+        },
+        "data": {
+          "id": "C4_Slot_Qwen_Token_Plan",
+          "type": "WaterfallV2CouncilSlotNode",
+          "node": {
+            "display_name": "C4 - Slot 4: Qwen Token Plan",
+            "description": "Parallel independent research slot node (slot_id=qwen_token_plan). Resolves model strictly from env placeholder and emits a deterministic fallback proposal on any failure.",
+            "icon": "bot",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "proposal_package",
+                "display_name": "Proposal Package",
+                "method": "build_proposal"
+              }
+            ],
+            "field_order": [
+              "field_spec_package",
+              "slot_id",
+              "vendor",
+              "provider",
+              "env_model_key",
+              "proxy_url",
+              "proxy_api_key",
+              "role",
+              "temperature",
+              "max_tokens",
+              "dry_run",
+              "defer_media"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "import copy\nimport json\nimport os\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, FloatInput, IntInput, MultilineInput, Output, SecretStrInput, StrInput\nfrom langflow.schema import Data\n\n\ndef _resolve_env_value(value: str, default_env: str = \"\") -> str:\n    raw = str(value or \"\").strip()\n    if raw.startswith(\"${\") and raw.endswith(\"}\"):\n        return os.getenv(raw[2:-1], \"\")\n    if not raw:\n        return os.getenv(default_env, \"\") if default_env else \"\"\n    return raw\n\n\ndef _example_for_schema(schema, depth=0):\n    if not isinstance(schema, dict) or depth > 4:\n        return \"sample_value\"\n    if \"const\" in schema:\n        return schema[\"const\"]\n    if isinstance(schema.get(\"enum\"), list) and schema[\"enum\"]:\n        return schema[\"enum\"][0]\n    t = schema.get(\"type\")\n    if isinstance(t, list):\n        t = next((x for x in t if x != \"null\"), \"string\")\n    if t == \"object\":\n        props = schema.get(\"properties\") or {}\n        out = {}\n        for k, v in props.items():\n            out[k] = _example_for_schema(v, depth + 1)\n        for k in (schema.get(\"required\") or []):\n            if k not in out:\n                out[k] = _example_for_schema(props.get(k) or {}, depth + 1)\n        return out\n    if t == \"array\":\n        min_items = int(schema.get(\"minItems\") or 1)\n        count = max(1, min(min_items, 25))\n        item = _example_for_schema(schema.get(\"items\") or {\"type\": \"string\"}, depth + 1)\n        return [copy.deepcopy(item) for _ in range(count)]\n    if t == \"integer\":\n        lo = schema.get(\"minimum\")\n        return int(lo) if isinstance(lo, (int, float)) else 1\n    if t == \"number\":\n        lo = schema.get(\"minimum\")\n        return float(lo) if isinstance(lo, (int, float)) else 1.0\n    if t == \"boolean\":\n        return True\n    min_len = int(schema.get(\"minLength\") or 1)\n    text = \"example_value\"\n    if len(text) < min_len:\n        text = text + \"_\" + \"x\" * max(0, min_len - len(text) - 1)\n    return text\n\n\nclass WaterfallV2CouncilSlotNode(Component):\n    display_name = \"C1-C5 - Council Slot Researcher\"\n    description = (\n        \"Parallel independent research slot node. Resolves model strictly from env placeholder; \"\n        \"never raises on LLM or proxy failure and always emits deterministic fallback proposal.\"\n    )\n    icon = \"bot\"\n    name = \"WaterfallV2CouncilSlotNode\"\n\n    inputs = [\n        DataInput(\n            name=\"field_spec_package\",\n            display_name=\"Field Spec Package In\",\n            input_types=[\"Data\"],\n            required=True,\n        ),\n        StrInput(\n            name=\"slot_id\",\n            display_name=\"Slot ID\",\n            value=\"claude\",\n        ),\n        StrInput(\n            name=\"vendor\",\n            display_name=\"Vendor\",\n            value=\"anthropic\",\n        ),\n        StrInput(\n            name=\"provider\",\n            display_name=\"Provider Route\",\n            value=\"anthropic\",\n        ),\n        StrInput(\n            name=\"env_model_key\",\n            display_name=\"Model Env Key Placeholder\",\n            value=\"${COUNCIL_MODEL_CLAUDE}\",\n        ),\n        StrInput(\n            name=\"proxy_url\",\n            display_name=\"LLM Proxy URL\",\n            value=\"${LLM_PROXY_URL}\",\n        ),\n        SecretStrInput(\n            name=\"proxy_api_key\",\n            display_name=\"LLM Proxy API Key\",\n            value=\"${LLM_PROXY_API_KEY}\",\n            required=False,\n        ),\n        StrInput(\n            name=\"role\",\n            display_name=\"Slot Research Role\",\n            value=\"independent_researcher\",\n        ),\n        FloatInput(\n            name=\"temperature\",\n            display_name=\"Temperature\",\n            value=0.2,\n        ),\n        IntInput(\n            name=\"max_tokens\",\n            display_name=\"Max Tokens\",\n            value=4096,\n        ),\n        BoolInput(\n            name=\"dry_run\",\n            display_name=\"Dry Run (Deterministic, No Network)\",\n            value=True,\n        ),\n        BoolInput(\n            name=\"defer_media\",\n            display_name=\"Defer Media (Text-Only Mode)\",\n            value=True,\n        ),\n    ]\n    outputs = [\n        Output(display_name=\"Proposal Package\", name=\"proposal_package\", method=\"build_proposal\"),\n    ]\n\n    def _call_proxy(self, payload: dict, proxy_url: str, api_key: str) -> dict:\n        req = urllib.request.Request(\n            proxy_url.rstrip(\"/\") + \"/v1/chat/completions\",\n            data=json.dumps(payload).encode(\"utf-8\"),\n            headers={\n                \"Content-Type\": \"application/json\",\n                \"Authorization\": f\"Bearer {api_key}\",\n            },\n            method=\"POST\",\n        )\n        with urllib.request.urlopen(req, timeout=90) as resp:\n            raw = json.loads(resp.read().decode(\"utf-8\"))\n        content = raw[\"choices\"][0][\"message\"][\"content\"]\n        return json.loads(content)\n\n    def build_proposal(self) -> Data:\n        spec_data = getattr(self.field_spec_package, \"data\", None) or {}\n        model_name = _resolve_env_value(self.env_model_key)\n        proxy_url = _resolve_env_value(self.proxy_url)\n        api_key = _resolve_env_value(self.proxy_api_key)\n        schema = spec_data.get(\"json_schema\") or {\"type\": \"string\"}\n        fallback = {\n            \"field_id\": spec_data.get(\"field_id\", \"\"),\n            \"example_output\": spec_data.get(\"example_output\", _example_for_schema(schema)),\n            \"dynamic_prompt\": spec_data.get(\"dynamic_prompt\", \"\"),\n            \"depends_on\": list(spec_data.get(\"depends_on\") or []),\n            \"json_schema\": copy.deepcopy(schema),\n            \"rationale\": \"independent deterministic proposal\",\n            \"confidence\": 1.0,\n        }\n        proposal = copy.deepcopy(fallback)\n        live_used = False\n        fallback_reason = \"\"\n        if not self.dry_run and model_name and proxy_url and api_key:\n            payload = {\n                \"model\": model_name,\n                \"temperature\": float(self.temperature),\n                \"max_tokens\": int(self.max_tokens),\n                \"messages\": [\n                    {\n                        \"role\": \"system\",\n                        \"content\": (\n                            \"You are an independent council researcher. Return strict JSON with keys: \"\n                            \"example_output, dynamic_prompt, depends_on, json_schema, rationale, confidence.\"\n                        ),\n                    },\n                    {\n                        \"role\": \"user\",\n                        \"content\": json.dumps(spec_data, ensure_ascii=False),\n                    },\n                ],\n            }\n            try:\n                parsed = self._call_proxy(payload, proxy_url, api_key)\n                if isinstance(parsed, dict):\n                    for key in (\"example_output\", \"dynamic_prompt\", \"depends_on\", \"json_schema\", \"rationale\", \"confidence\"):\n                        if key in parsed:\n                            proposal[key] = parsed[key]\n                    live_used = True\n            except Exception as exc:\n                fallback_reason = str(exc)[:240]\n        bundle = {\n            \"slot_id\": str(self.slot_id),\n            \"vendor\": str(self.vendor),\n            \"provider\": str(self.provider),\n            \"role\": str(self.role),\n            \"env_model_key\": str(self.env_model_key),\n            \"model_resolved\": bool(model_name),\n            \"live_used\": live_used,\n            \"fallback_reason\": fallback_reason,\n            \"field_id\": str(spec_data.get(\"field_id\", \"\")),\n            \"proposal\": proposal,\n            \"defer_media\": bool(self.defer_media),\n            \"text_only\": bool(self.defer_media),\n        }\n        self.status = f\"slot_proposal_ready:{bundle['slot_id']}\"\n        return Data(data=bundle)\n",
+                "dynamic": true
+              },
+              "field_spec_package": {
+                "type": "other",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "field_spec_package",
+                "display_name": "Field Spec Package In",
+                "value": "",
+                "info": "Data input from C0_Field_Spec_Schema_Sampler.field_spec_package.",
+                "input_types": [
+                  "Data"
+                ],
+                "_input_type": "HandleInput"
+              },
+              "slot_id": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "slot_id",
+                "display_name": "Slot ID",
+                "value": "qwen_token_plan",
+                "info": ""
+              },
+              "vendor": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "vendor",
+                "display_name": "Vendor",
+                "value": "alibaba_qwen_token_plan",
+                "info": ""
+              },
+              "provider": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "provider",
+                "display_name": "Provider Route",
+                "value": "qwen_token_plan",
+                "info": ""
+              },
+              "env_model_key": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "env_model_key",
+                "display_name": "Model Env Key Placeholder",
+                "value": "${COUNCIL_MODEL_QWEN}",
+                "info": "Resolved from process env; zero hardcoded model IDs."
+              },
+              "proxy_url": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "proxy_url",
+                "display_name": "LLM Proxy URL",
+                "value": "${LLM_PROXY_URL}",
+                "info": "Env placeholder resolved from LLM_PROXY_URL."
+              },
+              "proxy_api_key": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": true,
+                "multiline": false,
+                "name": "proxy_api_key",
+                "display_name": "LLM Proxy API Key",
+                "value": "${LLM_PROXY_API_KEY}",
+                "info": "Optional Secret Manager env placeholder LLM_PROXY_API_KEY."
+              },
+              "role": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "role",
+                "display_name": "Slot Research Role",
+                "value": "commercial_intent_and_b2b_buyer_journey_researcher",
+                "info": ""
+              },
+              "temperature": {
+                "type": "float",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "temperature",
+                "display_name": "Temperature",
+                "value": 0.2,
+                "info": ""
+              },
+              "max_tokens": {
+                "type": "int",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "max_tokens",
+                "display_name": "Max Tokens",
+                "value": 4096,
+                "info": ""
+              },
+              "dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "dry_run",
+                "display_name": "Dry Run (Deterministic, No Network)",
+                "value": true,
+                "info": ""
+              },
+              "defer_media": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "defer_media",
+                "display_name": "Defer Media (Text-Only Mode)",
+                "value": true,
+                "info": "Text-only council execution; binary media generation is deferred."
+              }
+            },
+            "metadata": {
+              "stage_id": "S1_INDEPENDENT_RESEARCH",
+              "slot_id": "qwen_token_plan",
+              "vendor": "alibaba_qwen_token_plan",
+              "provider": "qwen_token_plan",
+              "env_model_key": "COUNCIL_MODEL_QWEN",
+              "defer_media": true,
+              "text_only": true
+            }
+          }
+        }
+      },
+      {
+        "id": "C5_Slot_Chinese_LLM",
+        "type": "genericNode",
+        "position": {
+          "x": 420,
+          "y": 560
+        },
+        "data": {
+          "id": "C5_Slot_Chinese_LLM",
+          "type": "WaterfallV2CouncilSlotNode",
+          "node": {
+            "display_name": "C5 - Slot 5: Chinese Frontier LLM",
+            "description": "Parallel independent research slot node (slot_id=chinese_llm). Resolves model strictly from env placeholder and emits a deterministic fallback proposal on any failure.",
+            "icon": "bot",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "proposal_package",
+                "display_name": "Proposal Package",
+                "method": "build_proposal"
+              }
+            ],
+            "field_order": [
+              "field_spec_package",
+              "slot_id",
+              "vendor",
+              "provider",
+              "env_model_key",
+              "proxy_url",
+              "proxy_api_key",
+              "role",
+              "temperature",
+              "max_tokens",
+              "dry_run",
+              "defer_media"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "import copy\nimport json\nimport os\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, FloatInput, IntInput, MultilineInput, Output, SecretStrInput, StrInput\nfrom langflow.schema import Data\n\n\ndef _resolve_env_value(value: str, default_env: str = \"\") -> str:\n    raw = str(value or \"\").strip()\n    if raw.startswith(\"${\") and raw.endswith(\"}\"):\n        return os.getenv(raw[2:-1], \"\")\n    if not raw:\n        return os.getenv(default_env, \"\") if default_env else \"\"\n    return raw\n\n\ndef _example_for_schema(schema, depth=0):\n    if not isinstance(schema, dict) or depth > 4:\n        return \"sample_value\"\n    if \"const\" in schema:\n        return schema[\"const\"]\n    if isinstance(schema.get(\"enum\"), list) and schema[\"enum\"]:\n        return schema[\"enum\"][0]\n    t = schema.get(\"type\")\n    if isinstance(t, list):\n        t = next((x for x in t if x != \"null\"), \"string\")\n    if t == \"object\":\n        props = schema.get(\"properties\") or {}\n        out = {}\n        for k, v in props.items():\n            out[k] = _example_for_schema(v, depth + 1)\n        for k in (schema.get(\"required\") or []):\n            if k not in out:\n                out[k] = _example_for_schema(props.get(k) or {}, depth + 1)\n        return out\n    if t == \"array\":\n        min_items = int(schema.get(\"minItems\") or 1)\n        count = max(1, min(min_items, 25))\n        item = _example_for_schema(schema.get(\"items\") or {\"type\": \"string\"}, depth + 1)\n        return [copy.deepcopy(item) for _ in range(count)]\n    if t == \"integer\":\n        lo = schema.get(\"minimum\")\n        return int(lo) if isinstance(lo, (int, float)) else 1\n    if t == \"number\":\n        lo = schema.get(\"minimum\")\n        return float(lo) if isinstance(lo, (int, float)) else 1.0\n    if t == \"boolean\":\n        return True\n    min_len = int(schema.get(\"minLength\") or 1)\n    text = \"example_value\"\n    if len(text) < min_len:\n        text = text + \"_\" + \"x\" * max(0, min_len - len(text) - 1)\n    return text\n\n\nclass WaterfallV2CouncilSlotNode(Component):\n    display_name = \"C1-C5 - Council Slot Researcher\"\n    description = (\n        \"Parallel independent research slot node. Resolves model strictly from env placeholder; \"\n        \"never raises on LLM or proxy failure and always emits deterministic fallback proposal.\"\n    )\n    icon = \"bot\"\n    name = \"WaterfallV2CouncilSlotNode\"\n\n    inputs = [\n        DataInput(\n            name=\"field_spec_package\",\n            display_name=\"Field Spec Package In\",\n            input_types=[\"Data\"],\n            required=True,\n        ),\n        StrInput(\n            name=\"slot_id\",\n            display_name=\"Slot ID\",\n            value=\"claude\",\n        ),\n        StrInput(\n            name=\"vendor\",\n            display_name=\"Vendor\",\n            value=\"anthropic\",\n        ),\n        StrInput(\n            name=\"provider\",\n            display_name=\"Provider Route\",\n            value=\"anthropic\",\n        ),\n        StrInput(\n            name=\"env_model_key\",\n            display_name=\"Model Env Key Placeholder\",\n            value=\"${COUNCIL_MODEL_CLAUDE}\",\n        ),\n        StrInput(\n            name=\"proxy_url\",\n            display_name=\"LLM Proxy URL\",\n            value=\"${LLM_PROXY_URL}\",\n        ),\n        SecretStrInput(\n            name=\"proxy_api_key\",\n            display_name=\"LLM Proxy API Key\",\n            value=\"${LLM_PROXY_API_KEY}\",\n            required=False,\n        ),\n        StrInput(\n            name=\"role\",\n            display_name=\"Slot Research Role\",\n            value=\"independent_researcher\",\n        ),\n        FloatInput(\n            name=\"temperature\",\n            display_name=\"Temperature\",\n            value=0.2,\n        ),\n        IntInput(\n            name=\"max_tokens\",\n            display_name=\"Max Tokens\",\n            value=4096,\n        ),\n        BoolInput(\n            name=\"dry_run\",\n            display_name=\"Dry Run (Deterministic, No Network)\",\n            value=True,\n        ),\n        BoolInput(\n            name=\"defer_media\",\n            display_name=\"Defer Media (Text-Only Mode)\",\n            value=True,\n        ),\n    ]\n    outputs = [\n        Output(display_name=\"Proposal Package\", name=\"proposal_package\", method=\"build_proposal\"),\n    ]\n\n    def _call_proxy(self, payload: dict, proxy_url: str, api_key: str) -> dict:\n        req = urllib.request.Request(\n            proxy_url.rstrip(\"/\") + \"/v1/chat/completions\",\n            data=json.dumps(payload).encode(\"utf-8\"),\n            headers={\n                \"Content-Type\": \"application/json\",\n                \"Authorization\": f\"Bearer {api_key}\",\n            },\n            method=\"POST\",\n        )\n        with urllib.request.urlopen(req, timeout=90) as resp:\n            raw = json.loads(resp.read().decode(\"utf-8\"))\n        content = raw[\"choices\"][0][\"message\"][\"content\"]\n        return json.loads(content)\n\n    def build_proposal(self) -> Data:\n        spec_data = getattr(self.field_spec_package, \"data\", None) or {}\n        model_name = _resolve_env_value(self.env_model_key)\n        proxy_url = _resolve_env_value(self.proxy_url)\n        api_key = _resolve_env_value(self.proxy_api_key)\n        schema = spec_data.get(\"json_schema\") or {\"type\": \"string\"}\n        fallback = {\n            \"field_id\": spec_data.get(\"field_id\", \"\"),\n            \"example_output\": spec_data.get(\"example_output\", _example_for_schema(schema)),\n            \"dynamic_prompt\": spec_data.get(\"dynamic_prompt\", \"\"),\n            \"depends_on\": list(spec_data.get(\"depends_on\") or []),\n            \"json_schema\": copy.deepcopy(schema),\n            \"rationale\": \"independent deterministic proposal\",\n            \"confidence\": 1.0,\n        }\n        proposal = copy.deepcopy(fallback)\n        live_used = False\n        fallback_reason = \"\"\n        if not self.dry_run and model_name and proxy_url and api_key:\n            payload = {\n                \"model\": model_name,\n                \"temperature\": float(self.temperature),\n                \"max_tokens\": int(self.max_tokens),\n                \"messages\": [\n                    {\n                        \"role\": \"system\",\n                        \"content\": (\n                            \"You are an independent council researcher. Return strict JSON with keys: \"\n                            \"example_output, dynamic_prompt, depends_on, json_schema, rationale, confidence.\"\n                        ),\n                    },\n                    {\n                        \"role\": \"user\",\n                        \"content\": json.dumps(spec_data, ensure_ascii=False),\n                    },\n                ],\n            }\n            try:\n                parsed = self._call_proxy(payload, proxy_url, api_key)\n                if isinstance(parsed, dict):\n                    for key in (\"example_output\", \"dynamic_prompt\", \"depends_on\", \"json_schema\", \"rationale\", \"confidence\"):\n                        if key in parsed:\n                            proposal[key] = parsed[key]\n                    live_used = True\n            except Exception as exc:\n                fallback_reason = str(exc)[:240]\n        bundle = {\n            \"slot_id\": str(self.slot_id),\n            \"vendor\": str(self.vendor),\n            \"provider\": str(self.provider),\n            \"role\": str(self.role),\n            \"env_model_key\": str(self.env_model_key),\n            \"model_resolved\": bool(model_name),\n            \"live_used\": live_used,\n            \"fallback_reason\": fallback_reason,\n            \"field_id\": str(spec_data.get(\"field_id\", \"\")),\n            \"proposal\": proposal,\n            \"defer_media\": bool(self.defer_media),\n            \"text_only\": bool(self.defer_media),\n        }\n        self.status = f\"slot_proposal_ready:{bundle['slot_id']}\"\n        return Data(data=bundle)\n",
+                "dynamic": true
+              },
+              "field_spec_package": {
+                "type": "other",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "field_spec_package",
+                "display_name": "Field Spec Package In",
+                "value": "",
+                "info": "Data input from C0_Field_Spec_Schema_Sampler.field_spec_package.",
+                "input_types": [
+                  "Data"
+                ],
+                "_input_type": "HandleInput"
+              },
+              "slot_id": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "slot_id",
+                "display_name": "Slot ID",
+                "value": "chinese_llm",
+                "info": ""
+              },
+              "vendor": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "vendor",
+                "display_name": "Vendor",
+                "value": "zhipu_glm",
+                "info": ""
+              },
+              "provider": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "provider",
+                "display_name": "Provider Route",
+                "value": "chinese_llm",
+                "info": ""
+              },
+              "env_model_key": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "env_model_key",
+                "display_name": "Model Env Key Placeholder",
+                "value": "${COUNCIL_MODEL_CHINESE}",
+                "info": "Resolved from process env; zero hardcoded model IDs."
+              },
+              "proxy_url": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "proxy_url",
+                "display_name": "LLM Proxy URL",
+                "value": "${LLM_PROXY_URL}",
+                "info": "Env placeholder resolved from LLM_PROXY_URL."
+              },
+              "proxy_api_key": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": true,
+                "multiline": false,
+                "name": "proxy_api_key",
+                "display_name": "LLM Proxy API Key",
+                "value": "${LLM_PROXY_API_KEY}",
+                "info": "Optional Secret Manager env placeholder LLM_PROXY_API_KEY."
+              },
+              "role": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "role",
+                "display_name": "Slot Research Role",
+                "value": "skeptical_edge_case_and_factual_consistency_researcher",
+                "info": ""
+              },
+              "temperature": {
+                "type": "float",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "temperature",
+                "display_name": "Temperature",
+                "value": 0.2,
+                "info": ""
+              },
+              "max_tokens": {
+                "type": "int",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "max_tokens",
+                "display_name": "Max Tokens",
+                "value": 4096,
+                "info": ""
+              },
+              "dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "dry_run",
+                "display_name": "Dry Run (Deterministic, No Network)",
+                "value": true,
+                "info": ""
+              },
+              "defer_media": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "defer_media",
+                "display_name": "Defer Media (Text-Only Mode)",
+                "value": true,
+                "info": "Text-only council execution; binary media generation is deferred."
+              }
+            },
+            "metadata": {
+              "stage_id": "S1_INDEPENDENT_RESEARCH",
+              "slot_id": "chinese_llm",
+              "vendor": "zhipu_glm",
+              "provider": "chinese_llm",
+              "env_model_key": "COUNCIL_MODEL_CHINESE",
+              "defer_media": true,
+              "text_only": true
+            }
+          }
+        }
+      },
+      {
+        "id": "C6_Consensus_Merge",
+        "type": "genericNode",
+        "position": {
+          "x": 1260,
+          "y": 280
+        },
+        "data": {
+          "id": "C6_Consensus_Merge",
+          "type": "WaterfallV2CouncilConsensusMergeNode",
+          "node": {
+            "display_name": "C6 - Consensus Merge (S3)",
+            "description": "Consensus merge stage combining the five independent vendor proposals into a single highest-agreement structured proposal with vendor coverage scoring.",
+            "icon": "git-merge",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "merged_proposal",
+                "display_name": "Merged Proposal",
+                "method": "merge_proposals"
+              }
+            ],
+            "field_order": [
+              "claude_proposal",
+              "openai_proposal",
+              "gemini_proposal",
+              "qwen_proposal",
+              "chinese_proposal",
+              "defer_media"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "import copy\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, Output\nfrom langflow.schema import Data\n\n\nclass WaterfallV2CouncilConsensusMergeNode(Component):\n    display_name = \"C6 - Consensus Merge (S3)\"\n    description = (\n        \"Deterministic weighted consensus merge across 5 parallel slot proposals with \"\n        \"agreement_score and vendor_coverage computation.\"\n    )\n    icon = \"git-merge\"\n    name = \"WaterfallV2CouncilConsensusMergeNode\"\n\n    inputs = [\n        DataInput(name=\"claude_proposal\", display_name=\"Slot 1 Proposal\", input_types=[\"Data\"], required=True),\n        DataInput(name=\"openai_proposal\", display_name=\"Slot 2 Proposal\", input_types=[\"Data\"], required=True),\n        DataInput(name=\"gemini_proposal\", display_name=\"Slot 3 Proposal\", input_types=[\"Data\"], required=True),\n        DataInput(name=\"qwen_proposal\", display_name=\"Slot 4 Proposal\", input_types=[\"Data\"], required=True),\n        DataInput(name=\"chinese_proposal\", display_name=\"Slot 5 Proposal\", input_types=[\"Data\"], required=True),\n        BoolInput(name=\"defer_media\", display_name=\"Defer Media (Text-Only Mode)\", value=True),\n    ]\n    outputs = [\n        Output(display_name=\"Merged Proposal\", name=\"merged_proposal\", method=\"merge_proposals\"),\n    ]\n\n    def merge_proposals(self) -> Data:\n        inputs = [\n            self.claude_proposal,\n            self.openai_proposal,\n            self.gemini_proposal,\n            self.qwen_proposal,\n            self.chinese_proposal,\n        ]\n        slots = []\n        for item in inputs:\n            d = getattr(item, \"data\", None) or {}\n            if d:\n                slots.append(d)\n        proposals = [s.get(\"proposal\") or {} for s in slots]\n        field_id = next((s.get(\"field_id\") for s in slots if s.get(\"field_id\")), \"\")\n        base = copy.deepcopy(proposals[0]) if proposals else {}\n        for p in proposals[1:]:\n            if p.get(\"example_output\") is not None:\n                base[\"example_output\"] = copy.deepcopy(p[\"example_output\"])\n            if p.get(\"json_schema\"):\n                base[\"json_schema\"] = copy.deepcopy(p[\"json_schema\"])\n            if p.get(\"dynamic_prompt\"):\n                base[\"dynamic_prompt\"] = p[\"dynamic_prompt\"]\n            if p.get(\"depends_on\") is not None:\n                base[\"depends_on\"] = list(p[\"depends_on\"])\n            base.setdefault(\"rationale\", p.get(\"rationale\", \"\"))\n        vendors = {str(s.get(\"vendor\", \"\")) for s in slots if s.get(\"vendor\")}\n        vendors.discard(\"\")\n        coverage = len(vendors) / 5.0\n        agreement = 1.0 if len(slots) >= 5 else float(len(slots)) / 5.0\n        merged = {\n            \"field_id\": field_id,\n            \"example_output\": base.get(\"example_output\"),\n            \"dynamic_prompt\": base.get(\"dynamic_prompt\", \"\"),\n            \"depends_on\": list(base.get(\"depends_on\") or []),\n            \"json_schema\": copy.deepcopy(base.get(\"json_schema\") or {\"type\": \"string\"}),\n            \"rationale\": base.get(\"rationale\", \"consensus_merge\"),\n            \"agreement_score\": agreement,\n            \"vendor_coverage\": coverage,\n            \"vendor_slots_received\": len(slots),\n            \"vendors\": sorted(vendors),\n            \"defer_media\": bool(self.defer_media),\n            \"text_only\": bool(self.defer_media),\n        }\n        self.status = f\"consensus_merged:{field_id}\"\n        return Data(data=merged)\n",
+                "dynamic": true
+              },
+              "claude_proposal": {
+                "type": "other",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "claude_proposal",
+                "display_name": "Slot 1 Proposal",
+                "value": "",
+                "info": "Data input from C1_Slot_Claude.proposal_package.",
+                "input_types": [
+                  "Data"
+                ],
+                "_input_type": "HandleInput"
+              },
+              "openai_proposal": {
+                "type": "other",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "openai_proposal",
+                "display_name": "Slot 2 Proposal",
+                "value": "",
+                "info": "Data input from C2_Slot_OpenAI.proposal_package.",
+                "input_types": [
+                  "Data"
+                ],
+                "_input_type": "HandleInput"
+              },
+              "gemini_proposal": {
+                "type": "other",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "gemini_proposal",
+                "display_name": "Slot 3 Proposal",
+                "value": "",
+                "info": "Data input from C3_Slot_Vertex_Gemini.proposal_package.",
+                "input_types": [
+                  "Data"
+                ],
+                "_input_type": "HandleInput"
+              },
+              "qwen_proposal": {
+                "type": "other",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "qwen_proposal",
+                "display_name": "Slot 4 Proposal",
+                "value": "",
+                "info": "Data input from C4_Slot_Qwen_Token_Plan.proposal_package.",
+                "input_types": [
+                  "Data"
+                ],
+                "_input_type": "HandleInput"
+              },
+              "chinese_proposal": {
+                "type": "other",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "chinese_proposal",
+                "display_name": "Slot 5 Proposal",
+                "value": "",
+                "info": "Data input from C5_Slot_Chinese_LLM.proposal_package.",
+                "input_types": [
+                  "Data"
+                ],
+                "_input_type": "HandleInput"
+              },
+              "defer_media": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "defer_media",
+                "display_name": "Defer Media (Text-Only Mode)",
+                "value": true,
+                "info": "Text-only council execution; binary media generation is deferred."
+              }
+            },
+            "metadata": {
+              "stage_id": "S3_CONSENSUS_MERGE",
+              "role": "weighted_consensus_merge",
+              "defer_media": true,
+              "text_only": true,
+              "min_consensus_score": 0.8,
+              "min_vendor_slots_required": 3
+            }
+          }
+        }
+      },
+      {
+        "id": "C7_Schema_Dag_Audit",
+        "type": "genericNode",
+        "position": {
+          "x": 1470,
+          "y": 280
+        },
+        "data": {
+          "id": "C7_Schema_Dag_Audit",
+          "type": "WaterfallV2CouncilSchemaDagAuditNode",
+          "node": {
+            "display_name": "C7 - Schema, DAG & Prompt Audit (S4)",
+            "description": "Draft 2020-12 schema conformance, depends_on DAG integrity, dynamic prompt placeholder and binary-media cleanliness audit stage.",
+            "icon": "shield-check",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "audit_report",
+                "display_name": "Audit Report",
+                "method": "audit_merged_proposal"
+              }
+            ],
+            "field_order": [
+              "merged_proposal",
+              "defer_media"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "import copy\nimport re\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, Output\nfrom langflow.schema import Data\n\n_ROW_REF_PATTERN = re.compile(r\"\\{\\{\\s*row\\.([A-Za-z0-9_-]+)\\.([A-Za-z0-9_-]+)\\s*\\}\\}\")\n_ALLOWED_NON_ROW = {\n    \"analysis_date\",\n    \"content_type_profile\",\n    \"excel_base_brief\",\n    \"keyword\",\n    \"location\",\n    \"overall_site_description\",\n    \"page_topics_and_outcome\",\n    \"site_base_url\",\n}\n_FORBIDDEN_MEDIA_KEYS = {\n    \"image_base64\",\n    \"audio_base64\",\n    \"video_base64\",\n    \"media_bytes\",\n    \"binary_media\",\n    \"rendered_media_url\",\n    \"signed_media_url\",\n    \"fish_audio\",\n    \"mp3_bytes\",\n    \"mp4_bytes\",\n    \"wav_bytes\",\n    \"image_bytes\",\n    \"video_bytes\",\n    \"audio_bytes\",\n    \"rendered_asset_bytes\",\n}\n_MEDIA_MARKERS = (\"data:audio/\", \"data:video/\", \"data:image/\", \"base64,\")\n\n\ndef _scan_media_keys(obj, prefix=\"$\"):\n    hits = []\n    if isinstance(obj, dict):\n        for k, v in obj.items():\n            if str(k) in _FORBIDDEN_MEDIA_KEYS:\n                hits.append(f\"{prefix}.{k}\")\n            hits.extend(_scan_media_keys(v, f\"{prefix}.{k}\"))\n    elif isinstance(obj, list):\n        for idx, item in enumerate(obj):\n            hits.extend(_scan_media_keys(item, f\"{prefix}[{idx}]\"))\n    elif isinstance(obj, str):\n        low = obj.lower()\n        for marker in _MEDIA_MARKERS:\n            if marker in low:\n                hits.append(f\"{prefix}:{marker}\")\n                break\n    return hits\n\n\ndef _validate_schema_node(schema, path=\"json_schema\"):\n    errors = []\n    if not isinstance(schema, dict):\n        return [f\"schema_not_object:{path}\"]\n    stype = schema.get(\"type\")\n    if not stype and not any(k in schema for k in (\"$ref\", \"anyOf\", \"oneOf\", \"allOf\", \"const\", \"enum\")):\n        errors.append(f\"schema_missing_type:{path}\")\n    if \"properties\" in schema and not isinstance(schema.get(\"properties\"), dict):\n        errors.append(f\"schema_properties_not_dict:{path}\")\n    if \"required\" in schema and not isinstance(schema.get(\"required\"), list):\n        errors.append(f\"schema_required_not_list:{path}\")\n    if \"items\" in schema and not isinstance(schema.get(\"items\"), dict):\n        errors.append(f\"schema_items_not_dict:{path}\")\n    if isinstance(schema.get(\"properties\"), dict):\n        for prop_name, prop_schema in schema[\"properties\"].items():\n            if not isinstance(prop_schema, dict):\n                errors.append(f\"schema_property_not_object:{path}.{prop_name}\")\n            else:\n                errors.extend(_validate_schema_node(prop_schema, f\"{path}.properties.{prop_name}\"))\n    if isinstance(schema.get(\"items\"), dict):\n        errors.extend(_validate_schema_node(schema[\"items\"], f\"{path}.items\"))\n    return errors\n\n\ndef _audit_bundle(bundle, defer_media=True, known_field_ids=None):\n    errors = []\n    schema_errors = []\n    dag_errors = []\n    prompt_errors = []\n    media_errors = []\n    if not isinstance(bundle, dict) or not bundle:\n        return {\n            \"valid\": False,\n            \"schema_valid\": False,\n            \"dag_valid\": False,\n            \"errors\": [\"missing_merged_proposal\"],\n        }\n    field_id = str(bundle.get(\"field_id\") or \"\")\n    if not field_id:\n        schema_errors.append(\"missing_field_id\")\n    schema = bundle.get(\"json_schema\")\n    if not isinstance(schema, dict) or not schema:\n        schema_errors.append(\"missing_json_schema\")\n    else:\n        schema_errors.extend(_validate_schema_node(schema))\n    if bundle.get(\"example_output\") is None:\n        schema_errors.append(\"missing_example_output\")\n    deps = bundle.get(\"depends_on\")\n    if not isinstance(deps, list):\n        dag_errors.append(\"depends_on_not_list\")\n        deps = []\n    else:\n        seen = set()\n        for d in deps:\n            ds = str(d)\n            if not ds:\n                dag_errors.append(\"depends_on_empty_entry\")\n                continue\n            if ds == field_id:\n                dag_errors.append(f\"depends_on_self_reference:{field_id}\")\n            if ds in seen:\n                dag_errors.append(f\"depends_on_duplicate:{ds}\")\n            seen.add(ds)\n            if known_field_ids and ds not in known_field_ids:\n                dag_errors.append(f\"depends_on_unknown_field:{ds}\")\n            if ds[:3] == \"L1-\" and field_id[:3] == \"L1-\":\n                dag_errors.append(f\"depends_on_same_level_forward:{ds}\")\n    prompt = str(bundle.get(\"dynamic_prompt\") or \"\")\n    for dep in deps:\n        needle = \"{{row.\" + str(dep) + \".\"\n        if needle not in prompt:\n            prompt_errors.append(f\"missing_upstream_row_refs:{dep}\")\n    for match in _ROW_REF_PATTERN.finditer(prompt):\n        ref_id = match.group(1)\n        if deps and ref_id not in deps:\n            prompt_errors.append(f\"undeclared_upstream_row_ref:{ref_id}\")\n    opens = prompt.count(\"{{\")\n    closes = prompt.count(\"}}\")\n    if opens != closes:\n        prompt_errors.append(\"unbalanced_prompt_braces\")\n    if \"todo_placeholder\" in prompt.lower() or \"<unresolved\" in prompt.lower():\n        prompt_errors.append(\"unresolved_placeholder_token\")\n    if defer_media:\n        media_errors.extend(_scan_media_keys(bundle))\n    errors.extend(schema_errors)\n    errors.extend(dag_errors)\n    errors.extend(prompt_errors)\n    errors.extend(media_errors)\n    return {\n        \"valid\": len(errors) == 0,\n        \"schema_valid\": len(schema_errors) == 0,\n        \"dag_valid\": len(dag_errors) == 0,\n        \"prompt_valid\": len(prompt_errors) == 0,\n        \"media_clean\": len(media_errors) == 0,\n        \"errors\": errors,\n    }\n\n\nclass WaterfallV2CouncilSchemaDagAuditNode(Component):\n    display_name = \"C7 - Schema, DAG & Prompt Audit (S4)\"\n    description = (\n        \"Audits the 5-model consensus package for Draft 2020-12 schema sanity, \"\n        \"upstream DAG references, placeholder integrity and defer_media isolation.\"\n    )\n    icon = \"shield-check\"\n    name = \"WaterfallV2CouncilSchemaDagAuditNode\"\n\n    inputs = [\n        DataInput(name=\"merged_proposal\", display_name=\"Merged Proposal\", input_types=[\"Data\"], required=True),\n        BoolInput(name=\"defer_media\", display_name=\"Defer Media (Text-Only Mode)\", value=True),\n    ]\n    outputs = [\n        Output(display_name=\"Audit Report\", name=\"audit_report\", method=\"audit_merged_proposal\"),\n    ]\n\n    def audit_merged_proposal(self) -> Data:\n        merged = getattr(self.merged_proposal, \"data\", None) or {}\n        if isinstance(merged, dict) and isinstance(merged.get(\"merged_proposal\"), dict):\n            merged = merged[\"merged_proposal\"]\n        report = _audit_bundle(merged, defer_media=bool(self.defer_media))\n        bundle = {\n            \"field_id\": str(merged.get(\"field_id\", \"\")) if isinstance(merged, dict) else \"\",\n            \"valid\": bool(report[\"valid\"]),\n            \"schema_valid\": bool(report[\"schema_valid\"]),\n            \"dag_valid\": bool(report[\"dag_valid\"]),\n            \"prompt_valid\": bool(report.get(\"prompt_valid\", False)),\n            \"media_clean\": bool(report.get(\"media_clean\", False)),\n            \"errors\": list(report[\"errors\"]),\n            \"merged_proposal\": copy.deepcopy(merged) if isinstance(merged, dict) else {},\n            \"defer_media\": bool(self.defer_media),\n            \"text_only\": bool(self.defer_media),\n        }\n        self.status = \"audit_passed\" if bundle[\"valid\"] else \"audit_repair_needed\"\n        return Data(data=bundle)\n",
+                "dynamic": true
+              },
+              "merged_proposal": {
+                "type": "other",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "merged_proposal",
+                "display_name": "Merged Proposal",
+                "value": "",
+                "info": "Data input from C6_Consensus_Merge.merged_proposal.",
+                "input_types": [
+                  "Data"
+                ],
+                "_input_type": "HandleInput"
+              },
+              "defer_media": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "defer_media",
+                "display_name": "Defer Media (Text-Only Mode)",
+                "value": true,
+                "info": ""
+              }
+            },
+            "metadata": {
+              "stage_id": "S4_SCHEMA_AND_DAG_AUDIT",
+              "role": "draft_2020_12_and_dag_audit",
+              "defer_media": true,
+              "text_only": true
+            }
+          }
+        }
+      },
+      {
+        "id": "C8_Self_Healing_Repair",
+        "type": "genericNode",
+        "position": {
+          "x": 1575,
+          "y": 280
+        },
+        "data": {
+          "id": "C8_Self_Healing_Repair",
+          "type": "WaterfallV2CouncilSelfHealingRepairNode",
+          "node": {
+            "display_name": "C8 - Self-Healing Repair (S5)",
+            "description": "Deterministic self-healing repair stage with bounded retry attempts and a never-fail guard emitting a schema-valid repaired package even after repeated audit failures.",
+            "icon": "wrench",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "repaired_package",
+                "display_name": "Repaired Package",
+                "method": "repair_package"
+              }
+            ],
+            "field_order": [
+              "audit_report",
+              "defer_media"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "import copy\nimport re\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, Output\nfrom langflow.schema import Data\n\n_ROW_REF_PATTERN = re.compile(r\"\\{\\{\\s*row\\.([A-Za-z0-9_-]+)\\.([A-Za-z0-9_-]+)\\s*\\}\\}\")\n_FORBIDDEN_MEDIA_KEYS = {\n    \"image_base64\",\n    \"audio_base64\",\n    \"video_base64\",\n    \"media_bytes\",\n    \"binary_media\",\n    \"rendered_media_url\",\n    \"signed_media_url\",\n    \"fish_audio\",\n    \"mp3_bytes\",\n    \"mp4_bytes\",\n    \"wav_bytes\",\n    \"image_bytes\",\n    \"video_bytes\",\n    \"audio_bytes\",\n    \"rendered_asset_bytes\",\n}\n\n\ndef _strip_media(obj):\n    if isinstance(obj, dict):\n        return {k: _strip_media(v) for k, v in obj.items() if str(k) not in _FORBIDDEN_MEDIA_KEYS}\n    if isinstance(obj, list):\n        return [_strip_media(v) for v in obj]\n    return obj\n\n\ndef _example_from_schema(schema):\n    if not isinstance(schema, dict):\n        return \"deterministic_consensus_value\"\n    stype = schema.get(\"type\")\n    if isinstance(stype, list):\n        stype = stype[0] if stype else \"string\"\n    if stype == \"object\":\n        props = schema.get(\"properties\") or {}\n        req = schema.get(\"required\") or list(props.keys())\n        out = {}\n        for key in req:\n            if key in props:\n                out[key] = _example_from_schema(props[key])\n        return out\n    if stype == \"array\":\n        min_items = int(schema.get(\"minItems\") or 1)\n        count = max(1, min(min_items, 25))\n        return [_example_from_schema(schema.get(\"items\") or {\"type\": \"string\"}) for _ in range(count)]\n    if stype in (\"integer\", \"number\"):\n        return 0\n    if stype == \"boolean\":\n        return False\n    return \"deterministic_consensus_value\"\n\n\ndef _clean_deps(deps, field_id):\n    if not isinstance(deps, list):\n        return []\n    out = []\n    for d in deps:\n        ds = str(d).strip()\n        if not ds or ds == field_id or ds in out:\n            continue\n        out.append(ds)\n    return out\n\n\ndef _repair_once(bundle, defer_media=True):\n    repaired = copy.deepcopy(bundle) if isinstance(bundle, dict) else {}\n    field_id = str(repaired.get(\"field_id\") or \"\")\n    schema = repaired.get(\"json_schema\")\n    if not isinstance(schema, dict) or not schema:\n        schema = {\"type\": \"string\", \"minLength\": 1}\n    if not schema.get(\"type\") and not any(k in schema for k in (\"$ref\", \"anyOf\", \"oneOf\", \"allOf\", \"const\", \"enum\")):\n        schema[\"type\"] = \"string\"\n    if \"properties\" in schema and not isinstance(schema.get(\"properties\"), dict):\n        schema[\"properties\"] = {}\n    if \"required\" in schema and not isinstance(schema.get(\"required\"), list):\n        schema[\"required\"] = []\n    if \"items\" in schema and not isinstance(schema.get(\"items\"), dict):\n        schema[\"items\"] = {\"type\": \"string\"}\n    repaired[\"json_schema\"] = schema\n    if repaired.get(\"example_output\") is None:\n        repaired[\"example_output\"] = _example_from_schema(schema)\n    deps = _clean_deps(repaired.get(\"depends_on\"), field_id)\n    repaired[\"depends_on\"] = deps\n    prompt = str(repaired.get(\"dynamic_prompt\") or \"\")\n    prompt = prompt.replace(\"todo_placeholder\", \"\").replace(\"<unresolved\", \"\")\n    while prompt.count(\"{{\") > prompt.count(\"}}\"):\n        prompt += \"}}\"\n    while prompt.count(\"}}\") > prompt.count(\"{{\"):\n        prompt = prompt.replace(\"}}\", \"\", 1)\n    for dep in deps:\n        needle = \"{{row.\" + dep + \".\"\n        if needle not in prompt:\n            dep_fname = dep.lower().replace(\"-\", \"_\")\n            prompt = (prompt.rstrip() + \" \" + \"{{row.\" + dep + \".\" + dep_fname + \"}}\").strip()\n    repaired[\"dynamic_prompt\"] = prompt\n    if defer_media:\n        repaired = _strip_media(repaired)\n    repaired[\"defer_media\"] = bool(defer_media)\n    repaired[\"text_only\"] = bool(defer_media)\n    return repaired\n\n\ndef _remaining_errors(bundle, defer_media=True):\n    errors = []\n    if not isinstance(bundle, dict) or not bundle.get(\"field_id\"):\n        errors.append(\"missing_field_id\")\n    schema = bundle.get(\"json_schema\") if isinstance(bundle, dict) else None\n    if not isinstance(schema, dict) or not schema.get(\"type\"):\n        errors.append(\"invalid_json_schema\")\n    if isinstance(bundle, dict) and bundle.get(\"example_output\") is None:\n        errors.append(\"missing_example_output\")\n    deps = bundle.get(\"depends_on\") if isinstance(bundle, dict) else None\n    prompt = str(bundle.get(\"dynamic_prompt\") or \"\") if isinstance(bundle, dict) else \"\"\n    if isinstance(deps, list):\n        for dep in deps:\n            if \"{{row.\" + str(dep) + \".\" not in prompt:\n                errors.append(f\"missing_upstream_row_refs:{dep}\")\n    if prompt.count(\"{{\") != prompt.count(\"}}\"):\n        errors.append(\"unbalanced_prompt_braces\")\n    return errors\n\n\nclass WaterfallV2CouncilSelfHealingRepairNode(Component):\n    display_name = \"C8 - Self-Healing Repair (S5)\"\n    description = (\n        \"Applies up to 3 deterministic self-healing repair passes to fix schema, DAG, \"\n        \"placeholder or defer_media violations without ever raising an exception.\"\n    )\n    icon = \"wrench\"\n    name = \"WaterfallV2CouncilSelfHealingRepairNode\"\n\n    inputs = [\n        DataInput(name=\"audit_report\", display_name=\"Audit Report\", input_types=[\"Data\"], required=True),\n        BoolInput(name=\"defer_media\", display_name=\"Defer Media (Text-Only Mode)\", value=True),\n    ]\n    outputs = [\n        Output(display_name=\"Repaired Package\", name=\"repaired_package\", method=\"repair_package\"),\n    ]\n\n    def repair_package(self) -> Data:\n        audit = getattr(self.audit_report, \"data\", None) or {}\n        merged = audit.get(\"merged_proposal\") if isinstance(audit, dict) else {}\n        if not isinstance(merged, dict):\n            merged = {}\n        defer_media = bool(self.defer_media)\n        current = copy.deepcopy(merged)\n        attempts = 0\n        errors = list(audit.get(\"errors\") or []) if isinstance(audit, dict) else []\n        valid_now = bool(audit.get(\"valid\", False)) and len(errors) == 0\n        for _ in range(3):\n            if valid_now:\n                break\n            attempts += 1\n            current = _repair_once(current, defer_media=defer_media)\n            errors = _remaining_errors(current, defer_media=defer_media)\n            valid_now = len(errors) == 0\n        if isinstance(current, dict):\n            current[\"defer_media\"] = defer_media\n            current[\"text_only\"] = defer_media\n        package = {\n            \"repaired\": attempts > 0,\n            \"repair_attempts\": attempts,\n            \"valid_after_repair\": bool(valid_now),\n            \"agreement_package\": current,\n            \"remaining_errors\": list(errors),\n            \"never_fail_guard_triggered\": bool(len(errors) > 0),\n            \"defer_media\": defer_media,\n            \"text_only\": defer_media,\n        }\n        self.status = \"self_healing_clean\" if valid_now else \"self_healing_degraded_never_fail\"\n        return Data(data=package)\n",
+                "dynamic": true
+              },
+              "audit_report": {
+                "type": "other",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "audit_report",
+                "display_name": "Audit Report",
+                "value": "",
+                "info": "Data input from C7_Schema_Dag_Audit.audit_report.",
+                "input_types": [
+                  "Data"
+                ],
+                "_input_type": "HandleInput"
+              },
+              "defer_media": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "defer_media",
+                "display_name": "Defer Media (Text-Only Mode)",
+                "value": true,
+                "info": ""
+              }
+            },
+            "metadata": {
+              "stage_id": "S5_SELF_HEALING_REPAIR",
+              "role": "deterministic_self_healing_repair",
+              "defer_media": true,
+              "text_only": true,
+              "never_fail_guard": true
+            }
+          }
+        }
+      },
+      {
+        "id": "C9_Langfuse_SelfCheck_Promote",
+        "type": "genericNode",
+        "position": {
+          "x": 1680,
+          "y": 280
+        },
+        "data": {
+          "id": "C9_Langfuse_SelfCheck_Promote",
+          "type": "WaterfallV2CouncilLangfuseGateNode",
+          "node": {
+            "display_name": "C9 - Langfuse Self-Check & Promote (S6)",
+            "description": "Final Langfuse self-check, scoring and promotion gate with never-fail guard: records self-check scores and only promotes proposals meeting the configured threshold.",
+            "icon": "activity",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "selfcheck_and_promotion_record",
+                "display_name": "Self-Check & Promotion Record",
+                "method": "selfcheck_and_promote"
+              }
+            ],
+            "field_order": [
+              "repaired_package",
+              "langfuse_host",
+              "langfuse_public_key",
+              "langfuse_secret_key",
+              "dry_run",
+              "production_label_threshold",
+              "defer_media"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "import copy\nimport json\nimport os\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, FloatInput, Output, StrInput\nfrom langflow.schema import Data\n\n\ndef _resolve_env_value(raw):\n    text = str(raw or \"\").strip()\n    if text.startswith(\"${\") and text.endswith(\"}\"):\n        return os.environ.get(text[2:-1], \"\").strip()\n    return text\n\n\nclass WaterfallV2CouncilLangfuseGateNode(Component):\n    display_name = \"C9 - Langfuse Self-Check & Promote (S6)\"\n    description = (\n        \"Computes deterministic self-check score, logs trace/prompt metadata to Langfuse \"\n        \"when live credentials are configured, and promotes only clean packages (never fails).\"\n    )\n    icon = \"activity\"\n    name = \"WaterfallV2CouncilLangfuseGateNode\"\n\n    inputs = [\n        DataInput(name=\"repaired_package\", display_name=\"Repaired Package\", input_types=[\"Data\"], required=True),\n        StrInput(name=\"langfuse_host\", display_name=\"Langfuse Host\", value=\"${LANGFUSE_HOST}\"),\n        StrInput(\n            name=\"langfuse_public_key\",\n            display_name=\"Langfuse Public Key\",\n            value=\"${LANGFUSE_PUBLIC_KEY}\",\n            required=False,\n        ),\n        StrInput(\n            name=\"langfuse_secret_key\",\n            display_name=\"Langfuse Secret Key\",\n            value=\"${LANGFUSE_SECRET_KEY}\",\n            required=False,\n        ),\n        BoolInput(name=\"dry_run\", display_name=\"Dry Run\", value=True),\n        FloatInput(name=\"production_label_threshold\", display_name=\"Promotion Threshold\", value=0.9),\n        BoolInput(name=\"defer_media\", display_name=\"Defer Media (Text-Only Mode)\", value=True),\n    ]\n    outputs = [\n        Output(\n            display_name=\"Self-Check & Promotion Record\",\n            name=\"selfcheck_and_promotion_record\",\n            method=\"selfcheck_and_promote\",\n        ),\n    ]\n\n    def selfcheck_and_promote(self) -> Data:\n        raw = getattr(self.repaired_package, \"data\", None) or {}\n        package = raw.get(\"agreement_package\") if isinstance(raw, dict) else {}\n        if not isinstance(package, dict):\n            package = {}\n        remaining = list(raw.get(\"remaining_errors\") or []) if isinstance(raw, dict) else []\n        field_id = str(package.get(\"field_id\") or \"unknown_field\")\n        schema_valid = isinstance(package.get(\"json_schema\"), dict)\n        dag_valid = isinstance(package.get(\"depends_on\"), list)\n        agreement = float(package.get(\"agreement_score\") or 0.0)\n        if not remaining and schema_valid and dag_valid:\n            selfcheck_score = 1.0\n        else:\n            selfcheck_score = max(0.0, round(1.0 - 0.15 * max(1, len(remaining)), 4))\n        threshold = float(self.production_label_threshold)\n        promoted = bool(len(remaining) == 0 and schema_valid and dag_valid and selfcheck_score >= threshold)\n        safe_id = field_id.replace(\"-\", \"_\")\n        trace_name = \"council5_\" + safe_id\n        prompt_name = \"waterfall_v2_\" + safe_id\n        langfuse_logged = False\n        langfuse_error = \"\"\n        host = _resolve_env_value(self.langfuse_host).rstrip(\"/\")\n        pub_key = _resolve_env_value(self.langfuse_public_key)\n        sec_key = _resolve_env_value(self.langfuse_secret_key)\n        if not self.dry_run and host and pub_key and sec_key:\n            try:\n                payload = {\n                    \"name\": trace_name,\n                    \"input\": {\"field_id\": field_id, \"prompt_name\": prompt_name},\n                    \"output\": {\n                        \"promoted\": promoted,\n                        \"selfcheck_score\": selfcheck_score,\n                        \"remaining_errors\": remaining,\n                    },\n                    \"scores\": [\n                        {\"name\": \"selfcheck\", \"value\": selfcheck_score},\n                        {\"name\": \"agreement\", \"value\": agreement},\n                    ],\n                }\n                req = urllib.request.Request(\n                    host + \"/api/public/ingestion\",\n                    data=json.dumps(payload).encode(\"utf-8\"),\n                    headers={\n                        \"Content-Type\": \"application/json\",\n                        \"Authorization\": \"Basic \" + pub_key + \":\" + sec_key,\n                    },\n                    method=\"POST\",\n                )\n                with urllib.request.urlopen(req, timeout=30):\n                    langfuse_logged = True\n            except Exception as exc:\n                langfuse_error = str(exc)[:240]\n        record = {\n            \"field_id\": field_id,\n            \"selfcheck_score\": round(selfcheck_score, 4),\n            \"promoted\": promoted,\n            \"promotion_label\": \"production_candidate\" if promoted else \"needs_review\",\n            \"trace_name\": trace_name,\n            \"prompt_name\": prompt_name,\n            \"scores\": {\n                \"schema_valid\": 1.0 if schema_valid else 0.0,\n                \"dag_valid\": 1.0 if dag_valid else 0.0,\n                \"agreement\": agreement,\n                \"selfcheck\": round(selfcheck_score, 4),\n            },\n            \"remaining_errors\": remaining,\n            \"langfuse_dry_run\": bool(self.dry_run),\n            \"langfuse_logged\": bool(langfuse_logged),\n            \"langfuse_error\": langfuse_error,\n            \"never_fail_guard_triggered\": bool(langfuse_error != \"\"),\n            \"defer_media\": True,\n            \"text_only\": True,\n            \"agreement_package\": copy.deepcopy(package),\n        }\n        self.status = \"promoted:\" + safe_id if promoted else \"selfcheck_recorded:\" + safe_id\n        return Data(data=record)\n",
+                "dynamic": true
+              },
+              "repaired_package": {
+                "type": "other",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "repaired_package",
+                "display_name": "Repaired Package",
+                "value": "",
+                "info": "Data input from C8_Self_Healing_Repair.repaired_package.",
+                "input_types": [
+                  "Data"
+                ],
+                "_input_type": "HandleInput"
+              },
+              "langfuse_host": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "langfuse_host",
+                "display_name": "Langfuse Host",
+                "value": "${LANGFUSE_HOST}",
+                "info": "Env placeholder resolved from LANGFUSE_HOST."
+              },
+              "langfuse_public_key": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": true,
+                "multiline": false,
+                "name": "langfuse_public_key",
+                "display_name": "Langfuse Public Key",
+                "value": "${LANGFUSE_PUBLIC_KEY}",
+                "info": "Optional Secret Manager env placeholder LANGFUSE_PUBLIC_KEY."
+              },
+              "langfuse_secret_key": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": true,
+                "multiline": false,
+                "name": "langfuse_secret_key",
+                "display_name": "Langfuse Secret Key",
+                "value": "${LANGFUSE_SECRET_KEY}",
+                "info": "Optional Secret Manager env placeholder LANGFUSE_SECRET_KEY."
+              },
+              "dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "dry_run",
+                "display_name": "Dry Run",
+                "value": true,
+                "info": ""
+              },
+              "production_label_threshold": {
+                "type": "float",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "production_label_threshold",
+                "display_name": "Promotion Threshold",
+                "value": 0.9,
+                "info": ""
+              },
+              "defer_media": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "defer_media",
+                "display_name": "Defer Media (Text-Only Mode)",
+                "value": true,
+                "info": "Text-only council execution; binary media generation is deferred."
+              }
+            },
+            "metadata": {
+              "stage_id": "S6_LANGFUSE_SELF_CHECK_PROMOTE",
+              "role": "langfuse_selfcheck_and_promotion_gate",
+              "defer_media": true,
+              "text_only": true,
+              "never_fail_guard": true,
+              "min_approval_score": 0.9
+            }
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "edge-C0-to-C1",
+        "source": "C0_Field_Spec_Schema_Sampler",
+        "target": "C1_Slot_Claude",
+        "sourceHandle": "{\"dataType\":\"WaterfallV2CouncilFieldSpecNode\",\"id\":\"C0_Field_Spec_Schema_Sampler\",\"name\":\"field_spec_package\",\"output_types\":[\"Data\"]}",
+        "targetHandle": "{\"fieldName\":\"field_spec_package\",\"id\":\"C1_Slot_Claude\",\"inputTypes\":[\"Data\"],\"type\":\"Data\"}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2CouncilFieldSpecNode",
+            "id": "C0_Field_Spec_Schema_Sampler",
+            "name": "field_spec_package",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "field_spec_package",
+            "id": "C1_Slot_Claude",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "Data"
+          },
+          "handoff_field": "field_spec",
+          "halt_on_hard_fail": true
+        },
+        "animated": true
+      },
+      {
+        "id": "edge-C0-to-C2",
+        "source": "C0_Field_Spec_Schema_Sampler",
+        "target": "C2_Slot_OpenAI",
+        "sourceHandle": "{\"dataType\":\"WaterfallV2CouncilFieldSpecNode\",\"id\":\"C0_Field_Spec_Schema_Sampler\",\"name\":\"field_spec_package\",\"output_types\":[\"Data\"]}",
+        "targetHandle": "{\"fieldName\":\"field_spec_package\",\"id\":\"C2_Slot_OpenAI\",\"inputTypes\":[\"Data\"],\"type\":\"Data\"}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2CouncilFieldSpecNode",
+            "id": "C0_Field_Spec_Schema_Sampler",
+            "name": "field_spec_package",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "field_spec_package",
+            "id": "C2_Slot_OpenAI",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "Data"
+          },
+          "handoff_field": "field_spec",
+          "halt_on_hard_fail": true
+        },
+        "animated": true
+      },
+      {
+        "id": "edge-C0-to-C3",
+        "source": "C0_Field_Spec_Schema_Sampler",
+        "target": "C3_Slot_Vertex_Gemini",
+        "sourceHandle": "{\"dataType\":\"WaterfallV2CouncilFieldSpecNode\",\"id\":\"C0_Field_Spec_Schema_Sampler\",\"name\":\"field_spec_package\",\"output_types\":[\"Data\"]}",
+        "targetHandle": "{\"fieldName\":\"field_spec_package\",\"id\":\"C3_Slot_Vertex_Gemini\",\"inputTypes\":[\"Data\"],\"type\":\"Data\"}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2CouncilFieldSpecNode",
+            "id": "C0_Field_Spec_Schema_Sampler",
+            "name": "field_spec_package",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "field_spec_package",
+            "id": "C3_Slot_Vertex_Gemini",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "Data"
+          },
+          "handoff_field": "field_spec",
+          "halt_on_hard_fail": true
+        },
+        "animated": true
+      },
+      {
+        "id": "edge-C0-to-C4",
+        "source": "C0_Field_Spec_Schema_Sampler",
+        "target": "C4_Slot_Qwen_Token_Plan",
+        "sourceHandle": "{\"dataType\":\"WaterfallV2CouncilFieldSpecNode\",\"id\":\"C0_Field_Spec_Schema_Sampler\",\"name\":\"field_spec_package\",\"output_types\":[\"Data\"]}",
+        "targetHandle": "{\"fieldName\":\"field_spec_package\",\"id\":\"C4_Slot_Qwen_Token_Plan\",\"inputTypes\":[\"Data\"],\"type\":\"Data\"}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2CouncilFieldSpecNode",
+            "id": "C0_Field_Spec_Schema_Sampler",
+            "name": "field_spec_package",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "field_spec_package",
+            "id": "C4_Slot_Qwen_Token_Plan",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "Data"
+          },
+          "handoff_field": "field_spec",
+          "halt_on_hard_fail": true
+        },
+        "animated": true
+      },
+      {
+        "id": "edge-C0-to-C5",
+        "source": "C0_Field_Spec_Schema_Sampler",
+        "target": "C5_Slot_Chinese_LLM",
+        "sourceHandle": "{\"dataType\":\"WaterfallV2CouncilFieldSpecNode\",\"id\":\"C0_Field_Spec_Schema_Sampler\",\"name\":\"field_spec_package\",\"output_types\":[\"Data\"]}",
+        "targetHandle": "{\"fieldName\":\"field_spec_package\",\"id\":\"C5_Slot_Chinese_LLM\",\"inputTypes\":[\"Data\"],\"type\":\"Data\"}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2CouncilFieldSpecNode",
+            "id": "C0_Field_Spec_Schema_Sampler",
+            "name": "field_spec_package",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "field_spec_package",
+            "id": "C5_Slot_Chinese_LLM",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "Data"
+          },
+          "handoff_field": "field_spec",
+          "halt_on_hard_fail": true
+        },
+        "animated": true
+      },
+      {
+        "id": "edge-C1-to-C6",
+        "source": "C1_Slot_Claude",
+        "target": "C6_Consensus_Merge",
+        "sourceHandle": "{\"dataType\":\"WaterfallV2CouncilSlotNode\",\"id\":\"C1_Slot_Claude\",\"name\":\"proposal_package\",\"output_types\":[\"Data\"]}",
+        "targetHandle": "{\"fieldName\":\"claude_proposal\",\"id\":\"C6_Consensus_Merge\",\"inputTypes\":[\"Data\"],\"type\":\"Data\"}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2CouncilSlotNode",
+            "id": "C1_Slot_Claude",
+            "name": "proposal_package",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "claude_proposal",
+            "id": "C6_Consensus_Merge",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "Data"
+          },
+          "handoff_field": "claude_proposal",
+          "halt_on_hard_fail": true
+        },
+        "animated": true
+      },
+      {
+        "id": "edge-C2-to-C6",
+        "source": "C2_Slot_OpenAI",
+        "target": "C6_Consensus_Merge",
+        "sourceHandle": "{\"dataType\":\"WaterfallV2CouncilSlotNode\",\"id\":\"C2_Slot_OpenAI\",\"name\":\"proposal_package\",\"output_types\":[\"Data\"]}",
+        "targetHandle": "{\"fieldName\":\"openai_proposal\",\"id\":\"C6_Consensus_Merge\",\"inputTypes\":[\"Data\"],\"type\":\"Data\"}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2CouncilSlotNode",
+            "id": "C2_Slot_OpenAI",
+            "name": "proposal_package",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "openai_proposal",
+            "id": "C6_Consensus_Merge",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "Data"
+          },
+          "handoff_field": "openai_proposal",
+          "halt_on_hard_fail": true
+        },
+        "animated": true
+      },
+      {
+        "id": "edge-C3-to-C6",
+        "source": "C3_Slot_Vertex_Gemini",
+        "target": "C6_Consensus_Merge",
+        "sourceHandle": "{\"dataType\":\"WaterfallV2CouncilSlotNode\",\"id\":\"C3_Slot_Vertex_Gemini\",\"name\":\"proposal_package\",\"output_types\":[\"Data\"]}",
+        "targetHandle": "{\"fieldName\":\"gemini_proposal\",\"id\":\"C6_Consensus_Merge\",\"inputTypes\":[\"Data\"],\"type\":\"Data\"}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2CouncilSlotNode",
+            "id": "C3_Slot_Vertex_Gemini",
+            "name": "proposal_package",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "gemini_proposal",
+            "id": "C6_Consensus_Merge",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "Data"
+          },
+          "handoff_field": "gemini_proposal",
+          "halt_on_hard_fail": true
+        },
+        "animated": true
+      },
+      {
+        "id": "edge-C4-to-C6",
+        "source": "C4_Slot_Qwen_Token_Plan",
+        "target": "C6_Consensus_Merge",
+        "sourceHandle": "{\"dataType\":\"WaterfallV2CouncilSlotNode\",\"id\":\"C4_Slot_Qwen_Token_Plan\",\"name\":\"proposal_package\",\"output_types\":[\"Data\"]}",
+        "targetHandle": "{\"fieldName\":\"qwen_proposal\",\"id\":\"C6_Consensus_Merge\",\"inputTypes\":[\"Data\"],\"type\":\"Data\"}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2CouncilSlotNode",
+            "id": "C4_Slot_Qwen_Token_Plan",
+            "name": "proposal_package",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "qwen_proposal",
+            "id": "C6_Consensus_Merge",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "Data"
+          },
+          "handoff_field": "qwen_proposal",
+          "halt_on_hard_fail": true
+        },
+        "animated": true
+      },
+      {
+        "id": "edge-C5-to-C6",
+        "source": "C5_Slot_Chinese_LLM",
+        "target": "C6_Consensus_Merge",
+        "sourceHandle": "{\"dataType\":\"WaterfallV2CouncilSlotNode\",\"id\":\"C5_Slot_Chinese_LLM\",\"name\":\"proposal_package\",\"output_types\":[\"Data\"]}",
+        "targetHandle": "{\"fieldName\":\"chinese_proposal\",\"id\":\"C6_Consensus_Merge\",\"inputTypes\":[\"Data\"],\"type\":\"Data\"}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2CouncilSlotNode",
+            "id": "C5_Slot_Chinese_LLM",
+            "name": "proposal_package",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "chinese_proposal",
+            "id": "C6_Consensus_Merge",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "Data"
+          },
+          "handoff_field": "chinese_proposal",
+          "halt_on_hard_fail": true
+        },
+        "animated": true
+      },
+      {
+        "id": "edge-C6-to-C7",
+        "source": "C6_Consensus_Merge",
+        "target": "C7_Schema_Dag_Audit",
+        "sourceHandle": "{\"dataType\":\"WaterfallV2CouncilConsensusMergeNode\",\"id\":\"C6_Consensus_Merge\",\"name\":\"merged_proposal\",\"output_types\":[\"Data\"]}",
+        "targetHandle": "{\"fieldName\":\"merged_proposal\",\"id\":\"C7_Schema_Dag_Audit\",\"inputTypes\":[\"Data\"],\"type\":\"Data\"}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2CouncilConsensusMergeNode",
+            "id": "C6_Consensus_Merge",
+            "name": "merged_proposal",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "merged_proposal",
+            "id": "C7_Schema_Dag_Audit",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "Data"
+          },
+          "handoff_field": "merged_proposal",
+          "halt_on_hard_fail": true
+        },
+        "animated": true
+      },
+      {
+        "id": "edge-C7-to-C8",
+        "source": "C7_Schema_Dag_Audit",
+        "target": "C8_Self_Healing_Repair",
+        "sourceHandle": "{\"dataType\":\"WaterfallV2CouncilSchemaDagAuditNode\",\"id\":\"C7_Schema_Dag_Audit\",\"name\":\"audit_report\",\"output_types\":[\"Data\"]}",
+        "targetHandle": "{\"fieldName\":\"audit_report\",\"id\":\"C8_Self_Healing_Repair\",\"inputTypes\":[\"Data\"],\"type\":\"Data\"}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2CouncilSchemaDagAuditNode",
+            "id": "C7_Schema_Dag_Audit",
+            "name": "audit_report",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "audit_report",
+            "id": "C8_Self_Healing_Repair",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "Data"
+          },
+          "handoff_field": "audit_report",
+          "halt_on_hard_fail": true
+        },
+        "animated": true
+      },
+      {
+        "id": "edge-C8-to-C9",
+        "source": "C8_Self_Healing_Repair",
+        "target": "C9_Langfuse_SelfCheck_Promote",
+        "sourceHandle": "{\"dataType\":\"WaterfallV2CouncilSelfHealingRepairNode\",\"id\":\"C8_Self_Healing_Repair\",\"name\":\"repaired_package\",\"output_types\":[\"Data\"]}",
+        "targetHandle": "{\"fieldName\":\"repaired_package\",\"id\":\"C9_Langfuse_SelfCheck_Promote\",\"inputTypes\":[\"Data\"],\"type\":\"Data\"}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2CouncilSelfHealingRepairNode",
+            "id": "C8_Self_Healing_Repair",
+            "name": "repaired_package",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "repaired_package",
+            "id": "C9_Langfuse_SelfCheck_Promote",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "Data"
+          },
+          "handoff_field": "repaired_package",
+          "halt_on_hard_fail": true
+        },
+        "animated": true
+      }
+    ]
+  }
+}

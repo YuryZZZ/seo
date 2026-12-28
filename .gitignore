@@ -112,3 +112,8 @@ $RECYCLE.BIN/
 # Node / pnpm dependencies
 node_modules/
 .pnpm-store/
+
+# Scratch artifacts
+scratch/
+.scratch/
+tmp/

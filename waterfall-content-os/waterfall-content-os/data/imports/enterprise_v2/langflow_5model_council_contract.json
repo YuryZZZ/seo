@@ -1,0 +1,341 @@
+{
+  "architecture_version": "4.8.11",
+  "contract_version": "2026.12-v4.8.11",
+  "council_name": "waterfall_v2_five_model_self_improving_council",
+  "description": "Text-only 5-model multi-vendor consensus + self-critique + self-healing + Langfuse self-check council for Waterfall Content OS v4.8.11.",
+  "target_gcp_project_env": "${GCP_PROJECT}",
+  "target_gcp_region": "${GCP_REGION}",
+  "defer_media": true,
+  "text_only": true,
+  "never_fail_guard": true,
+  "min_vendor_slots_required": 3,
+  "min_consensus_score": 0.8,
+  "min_approval_score": 0.9,
+  "prompt_name_template": "waterfall_v2.{field_id}.{field_name}",
+  "trace_name_template": "council5.L{level}.{field_id}",
+  "vendor_slots": [
+    {
+      "slot_id": "claude",
+      "vendor": "anthropic",
+      "provider": "claude",
+      "display_name": "Claude (Anthropic)",
+      "weight": 1.0,
+      "env_model_key": "COUNCIL_MODEL_CLAUDE",
+      "fallback_env_keys": [
+        "COUNCIL_MODEL_CLAUDE_FALLBACK_1",
+        "COUNCIL_MODEL_CLAUDE_FALLBACK_2"
+      ],
+      "fallback_count": 2,
+      "supports_prompt_caching": true,
+      "role": "deep_structure_and_legal_precision_researcher",
+      "temperature": 0.2,
+      "max_tokens": 4096,
+      "thinking": "medium"
+    },
+    {
+      "slot_id": "openai",
+      "vendor": "openai",
+      "provider": "openai",
+      "display_name": "OpenAI",
+      "weight": 1.0,
+      "env_model_key": "COUNCIL_MODEL_OPENAI",
+      "fallback_env_keys": [
+        "COUNCIL_MODEL_OPENAI_FALLBACK_1",
+        "COUNCIL_MODEL_OPENAI_FALLBACK_2"
+      ],
+      "fallback_count": 2,
+      "supports_prompt_caching": false,
+      "role": "schema_contract_and_structured_reasoning_researcher",
+      "temperature": 0.2,
+      "max_tokens": 4096,
+      "thinking": "medium"
+    },
+    {
+      "slot_id": "vertex_gemini",
+      "vendor": "google_vertex",
+      "provider": "gemini",
+      "display_name": "Vertex AI Gemini",
+      "weight": 1.0,
+      "env_model_key": "COUNCIL_MODEL_GEMINI",
+      "fallback_env_keys": [
+        "COUNCIL_MODEL_GEMINI_FALLBACK_1"
+      ],
+      "fallback_count": 1,
+      "supports_prompt_caching": true,
+      "role": "subject_independence_and_multi_stage_architecture_researcher",
+      "temperature": 0.2,
+      "max_tokens": 4096,
+      "thinking": "medium"
+    },
+    {
+      "slot_id": "qwen_token_plan",
+      "vendor": "alibaba_qwen_token_plan",
+      "provider": "qwen_token_plan",
+      "display_name": "Qwen Token Plan",
+      "weight": 1.0,
+      "env_model_key": "COUNCIL_MODEL_QWEN",
+      "fallback_env_keys": [
+        "COUNCIL_MODEL_QWEN_FALLBACK_1",
+        "COUNCIL_MODEL_QWEN_FALLBACK_2"
+      ],
+      "fallback_count": 2,
+      "supports_prompt_caching": false,
+      "role": "commercial_intent_and_b2b_buyer_journey_researcher",
+      "temperature": 0.2,
+      "max_tokens": 4096,
+      "thinking": "medium"
+    },
+    {
+      "slot_id": "chinese_llm",
+      "vendor": "zhipu_glm",
+      "provider": "chinese_llm",
+      "display_name": "Chinese Frontier LLM (GLM / DeepSeek / Kimi)",
+      "weight": 1.0,
+      "env_model_key": "COUNCIL_MODEL_CHINESE",
+      "fallback_env_keys": [
+        "COUNCIL_MODEL_CHINESE_FALLBACK_1",
+        "COUNCIL_MODEL_CHINESE_FALLBACK_2",
+        "COUNCIL_MODEL_CHINESE_FALLBACK_3",
+        "COUNCIL_MODEL_CHINESE_FALLBACK_4"
+      ],
+      "fallback_count": 4,
+      "supports_prompt_caching": false,
+      "role": "skeptical_edge_case_and_factual_consistency_researcher",
+      "temperature": 0.2,
+      "max_tokens": 4096,
+      "thinking": "medium"
+    }
+  ],
+  "protocol_stages": [
+    {
+      "stage_id": "S1_INDEPENDENT_RESEARCH",
+      "name": "Parallel independent 5-model research",
+      "execution_mode": "parallel",
+      "output": "proposal_bundle_per_slot",
+      "fan_out": [
+        "claude",
+        "openai",
+        "vertex_gemini",
+        "qwen_token_plan",
+        "chinese_llm"
+      ]
+    },
+    {
+      "stage_id": "S2_CROSS_CRITIQUE",
+      "name": "Cross-vendor critique and disagreement audit",
+      "execution_mode": "parallel",
+      "output": "critique_per_slot"
+    },
+    {
+      "stage_id": "S3_CONSENSUS_MERGE",
+      "name": "Weighted consensus merge and agreement scoring",
+      "execution_mode": "deterministic_merge",
+      "output": "merged_proposal"
+    },
+    {
+      "stage_id": "S4_SCHEMA_AND_DAG_AUDIT",
+      "name": "Draft 2020-12 JSON Schema and left-to-right upstream DAG validation",
+      "execution_mode": "deterministic_validator",
+      "output": "audit_report"
+    },
+    {
+      "stage_id": "S5_SELF_HEALING_REPAIR",
+      "name": "Deterministic self-healing repair against authoritative field_library_v2",
+      "execution_mode": "deterministic_repair",
+      "output": "repaired_agreement_package"
+    },
+    {
+      "stage_id": "S6_LANGFUSE_SELF_CHECK_PROMOTE",
+      "name": "Langfuse trace/score/self-check and prompt promotion gate",
+      "execution_mode": "observability_gate",
+      "output": "selfcheck_and_promotion_record"
+    }
+  ],
+  "schema_contract": {
+    "dialect": "draft_2020_12",
+    "require_schema_key": true,
+    "require_draft_2020_12": true,
+    "require_object_root": true,
+    "require_required_fields_match_library": true,
+    "require_all_upstream_row_refs_in_dynamic_prompt": true,
+    "forbid_self_reference_in_depends_on": true,
+    "forbid_forward_level_dependency": true,
+    "forbid_unresolved_placeholders": true,
+    "forbid_media_fields_when_defer_media": true,
+    "max_field_id_chars": 64
+  },
+  "left_to_right_dag_rules": {
+    "direction": "strictly_left_to_right",
+    "leftmost_node": "C0_Field_Spec_Schema_Sampler",
+    "slots_column_x": 420,
+    "consensus_merge_x": 1260,
+    "langfuse_gate_x": 1680,
+    "forbid_cycles": true,
+    "forbid_forward_refs": true,
+    "topological_order_strict": true,
+    "subject_independent": true,
+    "zero_hardcoded_model_ids_in_flow_json": true
+  },
+  "langfuse": {
+    "enabled": true,
+    "emit_trace": true,
+    "emit_span": true,
+    "emit_generation_per_slot": true,
+    "scores": [
+      "council_agreement_score",
+      "schema_validity_score",
+      "dag_validity_score",
+      "selfcheck_score",
+      "vendor_coverage_score"
+    ],
+    "upsert_prompt_on_promote": true,
+    "production_label_threshold": 0.9,
+    "record_improvement_example_on_failure": true,
+    "dataset_name": "waterfall_v2_5model_council_improvements"
+  },
+  "self_healing": {
+    "enabled": true,
+    "max_repair_attempts": 3,
+    "authoritative_source": "data/imports/enterprise_v2/field_library_v2.json",
+    "repair_schema_from_library": true,
+    "repair_dynamic_prompt_upstream_refs": true,
+    "repair_depends_on_dag": true,
+    "never_raise_on_llm_or_langfuse_failure": true
+  },
+  "active_field_count": 60,
+  "total_library_fields": 236,
+  "stage_field_counts": {
+    "L1": 10,
+    "L2": 6,
+    "L3": 5,
+    "L4": 14,
+    "L5": 14,
+    "L6": 7,
+    "L7": 4
+  },
+  "authoritative_field_library": "data/imports/enterprise_v2/field_library_v2.json",
+  "orchestrator": {
+    "runtime_script": "scripts/run_5model_consensus.py",
+    "target_service": "seo-waterfall-v2-runner",
+    "flow_platform": "langflow-v2",
+    "node_count": 10,
+    "edge_count": 13,
+    "columns_x": {
+      "C0_Field_Spec_Schema_Sampler": 0,
+      "slots_column": 420,
+      "C6_Consensus_Merge": 1260,
+      "C7_Schema_Dag_Audit": 1470,
+      "C8_Self_Healing_Repair": 1575,
+      "C9_Langfuse_SelfCheck_Promote": 1680
+    }
+  },
+  "env_placeholders": {
+    "GCP_PROJECT": "Target GCP project ID (env-injected, non-legalai project)",
+    "GCP_REGION": "Target GCP region (env-injected)",
+    "LLM_PROXY_URL": "Frontier LLM proxy base URL (env-injected)",
+    "LLM_PROXY_API_KEY": "Frontier LLM proxy bearer token (Secret Manager env-injected)",
+    "COUNCIL_MODEL_CLAUDE": "Primary Claude model env var for slot 1",
+    "COUNCIL_MODEL_OPENAI": "Primary OpenAI model env var for slot 2",
+    "COUNCIL_MODEL_GEMINI": "Primary Vertex Gemini model env var for slot 3",
+    "COUNCIL_MODEL_QWEN": "Primary Qwen Token Plan model env var for slot 4",
+    "COUNCIL_MODEL_CHINESE": "Primary Chinese frontier LLM env var for slot 5",
+    "LANGFUSE_HOST": "Langfuse host URL (env-injected)",
+    "LANGFUSE_PUBLIC_KEY": "Langfuse public key (Secret Manager env-injected)",
+    "LANGFUSE_SECRET_KEY": "Langfuse secret key (Secret Manager env-injected)",
+    "FIELD_LIBRARY_PATH": "Path to authoritative field_library_v2.json",
+    "SEO_WATERFALL_V2_URL": "Waterfall v2 Cloud Run service URL (env-injected)",
+    "SEO_WATERFALL_V2_AUTH_TOKEN": "Waterfall v2 bearer/OIDC token (Secret Manager env-injected)"
+  },
+  "council_nodes": [
+    {
+      "node_id": "C0_Field_Spec_Schema_Sampler",
+      "node_type": "WaterfallV2CouncilFieldSpecNode",
+      "column_x": 0,
+      "role": "field_spec_and_schema_sampler",
+      "stage_id": "S1_INDEPENDENT_RESEARCH"
+    },
+    {
+      "node_id": "C1_Slot_Claude",
+      "node_type": "WaterfallV2CouncilSlotNode",
+      "column_x": 420,
+      "slot_id": "claude",
+      "vendor": "anthropic",
+      "provider": "anthropic",
+      "env_model_key": "COUNCIL_MODEL_CLAUDE",
+      "role": "deep_structure_and_legal_precision_researcher",
+      "stage_id": "S1_INDEPENDENT_RESEARCH"
+    },
+    {
+      "node_id": "C2_Slot_OpenAI",
+      "node_type": "WaterfallV2CouncilSlotNode",
+      "column_x": 420,
+      "slot_id": "openai",
+      "vendor": "openai",
+      "provider": "openai",
+      "env_model_key": "COUNCIL_MODEL_OPENAI",
+      "role": "schema_contract_and_structured_reasoning_researcher",
+      "stage_id": "S1_INDEPENDENT_RESEARCH"
+    },
+    {
+      "node_id": "C3_Slot_Vertex_Gemini",
+      "node_type": "WaterfallV2CouncilSlotNode",
+      "column_x": 420,
+      "slot_id": "vertex_gemini",
+      "vendor": "google_vertex",
+      "provider": "gemini",
+      "env_model_key": "COUNCIL_MODEL_GEMINI",
+      "role": "subject_independence_and_multi_stage_architecture_researcher",
+      "stage_id": "S1_INDEPENDENT_RESEARCH"
+    },
+    {
+      "node_id": "C4_Slot_Qwen_Token_Plan",
+      "node_type": "WaterfallV2CouncilSlotNode",
+      "column_x": 420,
+      "slot_id": "qwen_token_plan",
+      "vendor": "alibaba_qwen_token_plan",
+      "provider": "qwen_token_plan",
+      "env_model_key": "COUNCIL_MODEL_QWEN",
+      "role": "commercial_intent_and_b2b_buyer_journey_researcher",
+      "stage_id": "S1_INDEPENDENT_RESEARCH"
+    },
+    {
+      "node_id": "C5_Slot_Chinese_LLM",
+      "node_type": "WaterfallV2CouncilSlotNode",
+      "column_x": 420,
+      "slot_id": "chinese_llm",
+      "vendor": "zhipu_glm",
+      "provider": "chinese_llm",
+      "env_model_key": "COUNCIL_MODEL_CHINESE",
+      "role": "skeptical_edge_case_and_factual_consistency_researcher",
+      "stage_id": "S1_INDEPENDENT_RESEARCH"
+    },
+    {
+      "node_id": "C6_Consensus_Merge",
+      "node_type": "WaterfallV2CouncilConsensusMergeNode",
+      "column_x": 1260,
+      "role": "weighted_consensus_merge",
+      "stage_id": "S3_CONSENSUS_MERGE"
+    },
+    {
+      "node_id": "C7_Schema_Dag_Audit",
+      "node_type": "WaterfallV2CouncilSchemaDagAuditNode",
+      "column_x": 1470,
+      "role": "draft_2020_12_and_dag_audit",
+      "stage_id": "S4_SCHEMA_AND_DAG_AUDIT"
+    },
+    {
+      "node_id": "C8_Self_Healing_Repair",
+      "node_type": "WaterfallV2CouncilSelfHealingRepairNode",
+      "column_x": 1575,
+      "role": "deterministic_self_healing_repair",
+      "stage_id": "S5_SELF_HEALING_REPAIR"
+    },
+    {
+      "node_id": "C9_Langfuse_SelfCheck_Promote",
+      "node_type": "WaterfallV2CouncilLangfuseGateNode",
+      "column_x": 1680,
+      "role": "langfuse_selfcheck_and_promotion_gate",
+      "stage_id": "S6_LANGFUSE_SELF_CHECK_PROMOTE"
+    }
+  ]
+}
