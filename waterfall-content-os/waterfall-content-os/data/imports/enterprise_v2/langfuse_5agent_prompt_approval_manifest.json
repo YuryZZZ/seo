@@ -1,0 +1,2685 @@
+{
+  "schema_version": "2026.12",
+  "architecture_version": "3.0",
+  "total_active_columns": 60,
+  "min_agents_per_column_approval": 5,
+  "langfuse_env_vars": [
+    "LANGFUSE_HOST",
+    "LANGFUSE_PUBLIC_KEY",
+    "LANGFUSE_SECRET_KEY"
+  ],
+  "row_reference_syntax": "{{row.<dep_field_id>.<dep_field_name>}}",
+  "flow_direction": "LEFT_TO_RIGHT_TOPOLOGICAL (L1 -> L2 -> L3 -> L4 -> L5 -> L6 -> L7)",
+  "integrity": {
+    "missing_ref_violations": 0,
+    "forward_ref_violations": 0,
+    "status": "OK"
+  },
+  "five_agent_approval_flow": [
+    {
+      "step": 1,
+      "agent_id": "A1_domain_architect",
+      "role": "Domain & SEO/GEO Architect",
+      "capability_tier": "reasoning_tier",
+      "temperature": 0.2,
+      "thinking": {
+        "enabled": true,
+        "budget_tokens": 8192,
+        "reasoning_effort": "high"
+      },
+      "responsibility": "Draft core si_objective, must_do, must_not_do, and domain truth requirements aligned with 2026 standards."
+    },
+    {
+      "step": 2,
+      "agent_id": "A2_prompt_engineer",
+      "role": "Dynamic Prompt & Template Engineer",
+      "capability_tier": "writer_tier",
+      "temperature": 0.35,
+      "thinking": {
+        "enabled": true,
+        "budget_tokens": 4096,
+        "reasoning_effort": "medium"
+      },
+      "responsibility": "Write crisp dynamic_prompt injecting nested left-to-right same-row refs `{{row.<dep_id>.<dep_name>}}`."
+    },
+    {
+      "step": 3,
+      "agent_id": "A3_row_ref_dag_auditor",
+      "role": "Left-to-Right Row-Reference & DAG Auditor",
+      "capability_tier": "extractor_tier",
+      "temperature": 0.0,
+      "thinking": {
+        "enabled": false,
+        "budget_tokens": 0,
+        "reasoning_effort": "low"
+      },
+      "responsibility": "Verify EVERY nested `{{row.<dep_id>.<dep_name>}}` points strictly LEFT (upstream level <= current level, valid dep, zero forward/cycle refs)."
+    },
+    {
+      "step": 4,
+      "agent_id": "A4_adversarial_critic",
+      "role": "Compliance, Anti-Slop & Conversion Critic",
+      "capability_tier": "judge_tier",
+      "temperature": 0.25,
+      "thinking": {
+        "enabled": true,
+        "budget_tokens": 4096,
+        "reasoning_effort": "medium"
+      },
+      "responsibility": "Stress-test SI/DP for AI slop, artificial chunking, retired FAQPage/HowTo, hallucination vectors, and missing E-E-A-T/CRO gates."
+    },
+    {
+      "step": 5,
+      "agent_id": "A5_final_approver_gate",
+      "role": "Final Approval Authority & Langfuse Promoter",
+      "capability_tier": "judge_tier",
+      "temperature": 0.0,
+      "thinking": {
+        "enabled": true,
+        "budget_tokens": 4096,
+        "reasoning_effort": "high"
+      },
+      "responsibility": "Approve/reject SI+DP consensus, emit Langfuse score `prompt_approval_score` (must be >= 0.90), and promote prompt label to `production`."
+    }
+  ],
+  "columns": [
+    {
+      "field_id": "L1-000",
+      "field_name": "excel_base_brief",
+      "waterfall_level": 1,
+      "section": "Inputs",
+      "field_mode": "input",
+      "capability_tier": "deterministic_tool_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L1-000.excel_base_brief",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [],
+      "nested_ref_block": "{{row.INPUT_ROOT}}",
+      "approval_flow_trace_name": "prompt_approval.L1.L1-000",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L1-903",
+      "field_name": "overall_site_description",
+      "waterfall_level": 1,
+      "section": "Inputs",
+      "field_mode": "input",
+      "capability_tier": "deterministic_tool_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L1-903.overall_site_description",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-000",
+          "dep_field_name": "excel_base_brief",
+          "dep_level": 1,
+          "token": "{{row.L1-000.excel_base_brief}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-000.excel_base_brief}}",
+      "approval_flow_trace_name": "prompt_approval.L1.L1-903",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L1-901",
+      "field_name": "content_type_profile",
+      "waterfall_level": 1,
+      "section": "Inputs",
+      "field_mode": "input",
+      "capability_tier": "deterministic_tool_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L1-901.content_type_profile",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-000",
+          "dep_field_name": "excel_base_brief",
+          "dep_level": 1,
+          "token": "{{row.L1-000.excel_base_brief}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-000.excel_base_brief}}",
+      "approval_flow_trace_name": "prompt_approval.L1.L1-901",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L1-001",
+      "field_name": "keyword",
+      "waterfall_level": 1,
+      "section": "Core",
+      "field_mode": "input",
+      "capability_tier": "deterministic_tool_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L1-001.keyword",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-000",
+          "dep_field_name": "excel_base_brief",
+          "dep_level": 1,
+          "token": "{{row.L1-000.excel_base_brief}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-000.excel_base_brief}}",
+      "approval_flow_trace_name": "prompt_approval.L1.L1-001",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L1-904",
+      "field_name": "page_topics_and_outcome",
+      "waterfall_level": 1,
+      "section": "Inputs",
+      "field_mode": "input",
+      "capability_tier": "deterministic_tool_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L1-904.page_topics_and_outcome",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-000",
+          "dep_field_name": "excel_base_brief",
+          "dep_level": 1,
+          "token": "{{row.L1-000.excel_base_brief}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-000.excel_base_brief}}",
+      "approval_flow_trace_name": "prompt_approval.L1.L1-904",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L1-002",
+      "field_name": "location",
+      "waterfall_level": 1,
+      "section": "GEO",
+      "field_mode": "input",
+      "capability_tier": "deterministic_tool_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L1-002.location",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-000",
+          "dep_field_name": "excel_base_brief",
+          "dep_level": 1,
+          "token": "{{row.L1-000.excel_base_brief}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-000.excel_base_brief}}",
+      "approval_flow_trace_name": "prompt_approval.L1.L1-002",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L1-007",
+      "field_name": "site_base_url",
+      "waterfall_level": 1,
+      "section": "Inputs",
+      "field_mode": "input",
+      "capability_tier": "deterministic_tool_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L1-007.site_base_url",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-000",
+          "dep_field_name": "excel_base_brief",
+          "dep_level": 1,
+          "token": "{{row.L1-000.excel_base_brief}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-000.excel_base_brief}}",
+      "approval_flow_trace_name": "prompt_approval.L1.L1-007",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L1-902",
+      "field_name": "google_update_window_tag",
+      "waterfall_level": 1,
+      "section": "Inputs",
+      "field_mode": "deterministic_tool",
+      "capability_tier": "deterministic_tool_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L1-902.google_update_window_tag",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-000",
+          "dep_field_name": "excel_base_brief",
+          "dep_level": 1,
+          "token": "{{row.L1-000.excel_base_brief}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-000.excel_base_brief}}",
+      "approval_flow_trace_name": "prompt_approval.L1.L1-902",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L1-905",
+      "field_name": "dynamic_site_dna_and_prompt_adapter",
+      "waterfall_level": 1,
+      "section": "Inputs",
+      "field_mode": "derived",
+      "capability_tier": "reasoning_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L1-905.dynamic_site_dna_and_prompt_adapter",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-000",
+          "dep_field_name": "excel_base_brief",
+          "dep_level": 1,
+          "token": "{{row.L1-000.excel_base_brief}}",
+          "direction": "SAME_LEVEL_LEFT"
+        },
+        {
+          "dep_field_id": "L1-001",
+          "dep_field_name": "keyword",
+          "dep_level": 1,
+          "token": "{{row.L1-001.keyword}}",
+          "direction": "SAME_LEVEL_LEFT"
+        },
+        {
+          "dep_field_id": "L1-002",
+          "dep_field_name": "location",
+          "dep_level": 1,
+          "token": "{{row.L1-002.location}}",
+          "direction": "SAME_LEVEL_LEFT"
+        },
+        {
+          "dep_field_id": "L1-901",
+          "dep_field_name": "content_type_profile",
+          "dep_level": 1,
+          "token": "{{row.L1-901.content_type_profile}}",
+          "direction": "SAME_LEVEL_LEFT"
+        },
+        {
+          "dep_field_id": "L1-903",
+          "dep_field_name": "overall_site_description",
+          "dep_level": 1,
+          "token": "{{row.L1-903.overall_site_description}}",
+          "direction": "SAME_LEVEL_LEFT"
+        },
+        {
+          "dep_field_id": "L1-904",
+          "dep_field_name": "page_topics_and_outcome",
+          "dep_level": 1,
+          "token": "{{row.L1-904.page_topics_and_outcome}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-000.excel_base_brief}} | {{row.L1-001.keyword}} | {{row.L1-002.location}} | {{row.L1-901.content_type_profile}} | {{row.L1-903.overall_site_description}} | {{row.L1-904.page_topics_and_outcome}}",
+      "approval_flow_trace_name": "prompt_approval.L1.L1-905",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L1-005",
+      "field_name": "audience_and_persona_profile",
+      "waterfall_level": 1,
+      "section": "Inputs",
+      "field_mode": "derived",
+      "capability_tier": "extractor_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L1-005.audience_and_persona_profile",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-000",
+          "dep_field_name": "excel_base_brief",
+          "dep_level": 1,
+          "token": "{{row.L1-000.excel_base_brief}}",
+          "direction": "SAME_LEVEL_LEFT"
+        },
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-000.excel_base_brief}} | {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+      "approval_flow_trace_name": "prompt_approval.L1.L1-005",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L2-101",
+      "field_name": "search_intent",
+      "waterfall_level": 2,
+      "section": "Strategy",
+      "field_mode": "derived",
+      "capability_tier": "extractor_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L2-101.search_intent",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-001",
+          "dep_field_name": "keyword",
+          "dep_level": 1,
+          "token": "{{row.L1-001.keyword}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-002",
+          "dep_field_name": "location",
+          "dep_level": 1,
+          "token": "{{row.L1-002.location}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-901",
+          "dep_field_name": "content_type_profile",
+          "dep_level": 1,
+          "token": "{{row.L1-901.content_type_profile}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-001.keyword}} | {{row.L1-002.location}} | {{row.L1-901.content_type_profile}} | {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+      "approval_flow_trace_name": "prompt_approval.L2.L2-101",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L2-102",
+      "field_name": "entity_and_competitor_gap_map",
+      "waterfall_level": 2,
+      "section": "Strategy",
+      "field_mode": "research",
+      "capability_tier": "reasoning_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L2-102.entity_and_competitor_gap_map",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-001",
+          "dep_field_name": "keyword",
+          "dep_level": 1,
+          "token": "{{row.L1-001.keyword}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-903",
+          "dep_field_name": "overall_site_description",
+          "dep_level": 1,
+          "token": "{{row.L1-903.overall_site_description}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-001.keyword}} | {{row.L1-903.overall_site_description}} | {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+      "approval_flow_trace_name": "prompt_approval.L2.L2-102",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L2-901",
+      "field_name": "gsc_genai_surface_metrics",
+      "waterfall_level": 2,
+      "section": "Strategy",
+      "field_mode": "research",
+      "capability_tier": "extractor_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L2-901.gsc_genai_surface_metrics",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-001",
+          "dep_field_name": "keyword",
+          "dep_level": 1,
+          "token": "{{row.L1-001.keyword}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-902",
+          "dep_field_name": "google_update_window_tag",
+          "dep_level": 1,
+          "token": "{{row.L1-902.google_update_window_tag}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-001.keyword}} | {{row.L1-902.google_update_window_tag}} | {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+      "approval_flow_trace_name": "prompt_approval.L2.L2-901",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L2-902",
+      "field_name": "query_fan_out_lattice",
+      "waterfall_level": 2,
+      "section": "Strategy",
+      "field_mode": "research",
+      "capability_tier": "reasoning_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L2-902.query_fan_out_lattice",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-001",
+          "dep_field_name": "keyword",
+          "dep_level": 1,
+          "token": "{{row.L1-001.keyword}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-901",
+          "dep_field_name": "content_type_profile",
+          "dep_level": 1,
+          "token": "{{row.L1-901.content_type_profile}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-001.keyword}} | {{row.L1-901.content_type_profile}} | {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+      "approval_flow_trace_name": "prompt_approval.L2.L2-902",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L2-903",
+      "field_name": "discover_local_anti_clickbait_check",
+      "waterfall_level": 2,
+      "section": "Strategy",
+      "field_mode": "validation",
+      "capability_tier": "judge_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L2-903.discover_local_anti_clickbait_check",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-001",
+          "dep_field_name": "keyword",
+          "dep_level": 1,
+          "token": "{{row.L1-001.keyword}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-002",
+          "dep_field_name": "location",
+          "dep_level": 1,
+          "token": "{{row.L1-002.location}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-001.keyword}} | {{row.L1-002.location}} | {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+      "approval_flow_trace_name": "prompt_approval.L2.L2-903",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L2-904",
+      "field_name": "device_segmented_cro_baseline",
+      "waterfall_level": 2,
+      "section": "Strategy",
+      "field_mode": "research",
+      "capability_tier": "extractor_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L2-904.device_segmented_cro_baseline",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-901",
+          "dep_field_name": "content_type_profile",
+          "dep_level": 1,
+          "token": "{{row.L1-901.content_type_profile}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-901.content_type_profile}} | {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+      "approval_flow_trace_name": "prompt_approval.L2.L2-904",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L3-901",
+      "field_name": "master_outline_multipart",
+      "waterfall_level": 3,
+      "section": "Planning",
+      "field_mode": "derived",
+      "capability_tier": "reasoning_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L3-901.master_outline_multipart",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-901",
+          "dep_field_name": "content_type_profile",
+          "dep_level": 1,
+          "token": "{{row.L1-901.content_type_profile}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L2-102",
+          "dep_field_name": "entity_and_competitor_gap_map",
+          "dep_level": 2,
+          "token": "{{row.L2-102.entity_and_competitor_gap_map}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L2-902",
+          "dep_field_name": "query_fan_out_lattice",
+          "dep_level": 2,
+          "token": "{{row.L2-902.query_fan_out_lattice}}",
+          "direction": "LEFT_UPSTREAM"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-901.content_type_profile}} | {{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L2-102.entity_and_competitor_gap_map}} | {{row.L2-902.query_fan_out_lattice}}",
+      "approval_flow_trace_name": "prompt_approval.L3.L3-901",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L3-902",
+      "field_name": "part_by_part_draft_plan",
+      "waterfall_level": 3,
+      "section": "Planning",
+      "field_mode": "derived",
+      "capability_tier": "reasoning_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L3-902.part_by_part_draft_plan",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L3-901",
+          "dep_field_name": "master_outline_multipart",
+          "dep_level": 3,
+          "token": "{{row.L3-901.master_outline_multipart}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L3-901.master_outline_multipart}}",
+      "approval_flow_trace_name": "prompt_approval.L3.L3-902",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L3-903",
+      "field_name": "internal_linking_graph_plan",
+      "waterfall_level": 3,
+      "section": "Planning",
+      "field_mode": "derived",
+      "capability_tier": "extractor_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L3-903.internal_linking_graph_plan",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L3-901",
+          "dep_field_name": "master_outline_multipart",
+          "dep_level": 3,
+          "token": "{{row.L3-901.master_outline_multipart}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L3-901.master_outline_multipart}}",
+      "approval_flow_trace_name": "prompt_approval.L3.L3-903",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L3-904",
+      "field_name": "three_second_confidence_hero",
+      "waterfall_level": 3,
+      "section": "Planning",
+      "field_mode": "content",
+      "capability_tier": "writer_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L3-904.three_second_confidence_hero",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-901",
+          "dep_field_name": "content_type_profile",
+          "dep_level": 1,
+          "token": "{{row.L1-901.content_type_profile}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L3-901",
+          "dep_field_name": "master_outline_multipart",
+          "dep_level": 3,
+          "token": "{{row.L3-901.master_outline_multipart}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-901.content_type_profile}} | {{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L3-901.master_outline_multipart}}",
+      "approval_flow_trace_name": "prompt_approval.L3.L3-904",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L3-905",
+      "field_name": "conversion_offer_stack",
+      "waterfall_level": 3,
+      "section": "Planning",
+      "field_mode": "content",
+      "capability_tier": "writer_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L3-905.conversion_offer_stack",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L3-904",
+          "dep_field_name": "three_second_confidence_hero",
+          "dep_level": 3,
+          "token": "{{row.L3-904.three_second_confidence_hero}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L3-904.three_second_confidence_hero}}",
+      "approval_flow_trace_name": "prompt_approval.L3.L3-905",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L4-301",
+      "field_name": "seo_meta_title",
+      "waterfall_level": 4,
+      "section": "Publish",
+      "field_mode": "content",
+      "capability_tier": "extractor_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L4-301.seo_meta_title",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-001",
+          "dep_field_name": "keyword",
+          "dep_level": 1,
+          "token": "{{row.L1-001.keyword}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L3-901",
+          "dep_field_name": "master_outline_multipart",
+          "dep_level": 3,
+          "token": "{{row.L3-901.master_outline_multipart}}",
+          "direction": "LEFT_UPSTREAM"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-001.keyword}} | {{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L3-901.master_outline_multipart}}",
+      "approval_flow_trace_name": "prompt_approval.L4.L4-301",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L4-302",
+      "field_name": "seo_meta_description",
+      "waterfall_level": 4,
+      "section": "Publish",
+      "field_mode": "content",
+      "capability_tier": "extractor_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L4-302.seo_meta_description",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-001",
+          "dep_field_name": "keyword",
+          "dep_level": 1,
+          "token": "{{row.L1-001.keyword}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L3-901",
+          "dep_field_name": "master_outline_multipart",
+          "dep_level": 3,
+          "token": "{{row.L3-901.master_outline_multipart}}",
+          "direction": "LEFT_UPSTREAM"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-001.keyword}} | {{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L3-901.master_outline_multipart}}",
+      "approval_flow_trace_name": "prompt_approval.L4.L4-302",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L4-303",
+      "field_name": "canonical_url_slug",
+      "waterfall_level": 4,
+      "section": "Publish",
+      "field_mode": "derived",
+      "capability_tier": "extractor_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L4-303.canonical_url_slug",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-001",
+          "dep_field_name": "keyword",
+          "dep_level": 1,
+          "token": "{{row.L1-001.keyword}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-901",
+          "dep_field_name": "content_type_profile",
+          "dep_level": 1,
+          "token": "{{row.L1-901.content_type_profile}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-001.keyword}} | {{row.L1-901.content_type_profile}} | {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+      "approval_flow_trace_name": "prompt_approval.L4.L4-303",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L4-901",
+      "field_name": "longform_part_01_intro_bluf",
+      "waterfall_level": 4,
+      "section": "Publish",
+      "field_mode": "content",
+      "capability_tier": "writer_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L4-901.longform_part_01_intro_bluf",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L3-901",
+          "dep_field_name": "master_outline_multipart",
+          "dep_level": 3,
+          "token": "{{row.L3-901.master_outline_multipart}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L3-902",
+          "dep_field_name": "part_by_part_draft_plan",
+          "dep_level": 3,
+          "token": "{{row.L3-902.part_by_part_draft_plan}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L3-903",
+          "dep_field_name": "internal_linking_graph_plan",
+          "dep_level": 3,
+          "token": "{{row.L3-903.internal_linking_graph_plan}}",
+          "direction": "LEFT_UPSTREAM"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L3-901.master_outline_multipart}} | {{row.L3-902.part_by_part_draft_plan}} | {{row.L3-903.internal_linking_graph_plan}}",
+      "approval_flow_trace_name": "prompt_approval.L4.L4-901",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L4-902",
+      "field_name": "longform_part_02_core_deep_dive",
+      "waterfall_level": 4,
+      "section": "Publish",
+      "field_mode": "content",
+      "capability_tier": "writer_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L4-902.longform_part_02_core_deep_dive",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L3-902",
+          "dep_field_name": "part_by_part_draft_plan",
+          "dep_level": 3,
+          "token": "{{row.L3-902.part_by_part_draft_plan}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L3-903",
+          "dep_field_name": "internal_linking_graph_plan",
+          "dep_level": 3,
+          "token": "{{row.L3-903.internal_linking_graph_plan}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-901",
+          "dep_field_name": "longform_part_01_intro_bluf",
+          "dep_level": 4,
+          "token": "{{row.L4-901.longform_part_01_intro_bluf}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L3-902.part_by_part_draft_plan}} | {{row.L3-903.internal_linking_graph_plan}} | {{row.L4-901.longform_part_01_intro_bluf}}",
+      "approval_flow_trace_name": "prompt_approval.L4.L4-902",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L4-903",
+      "field_name": "longform_part_03_framework_or_process",
+      "waterfall_level": 4,
+      "section": "Publish",
+      "field_mode": "content",
+      "capability_tier": "writer_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L4-903.longform_part_03_framework_or_process",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L3-902",
+          "dep_field_name": "part_by_part_draft_plan",
+          "dep_level": 3,
+          "token": "{{row.L3-902.part_by_part_draft_plan}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-902",
+          "dep_field_name": "longform_part_02_core_deep_dive",
+          "dep_level": 4,
+          "token": "{{row.L4-902.longform_part_02_core_deep_dive}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L3-902.part_by_part_draft_plan}} | {{row.L4-902.longform_part_02_core_deep_dive}}",
+      "approval_flow_trace_name": "prompt_approval.L4.L4-903",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L4-904",
+      "field_name": "longform_part_04_proof_cases_data",
+      "waterfall_level": 4,
+      "section": "Publish",
+      "field_mode": "content",
+      "capability_tier": "writer_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L4-904.longform_part_04_proof_cases_data",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-000",
+          "dep_field_name": "excel_base_brief",
+          "dep_level": 1,
+          "token": "{{row.L1-000.excel_base_brief}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L3-902",
+          "dep_field_name": "part_by_part_draft_plan",
+          "dep_level": 3,
+          "token": "{{row.L3-902.part_by_part_draft_plan}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-903",
+          "dep_field_name": "longform_part_03_framework_or_process",
+          "dep_level": 4,
+          "token": "{{row.L4-903.longform_part_03_framework_or_process}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-000.excel_base_brief}} | {{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L3-902.part_by_part_draft_plan}} | {{row.L4-903.longform_part_03_framework_or_process}}",
+      "approval_flow_trace_name": "prompt_approval.L4.L4-904",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L4-905",
+      "field_name": "longform_part_05_pitfalls_and_advanced",
+      "waterfall_level": 4,
+      "section": "Publish",
+      "field_mode": "content",
+      "capability_tier": "writer_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L4-905.longform_part_05_pitfalls_and_advanced",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L3-902",
+          "dep_field_name": "part_by_part_draft_plan",
+          "dep_level": 3,
+          "token": "{{row.L3-902.part_by_part_draft_plan}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-904",
+          "dep_field_name": "longform_part_04_proof_cases_data",
+          "dep_level": 4,
+          "token": "{{row.L4-904.longform_part_04_proof_cases_data}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L3-902.part_by_part_draft_plan}} | {{row.L4-904.longform_part_04_proof_cases_data}}",
+      "approval_flow_trace_name": "prompt_approval.L4.L4-905",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L4-906",
+      "field_name": "longform_part_06_conclusion_cta",
+      "waterfall_level": 4,
+      "section": "Publish",
+      "field_mode": "content",
+      "capability_tier": "writer_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L4-906.longform_part_06_conclusion_cta",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L3-902",
+          "dep_field_name": "part_by_part_draft_plan",
+          "dep_level": 3,
+          "token": "{{row.L3-902.part_by_part_draft_plan}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-905",
+          "dep_field_name": "longform_part_05_pitfalls_and_advanced",
+          "dep_level": 4,
+          "token": "{{row.L4-905.longform_part_05_pitfalls_and_advanced}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L3-902.part_by_part_draft_plan}} | {{row.L4-905.longform_part_05_pitfalls_and_advanced}}",
+      "approval_flow_trace_name": "prompt_approval.L4.L4-906",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L4-907",
+      "field_name": "faq_human_ux_section",
+      "waterfall_level": 4,
+      "section": "Publish",
+      "field_mode": "content",
+      "capability_tier": "writer_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L4-907.faq_human_ux_section",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L2-902",
+          "dep_field_name": "query_fan_out_lattice",
+          "dep_level": 2,
+          "token": "{{row.L2-902.query_fan_out_lattice}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-901",
+          "dep_field_name": "longform_part_01_intro_bluf",
+          "dep_level": 4,
+          "token": "{{row.L4-901.longform_part_01_intro_bluf}}",
+          "direction": "SAME_LEVEL_LEFT"
+        },
+        {
+          "dep_field_id": "L4-902",
+          "dep_field_name": "longform_part_02_core_deep_dive",
+          "dep_level": 4,
+          "token": "{{row.L4-902.longform_part_02_core_deep_dive}}",
+          "direction": "SAME_LEVEL_LEFT"
+        },
+        {
+          "dep_field_id": "L4-903",
+          "dep_field_name": "longform_part_03_framework_or_process",
+          "dep_level": 4,
+          "token": "{{row.L4-903.longform_part_03_framework_or_process}}",
+          "direction": "SAME_LEVEL_LEFT"
+        },
+        {
+          "dep_field_id": "L4-904",
+          "dep_field_name": "longform_part_04_proof_cases_data",
+          "dep_level": 4,
+          "token": "{{row.L4-904.longform_part_04_proof_cases_data}}",
+          "direction": "SAME_LEVEL_LEFT"
+        },
+        {
+          "dep_field_id": "L4-905",
+          "dep_field_name": "longform_part_05_pitfalls_and_advanced",
+          "dep_level": 4,
+          "token": "{{row.L4-905.longform_part_05_pitfalls_and_advanced}}",
+          "direction": "SAME_LEVEL_LEFT"
+        },
+        {
+          "dep_field_id": "L4-906",
+          "dep_field_name": "longform_part_06_conclusion_cta",
+          "dep_level": 4,
+          "token": "{{row.L4-906.longform_part_06_conclusion_cta}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L2-902.query_fan_out_lattice}} | {{row.L4-901.longform_part_01_intro_bluf}} | {{row.L4-902.longform_part_02_core_deep_dive}} | {{row.L4-903.longform_part_03_framework_or_process}} | {{row.L4-904.longform_part_04_proof_cases_data}} | {{row.L4-905.longform_part_05_pitfalls_and_advanced}} | {{row.L4-906.longform_part_06_conclusion_cta}}",
+      "approval_flow_trace_name": "prompt_approval.L4.L4-907",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L4-908",
+      "field_name": "objection_snapping_microcopy",
+      "waterfall_level": 4,
+      "section": "Publish",
+      "field_mode": "content",
+      "capability_tier": "writer_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L4-908.objection_snapping_microcopy",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L3-905",
+          "dep_field_name": "conversion_offer_stack",
+          "dep_level": 3,
+          "token": "{{row.L3-905.conversion_offer_stack}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-906",
+          "dep_field_name": "longform_part_06_conclusion_cta",
+          "dep_level": 4,
+          "token": "{{row.L4-906.longform_part_06_conclusion_cta}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L3-905.conversion_offer_stack}} | {{row.L4-906.longform_part_06_conclusion_cta}}",
+      "approval_flow_trace_name": "prompt_approval.L4.L4-908",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L4-909",
+      "field_name": "anti_chunking_rhythm_score",
+      "waterfall_level": 4,
+      "section": "Publish",
+      "field_mode": "deterministic_tool",
+      "capability_tier": "deterministic_tool_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L4-909.anti_chunking_rhythm_score",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-901",
+          "dep_field_name": "longform_part_01_intro_bluf",
+          "dep_level": 4,
+          "token": "{{row.L4-901.longform_part_01_intro_bluf}}",
+          "direction": "SAME_LEVEL_LEFT"
+        },
+        {
+          "dep_field_id": "L4-902",
+          "dep_field_name": "longform_part_02_core_deep_dive",
+          "dep_level": 4,
+          "token": "{{row.L4-902.longform_part_02_core_deep_dive}}",
+          "direction": "SAME_LEVEL_LEFT"
+        },
+        {
+          "dep_field_id": "L4-903",
+          "dep_field_name": "longform_part_03_framework_or_process",
+          "dep_level": 4,
+          "token": "{{row.L4-903.longform_part_03_framework_or_process}}",
+          "direction": "SAME_LEVEL_LEFT"
+        },
+        {
+          "dep_field_id": "L4-904",
+          "dep_field_name": "longform_part_04_proof_cases_data",
+          "dep_level": 4,
+          "token": "{{row.L4-904.longform_part_04_proof_cases_data}}",
+          "direction": "SAME_LEVEL_LEFT"
+        },
+        {
+          "dep_field_id": "L4-905",
+          "dep_field_name": "longform_part_05_pitfalls_and_advanced",
+          "dep_level": 4,
+          "token": "{{row.L4-905.longform_part_05_pitfalls_and_advanced}}",
+          "direction": "SAME_LEVEL_LEFT"
+        },
+        {
+          "dep_field_id": "L4-906",
+          "dep_field_name": "longform_part_06_conclusion_cta",
+          "dep_level": 4,
+          "token": "{{row.L4-906.longform_part_06_conclusion_cta}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L4-901.longform_part_01_intro_bluf}} | {{row.L4-902.longform_part_02_core_deep_dive}} | {{row.L4-903.longform_part_03_framework_or_process}} | {{row.L4-904.longform_part_04_proof_cases_data}} | {{row.L4-905.longform_part_05_pitfalls_and_advanced}} | {{row.L4-906.longform_part_06_conclusion_cta}}",
+      "approval_flow_trace_name": "prompt_approval.L4.L4-909",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L4-910",
+      "field_name": "entity_schema_graph_2026",
+      "waterfall_level": 4,
+      "section": "Publish",
+      "field_mode": "derived",
+      "capability_tier": "extractor_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L4-910.entity_schema_graph_2026",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-001",
+          "dep_field_name": "keyword",
+          "dep_level": 1,
+          "token": "{{row.L1-001.keyword}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-002",
+          "dep_field_name": "location",
+          "dep_level": 1,
+          "token": "{{row.L1-002.location}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-903",
+          "dep_field_name": "overall_site_description",
+          "dep_level": 1,
+          "token": "{{row.L1-903.overall_site_description}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-301",
+          "dep_field_name": "seo_meta_title",
+          "dep_level": 4,
+          "token": "{{row.L4-301.seo_meta_title}}",
+          "direction": "SAME_LEVEL_LEFT"
+        },
+        {
+          "dep_field_id": "L4-303",
+          "dep_field_name": "canonical_url_slug",
+          "dep_level": 4,
+          "token": "{{row.L4-303.canonical_url_slug}}",
+          "direction": "SAME_LEVEL_LEFT"
+        },
+        {
+          "dep_field_id": "L4-901",
+          "dep_field_name": "longform_part_01_intro_bluf",
+          "dep_level": 4,
+          "token": "{{row.L4-901.longform_part_01_intro_bluf}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-001.keyword}} | {{row.L1-002.location}} | {{row.L1-903.overall_site_description}} | {{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L4-301.seo_meta_title}} | {{row.L4-303.canonical_url_slug}} | {{row.L4-901.longform_part_01_intro_bluf}}",
+      "approval_flow_trace_name": "prompt_approval.L4.L4-910",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L4-911",
+      "field_name": "agentic_commerce_feed_attrs",
+      "waterfall_level": 4,
+      "section": "Publish",
+      "field_mode": "derived",
+      "capability_tier": "extractor_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L4-911.agentic_commerce_feed_attrs",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-001",
+          "dep_field_name": "keyword",
+          "dep_level": 1,
+          "token": "{{row.L1-001.keyword}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-901",
+          "dep_field_name": "content_type_profile",
+          "dep_level": 1,
+          "token": "{{row.L1-901.content_type_profile}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L3-905",
+          "dep_field_name": "conversion_offer_stack",
+          "dep_level": 3,
+          "token": "{{row.L3-905.conversion_offer_stack}}",
+          "direction": "LEFT_UPSTREAM"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-001.keyword}} | {{row.L1-901.content_type_profile}} | {{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L3-905.conversion_offer_stack}}",
+      "approval_flow_trace_name": "prompt_approval.L4.L4-911",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L5-901",
+      "field_name": "visual_brand_art_direction",
+      "waterfall_level": 5,
+      "section": "Media",
+      "field_mode": "media",
+      "capability_tier": "reasoning_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L5-901.visual_brand_art_direction",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-901",
+          "dep_field_name": "content_type_profile",
+          "dep_level": 1,
+          "token": "{{row.L1-901.content_type_profile}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-901",
+          "dep_field_name": "longform_part_01_intro_bluf",
+          "dep_level": 4,
+          "token": "{{row.L4-901.longform_part_01_intro_bluf}}",
+          "direction": "LEFT_UPSTREAM"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-901.content_type_profile}} | {{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L4-901.longform_part_01_intro_bluf}}",
+      "approval_flow_trace_name": "prompt_approval.L5.L5-901",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L5-902",
+      "field_name": "hero_image_prompt_pro",
+      "waterfall_level": 5,
+      "section": "Media",
+      "field_mode": "media",
+      "capability_tier": "extractor_tier",
+      "render_tier": "image_render_tier",
+      "langfuse_prompt_name": "waterfall_v2.L5-902.hero_image_prompt_pro",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-901",
+          "dep_field_name": "longform_part_01_intro_bluf",
+          "dep_level": 4,
+          "token": "{{row.L4-901.longform_part_01_intro_bluf}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-901",
+          "dep_field_name": "visual_brand_art_direction",
+          "dep_level": 5,
+          "token": "{{row.L5-901.visual_brand_art_direction}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L4-901.longform_part_01_intro_bluf}} | {{row.L5-901.visual_brand_art_direction}}",
+      "approval_flow_trace_name": "prompt_approval.L5.L5-902",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L5-903",
+      "field_name": "editorial_illustration_prompts",
+      "waterfall_level": 5,
+      "section": "Media",
+      "field_mode": "media",
+      "capability_tier": "extractor_tier",
+      "render_tier": "image_render_tier",
+      "langfuse_prompt_name": "waterfall_v2.L5-903.editorial_illustration_prompts",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L3-901",
+          "dep_field_name": "master_outline_multipart",
+          "dep_level": 3,
+          "token": "{{row.L3-901.master_outline_multipart}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L3-902",
+          "dep_field_name": "part_by_part_draft_plan",
+          "dep_level": 3,
+          "token": "{{row.L3-902.part_by_part_draft_plan}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-901",
+          "dep_field_name": "visual_brand_art_direction",
+          "dep_level": 5,
+          "token": "{{row.L5-901.visual_brand_art_direction}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L3-901.master_outline_multipart}} | {{row.L3-902.part_by_part_draft_plan}} | {{row.L5-901.visual_brand_art_direction}}",
+      "approval_flow_trace_name": "prompt_approval.L5.L5-903",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L5-904",
+      "field_name": "infographic_data_viz_spec",
+      "waterfall_level": 5,
+      "section": "Media",
+      "field_mode": "media",
+      "capability_tier": "extractor_tier",
+      "render_tier": "image_render_tier",
+      "langfuse_prompt_name": "waterfall_v2.L5-904.infographic_data_viz_spec",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-904",
+          "dep_field_name": "longform_part_04_proof_cases_data",
+          "dep_level": 4,
+          "token": "{{row.L4-904.longform_part_04_proof_cases_data}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-901",
+          "dep_field_name": "visual_brand_art_direction",
+          "dep_level": 5,
+          "token": "{{row.L5-901.visual_brand_art_direction}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L4-904.longform_part_04_proof_cases_data}} | {{row.L5-901.visual_brand_art_direction}}",
+      "approval_flow_trace_name": "prompt_approval.L5.L5-904",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L5-905",
+      "field_name": "pdp_narrative_gallery_prompts",
+      "waterfall_level": 5,
+      "section": "Media",
+      "field_mode": "media",
+      "capability_tier": "extractor_tier",
+      "render_tier": "image_render_tier",
+      "langfuse_prompt_name": "waterfall_v2.L5-905.pdp_narrative_gallery_prompts",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L3-905",
+          "dep_field_name": "conversion_offer_stack",
+          "dep_level": 3,
+          "token": "{{row.L3-905.conversion_offer_stack}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-901",
+          "dep_field_name": "visual_brand_art_direction",
+          "dep_level": 5,
+          "token": "{{row.L5-901.visual_brand_art_direction}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L3-905.conversion_offer_stack}} | {{row.L5-901.visual_brand_art_direction}}",
+      "approval_flow_trace_name": "prompt_approval.L5.L5-905",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L5-906",
+      "field_name": "social_thumbnail_variants",
+      "waterfall_level": 5,
+      "section": "Media",
+      "field_mode": "media",
+      "capability_tier": "extractor_tier",
+      "render_tier": "image_render_tier",
+      "langfuse_prompt_name": "waterfall_v2.L5-906.social_thumbnail_variants",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-906",
+          "dep_field_name": "longform_part_06_conclusion_cta",
+          "dep_level": 4,
+          "token": "{{row.L4-906.longform_part_06_conclusion_cta}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-901",
+          "dep_field_name": "visual_brand_art_direction",
+          "dep_level": 5,
+          "token": "{{row.L5-901.visual_brand_art_direction}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L4-906.longform_part_06_conclusion_cta}} | {{row.L5-901.visual_brand_art_direction}}",
+      "approval_flow_trace_name": "prompt_approval.L5.L5-906",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L5-907",
+      "field_name": "video_creative_brief",
+      "waterfall_level": 5,
+      "section": "Media",
+      "field_mode": "media",
+      "capability_tier": "reasoning_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L5-907.video_creative_brief",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-901",
+          "dep_field_name": "content_type_profile",
+          "dep_level": 1,
+          "token": "{{row.L1-901.content_type_profile}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-901",
+          "dep_field_name": "longform_part_01_intro_bluf",
+          "dep_level": 4,
+          "token": "{{row.L4-901.longform_part_01_intro_bluf}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-901",
+          "dep_field_name": "visual_brand_art_direction",
+          "dep_level": 5,
+          "token": "{{row.L5-901.visual_brand_art_direction}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-901.content_type_profile}} | {{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L4-901.longform_part_01_intro_bluf}} | {{row.L5-901.visual_brand_art_direction}}",
+      "approval_flow_trace_name": "prompt_approval.L5.L5-907",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L5-908",
+      "field_name": "video_scene_storyboard_json",
+      "waterfall_level": 5,
+      "section": "Media",
+      "field_mode": "media",
+      "capability_tier": "reasoning_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L5-908.video_scene_storyboard_json",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-906",
+          "dep_field_name": "longform_part_06_conclusion_cta",
+          "dep_level": 4,
+          "token": "{{row.L4-906.longform_part_06_conclusion_cta}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-907",
+          "dep_field_name": "video_creative_brief",
+          "dep_level": 5,
+          "token": "{{row.L5-907.video_creative_brief}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L4-906.longform_part_06_conclusion_cta}} | {{row.L5-907.video_creative_brief}}",
+      "approval_flow_trace_name": "prompt_approval.L5.L5-908",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L5-909",
+      "field_name": "video_ai_generation_prompts",
+      "waterfall_level": 5,
+      "section": "Media",
+      "field_mode": "media",
+      "capability_tier": "extractor_tier",
+      "render_tier": "video_render_tier",
+      "langfuse_prompt_name": "waterfall_v2.L5-909.video_ai_generation_prompts",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-901",
+          "dep_field_name": "visual_brand_art_direction",
+          "dep_level": 5,
+          "token": "{{row.L5-901.visual_brand_art_direction}}",
+          "direction": "SAME_LEVEL_LEFT"
+        },
+        {
+          "dep_field_id": "L5-908",
+          "dep_field_name": "video_scene_storyboard_json",
+          "dep_level": 5,
+          "token": "{{row.L5-908.video_scene_storyboard_json}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L5-901.visual_brand_art_direction}} | {{row.L5-908.video_scene_storyboard_json}}",
+      "approval_flow_trace_name": "prompt_approval.L5.L5-909",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L5-910",
+      "field_name": "voiceover_full_script_ssml",
+      "waterfall_level": 5,
+      "section": "Media",
+      "field_mode": "media",
+      "capability_tier": "writer_tier",
+      "render_tier": "tts_tier",
+      "langfuse_prompt_name": "waterfall_v2.L5-910.voiceover_full_script_ssml",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-908",
+          "dep_field_name": "video_scene_storyboard_json",
+          "dep_level": 5,
+          "token": "{{row.L5-908.video_scene_storyboard_json}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L5-908.video_scene_storyboard_json}}",
+      "approval_flow_trace_name": "prompt_approval.L5.L5-910",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L5-911",
+      "field_name": "voice_casting_and_prosody_profile",
+      "waterfall_level": 5,
+      "section": "Media",
+      "field_mode": "media",
+      "capability_tier": "extractor_tier",
+      "render_tier": "tts_tier",
+      "langfuse_prompt_name": "waterfall_v2.L5-911.voice_casting_and_prosody_profile",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-910",
+          "dep_field_name": "voiceover_full_script_ssml",
+          "dep_level": 5,
+          "token": "{{row.L5-910.voiceover_full_script_ssml}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L5-910.voiceover_full_script_ssml}}",
+      "approval_flow_trace_name": "prompt_approval.L5.L5-911",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L5-912",
+      "field_name": "audio_sound_design_and_music_spec",
+      "waterfall_level": 5,
+      "section": "Media",
+      "field_mode": "media",
+      "capability_tier": "extractor_tier",
+      "render_tier": "tts_tier",
+      "langfuse_prompt_name": "waterfall_v2.L5-912.audio_sound_design_and_music_spec",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-908",
+          "dep_field_name": "video_scene_storyboard_json",
+          "dep_level": 5,
+          "token": "{{row.L5-908.video_scene_storyboard_json}}",
+          "direction": "SAME_LEVEL_LEFT"
+        },
+        {
+          "dep_field_id": "L5-911",
+          "dep_field_name": "voice_casting_and_prosody_profile",
+          "dep_level": 5,
+          "token": "{{row.L5-911.voice_casting_and_prosody_profile}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L5-908.video_scene_storyboard_json}} | {{row.L5-911.voice_casting_and_prosody_profile}}",
+      "approval_flow_trace_name": "prompt_approval.L5.L5-912",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L5-913",
+      "field_name": "video_captions_srt_and_chapters",
+      "waterfall_level": 5,
+      "section": "Media",
+      "field_mode": "media",
+      "capability_tier": "extractor_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L5-913.video_captions_srt_and_chapters",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-910",
+          "dep_field_name": "voiceover_full_script_ssml",
+          "dep_level": 5,
+          "token": "{{row.L5-910.voiceover_full_script_ssml}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L5-910.voiceover_full_script_ssml}}",
+      "approval_flow_trace_name": "prompt_approval.L5.L5-913",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L5-914",
+      "field_name": "shortform_repurpose_cutdowns",
+      "waterfall_level": 5,
+      "section": "Media",
+      "field_mode": "media",
+      "capability_tier": "extractor_tier",
+      "render_tier": "video_render_tier",
+      "langfuse_prompt_name": "waterfall_v2.L5-914.shortform_repurpose_cutdowns",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-908",
+          "dep_field_name": "video_scene_storyboard_json",
+          "dep_level": 5,
+          "token": "{{row.L5-908.video_scene_storyboard_json}}",
+          "direction": "SAME_LEVEL_LEFT"
+        },
+        {
+          "dep_field_id": "L5-910",
+          "dep_field_name": "voiceover_full_script_ssml",
+          "dep_level": 5,
+          "token": "{{row.L5-910.voiceover_full_script_ssml}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L5-908.video_scene_storyboard_json}} | {{row.L5-910.voiceover_full_script_ssml}}",
+      "approval_flow_trace_name": "prompt_approval.L5.L5-914",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L6-501",
+      "field_name": "editorial_and_factual_quality_report",
+      "waterfall_level": 6,
+      "section": "Audit",
+      "field_mode": "audit",
+      "capability_tier": "judge_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L6-501.editorial_and_factual_quality_report",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-901",
+          "dep_field_name": "longform_part_01_intro_bluf",
+          "dep_level": 4,
+          "token": "{{row.L4-901.longform_part_01_intro_bluf}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-902",
+          "dep_field_name": "longform_part_02_core_deep_dive",
+          "dep_level": 4,
+          "token": "{{row.L4-902.longform_part_02_core_deep_dive}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-903",
+          "dep_field_name": "longform_part_03_framework_or_process",
+          "dep_level": 4,
+          "token": "{{row.L4-903.longform_part_03_framework_or_process}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-904",
+          "dep_field_name": "longform_part_04_proof_cases_data",
+          "dep_level": 4,
+          "token": "{{row.L4-904.longform_part_04_proof_cases_data}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-905",
+          "dep_field_name": "longform_part_05_pitfalls_and_advanced",
+          "dep_level": 4,
+          "token": "{{row.L4-905.longform_part_05_pitfalls_and_advanced}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-906",
+          "dep_field_name": "longform_part_06_conclusion_cta",
+          "dep_level": 4,
+          "token": "{{row.L4-906.longform_part_06_conclusion_cta}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-907",
+          "dep_field_name": "faq_human_ux_section",
+          "dep_level": 4,
+          "token": "{{row.L4-907.faq_human_ux_section}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-910",
+          "dep_field_name": "entity_schema_graph_2026",
+          "dep_level": 4,
+          "token": "{{row.L4-910.entity_schema_graph_2026}}",
+          "direction": "LEFT_UPSTREAM"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L4-901.longform_part_01_intro_bluf}} | {{row.L4-902.longform_part_02_core_deep_dive}} | {{row.L4-903.longform_part_03_framework_or_process}} | {{row.L4-904.longform_part_04_proof_cases_data}} | {{row.L4-905.longform_part_05_pitfalls_and_advanced}} | {{row.L4-906.longform_part_06_conclusion_cta}} | {{row.L4-907.faq_human_ux_section}} | {{row.L4-910.entity_schema_graph_2026}}",
+      "approval_flow_trace_name": "prompt_approval.L6.L6-501",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L6-502",
+      "field_name": "unified_publish_manifest",
+      "waterfall_level": 6,
+      "section": "Audit",
+      "field_mode": "deterministic_tool",
+      "capability_tier": "deterministic_tool_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L6-502.unified_publish_manifest",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-301",
+          "dep_field_name": "seo_meta_title",
+          "dep_level": 4,
+          "token": "{{row.L4-301.seo_meta_title}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-302",
+          "dep_field_name": "seo_meta_description",
+          "dep_level": 4,
+          "token": "{{row.L4-302.seo_meta_description}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-303",
+          "dep_field_name": "canonical_url_slug",
+          "dep_level": 4,
+          "token": "{{row.L4-303.canonical_url_slug}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-901",
+          "dep_field_name": "longform_part_01_intro_bluf",
+          "dep_level": 4,
+          "token": "{{row.L4-901.longform_part_01_intro_bluf}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-906",
+          "dep_field_name": "longform_part_06_conclusion_cta",
+          "dep_level": 4,
+          "token": "{{row.L4-906.longform_part_06_conclusion_cta}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-907",
+          "dep_field_name": "faq_human_ux_section",
+          "dep_level": 4,
+          "token": "{{row.L4-907.faq_human_ux_section}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-910",
+          "dep_field_name": "entity_schema_graph_2026",
+          "dep_level": 4,
+          "token": "{{row.L4-910.entity_schema_graph_2026}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-902",
+          "dep_field_name": "hero_image_prompt_pro",
+          "dep_level": 5,
+          "token": "{{row.L5-902.hero_image_prompt_pro}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-909",
+          "dep_field_name": "video_ai_generation_prompts",
+          "dep_level": 5,
+          "token": "{{row.L5-909.video_ai_generation_prompts}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-910",
+          "dep_field_name": "voiceover_full_script_ssml",
+          "dep_level": 5,
+          "token": "{{row.L5-910.voiceover_full_script_ssml}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L6-501",
+          "dep_field_name": "editorial_and_factual_quality_report",
+          "dep_level": 6,
+          "token": "{{row.L6-501.editorial_and_factual_quality_report}}",
+          "direction": "SAME_LEVEL_LEFT"
+        },
+        {
+          "dep_field_id": "L6-901",
+          "dep_field_name": "ssr_raw_html_parity_check",
+          "dep_level": 6,
+          "token": "{{row.L6-901.ssr_raw_html_parity_check}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L4-301.seo_meta_title}} | {{row.L4-302.seo_meta_description}} | {{row.L4-303.canonical_url_slug}} | {{row.L4-901.longform_part_01_intro_bluf}} | {{row.L4-906.longform_part_06_conclusion_cta}} | {{row.L4-907.faq_human_ux_section}} | {{row.L4-910.entity_schema_graph_2026}} | {{row.L5-902.hero_image_prompt_pro}} | {{row.L5-909.video_ai_generation_prompts}} | {{row.L5-910.voiceover_full_script_ssml}} | {{row.L6-501.editorial_and_factual_quality_report}} | {{row.L6-901.ssr_raw_html_parity_check}}",
+      "approval_flow_trace_name": "prompt_approval.L6.L6-502",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L6-515",
+      "field_name": "multimodal_asset_production_queue",
+      "waterfall_level": 6,
+      "section": "Audit",
+      "field_mode": "deterministic_tool",
+      "capability_tier": "deterministic_tool_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L6-515.multimodal_asset_production_queue",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-901",
+          "dep_field_name": "visual_brand_art_direction",
+          "dep_level": 5,
+          "token": "{{row.L5-901.visual_brand_art_direction}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-902",
+          "dep_field_name": "hero_image_prompt_pro",
+          "dep_level": 5,
+          "token": "{{row.L5-902.hero_image_prompt_pro}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-903",
+          "dep_field_name": "editorial_illustration_prompts",
+          "dep_level": 5,
+          "token": "{{row.L5-903.editorial_illustration_prompts}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-904",
+          "dep_field_name": "infographic_data_viz_spec",
+          "dep_level": 5,
+          "token": "{{row.L5-904.infographic_data_viz_spec}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-906",
+          "dep_field_name": "social_thumbnail_variants",
+          "dep_level": 5,
+          "token": "{{row.L5-906.social_thumbnail_variants}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-907",
+          "dep_field_name": "video_creative_brief",
+          "dep_level": 5,
+          "token": "{{row.L5-907.video_creative_brief}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-908",
+          "dep_field_name": "video_scene_storyboard_json",
+          "dep_level": 5,
+          "token": "{{row.L5-908.video_scene_storyboard_json}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-909",
+          "dep_field_name": "video_ai_generation_prompts",
+          "dep_level": 5,
+          "token": "{{row.L5-909.video_ai_generation_prompts}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-910",
+          "dep_field_name": "voiceover_full_script_ssml",
+          "dep_level": 5,
+          "token": "{{row.L5-910.voiceover_full_script_ssml}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-911",
+          "dep_field_name": "voice_casting_and_prosody_profile",
+          "dep_level": 5,
+          "token": "{{row.L5-911.voice_casting_and_prosody_profile}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-912",
+          "dep_field_name": "audio_sound_design_and_music_spec",
+          "dep_level": 5,
+          "token": "{{row.L5-912.audio_sound_design_and_music_spec}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-913",
+          "dep_field_name": "video_captions_srt_and_chapters",
+          "dep_level": 5,
+          "token": "{{row.L5-913.video_captions_srt_and_chapters}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-914",
+          "dep_field_name": "shortform_repurpose_cutdowns",
+          "dep_level": 5,
+          "token": "{{row.L5-914.shortform_repurpose_cutdowns}}",
+          "direction": "LEFT_UPSTREAM"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L5-901.visual_brand_art_direction}} | {{row.L5-902.hero_image_prompt_pro}} | {{row.L5-903.editorial_illustration_prompts}} | {{row.L5-904.infographic_data_viz_spec}} | {{row.L5-906.social_thumbnail_variants}} | {{row.L5-907.video_creative_brief}} | {{row.L5-908.video_scene_storyboard_json}} | {{row.L5-909.video_ai_generation_prompts}} | {{row.L5-910.voiceover_full_script_ssml}} | {{row.L5-911.voice_casting_and_prosody_profile}} | {{row.L5-912.audio_sound_design_and_music_spec}} | {{row.L5-913.video_captions_srt_and_chapters}} | {{row.L5-914.shortform_repurpose_cutdowns}}",
+      "approval_flow_trace_name": "prompt_approval.L6.L6-515",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L6-901",
+      "field_name": "ssr_raw_html_parity_check",
+      "waterfall_level": 6,
+      "section": "Audit",
+      "field_mode": "deterministic_tool",
+      "capability_tier": "deterministic_tool_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L6-901.ssr_raw_html_parity_check",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-901",
+          "dep_field_name": "longform_part_01_intro_bluf",
+          "dep_level": 4,
+          "token": "{{row.L4-901.longform_part_01_intro_bluf}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-902",
+          "dep_field_name": "longform_part_02_core_deep_dive",
+          "dep_level": 4,
+          "token": "{{row.L4-902.longform_part_02_core_deep_dive}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-903",
+          "dep_field_name": "longform_part_03_framework_or_process",
+          "dep_level": 4,
+          "token": "{{row.L4-903.longform_part_03_framework_or_process}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-904",
+          "dep_field_name": "longform_part_04_proof_cases_data",
+          "dep_level": 4,
+          "token": "{{row.L4-904.longform_part_04_proof_cases_data}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-905",
+          "dep_field_name": "longform_part_05_pitfalls_and_advanced",
+          "dep_level": 4,
+          "token": "{{row.L4-905.longform_part_05_pitfalls_and_advanced}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-906",
+          "dep_field_name": "longform_part_06_conclusion_cta",
+          "dep_level": 4,
+          "token": "{{row.L4-906.longform_part_06_conclusion_cta}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-907",
+          "dep_field_name": "faq_human_ux_section",
+          "dep_level": 4,
+          "token": "{{row.L4-907.faq_human_ux_section}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-910",
+          "dep_field_name": "entity_schema_graph_2026",
+          "dep_level": 4,
+          "token": "{{row.L4-910.entity_schema_graph_2026}}",
+          "direction": "LEFT_UPSTREAM"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L4-901.longform_part_01_intro_bluf}} | {{row.L4-902.longform_part_02_core_deep_dive}} | {{row.L4-903.longform_part_03_framework_or_process}} | {{row.L4-904.longform_part_04_proof_cases_data}} | {{row.L4-905.longform_part_05_pitfalls_and_advanced}} | {{row.L4-906.longform_part_06_conclusion_cta}} | {{row.L4-907.faq_human_ux_section}} | {{row.L4-910.entity_schema_graph_2026}}",
+      "approval_flow_trace_name": "prompt_approval.L6.L6-901",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L6-902",
+      "field_name": "cwv_field_p75_bundle",
+      "waterfall_level": 6,
+      "section": "Audit",
+      "field_mode": "deterministic_tool",
+      "capability_tier": "deterministic_tool_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L6-902.cwv_field_p75_bundle",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-007",
+          "dep_field_name": "site_base_url",
+          "dep_level": 1,
+          "token": "{{row.L1-007.site_base_url}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L6-901",
+          "dep_field_name": "ssr_raw_html_parity_check",
+          "dep_level": 6,
+          "token": "{{row.L6-901.ssr_raw_html_parity_check}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-007.site_base_url}} | {{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L6-901.ssr_raw_html_parity_check}}",
+      "approval_flow_trace_name": "prompt_approval.L6.L6-902",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L6-903",
+      "field_name": "shopify_web_pixel_audit",
+      "waterfall_level": 6,
+      "section": "Audit",
+      "field_mode": "deterministic_tool",
+      "capability_tier": "deterministic_tool_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L6-903.shopify_web_pixel_audit",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-007",
+          "dep_field_name": "site_base_url",
+          "dep_level": 1,
+          "token": "{{row.L1-007.site_base_url}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L2-904",
+          "dep_field_name": "device_segmented_cro_baseline",
+          "dep_level": 2,
+          "token": "{{row.L2-904.device_segmented_cro_baseline}}",
+          "direction": "LEFT_UPSTREAM"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-007.site_base_url}} | {{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L2-904.device_segmented_cro_baseline}}",
+      "approval_flow_trace_name": "prompt_approval.L6.L6-903",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L6-904",
+      "field_name": "pmax_governance_config",
+      "waterfall_level": 6,
+      "section": "Audit",
+      "field_mode": "audit",
+      "capability_tier": "extractor_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L6-904.pmax_governance_config",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-911",
+          "dep_field_name": "agentic_commerce_feed_attrs",
+          "dep_level": 4,
+          "token": "{{row.L4-911.agentic_commerce_feed_attrs}}",
+          "direction": "LEFT_UPSTREAM"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L4-911.agentic_commerce_feed_attrs}}",
+      "approval_flow_trace_name": "prompt_approval.L6.L6-904",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L7-601",
+      "field_name": "omnichannel_distribution_pack",
+      "waterfall_level": 7,
+      "section": "Expansion",
+      "field_mode": "derived",
+      "capability_tier": "writer_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L7-601.omnichannel_distribution_pack",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-901",
+          "dep_field_name": "longform_part_01_intro_bluf",
+          "dep_level": 4,
+          "token": "{{row.L4-901.longform_part_01_intro_bluf}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-904",
+          "dep_field_name": "longform_part_04_proof_cases_data",
+          "dep_level": 4,
+          "token": "{{row.L4-904.longform_part_04_proof_cases_data}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-906",
+          "dep_field_name": "longform_part_06_conclusion_cta",
+          "dep_level": 4,
+          "token": "{{row.L4-906.longform_part_06_conclusion_cta}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-906",
+          "dep_field_name": "social_thumbnail_variants",
+          "dep_level": 5,
+          "token": "{{row.L5-906.social_thumbnail_variants}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-914",
+          "dep_field_name": "shortform_repurpose_cutdowns",
+          "dep_level": 5,
+          "token": "{{row.L5-914.shortform_repurpose_cutdowns}}",
+          "direction": "LEFT_UPSTREAM"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L4-901.longform_part_01_intro_bluf}} | {{row.L4-904.longform_part_04_proof_cases_data}} | {{row.L4-906.longform_part_06_conclusion_cta}} | {{row.L5-906.social_thumbnail_variants}} | {{row.L5-914.shortform_repurpose_cutdowns}}",
+      "approval_flow_trace_name": "prompt_approval.L7.L7-601",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L7-604",
+      "field_name": "topic_cluster_spoke_expansion_plan",
+      "waterfall_level": 7,
+      "section": "Expansion",
+      "field_mode": "derived",
+      "capability_tier": "reasoning_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L7-604.topic_cluster_spoke_expansion_plan",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L2-902",
+          "dep_field_name": "query_fan_out_lattice",
+          "dep_level": 2,
+          "token": "{{row.L2-902.query_fan_out_lattice}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L3-903",
+          "dep_field_name": "internal_linking_graph_plan",
+          "dep_level": 3,
+          "token": "{{row.L3-903.internal_linking_graph_plan}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-907",
+          "dep_field_name": "faq_human_ux_section",
+          "dep_level": 4,
+          "token": "{{row.L4-907.faq_human_ux_section}}",
+          "direction": "LEFT_UPSTREAM"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L2-902.query_fan_out_lattice}} | {{row.L3-903.internal_linking_graph_plan}} | {{row.L4-907.faq_human_ux_section}}",
+      "approval_flow_trace_name": "prompt_approval.L7.L7-604",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L7-608",
+      "field_name": "content_freshness_and_decay_schedule",
+      "waterfall_level": 7,
+      "section": "Expansion",
+      "field_mode": "derived",
+      "capability_tier": "extractor_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L7-608.content_freshness_and_decay_schedule",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-902",
+          "dep_field_name": "google_update_window_tag",
+          "dep_level": 1,
+          "token": "{{row.L1-902.google_update_window_tag}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L2-901",
+          "dep_field_name": "gsc_genai_surface_metrics",
+          "dep_level": 2,
+          "token": "{{row.L2-901.gsc_genai_surface_metrics}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L6-502",
+          "dep_field_name": "unified_publish_manifest",
+          "dep_level": 6,
+          "token": "{{row.L6-502.unified_publish_manifest}}",
+          "direction": "LEFT_UPSTREAM"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-902.google_update_window_tag}} | {{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L2-901.gsc_genai_surface_metrics}} | {{row.L6-502.unified_publish_manifest}}",
+      "approval_flow_trace_name": "prompt_approval.L7.L7-608",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L7-612",
+      "field_name": "langfuse_experiment_and_ab_test_plan",
+      "waterfall_level": 7,
+      "section": "Expansion",
+      "field_mode": "derived",
+      "capability_tier": "extractor_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L7-612.langfuse_experiment_and_ab_test_plan",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-301",
+          "dep_field_name": "seo_meta_title",
+          "dep_level": 4,
+          "token": "{{row.L4-301.seo_meta_title}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L6-501",
+          "dep_field_name": "editorial_and_factual_quality_report",
+          "dep_level": 6,
+          "token": "{{row.L6-501.editorial_and_factual_quality_report}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L6-502",
+          "dep_field_name": "unified_publish_manifest",
+          "dep_level": 6,
+          "token": "{{row.L6-502.unified_publish_manifest}}",
+          "direction": "LEFT_UPSTREAM"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L4-301.seo_meta_title}} | {{row.L6-501.editorial_and_factual_quality_report}} | {{row.L6-502.unified_publish_manifest}}",
+      "approval_flow_trace_name": "prompt_approval.L7.L7-612",
+      "min_approval_score": 0.9
+    }
+  ]
+}

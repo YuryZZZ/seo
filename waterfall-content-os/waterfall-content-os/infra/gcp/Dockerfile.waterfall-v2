@@ -1,0 +1,17 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PORT=8080
+
+WORKDIR /app
+
+# Copy only the lightweight Enterprise Waterfall v2 & 2026 Framework artifacts
+COPY docs/industry_updates_2025_2026/ /app/docs/industry_updates_2025_2026/
+COPY waterfall-content-os/waterfall-content-os/data/imports/enterprise_v2/ /app/waterfall-content-os/waterfall-content-os/data/imports/enterprise_v2/
+COPY waterfall-content-os/waterfall-content-os/packages/db/migrations/ /app/waterfall-content-os/waterfall-content-os/packages/db/migrations/
+COPY waterfall-content-os/waterfall-content-os/scripts/ /app/waterfall-content-os/waterfall-content-os/scripts/
+
+EXPOSE 8080
+
+CMD ["python", "/app/waterfall-content-os/waterfall-content-os/scripts/waterfall_v2_cloudrun_server.py"]

@@ -1,0 +1,1243 @@
+{
+  "version": "2026.12",
+  "architecture_version": "4.8",
+  "providers": {
+    "qwen_token_plan": {
+      "display_name": "Alibaba Qwen Token-Plan via stateless-llm-proxy",
+      "models": [
+        "qwen3.8-flash-token-plan",
+        "qwen3.8-max-token-plan",
+        "qwen3.6-plus-token-plan"
+      ]
+    },
+    "zhipu": {
+      "display_name": "Zhipu GLM via stateless-llm-proxy",
+      "models": [
+        "glm-5.4",
+        "glm-5.3",
+        "glm-5.3-flash"
+      ]
+    },
+    "bytedance": {
+      "display_name": "ByteDance Seed via stateless-llm-proxy",
+      "models": [
+        "dola-seed-2.0-lite"
+      ]
+    },
+    "fish_audio": {
+      "display_name": "Fish Audio TTS",
+      "models": [
+        "s2.1-pro",
+        "drama-3"
+      ]
+    },
+    "alibaba": {
+      "display_name": "Alibaba Model Studio (Wan and Qwen image, video and audio)",
+      "models": [
+        "wan2.7-image-pro",
+        "qwen-image-3.0-pro",
+        "wan2.7-image",
+        "z-image-turbo",
+        "wan3.0-video",
+        "qwen-audio-3.0-tts-plus",
+        "qwen3-tts-flash"
+      ]
+    },
+    "happyhorse": {
+      "display_name": "HappyHorse video generation",
+      "models": [
+        "happyhorse-1.1-i2v",
+        "happyhorse-1.1-r2v",
+        "happyhorse-1.1-t2v"
+      ]
+    },
+    "local_stdlib": {
+      "display_name": "Local Python Stdlib Deterministic Tool",
+      "models": [
+        "python_stdlib_tool"
+      ]
+    }
+  },
+  "adaptive_langfuse_optimizer": {
+    "enabled": true,
+    "policy_prompt_name": "waterfall_v2.routing_policy.active",
+    "ucb_exploration_c": 0.18,
+    "min_samples_for_override": 2,
+    "escalate_to_council_below_pass_rate": 0.85,
+    "escalate_to_council_above_repair_rate": 0.25
+  },
+  "tier_aliases": {
+    "frontier_reasoning": "reasoning_tier",
+    "frontier_writer": "writer_tier",
+    "fast_extractor": "extractor_tier",
+    "validator_judge": "judge_tier",
+    "media_image_pro": "image_render_tier",
+    "media_video_pro": "video_render_tier",
+    "voice_tts_pro": "tts_tier"
+  },
+  "council_mix_presets": {
+    "mix_reasoning_writer_judge": {
+      "description": "Escalation-only 3-role council (architect + master writer + compliance judge) bound strictly to abstract capability tiers",
+      "protocol": [
+        "independent_draft",
+        "cross_critique",
+        "synthesis_and_score"
+      ],
+      "rounds": 2,
+      "participants": [
+        {
+          "role": "lead_architect",
+          "capability_tier": "reasoning_tier",
+          "temperature": 0.2,
+          "thinking": {
+            "enabled": true,
+            "budget_tokens": 8192,
+            "reasoning_effort": "high"
+          }
+        },
+        {
+          "role": "master_writer",
+          "capability_tier": "writer_tier",
+          "temperature": 0.5,
+          "thinking": {
+            "enabled": true,
+            "budget_tokens": 4096,
+            "reasoning_effort": "medium"
+          }
+        },
+        {
+          "role": "compliance_judge",
+          "capability_tier": "judge_tier",
+          "temperature": 0.0,
+          "thinking": {
+            "enabled": true,
+            "budget_tokens": 2048,
+            "reasoning_effort": "medium"
+          }
+        }
+      ],
+      "synthesis_tier": "reasoning_tier",
+      "langfuse_parent_span": "council_deliberation"
+    },
+    "mix_persuasion_cro_heavy": {
+      "description": "Escalation-only CRO council for high-converting heroes, offer stacks, sales copy, and page-grounded FAQs",
+      "protocol": [
+        "independent_draft",
+        "cross_critique",
+        "synthesis_and_score"
+      ],
+      "rounds": 2,
+      "participants": [
+        {
+          "role": "cro_copy_lead",
+          "capability_tier": "writer_tier",
+          "temperature": 0.5,
+          "thinking": {
+            "enabled": true,
+            "budget_tokens": 4096,
+            "reasoning_effort": "medium"
+          }
+        },
+        {
+          "role": "value_architect",
+          "capability_tier": "reasoning_tier",
+          "temperature": 0.25,
+          "thinking": {
+            "enabled": true,
+            "budget_tokens": 8192,
+            "reasoning_effort": "high"
+          }
+        },
+        {
+          "role": "anti_slop_editor",
+          "capability_tier": "judge_tier",
+          "temperature": 0.0,
+          "thinking": {
+            "enabled": true,
+            "budget_tokens": 2048,
+            "reasoning_effort": "medium"
+          }
+        }
+      ],
+      "synthesis_tier": "reasoning_tier",
+      "langfuse_parent_span": "council_deliberation"
+    },
+    "mix_visual_cinema_director": {
+      "description": "Escalation-only multimodal council for style-locked art direction, storyboards, and SSML voiceover cohesion",
+      "protocol": [
+        "independent_draft",
+        "cross_critique",
+        "synthesis_and_score"
+      ],
+      "rounds": 2,
+      "participants": [
+        {
+          "role": "brand_art_director",
+          "capability_tier": "reasoning_tier",
+          "temperature": 0.3,
+          "thinking": {
+            "enabled": true,
+            "budget_tokens": 4096,
+            "reasoning_effort": "high"
+          }
+        },
+        {
+          "role": "visual_prompt_stylist",
+          "capability_tier": "writer_tier",
+          "temperature": 0.55,
+          "thinking": {
+            "enabled": true,
+            "budget_tokens": 4096,
+            "reasoning_effort": "medium"
+          }
+        },
+        {
+          "role": "style_lock_auditor",
+          "capability_tier": "judge_tier",
+          "temperature": 0.0,
+          "thinking": {
+            "enabled": true,
+            "budget_tokens": 2048,
+            "reasoning_effort": "medium"
+          }
+        }
+      ],
+      "synthesis_tier": "reasoning_tier",
+      "langfuse_parent_span": "council_deliberation"
+    },
+    "mix_fast_dual_vendor": {
+      "description": "Low-latency 2-tier cross-check council for escalated structured/schema validation steps",
+      "protocol": [
+        "independent_draft",
+        "cross_critique",
+        "synthesis_and_score"
+      ],
+      "rounds": 1,
+      "participants": [
+        {
+          "role": "primary_drafter",
+          "capability_tier": "writer_tier",
+          "temperature": 0.3,
+          "thinking": {
+            "enabled": true,
+            "budget_tokens": 2048,
+            "reasoning_effort": "medium"
+          }
+        },
+        {
+          "role": "schema_challenger",
+          "capability_tier": "extractor_tier",
+          "temperature": 0.1,
+          "thinking": {
+            "enabled": false,
+            "budget_tokens": 0,
+            "reasoning_effort": "low"
+          }
+        }
+      ],
+      "synthesis_tier": "judge_tier",
+      "langfuse_parent_span": "council_deliberation"
+    }
+  },
+  "tiers": {
+    "reasoning_tier": {
+      "primary": "glm-5.4",
+      "fallback": "qwen3.8-max-token-plan",
+      "modality": "text",
+      "candidate_pool": [
+        "glm-5.4",
+        "qwen3.8-max-token-plan",
+        "glm-5.3",
+        "qwen3.6-plus-token-plan",
+        "dola-seed-2.0-lite"
+      ],
+      "purpose": "Strategy, Site-DNA inference, query fan-out, multipart outline architecture, creative briefs & storyboards",
+      "temperature": 0.2,
+      "max_tokens": 16384,
+      "thinking": {
+        "enabled": true,
+        "budget_tokens": 8192,
+        "reasoning_effort": "high"
+      }
+    },
+    "writer_tier": {
+      "primary": "glm-5.4",
+      "fallback": "qwen3.8-max-token-plan",
+      "modality": "text",
+      "candidate_pool": [
+        "glm-5.4",
+        "qwen3.8-max-token-plan",
+        "glm-5.3",
+        "qwen3.6-plus-token-plan",
+        "dola-seed-2.0-lite"
+      ],
+      "purpose": "Long-form pro human prose (Parts 01-06), page-grounded FAQs, hero/offer stacks, SSML voiceover scripts",
+      "temperature": 0.5,
+      "max_tokens": 32768,
+      "thinking": {
+        "enabled": true,
+        "budget_tokens": 4096,
+        "reasoning_effort": "medium"
+      }
+    },
+    "extractor_tier": {
+      "primary": "qwen3.8-flash-token-plan",
+      "fallback": "dola-seed-2.0-lite",
+      "modality": "text",
+      "candidate_pool": [
+        "qwen3.8-flash-token-plan",
+        "dola-seed-2.0-lite",
+        "qwen3.6-plus-token-plan",
+        "glm-5.3-flash"
+      ],
+      "purpose": "Structured extraction, metadata, internal linking, JSON-LD @graph, multimodal prompt expansion, governance",
+      "temperature": 0.1,
+      "max_tokens": 8192,
+      "thinking": {
+        "enabled": false,
+        "budget_tokens": 0,
+        "reasoning_effort": "low"
+      }
+    },
+    "judge_tier": {
+      "primary": "glm-5.4",
+      "fallback": "qwen3.8-max-token-plan",
+      "modality": "text",
+      "candidate_pool": [
+        "glm-5.4",
+        "qwen3.8-max-token-plan",
+        "glm-5.3",
+        "qwen3.8-flash-token-plan",
+        "dola-seed-2.0-lite",
+        "glm-5.3-flash"
+      ],
+      "purpose": "Automated factual, editorial quality, Discover anti-clickbait, and compliance judging",
+      "temperature": 0.0,
+      "max_tokens": 8192,
+      "thinking": {
+        "enabled": true,
+        "budget_tokens": 2048,
+        "reasoning_effort": "medium"
+      }
+    },
+    "deterministic_tool_tier": {
+      "primary": "python_stdlib_tool",
+      "fallback": "python_stdlib_tool",
+      "modality": "deterministic_tool",
+      "candidate_pool": [
+        "python_stdlib_tool"
+      ],
+      "purpose": "Zero-LLM deterministic stdlib Python execution: intake normalization, update-window tagging, prose rhythm, SSR/CWV/Pixel audits, manifest assembly",
+      "temperature": 0.0,
+      "max_tokens": 0,
+      "thinking": {
+        "enabled": false,
+        "budget_tokens": 0,
+        "reasoning_effort": "none"
+      }
+    },
+    "image_render_tier": {
+      "prompt_tier": "extractor_tier",
+      "primary": "qwen3.8-flash-token-plan",
+      "fallback": "dola-seed-2.0-lite",
+      "modality": "image",
+      "candidate_pool": [
+        "qwen3.8-flash-token-plan",
+        "dola-seed-2.0-lite",
+        "qwen3.6-plus-token-plan",
+        "glm-5.3-flash"
+      ],
+      "render_model": "wan2.7-image-pro",
+      "fallback_render_model": "qwen-image-3.0-pro",
+      "render_model_candidates": [
+        "wan2.7-image-pro",
+        "qwen-image-3.0-pro",
+        "wan2.7-image",
+        "z-image-turbo"
+      ],
+      "purpose": "Photorealistic hero images, editorial illustrations, infographics, PDP narrative galleries, social thumbnails",
+      "temperature": 0.65,
+      "max_tokens": 4096,
+      "thinking": {
+        "enabled": false,
+        "budget_tokens": 0,
+        "reasoning_effort": "none"
+      },
+      "min_resolution": "1024x1024",
+      "floor_resolution": "500x500"
+    },
+    "video_render_tier": {
+      "prompt_tier": "extractor_tier",
+      "primary": "qwen3.8-flash-token-plan",
+      "fallback": "dola-seed-2.0-lite",
+      "modality": "video",
+      "candidate_pool": [
+        "qwen3.8-flash-token-plan",
+        "dola-seed-2.0-lite",
+        "qwen3.6-plus-token-plan",
+        "glm-5.3-flash"
+      ],
+      "render_model": "wan3.0-video",
+      "fallback_render_model": "happyhorse-1.1-i2v",
+      "render_model_candidates": [
+        "wan3.0-video",
+        "happyhorse-1.1-i2v",
+        "happyhorse-1.1-r2v",
+        "happyhorse-1.1-t2v"
+      ],
+      "purpose": "Explainer videos, VSL scenes, walkthrough demos, 9:16 short-form cutdowns",
+      "temperature": 0.6,
+      "max_tokens": 4096,
+      "thinking": {
+        "enabled": false,
+        "budget_tokens": 0,
+        "reasoning_effort": "none"
+      },
+      "default_resolution": "1080p"
+    },
+    "tts_tier": {
+      "prompt_tier": "extractor_tier",
+      "primary": "qwen3.8-flash-token-plan",
+      "fallback": "dola-seed-2.0-lite",
+      "modality": "audio",
+      "provider": "fish_audio",
+      "candidate_pool": [
+        "qwen3.8-flash-token-plan",
+        "dola-seed-2.0-lite",
+        "qwen3.6-plus-token-plan",
+        "glm-5.3-flash"
+      ],
+      "render_model": "s2.1-pro",
+      "render_model_id": "fish-audio-s2.1-pro",
+      "fallback_render_model": "drama-3",
+      "fallback_render_model_id": "fish-audio-drama-3",
+      "render_model_candidates": [
+        "s2.1-pro",
+        "drama-3",
+        "qwen-audio-3.0-tts-plus",
+        "qwen3-tts-flash"
+      ],
+      "purpose": "Fish Audio human-natural TTS voiceovers with SSML pauses, prosody controls, and -14 LUFS mastering",
+      "temperature": 0.4,
+      "max_tokens": 4096,
+      "thinking": {
+        "enabled": false,
+        "budget_tokens": 0,
+        "reasoning_effort": "none"
+      },
+      "loudness_target_lufs": -14.0
+    }
+  },
+  "aliases": {
+    "reasoning_tier": {
+      "$ref": "#/external_runtime_routing_config/tiers/reasoning_tier"
+    },
+    "writer_tier": {
+      "$ref": "#/external_runtime_routing_config/tiers/writer_tier"
+    },
+    "extractor_tier": {
+      "$ref": "#/external_runtime_routing_config/tiers/extractor_tier"
+    },
+    "judge_tier": {
+      "$ref": "#/external_runtime_routing_config/tiers/judge_tier"
+    },
+    "deterministic_tool_tier": {
+      "$ref": "#/external_runtime_routing_config/tiers/deterministic_tool_tier"
+    },
+    "image_render_tier": {
+      "$ref": "#/external_runtime_routing_config/tiers/image_render_tier"
+    },
+    "video_render_tier": {
+      "$ref": "#/external_runtime_routing_config/tiers/video_render_tier"
+    },
+    "tts_tier": {
+      "$ref": "#/external_runtime_routing_config/tiers/tts_tier"
+    }
+  },
+  "render_engines": {
+    "wan2.7-image-pro": {
+      "engine_id": "wan2.7-image-pro",
+      "modality": "image",
+      "render_tier": "image_render_tier",
+      "tier": "primary",
+      "prompt_grammar": {
+        "template": "[Style/Medium aligned to {{visual_style_seed}}]: [Primary Subject] performing [Concrete Action] in [Grounded Setting]. Composition: [Framing Rule + Focal Point + Negative Space Zone]. Camera/Lens: [Camera Body, Focal Length mm, Aperture f/stop, Perspective Angle]. Lighting Rig: [Key + Fill + Rim + Kelvin Temp]. Palette: [Inherited #RRGGBB Hex Tokens from L5-901].",
+        "required_slots": [
+          "subject",
+          "setting",
+          "composition",
+          "camera_and_lens",
+          "lighting_rig",
+          "color_hex_palette",
+          "negative_prompt"
+        ],
+        "max_prompt_chars": 2000,
+        "negative_prompt_supported": true,
+        "seed_lock_supported": true
+      },
+      "resolution_spec": {
+        "floor_px": 500,
+        "target_min_side_px": 1024,
+        "max_side_px": 2048,
+        "supported_aspect_ratios": [
+          "16:9",
+          "1:1",
+          "4:5",
+          "9:16"
+        ],
+        "recommended_sizes": {
+          "16:9": "1920x1080",
+          "1:1": "1200x1200",
+          "4:5": "1080x1350",
+          "9:16": "1080x1920"
+        }
+      },
+      "best_fit_columns": [
+        "L5-902",
+        "L5-903",
+        "L5-905",
+        "L5-906"
+      ]
+    },
+    "qwen-image-3.0-pro": {
+      "engine_id": "qwen-image-3.0-pro",
+      "modality": "image",
+      "render_tier": "image_render_tier",
+      "tier": "fallback",
+      "prompt_grammar": {
+        "template": "[Clean Editorial/Architectural Style from {{visual_style_seed}}] depicting [Subject] in [Setting] with structured [Foreground/Midground/Background Layers], exact [Color Hex Palette from L5-901], high geometric fidelity, and zero unintended raster text.",
+        "required_slots": [
+          "subject",
+          "setting",
+          "composition",
+          "color_hex_palette",
+          "negative_prompt"
+        ],
+        "max_prompt_chars": 2000,
+        "negative_prompt_supported": true,
+        "seed_lock_supported": true
+      },
+      "resolution_spec": {
+        "floor_px": 500,
+        "target_min_side_px": 1024,
+        "max_side_px": 2048,
+        "supported_aspect_ratios": [
+          "16:9",
+          "1:1",
+          "4:5",
+          "9:16"
+        ],
+        "recommended_sizes": {
+          "16:9": "1600x900",
+          "1:1": "1200x1200",
+          "4:5": "1080x1350",
+          "9:16": "1080x1920"
+        }
+      },
+      "best_fit_columns": [
+        "L5-903",
+        "L5-904"
+      ]
+    },
+    "wan2.7-image": {
+      "engine_id": "wan2.7-image",
+      "modality": "image",
+      "render_tier": "image_render_tier",
+      "tier": "standard_candidate",
+      "prompt_grammar": {
+        "template": "[Medium + Visual Seed]: [Subject + Action] in [Setting], [Composition + Camera/Lens], [Lighting + Palette Hex Tokens], strict negative constraints.",
+        "required_slots": [
+          "subject",
+          "setting",
+          "color_hex_palette",
+          "negative_prompt"
+        ],
+        "max_prompt_chars": 1600,
+        "negative_prompt_supported": true,
+        "seed_lock_supported": true
+      },
+      "resolution_spec": {
+        "floor_px": 500,
+        "target_min_side_px": 1024,
+        "max_side_px": 1920,
+        "supported_aspect_ratios": [
+          "16:9",
+          "1:1",
+          "4:5"
+        ],
+        "recommended_sizes": {
+          "16:9": "1600x900",
+          "1:1": "1024x1024",
+          "4:5": "1024x1280"
+        }
+      },
+      "best_fit_columns": [
+        "L5-903",
+        "L5-905"
+      ]
+    },
+    "z-image-turbo": {
+      "engine_id": "z-image-turbo",
+      "modality": "image",
+      "render_tier": "image_render_tier",
+      "tier": "fast_preview",
+      "prompt_grammar": {
+        "template": "High-contrast rapid creative concept aligned to {{visual_style_seed}}: [Single Clear Focal Subject], [Distinct Hook Composition], [Inherited Hex Palette], zero clickbait clutter, strict negative prompt.",
+        "required_slots": [
+          "subject",
+          "composition",
+          "color_hex_palette",
+          "negative_prompt"
+        ],
+        "max_prompt_chars": 1000,
+        "negative_prompt_supported": true,
+        "seed_lock_supported": true
+      },
+      "resolution_spec": {
+        "floor_px": 500,
+        "target_min_side_px": 1024,
+        "max_side_px": 1536,
+        "supported_aspect_ratios": [
+          "16:9",
+          "1:1",
+          "4:5"
+        ],
+        "recommended_sizes": {
+          "16:9": "1344x768",
+          "1:1": "1024x1024",
+          "4:5": "1024x1280"
+        }
+      },
+      "best_fit_columns": [
+        "L5-906"
+      ]
+    },
+    "wan3.0-video": {
+      "engine_id": "wan3.0-video",
+      "modality": "video",
+      "render_tier": "video_render_tier",
+      "tier": "primary",
+      "generation_mode": "hybrid_i2v_t2v",
+      "prompt_grammar": {
+        "template": "[Start-Frame Anchor aligned to L5-901 Palette & {{visual_style_seed}}] -> [Subject Physical Motion & Micro-Action] + [Camera Vector: Movement, Speed, Axis] + [Lighting & Color LUT Continuity] + [Negative Motion Constraints].",
+        "required_slots": [
+          "scene_id",
+          "continuity_seed",
+          "start_frame_image_prompt",
+          "motion_prompt",
+          "camera_vector",
+          "lighting_continuity",
+          "duration_sec",
+          "fps",
+          "negative_prompt"
+        ],
+        "max_prompt_chars": 1800,
+        "negative_prompt_supported": true
+      },
+      "resolution_spec": {
+        "floor_px": 500,
+        "default_resolution": "1080p",
+        "supported_aspect_ratios": [
+          "16:9",
+          "9:16",
+          "1:1"
+        ],
+        "allowed_durations_sec": [
+          4,
+          8,
+          12
+        ],
+        "supported_fps": [
+          24,
+          25,
+          30
+        ]
+      },
+      "camera_vector_support": [
+        "static_locked",
+        "slow_dolly_in",
+        "slow_dolly_out",
+        "pan_left",
+        "pan_right",
+        "tilt_up",
+        "tilt_down",
+        "tracking_lateral",
+        "orbit_arc",
+        "handheld_micro",
+        "rack_focus",
+        "push_in_macro"
+      ],
+      "seed_lock_continuity_rules": {
+        "seed_lock_supported": true,
+        "keyframe_conditioning": "start_frame_optional",
+        "max_camera_axes_per_shot": 2,
+        "require_identical_seed_for_recurring_subjects": true
+      },
+      "best_fit_columns": [
+        "L5-909",
+        "L5-914"
+      ]
+    },
+    "happyhorse-1.1-i2v": {
+      "engine_id": "happyhorse-1.1-i2v",
+      "modality": "video",
+      "render_tier": "video_render_tier",
+      "tier": "fallback",
+      "generation_mode": "image_to_video",
+      "prompt_grammar": {
+        "template": "Condition on verified start-frame still (from image_render_tier): [Subtle Grounded Subject Motion] + [Single Smooth Camera Vector] + [Zero Exposure/Geometry Drift].",
+        "required_slots": [
+          "scene_id",
+          "continuity_seed",
+          "start_frame_image_prompt",
+          "motion_prompt",
+          "camera_vector",
+          "duration_sec",
+          "fps",
+          "negative_prompt"
+        ],
+        "max_prompt_chars": 1500,
+        "negative_prompt_supported": true
+      },
+      "resolution_spec": {
+        "floor_px": 500,
+        "default_resolution": "1080p",
+        "supported_aspect_ratios": [
+          "16:9",
+          "9:16",
+          "1:1"
+        ],
+        "allowed_durations_sec": [
+          4,
+          8,
+          12
+        ],
+        "supported_fps": [
+          24,
+          30
+        ]
+      },
+      "camera_vector_support": [
+        "static_locked",
+        "slow_dolly_in",
+        "slow_dolly_out",
+        "pan_left",
+        "pan_right",
+        "tilt_up",
+        "tilt_down",
+        "push_in_macro",
+        "rack_focus"
+      ],
+      "seed_lock_continuity_rules": {
+        "seed_lock_supported": true,
+        "keyframe_conditioning": "start_frame_required",
+        "max_camera_axes_per_shot": 1,
+        "require_identical_seed_for_recurring_subjects": true
+      },
+      "best_fit_columns": [
+        "L5-909"
+      ]
+    },
+    "happyhorse-1.1-r2v": {
+      "engine_id": "happyhorse-1.1-r2v",
+      "modality": "video",
+      "render_tier": "video_render_tier",
+      "tier": "reference_continuity",
+      "generation_mode": "reference_to_video",
+      "prompt_grammar": {
+        "template": "Lock subject/product identity to reference sheet + L5-901 hex palette: [Action Beat in New Camera Angle] + [Camera Vector] + [Consistent Wardrobe/Environment/Lighting Lock].",
+        "required_slots": [
+          "scene_id",
+          "continuity_seed",
+          "motion_prompt",
+          "camera_vector",
+          "lighting_continuity",
+          "duration_sec",
+          "fps",
+          "negative_prompt"
+        ],
+        "max_prompt_chars": 1500,
+        "negative_prompt_supported": true
+      },
+      "resolution_spec": {
+        "floor_px": 500,
+        "default_resolution": "1080p",
+        "supported_aspect_ratios": [
+          "16:9",
+          "9:16"
+        ],
+        "allowed_durations_sec": [
+          4,
+          8,
+          12
+        ],
+        "supported_fps": [
+          24,
+          30
+        ]
+      },
+      "camera_vector_support": [
+        "static_locked",
+        "slow_dolly_in",
+        "slow_dolly_out",
+        "tracking_lateral",
+        "orbit_arc",
+        "handheld_micro"
+      ],
+      "seed_lock_continuity_rules": {
+        "seed_lock_supported": true,
+        "keyframe_conditioning": "character_and_product_reference_sheet",
+        "max_camera_axes_per_shot": 2,
+        "require_identical_seed_for_recurring_subjects": true
+      },
+      "best_fit_columns": [
+        "L5-909",
+        "L5-914"
+      ]
+    },
+    "happyhorse-1.1-t2v": {
+      "engine_id": "happyhorse-1.1-t2v",
+      "modality": "video",
+      "render_tier": "video_render_tier",
+      "tier": "text_to_video",
+      "generation_mode": "text_to_video",
+      "prompt_grammar": {
+        "template": "[Direct Visual Scene grounded in {{visual_style_seed}}]: [Clear Subject + Environmental Motion] + [Camera Vector] + [Color/Lighting Continuity] + [Strict Anti-Flicker Negative Prompt].",
+        "required_slots": [
+          "scene_id",
+          "continuity_seed",
+          "motion_prompt",
+          "camera_vector",
+          "duration_sec",
+          "fps",
+          "negative_prompt"
+        ],
+        "max_prompt_chars": 1500,
+        "negative_prompt_supported": true
+      },
+      "resolution_spec": {
+        "floor_px": 500,
+        "default_resolution": "1080p",
+        "supported_aspect_ratios": [
+          "16:9",
+          "9:16",
+          "1:1"
+        ],
+        "allowed_durations_sec": [
+          4,
+          8,
+          12
+        ],
+        "supported_fps": [
+          24,
+          30
+        ]
+      },
+      "camera_vector_support": [
+        "static_locked",
+        "slow_dolly_in",
+        "slow_dolly_out",
+        "pan_left",
+        "pan_right",
+        "tilt_up",
+        "tilt_down",
+        "tracking_lateral",
+        "orbit_arc"
+      ],
+      "seed_lock_continuity_rules": {
+        "seed_lock_supported": true,
+        "keyframe_conditioning": "none_text_only",
+        "max_camera_axes_per_shot": 1,
+        "require_identical_seed_for_recurring_subjects": true
+      },
+      "best_fit_columns": [
+        "L5-909"
+      ]
+    },
+    "s2.1-pro": {
+      "engine_id": "s2.1-pro",
+      "engine_aliases": [
+        "fish-audio-s2.1-pro",
+        "s2.1-pro"
+      ],
+      "provider": "fish_audio",
+      "modality": "audio",
+      "render_tier": "tts_tier",
+      "tier": "primary",
+      "prompt_grammar": {
+        "template": "<speak>(confident) [Spoken Sentence aligned to L1-905 brand_voice_and_persona] <break time=\"[180ms-400ms]\"/> (emphatic) <emphasis level=\"moderate\">[Key Proof Phrase]</emphasis>.</speak>",
+        "required_slots": [
+          "full_ssml_document",
+          "language_locale",
+          "baseline_wpm",
+          "fish_audio_parameters"
+        ],
+        "pronunciation_lexicon_supported": true,
+        "zero_shot_reference_id_supported": true,
+        "inline_prosody_tags_supported": true
+      },
+      "ssml_prosody_limits": {
+        "root_tag": "speak",
+        "supported_tags": [
+          "speak",
+          "break",
+          "emphasis",
+          "prosody",
+          "sub",
+          "p",
+          "s"
+        ],
+        "supported_fish_audio_tags": [
+          "calm",
+          "confident",
+          "empathetic",
+          "serious",
+          "warm",
+          "curious",
+          "urgent",
+          "authoritative",
+          "soft tone",
+          "emphatic",
+          "pause",
+          "short pause",
+          "long pause",
+          "matter-of-fact"
+        ],
+        "max_break_ms": 1500,
+        "max_chars_per_request": 6000,
+        "wpm_bounds": {
+          "min": 110,
+          "max": 185
+        }
+      },
+      "tts_parameter_bounds": {
+        "temperature": {
+          "min": 0.0,
+          "max": 1.0,
+          "recommended": [
+            0.65,
+            0.8
+          ]
+        },
+        "top_p": {
+          "min": 0.0,
+          "max": 1.0,
+          "recommended": [
+            0.7,
+            0.85
+          ]
+        },
+        "repetition_penalty": {
+          "min": 1.0,
+          "max": 1.5,
+          "recommended": [
+            1.1,
+            1.25
+          ]
+        },
+        "speed": {
+          "min": 0.5,
+          "max": 2.0,
+          "recommended": [
+            0.95,
+            1.05
+          ]
+        },
+        "volume_db": {
+          "min": -12.0,
+          "max": 12.0,
+          "recommended": [
+            -2.0,
+            2.0
+          ]
+        },
+        "chunk_length": {
+          "min": 100,
+          "max": 300,
+          "recommended": [
+            180,
+            240
+          ]
+        },
+        "normalize": {
+          "type": "boolean",
+          "recommended": true
+        }
+      },
+      "loudness_rules": {
+        "integrated_loudness_target_lufs": -14.0,
+        "valid_lufs_range": [
+          -14.5,
+          -13.5
+        ],
+        "true_peak_ceiling_dbtp": -1.5,
+        "music_ducking_db_range": [
+          -18.0,
+          -12.0
+        ],
+        "output_formats": [
+          "wav_48000_24bit",
+          "pcm_44100",
+          "mp3_44100_192",
+          "opus"
+        ]
+      },
+      "best_fit_columns": [
+        "L5-910",
+        "L5-911",
+        "L5-912"
+      ]
+    },
+    "drama-3": {
+      "engine_id": "drama-3",
+      "engine_aliases": [
+        "fish-audio-drama-3",
+        "drama-3"
+      ],
+      "provider": "fish_audio",
+      "modality": "audio",
+      "render_tier": "tts_tier",
+      "tier": "fallback",
+      "prompt_grammar": {
+        "template": "<speak>(warm) [Expressive narrative or multi-speaker dialogue beat aligned to L1-905 brand_voice_and_persona] <break time=\"[220ms-450ms]\"/> (confident) [Resolution & CTA beat].</speak>",
+        "required_slots": [
+          "full_ssml_document",
+          "language_locale",
+          "baseline_wpm",
+          "fish_audio_parameters"
+        ],
+        "pronunciation_lexicon_supported": true,
+        "zero_shot_reference_id_supported": true,
+        "multi_speaker_dialogue_supported": true,
+        "inline_prosody_tags_supported": true
+      },
+      "ssml_prosody_limits": {
+        "root_tag": "speak",
+        "supported_tags": [
+          "speak",
+          "break",
+          "emphasis",
+          "prosody",
+          "sub",
+          "p",
+          "s"
+        ],
+        "supported_fish_audio_tags": [
+          "calm",
+          "confident",
+          "empathetic",
+          "serious",
+          "warm",
+          "curious",
+          "urgent",
+          "authoritative",
+          "soft tone",
+          "emphatic",
+          "pause",
+          "short pause",
+          "long pause",
+          "whisper",
+          "excited"
+        ],
+        "max_break_ms": 1500,
+        "max_chars_per_request": 6000,
+        "wpm_bounds": {
+          "min": 110,
+          "max": 185
+        }
+      },
+      "tts_parameter_bounds": {
+        "temperature": {
+          "min": 0.0,
+          "max": 1.0,
+          "recommended": [
+            0.7,
+            0.85
+          ]
+        },
+        "top_p": {
+          "min": 0.0,
+          "max": 1.0,
+          "recommended": [
+            0.75,
+            0.9
+          ]
+        },
+        "repetition_penalty": {
+          "min": 1.0,
+          "max": 1.5,
+          "recommended": [
+            1.1,
+            1.25
+          ]
+        },
+        "speed": {
+          "min": 0.5,
+          "max": 2.0,
+          "recommended": [
+            0.95,
+            1.05
+          ]
+        },
+        "volume_db": {
+          "min": -12.0,
+          "max": 12.0,
+          "recommended": [
+            -2.0,
+            2.0
+          ]
+        },
+        "chunk_length": {
+          "min": 100,
+          "max": 300,
+          "recommended": [
+            180,
+            240
+          ]
+        }
+      },
+      "loudness_rules": {
+        "integrated_loudness_target_lufs": -14.0,
+        "valid_lufs_range": [
+          -14.5,
+          -13.5
+        ],
+        "true_peak_ceiling_dbtp": -1.5,
+        "music_ducking_db_range": [
+          -18.0,
+          -12.0
+        ],
+        "output_formats": [
+          "wav_48000_24bit",
+          "pcm_44100",
+          "mp3_44100_192",
+          "opus"
+        ]
+      },
+      "best_fit_columns": [
+        "L5-910",
+        "L5-911",
+        "L5-912"
+      ]
+    },
+    "qwen-audio-3.0-tts-plus": {
+      "engine_id": "qwen-audio-3.0-tts-plus",
+      "provider": "alibaba",
+      "modality": "audio",
+      "render_tier": "tts_tier",
+      "tier": "secondary_candidate",
+      "prompt_grammar": {
+        "template": "<speak>[Natural Conversational Script with explicit <break time=\"...\"/> pacing and phonetic respellings for technical acronyms]</speak>",
+        "required_slots": [
+          "full_ssml_document",
+          "language_locale",
+          "baseline_wpm"
+        ],
+        "pronunciation_lexicon_supported": true
+      },
+      "ssml_prosody_limits": {
+        "root_tag": "speak",
+        "supported_tags": [
+          "speak",
+          "break",
+          "emphasis",
+          "prosody",
+          "sub"
+        ],
+        "max_break_ms": 1500,
+        "max_chars_per_request": 4000,
+        "wpm_bounds": {
+          "min": 110,
+          "max": 185
+        }
+      },
+      "tts_parameter_bounds": {
+        "temperature": {
+          "min": 0.0,
+          "max": 1.0,
+          "recommended": [
+            0.5,
+            0.7
+          ]
+        },
+        "speed": {
+          "min": 0.75,
+          "max": 1.2,
+          "recommended": [
+            0.95,
+            1.05
+          ]
+        }
+      },
+      "loudness_rules": {
+        "integrated_loudness_target_lufs": -14.0,
+        "valid_lufs_range": [
+          -14.5,
+          -13.5
+        ],
+        "true_peak_ceiling_dbtp": -1.5,
+        "music_ducking_db_range": [
+          -18.0,
+          -12.0
+        ],
+        "output_formats": [
+          "wav_48000_24bit",
+          "pcm_44100",
+          "mp3_44100_192"
+        ]
+      },
+      "best_fit_columns": [
+        "L5-910",
+        "L5-911",
+        "L5-912"
+      ]
+    },
+    "qwen3-tts-flash": {
+      "engine_id": "qwen3-tts-flash",
+      "provider": "alibaba",
+      "modality": "audio",
+      "render_tier": "tts_tier",
+      "tier": "fast_preview",
+      "prompt_grammar": {
+        "template": "<speak>[Low-latency draft timing check with <break time=\"...\"/> pauses]</speak>",
+        "required_slots": [
+          "full_ssml_document",
+          "language_locale"
+        ],
+        "pronunciation_lexicon_supported": false
+      },
+      "ssml_prosody_limits": {
+        "root_tag": "speak",
+        "supported_tags": [
+          "speak",
+          "break"
+        ],
+        "max_break_ms": 1200,
+        "max_chars_per_request": 2500,
+        "wpm_bounds": {
+          "min": 115,
+          "max": 185
+        }
+      },
+      "loudness_rules": {
+        "integrated_loudness_target_lufs": -14.0,
+        "valid_lufs_range": [
+          -14.5,
+          -13.5
+        ],
+        "true_peak_ceiling_dbtp": -1.5,
+        "music_ducking_db_range": [
+          -18.0,
+          -12.0
+        ],
+        "output_formats": [
+          "pcm_44100",
+          "mp3_44100_192"
+        ]
+      },
+      "best_fit_columns": [
+        "L5-910"
+      ]
+    }
+  }
+}

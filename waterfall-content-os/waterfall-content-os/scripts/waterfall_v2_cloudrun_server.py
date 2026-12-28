@@ -1,0 +1,2179 @@
+#!/usr/bin/env python3
+"""
+Cloud Run HTTP Microservice for Enterprise Waterfall v2 (`seo-waterfall-v2-runner`).
+
+Zero-external-dependency stdlib HTTP server (listens on $PORT, default 8080)
+exposing clean JSON endpoints for `rolewf-langflow`, Cloud Workflows, Cloud Tasks, and CLI:
+  - GET  /health
+  - GET  /v2/manifest
+  - GET  /v2/excel-template
+  - GET  /v2/model-leaderboard
+  - GET  /v2/column-wiring-audit    (machine-verified v3.0 60-column wiring & hygiene audit)
+  - POST /v2/parse-excel-intake
+  - POST /v2/optimize-routing
+  - POST /v2/run-stage
+  - POST /v2/run-pipeline
+  - POST /v2/run-excel-batch        (multi-row .xlsx / .csv batch runner -> 63-col export)
+  - POST /v2/approve-prompts
+  - POST /v2/evolve-skeletons       (Langfuse-driven subject-independent skeleton evolution)
+  - POST /v2/scheduled-self-improve (15-min atomic optimizer + weak-column diagnosis + skeleton evolution)
+  - POST /v2/validate-media-pack    (multimodal render/SSML/SRT/style-lock validator)
+  - POST /v2/compile-render-jobs    (compile Fish Audio TTS + Wan/Qwen image + Wan/HappyHorse video jobs)
+  - POST /v2/assemble-deliverable   (compile pipeline output -> 4 publication-ready deliverables)
+  - POST /v2/generate-masterpiece   (1-call turnkey: run pipeline + score + assemble + optional GCS upload)
+  - POST /v2/jobs/start             (async/sync durable job launcher immune to 600s Cloud Run timeouts)
+  - GET  /v2/jobs/status            (live progress & result from memory or GCS checkpoint fallback)
+  - POST /v2/jobs/run-wave          (stateless single-stage / bounded-wave runner with GCS checkpoint I/O)
+  - GET  /v2/jobs/wave-plan         (deterministic <=180s topological sub-wave execution plan per archetype)
+  - GET  /v2/self-improve-ledger    (durable evolution ledger summary + routing override metadata)
+  - GET  /v2/provider-circuit-status (live depleted-model TTL circuit-breaker & emergency fallback status)
+  - GET  /v2/system-readiness       (unified v4.0 production scorecard across all 28 endpoints)
+  - POST /v2/compile-cms-pack       (compile draft-safe WordPress, Webflow, Shopify OS 2.0, Next.js payloads)
+  - POST /v2/build-interlinking-graph (build connected cross-row hub-and-spoke interlinking graph from batch)
+  - POST /v2/compile-site-cluster   (compile hub-and-spoke graph + sitemap.xml + 2026 GEO llms.txt + link patches)
+  - POST /v2/compile-release-bundle (turnkey release bundle: robots.txt + sitemap.xml + llms.txt + link graph)
+"""
+
+from __future__ import annotations
+
+import argparse
+import html as html_lib
+import importlib.util
+import inspect
+import json
+import os
+import re
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+
+
+def _load_sibling(module_name: str, filename: str) -> Any:
+    path = SCRIPT_DIR / filename
+    spec = importlib.util.spec_from_file_location(module_name, str(path))
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+STAGE_RUNNER = _load_sibling("wf2_stage_runner", "run_enterprise_waterfall_7stage.py")
+APPROVAL_RUNNER = _load_sibling("wf2_approval_runner", "run_5agent_prompt_approval.py")
+LANGFUSE_MOD = _load_sibling("wf2_langfuse", "langfuse_client_v2.py")
+MASTERPIECE_MOD = _load_sibling("wf2_masterpiece", "masterpiece_scorer.py")
+ASSEMBLE_MOD = _load_sibling("wf2_assemble", "assemble_masterpiece_deliverable.py")
+OPTIMIZER_MOD = _load_sibling("wf2_optimizer", "langfuse_model_optimizer.py")
+
+_OPTIONAL_SIBLING_CACHE: dict[str, tuple[int, Any]] = {}
+
+
+def _try_load_sibling(module_name: str, filename: str) -> Any | None:
+    """Lazily load an optional sibling module at request time (auto-reloads on mtime change)."""
+    path = SCRIPT_DIR / filename
+    if not path.exists():
+        return None
+    mtime_ns = path.stat().st_mtime_ns
+    cached = _OPTIONAL_SIBLING_CACHE.get(module_name)
+    if cached is not None and cached[0] == mtime_ns:
+        return cached[1]
+    spec = importlib.util.spec_from_file_location(module_name, str(path))
+    if not spec or not spec.loader:
+        return None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    _OPTIONAL_SIBLING_CACHE[module_name] = (mtime_ns, mod)
+    return mod
+
+
+_DYNAMIC_SLOT_RE = re.compile(r"\{\{\s*([A-Za-z0-9_.\-]+)\s*\}\}")
+_ROW_REF_RE = re.compile(r"\{\{\s*row\.([A-Za-z0-9\-]+)\.([A-Za-z0-9_]+)\s*\}\}")
+_RAW_INTAKE_SKELETON_KEYS: frozenset[str] = frozenset(
+    {
+        "excel_base_brief",
+        "overall_site_description",
+        "content_type_profile",
+        "main_keyword",
+        "page_topics_and_outcome",
+        "target_market_or_location",
+    }
+)
+_FULL_SKELETON_KEYS: frozenset[str] = _RAW_INTAKE_SKELETON_KEYS | {"llm_adapted_site_dna"}
+_WAVE0_INTAKE_SLOTS: frozenset[str] = frozenset(
+    {
+        "excel_base_brief",
+        "overall_site_description",
+        "content_type_profile",
+        "keyword",
+        "page_topics_and_outcome",
+        "location",
+        "site_base_url",
+        "analysis_date",
+    }
+)
+_VALID_CAPABILITY_TIERS: frozenset[str] = frozenset(
+    {
+        "reasoning_tier",
+        "writer_tier",
+        "extractor_tier",
+        "judge_tier",
+        "deterministic_tool_tier",
+    }
+)
+_VALID_RENDER_TIERS: frozenset[str] = frozenset({"image_render_tier", "video_render_tier", "tts_tier"})
+_FORBIDDEN_CONCRETE_MODEL_KEYS: frozenset[str] = frozenset(
+    {"model_id", "primary_model", "fallback_model", "synthesis_model", "render_model"}
+)
+_CONCRETE_VENDOR_MODEL_RE = re.compile(
+    r"\b(?:claude-[a-z0-9.\-]+|elevenlabs[a-z0-9.\-_]*|gpt-[0-9][a-z0-9.\-]*|glm-[0-9][a-z0-9.\-]*|"
+    r"dola-seed-[a-z0-9.\-]+|wan[0-9]\.[0-9]-[a-z0-9.\-]+|happyhorse-[0-9][a-z0-9.\-]*|"
+    r"qwen-(?:image|audio)-[a-z0-9.\-]+|qwen3-tts-[a-z0-9.\-]+|z-image-[a-z0-9.\-]+)\b",
+    re.IGNORECASE,
+)
+_LOCAL_SERVICE_BIAS_RE = re.compile(
+    r"\b(?:hvac|plumber|plumbing|roofing|electrician|service_area_section|local_service_page|"
+    r"commercial\s+hvac|austin,\s*tx)\b",
+    re.IGNORECASE,
+)
+_REQUIRED_DETERMINISTIC_L6_IDS: frozenset[str] = frozenset({"L6-901", "L6-902", "L6-903", "L6-502", "L6-515"})
+
+
+def _resolve_external_tier_cfg(fdef: dict[str, Any], routing: dict[str, Any]) -> dict[str, Any]:
+    """Resolve concrete runtime model/render config strictly from external model_routing_config_v2.json."""
+    ec = fdef.get("execution_config") or {}
+    tiers = routing.get("tiers") or {}
+    tier_aliases = routing.get("tier_aliases") or {}
+    raw_tier = ec.get("capability_tier") or ec.get("model_alias") or "extractor_tier"
+    tier_name = tier_aliases.get(raw_tier, raw_tier)
+    tier_cfg = dict(tiers.get(tier_name) or (routing.get("aliases") or {}).get(raw_tier) or {})
+    render_tier = ec.get("render_tier")
+    render_cfg = dict(tiers.get(render_tier) or {}) if render_tier else {}
+    return {
+        "capability_tier": tier_name,
+        "render_tier": render_tier,
+        "primary_model": tier_cfg.get("primary"),
+        "fallback_model": tier_cfg.get("fallback"),
+        "temperature": ec.get("temperature") if ec.get("temperature") is not None else tier_cfg.get("temperature"),
+        "thinking": ec.get("thinking") if isinstance(ec.get("thinking"), dict) else tier_cfg.get("thinking"),
+        "render_model": render_cfg.get("render_model") or render_cfg.get("render_primary") or render_cfg.get("primary"),
+        "fallback_render_model": (
+            render_cfg.get("fallback_render_model") or render_cfg.get("render_fallback") or render_cfg.get("fallback")
+        ),
+    }
+
+
+def _audit_column_wiring(
+    *,
+    include_columns: bool = True,
+    stage_level: int | None = None,
+    content_type: str | None = None,
+) -> dict[str, Any]:
+    """Programmatically verify v3.0 60-column wiring, tier decoupling, DAG hygiene, and deterministic L6 nodes."""
+    bundle = STAGE_RUNNER.load_enterprise_bundle()
+    routing = bundle["routing"]
+    all_fields = bundle["fields"]
+    all_active = [f for f in all_fields if f.get("is_active", True)]
+    retired_fields = [f for f in all_fields if not f.get("is_active", True)]
+    if content_type:
+        active_fields = [f for f in all_active if content_type in (f.get("content_types") or [])]
+    else:
+        active_fields = all_active
+
+    col_index = {f["field_id"]: idx for idx, f in enumerate(all_active)}
+    col_level = {f["field_id"]: int(f.get("waterfall_level", 0)) for f in all_active}
+    id_to_name = {f["field_id"]: f.get("field_name", "") for f in all_active}
+    l1_905_idx = col_index.get("L1-905", -1)
+
+    # Verify full DAG acyclicity via Kahn's topological sort
+    indeg: dict[str, int] = {f["field_id"]: 0 for f in all_active}
+    children: dict[str, list[str]] = {f["field_id"]: [] for f in all_active}
+    for f in all_active:
+        fid_k = f["field_id"]
+        for d in f.get("depends_on") or []:
+            if d in indeg:
+                indeg[fid_k] += 1
+                children[d].append(fid_k)
+    q = [k for k, v in indeg.items() if v == 0]
+    visited_dag = 0
+    while q:
+        cur = q.pop(0)
+        visited_dag += 1
+        for nxt in children[cur]:
+            indeg[nxt] -= 1
+            if indeg[nxt] == 0:
+                q.append(nxt)
+    dag_acyclic = visited_dag == len(all_active)
+
+    stage_counts: dict[str, int] = {}
+    columns_out: list[dict[str, Any]] = []
+    defects: list[dict[str, Any]] = []
+
+    llm_ok = 0
+    fb_ok = 0
+    temp_think_ok = 0
+    council_render_ok = 0
+    council_always_enabled_count = 0
+    escalation_only_count = 0
+    escalation_eligible_count = 0
+    multimodal_render_count = 0
+    deterministic_tool_count = 0
+    deterministic_l6_ids_found: list[str] = []
+    langfuse_ok = 0
+    skeleton_ok = 0
+    prompt_slot_ok = 0
+    deps_total = 0
+    deps_wired_ok = 0
+    ltr_order_ok = True
+    hardcoded_model_violations: list[dict[str, Any]] = []
+    self_ref_l1_violations: list[dict[str, Any]] = []
+    undeclared_prompt_deps: list[dict[str, Any]] = []
+    local_service_bias_hits: list[dict[str, Any]] = []
+    verified_columns = 0
+
+    for fdef in active_fields:
+        fid = fdef["field_id"]
+        lvl = int(fdef.get("waterfall_level", 0))
+        lvl_key = f"L{lvl}"
+        stage_counts[lvl_key] = stage_counts.get(lvl_key, 0) + 1
+
+        ec = fdef.get("execution_config") or {}
+        resolved = _resolve_external_tier_cfg(fdef, routing)
+        si = fdef.get("system_instruction") or {}
+        dp = str(fdef.get("dynamic_prompt") or "")
+
+        capability_tier = ec.get("capability_tier")
+        render_tier = ec.get("render_tier")
+        primary_model = resolved.get("primary_model")
+        fallback_model = resolved.get("fallback_model")
+        temperature = resolved.get("temperature")
+        thinking = resolved.get("thinking")
+        council = ec.get("council_deliberation") if isinstance(ec.get("council_deliberation"), dict) else None
+        render_model = resolved.get("render_model")
+        fallback_render_model = resolved.get("fallback_render_model")
+        lf = ec.get("langfuse") if isinstance(ec.get("langfuse"), dict) else {}
+        dcs = si.get("dynamic_context_skeleton")
+        field_mode = str(fdef.get("field_mode") or "")
+
+        col_defects: list[str] = []
+
+        # 1. Abstract capability_tier & zero hardcoded concrete model IDs inside column spec
+        bad_ec_keys = sorted(k for k in _FORBIDDEN_CONCRETE_MODEL_KEYS if k in ec)
+        col_json_str = json.dumps(fdef, ensure_ascii=False)
+        vendor_hits = sorted(set(_CONCRETE_VENDOR_MODEL_RE.findall(col_json_str)))
+        if bad_ec_keys or vendor_hits:
+            hardcoded_model_violations.append({"field_id": fid, "bad_keys": bad_ec_keys, "vendor_hits": vendor_hits})
+            col_defects.append(f"hardcoded_model_id_in_column:keys={bad_ec_keys},vendors={vendor_hits}")
+
+        has_valid_tier = capability_tier in _VALID_CAPABILITY_TIERS and (
+            render_tier is None or render_tier in _VALID_RENDER_TIERS
+        )
+        has_llm = bool(has_valid_tier and primary_model)
+        if has_llm:
+            llm_ok += 1
+        else:
+            col_defects.append("missing_or_invalid_capability_tier_or_runtime_resolution")
+
+        has_fb = bool(fallback_model)
+        if has_fb:
+            fb_ok += 1
+        else:
+            col_defects.append("missing_external_fallback_model")
+
+        has_tt = (temperature is not None) and isinstance(thinking, dict)
+        if has_tt:
+            temp_think_ok += 1
+        else:
+            col_defects.append("missing_temperature_or_thinking")
+
+        # 2. Escalation-only councils & render tiers
+        has_cr = isinstance(council, dict) or bool(render_tier)
+        if has_cr:
+            council_render_ok += 1
+        else:
+            col_defects.append("missing_council_or_render_config")
+        if isinstance(council, dict):
+            if council.get("enabled") is True:
+                council_always_enabled_count += 1
+                col_defects.append("council_always_enabled_must_be_escalation_only")
+            if council.get("enabled") is False and council.get("trigger_mode") == "escalation_only":
+                escalation_only_count += 1
+            if council.get("escalation_eligible") is True:
+                escalation_eligible_count += 1
+        if render_tier:
+            multimodal_render_count += 1
+
+        # 3. Deterministic tool node check
+        if field_mode == "deterministic_tool" or capability_tier == "deterministic_tool_tier":
+            deterministic_tool_count += 1
+            if lvl == 6 and field_mode == "deterministic_tool" and capability_tier == "deterministic_tool_tier":
+                deterministic_l6_ids_found.append(fid)
+
+        # 4. Langfuse enabled
+        has_lf = lf.get("enabled") is True
+        if has_lf:
+            langfuse_ok += 1
+        else:
+            col_defects.append("langfuse_not_enabled")
+
+        # 5. Dynamic context skeleton & zero self-referential L1 slots
+        c_idx = col_index.get(fid, 9999)
+        if fid == "L1-000":
+            has_skel = isinstance(dcs, dict) and set(dcs.keys()) == {"excel_base_brief"}
+            if isinstance(dcs, dict) and (
+                "llm_adapted_site_dna" in dcs
+                or "dynamic_site_dna_and_prompt_adapter" in json.dumps(dcs)
+                or len(dcs) != 1
+            ):
+                self_ref_l1_violations.append({"field_id": fid, "keys": sorted(dcs.keys())})
+                col_defects.append("self_referential_l1_000_skeleton")
+        elif l1_905_idx >= 0 and c_idx <= l1_905_idx:
+            has_skel = isinstance(dcs, dict) and _RAW_INTAKE_SKELETON_KEYS.issubset(dcs.keys()) and (
+                "llm_adapted_site_dna" not in dcs
+            )
+            if isinstance(dcs, dict) and (
+                "llm_adapted_site_dna" in dcs or "dynamic_site_dna_and_prompt_adapter" in json.dumps(dcs)
+            ):
+                self_ref_l1_violations.append({"field_id": fid, "keys": sorted(dcs.keys())})
+                col_defects.append("self_referential_l1_site_dna_slot")
+        else:
+            has_skel = (
+                isinstance(dcs, dict)
+                and _FULL_SKELETON_KEYS.issubset(dcs.keys())
+                and dcs.get("llm_adapted_site_dna") == "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}"
+            )
+        if has_skel:
+            skeleton_ok += 1
+        else:
+            col_defects.append("invalid_system_instruction_dynamic_context_skeleton")
+
+        # 6. Dynamic prompt slots & zero undeclared prompt dependencies
+        slots = _DYNAMIC_SLOT_RE.findall(dp)
+        has_slots = len(slots) > 0
+        if has_slots:
+            prompt_slot_ok += 1
+        else:
+            col_defects.append("missing_dynamic_prompt_slots")
+
+        deps = list(fdef.get("depends_on") or [])
+        dep_names = {id_to_name.get(d, "") for d in deps}
+        bad_slots: list[str] = []
+        for raw_slot in slots:
+            if raw_slot in _WAVE0_INTAKE_SLOTS:
+                continue
+            if raw_slot.startswith("row."):
+                parts = raw_slot.split(".")
+                if len(parts) >= 2 and parts[1] in deps:
+                    continue
+                bad_slots.append(raw_slot)
+            elif raw_slot in dep_names:
+                continue
+            else:
+                bad_slots.append(raw_slot)
+        if bad_slots:
+            undeclared_prompt_deps.append({"field_id": fid, "undeclared_slots": sorted(set(bad_slots))})
+            col_defects.append(f"undeclared_prompt_deps:{sorted(set(bad_slots))}")
+
+        row_refs = [f"{{{{row.{m[0]}.{m[1]}}}}}" for m in _ROW_REF_RE.findall(dp)]
+        ref_ids = {m[0] for m in _ROW_REF_RE.findall(dp)}
+        missing_deps = [d for d in deps if d not in ref_ids]
+        forward_stage_deps = [d for d in deps if d not in col_level or col_level[d] > lvl]
+        if forward_stage_deps:
+            ltr_order_ok = False
+            col_defects.append(f"forward_stage_deps:{forward_stage_deps}")
+        if deps:
+            deps_total += 1
+            if not missing_deps and not forward_stage_deps:
+                deps_wired_ok += 1
+            elif missing_deps:
+                col_defects.append(f"missing_row_ref_tokens:{missing_deps}")
+
+        # 7. Zero local-service bias
+        bias_matches = sorted(set(_LOCAL_SERVICE_BIAS_RE.findall(col_json_str)))
+        if bias_matches:
+            local_service_bias_hits.append({"field_id": fid, "matches": bias_matches})
+            col_defects.append(f"local_service_bias:{bias_matches}")
+
+        col_passed = len(col_defects) == 0
+        if col_passed:
+            verified_columns += 1
+        else:
+            defects.append({"field_id": fid, "field_name": fdef.get("field_name"), "issues": col_defects})
+
+        if include_columns and (stage_level is None or lvl == stage_level):
+            columns_out.append(
+                {
+                    "field_id": fid,
+                    "field_name": fdef.get("field_name"),
+                    "waterfall_level": lvl,
+                    "section": fdef.get("section"),
+                    "field_mode": field_mode,
+                    "capability_tier": capability_tier,
+                    "render_tier": render_tier,
+                    "resolved_runtime_model": primary_model,
+                    "resolved_fallback_model": fallback_model,
+                    "temperature": temperature,
+                    "thinking": thinking,
+                    "council_deliberation": council,
+                    "resolved_render_model": render_model,
+                    "resolved_fallback_render_model": fallback_render_model,
+                    "langfuse_enabled": has_lf,
+                    "langfuse_trace_name": lf.get("trace_name"),
+                    "skeleton_version": si.get("skeleton_version"),
+                    "has_dynamic_context_skeleton": has_skel,
+                    "dynamic_prompt_slot_count": len(slots),
+                    "depends_on_count": len(deps),
+                    "row_ref_tokens": row_refs,
+                    "all_deps_wired_left_to_right": (not missing_deps and not forward_stage_deps),
+                    "passed": col_passed,
+                }
+            )
+
+    # Template-level local-service bias check & external routing Fish Audio / zero-ElevenLabs check
+    tpl_bias = sorted(set(_LOCAL_SERVICE_BIAS_RE.findall(json.dumps(bundle.get("templates") or {}, ensure_ascii=False))))
+    if tpl_bias:
+        local_service_bias_hits.append({"scope": "content_type_templates_v2.json", "matches": tpl_bias})
+
+    routing_str = json.dumps(routing, ensure_ascii=False).lower()
+    tts_tier_cfg = (routing.get("tiers") or {}).get("tts_tier") or {}
+    tts_primary = str(tts_tier_cfg.get("render_model") or tts_tier_cfg.get("render_primary") or "")
+    tts_fallback = str(tts_tier_cfg.get("fallback_render_model") or tts_tier_cfg.get("render_fallback") or "")
+    fish_audio_ok = (
+        ("s2.1-pro" in tts_primary)
+        and ("drama-3" in tts_fallback)
+        and ("elevenlabs" not in routing_str)
+        and ("claude-" not in routing_str)
+    )
+    missing_det_l6 = sorted(_REQUIRED_DETERMINISTIC_L6_IDS - set(deterministic_l6_ids_found)) if not content_type else []
+    det_l6_ok = len(missing_det_l6) == 0
+
+    total = len(active_fields)
+    optional_modules = {
+        "excel_batch_runner": _try_load_sibling("wf2_excel_batch", "excel_batch_runner.py") is not None,
+        "dynamic_prompt_evolver": _try_load_sibling("wf2_prompt_evolver", "dynamic_prompt_evolver.py") is not None,
+        "multimodal_production_validator": _try_load_sibling(
+            "wf2_multimodal_validator", "multimodal_production_validator.py"
+        )
+        is not None,
+        "skeleton_playbook_loader": _try_load_sibling(
+            "wf2_skeleton_playbooks", "skeleton_playbook_loader.py"
+        )
+        is not None,
+        "fish_audio_pack_compiler": _try_load_sibling(
+            "wf2_fish_audio_compiler", "fish_audio_pack_compiler.py"
+        )
+        is not None,
+    }
+    audit_passed = (
+        verified_columns == total
+        and total > 0
+        and ltr_order_ok
+        and dag_acyclic
+        and len(hardcoded_model_violations) == 0
+        and len(local_service_bias_hits) == 0
+        and len(self_ref_l1_violations) == 0
+        and len(undeclared_prompt_deps) == 0
+        and det_l6_ok
+        and fish_audio_ok
+        and council_always_enabled_count == 0
+    )
+    resp: dict[str, Any] = {
+        "status": "ok",
+        "architecture_version": routing.get("architecture_version", "3.0"),
+        "audit_passed": audit_passed,
+        "total_active_columns": total,
+        "retired_columns": len(retired_fields),
+        "total_fields_including_retired": len(all_fields),
+        "verified_columns": verified_columns,
+        "verification_ratio": round(verified_columns / total, 4) if total else 0.0,
+        "strict_left_to_right_order": ltr_order_ok,
+        "stage_counts": dict(sorted(stage_counts.items())),
+        "checks": {
+            "llm_model_choice": {"passed": llm_ok, "total": total, "all_passed": llm_ok == total},
+            "fallback_model": {"passed": fb_ok, "total": total, "all_passed": fb_ok == total},
+            "temperature_and_thinking": {
+                "passed": temp_think_ok,
+                "total": total,
+                "all_passed": temp_think_ok == total,
+            },
+            "council_or_render_config": {
+                "passed": council_render_ok,
+                "total": total,
+                "all_passed": council_render_ok == total,
+                "council_always_enabled_columns": council_always_enabled_count,
+                "escalation_only_columns": escalation_only_count,
+                "escalation_eligible_columns": escalation_eligible_count,
+                "multimodal_render_columns": multimodal_render_count,
+            },
+            "zero_hardcoded_model_ids": {
+                "violations": len(hardcoded_model_violations),
+                "all_passed": len(hardcoded_model_violations) == 0,
+            },
+            "zero_local_service_bias": {
+                "hits": len(local_service_bias_hits),
+                "all_passed": len(local_service_bias_hits) == 0,
+            },
+            "zero_self_referential_l1_slots": {
+                "violations": len(self_ref_l1_violations),
+                "all_passed": len(self_ref_l1_violations) == 0,
+            },
+            "zero_undeclared_prompt_deps": {
+                "violations": len(undeclared_prompt_deps),
+                "all_passed": len(undeclared_prompt_deps) == 0,
+            },
+            "deterministic_tool_l6_nodes": {
+                "deterministic_tool_columns": deterministic_tool_count,
+                "deterministic_l6_nodes": sorted(deterministic_l6_ids_found),
+                "missing_required_l6_nodes": missing_det_l6,
+                "all_passed": det_l6_ok,
+            },
+            "escalation_only_councils": {
+                "always_enabled_count": council_always_enabled_count,
+                "escalation_only_count": escalation_only_count,
+                "escalation_eligible_count": escalation_eligible_count,
+                "all_passed": council_always_enabled_count == 0 and escalation_only_count == total,
+            },
+            "fish_audio_tts_no_elevenlabs": {
+                "tts_primary": tts_primary,
+                "tts_fallback": tts_fallback,
+                "elevenlabs_absent": "elevenlabs" not in routing_str,
+                "claude_absent_in_routing": "claude-" not in routing_str,
+                "all_passed": fish_audio_ok,
+            },
+            "langfuse_enabled": {"passed": langfuse_ok, "total": total, "all_passed": langfuse_ok == total},
+            "system_instruction_dynamic_skeleton": {
+                "passed": skeleton_ok,
+                "total": total,
+                "all_passed": skeleton_ok == total,
+            },
+            "dynamic_prompt_slots": {
+                "passed": prompt_slot_ok,
+                "total": total,
+                "all_passed": prompt_slot_ok == total,
+            },
+            "left_to_right_row_ref_wiring": {
+                "passed": deps_wired_ok,
+                "total_with_deps": deps_total,
+                "all_passed": deps_wired_ok == deps_total,
+            },
+        },
+        "optional_modules_available": optional_modules,
+        "defects": defects,
+    }
+    if include_columns:
+        resp["columns"] = columns_out
+    return resp
+
+GCS_ASSETS_BUCKET_DEFAULT = "legalai-480809-seo-waterfall-v2-assets"
+_JOBS_LOCK = threading.Lock()
+_JOBS_STORE: dict[str, dict[str, Any]] = {}
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _gcs_bucket(payload: dict[str, Any] | None = None) -> str:
+    p = payload or {}
+    return str(
+        p.get("gcs_bucket")
+        or os.getenv("SEO_WATERFALL_STATE_GCS_BUCKET")
+        or os.getenv("GCS_ASSETS_BUCKET")
+        or GCS_ASSETS_BUCKET_DEFAULT
+    )
+
+
+def _parse_gs_uri(gs_uri: str) -> tuple[str, str] | None:
+    s = str(gs_uri or "").strip()
+    if not s.startswith("gs://"):
+        return None
+    rest = s[5:]
+    if "/" not in rest:
+        return None
+    bucket, obj = rest.split("/", 1)
+    if not bucket or not obj:
+        return None
+    return bucket, obj
+
+
+def _write_json_to_gcs(bucket: str, obj_name: str, data: dict[str, Any]) -> dict[str, Any]:
+    raw = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
+    return ASSEMBLE_MOD.upload_bytes_to_gcs(
+        [(obj_name, raw, "application/json; charset=utf-8")],
+        bucket_name=bucket,
+        prefix="",
+    )
+
+
+def _read_json_from_gcs(bucket: str, obj_name: str, timeout: float = 5.0) -> dict[str, Any] | None:
+    try:
+        token = ASSEMBLE_MOD._fetch_metadata_token(timeout=2.0)
+    except Exception:
+        return None
+    url = (
+        f"https://storage.googleapis.com/storage/v1/b/"
+        f"{urllib.parse.quote(bucket, safe='')}/o/{urllib.parse.quote(obj_name, safe='')}?alt=media"
+    )
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
+            return json.loads(resp.read().decode("utf-8"))
+    except Exception:
+        return None
+
+
+def _persist_job_record(record: dict[str, Any], persist_gcs: bool = False) -> None:
+    job_id = str(record["job_id"])
+    with _JOBS_LOCK:
+        _JOBS_STORE[job_id] = dict(record)
+    if persist_gcs or os.getenv("K_SERVICE"):
+        bucket = str(record.get("gcs_bucket") or _gcs_bucket())
+        obj_name = f"v3-jobs/{job_id}.json"
+        try:
+            _write_json_to_gcs(bucket, obj_name, record)
+        except Exception:
+            pass
+
+
+def _build_server_wave_plan(
+    archetype_id: str,
+    max_llm_cols_per_wave: int = 4,
+    *,
+    defer_media: bool = False,
+    media_only: bool = False,
+) -> list[dict[str, Any]]:
+    """Build a deterministic topological sub-wave plan (<=max_llm_cols_per_wave LLM cols per wave)."""
+    excel_mod = _try_load_sibling("wf2_excel_batch", "excel_batch_runner.py")
+    if excel_mod is not None and hasattr(excel_mod, "build_timeout_safe_wave_plan"):
+        return excel_mod.build_timeout_safe_wave_plan(
+            archetype_id,
+            max_llm_cols_per_wave=max_llm_cols_per_wave,
+            defer_media=defer_media,
+            media_only=media_only,
+        )
+
+    bundle = STAGE_RUNNER.load_enterprise_bundle()
+    tpl = (bundle.get("templates") or {}).get(archetype_id)
+    if not tpl:
+        raise ValueError(f"Unknown archetype_id: {archetype_id!r}")
+    allowed_ids = set(tpl.get("default_field_ids") or tpl.get("field_ids") or [])
+    active = [f for f in bundle["fields"] if f.get("is_active", True) and f["field_id"] in allowed_ids]
+    by_stage: dict[int, list[dict[str, Any]]] = {}
+    for f in active:
+        by_stage.setdefault(int(f.get("waterfall_level", 1)), []).append(f)
+
+    waves: list[dict[str, Any]] = []
+    done_ids: set[str] = set()
+    w_idx = 1
+    for lvl in sorted(by_stage):
+        pending = list(by_stage[lvl])
+        while pending:
+            ready = [
+                f for f in pending if all((d not in allowed_ids or d in done_ids) for d in (f.get("depends_on") or []))
+            ]
+            if not ready:
+                ready = [pending[0]]
+            det_ready = [
+                f
+                for f in ready
+                if f.get("field_mode") == "deterministic_tool"
+                or (f.get("execution_config") or {}).get("capability_tier") == "deterministic_tool_tier"
+            ]
+            llm_ready = [f for f in ready if f not in det_ready]
+            if det_ready:
+                chunk = det_ready
+                is_det = True
+            else:
+                chunk = llm_ready[: max(1, int(max_llm_cols_per_wave))]
+                is_det = False
+            fids = [f["field_id"] for f in chunk]
+            waves.append(
+                {
+                    "wave_index": w_idx,
+                    "wave_id": f"L{lvl}-W{w_idx:02d}",
+                    "stage_level": lvl,
+                    "field_ids": fids,
+                    "column_count": len(fids),
+                    "is_deterministic_only": is_det,
+                    "estimated_max_seconds": 5 if is_det else min(180, len(fids) * 40),
+                }
+            )
+            done_ids.update(fids)
+            picked = set(fids)
+            pending = [f for f in pending if f["field_id"] not in picked]
+            w_idx += 1
+    return waves
+
+
+def _load_job_record(job_id: str, bucket_override: str | None = None) -> dict[str, Any] | None:
+    with _JOBS_LOCK:
+        if job_id in _JOBS_STORE:
+            return dict(_JOBS_STORE[job_id])
+    bucket = bucket_override or _gcs_bucket()
+    loaded = _read_json_from_gcs(bucket, f"v3-jobs/{job_id}.json")
+    if isinstance(loaded, dict) and loaded.get("job_id"):
+        with _JOBS_LOCK:
+            _JOBS_STORE[job_id] = dict(loaded)
+        return loaded
+    return None
+
+
+def _execute_async_job(job_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+    mode = str(payload.get("mode") or "masterpiece").strip().lower()
+    dry_run = bool(payload.get("dry_run", True))
+    upload_gcs = bool(payload.get("upload_gcs", False))
+    persist_gcs = bool(payload.get("persist_gcs", upload_gcs or bool(os.getenv("K_SERVICE"))))
+    bucket = _gcs_bucket(payload)
+    start_stage = int(payload.get("start_stage", 1))
+    end_stage = int(payload.get("end_stage", 7))
+
+    rec = _load_job_record(job_id, bucket) or {"job_id": job_id}
+    rec.update({"status": "RUNNING", "started_at": _utc_now_iso(), "updated_at": _utc_now_iso(), "gcs_bucket": bucket})
+    _persist_job_record(rec, persist_gcs=persist_gcs)
+
+    try:
+        if mode == "excel_batch":
+            mod = _try_load_sibling("wf2_excel_batch", "excel_batch_runner.py")
+            if mod is None:
+                raise RuntimeError("excel_batch_runner.py is not available")
+            batch_kwargs: dict[str, Any] = {
+                "csv_text": payload.get("csv_text"),
+                "xlsx_base64": payload.get("xlsx_base64"),
+                "rows": payload.get("rows"),
+                "dry_run": dry_run,
+                "start_stage": start_stage,
+                "end_stage": end_stage,
+                "max_rows": int(payload.get("max_rows", 25)),
+            }
+            sig = inspect.signature(mod.run_excel_batch)
+            for opt in ("compile_deliverables_per_row", "site_base_url", "upload_gcs", "gcs_bucket", "gcs_prefix"):
+                if opt in payload and opt in sig.parameters:
+                    batch_kwargs[opt] = payload[opt]
+            batch_res = mod.run_excel_batch(**batch_kwargs)
+            rec.update(
+                {
+                    "status": "SUCCEEDED" if batch_res.get("status") in ("PASS", "PARTIAL") else "FAILED",
+                    "completed_stages": list(range(start_stage, end_stage + 1)),
+                    "result": batch_res,
+                    "completed_at": _utc_now_iso(),
+                    "updated_at": _utc_now_iso(),
+                }
+            )
+            _persist_job_record(rec, persist_gcs=persist_gcs)
+            return rec
+
+        # Default mode == "masterpiece": execute stage-by-stage with checkpoints
+        intake = _intake(payload)
+        content_type = intake["content_type"]
+        manifest = STAGE_RUNNER.get_stage_manifest(content_type=content_type)
+        total_cols = int(manifest.get("total_active_fields", 60))
+        state = payload.get("state") or STAGE_RUNNER.init_pipeline_state(
+            content_type=content_type,
+            keyword=intake["keyword"],
+            location=intake["location"],
+            analysis_date=str(payload.get("analysis_date") or "2026-12-27"),
+            topic=intake["topic"],
+            desired_outcome=intake["desired_outcome"],
+            source_text=intake["source_text"],
+            site_description=intake["site_description"],
+            excel_base_brief=intake.get("excel_base_brief"),
+            initial_inputs=intake.get("initial_inputs"),
+        )
+        rec["total_columns"] = total_cols
+        rec["completed_stages"] = []
+        rec["completed_columns"] = 0
+        _persist_job_record(rec, persist_gcs=persist_gcs)
+
+        for lvl in range(start_stage, end_stage + 1):
+            stage_res = STAGE_RUNNER.run_stage(
+                lvl,
+                state,
+                content_type=content_type,
+                dry_run=dry_run,
+                use_batching=intake["use_batching"],
+                batch_size=intake["batch_size"],
+                use_council_deliberation=intake["use_council_deliberation"],
+                use_adaptive_routing=intake["use_adaptive_routing"],
+                strict_hard_fail=intake["strict_hard_fail"],
+                max_workers=payload.get("max_workers"),
+                max_repair_attempts=int(payload.get("max_repair_attempts", 2)),
+                skip_completed=bool(payload.get("skip_completed", False)),
+            )
+            state = stage_res["state"]
+            rec["completed_stages"].append(lvl)
+            rec["completed_columns"] = len(state.get("fields") or {})
+            rec["current_stage"] = f"L{lvl}"
+            rec["updated_at"] = _utc_now_iso()
+            _persist_job_record(rec, persist_gcs=persist_gcs)
+
+        score_payload = {
+            "content_type": content_type,
+            "keyword": state.get("keyword", ""),
+            "location": state.get("location", ""),
+            "fields": state.get("fields", {}),
+            "stage_reports": list((state.get("stage_reports") or {}).values())
+            if isinstance(state.get("stage_reports"), dict)
+            else (state.get("stage_reports") or []),
+        }
+        ms = MASTERPIECE_MOD.score_pipeline_output(score_payload)
+        state["masterpiece_score"] = ms
+        pipeline_result = {
+            "status": "PASS",
+            "content_type": content_type,
+            "keyword": state.get("keyword", ""),
+            "location": state.get("location", ""),
+            "fields": state.get("fields", {}),
+            "stage_reports": state.get("stage_reports", {}),
+            "masterpiece_score": ms,
+            "dry_run": dry_run,
+        }
+        summary, deliverables, gcs_upload = _assemble_response(pipeline_result, payload, upload_gcs)
+        rec.update(
+            {
+                "status": "SUCCEEDED",
+                "masterpiece_score": ms,
+                "summary": summary,
+                "deliverables": deliverables if bool(payload.get("include_deliverables", True)) else None,
+                "gcs_upload": gcs_upload,
+                "completed_at": _utc_now_iso(),
+                "updated_at": _utc_now_iso(),
+            }
+        )
+        _persist_job_record(rec, persist_gcs=persist_gcs)
+        return rec
+    except Exception as exc:
+        rec.update(
+            {
+                "status": "FAILED",
+                "error": f"{type(exc).__name__}: {exc}",
+                "completed_at": _utc_now_iso(),
+                "updated_at": _utc_now_iso(),
+            }
+        )
+        _persist_job_record(rec, persist_gcs=persist_gcs)
+        return rec
+
+
+def _assemble_response(
+    source: dict[str, Any], payload: dict[str, Any], upload: bool
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """Compile deliverables; returns (summary, deliverables, gcs_upload)."""
+    compiled = ASSEMBLE_MOD.compile_deliverables(source, site_base_url=payload.get("site_base_url"))
+    if upload:
+        gcs_upload = ASSEMBLE_MOD.upload_deliverable_bundle_to_gcs(
+            compiled, _gcs_bucket(payload), payload.get("gcs_prefix")
+        )
+    else:
+        gcs_upload = {"status": "skipped", "reason": "upload_gcs not requested"}
+    return compiled["summary"], ASSEMBLE_MOD.deliverables_only(compiled), gcs_upload
+
+
+def _intake(payload: dict[str, Any]) -> dict[str, Any]:
+    """Map subject-independent user or Excel intake (single Col-1 structured cell, left Excel columns, or JSON) to runner args."""
+    def pick(*names: str, default: Any = "") -> Any:
+        for n in names:
+            v = payload.get(n)
+            if v not in (None, ""):
+                return v
+        return default
+
+    raw_excel_row = payload.get("excel_row")
+    raw_excel_brief = pick("excel_base_brief", "structured_description", "base_brief", "col_a", default=None)
+    if raw_excel_row is None and isinstance(payload.get("csv_text"), str) and payload["csv_text"].strip():
+        csv_rows = STAGE_RUNNER.parse_excel_csv_rows(payload["csv_text"])
+        if csv_rows:
+            raw_excel_row = csv_rows[0]
+
+    parsed = STAGE_RUNNER.parse_excel_intake_row(
+        raw_excel_row
+        if raw_excel_row is not None
+        else {
+            "excel_base_brief": raw_excel_brief,
+            "site_description": pick("site_description", "overall_site_description", "site_overview"),
+            "content_type": pick("content_type", "page_type"),
+            "keyword": pick("keyword", "main_keyword"),
+            "topic": pick("topic", "topics", "page_topics_and_outcome"),
+            "desired_outcome": pick("desired_outcome", "outcome"),
+            "location": pick("location", "target_market"),
+            "source_text": pick("source_text", "pasted_text", "brief"),
+        }
+    )
+
+    merged_inputs = dict(parsed.get("initial_inputs") or {})
+    if isinstance(payload.get("initial_inputs"), dict):
+        merged_inputs.update(payload["initial_inputs"])
+
+    return {
+        "content_type": parsed["content_type"],
+        "keyword": parsed["keyword"],
+        "location": parsed["location"],
+        "topic": str(pick("topic", default=parsed["topic"])),
+        "desired_outcome": str(pick("desired_outcome", "outcome", default=parsed["desired_outcome"])),
+        "source_text": str(pick("source_text", "pasted_text", "brief", default=parsed["source_text"])),
+        "site_description": str(pick("site_description", "overall_site_description", "site_overview", default=parsed["site_description"])),
+        "excel_base_brief": parsed["excel_base_brief"],
+        "initial_inputs": merged_inputs,
+        "refinement_passes": int(pick("refinement_passes", "passes", default=1)),
+        "use_batching": bool(payload.get("use_batching", True)),
+        "batch_size": int(payload.get("batch_size", 6)),
+        "use_council_deliberation": bool(payload.get("use_council_deliberation", payload.get("use_council", True))),
+        "use_adaptive_routing": bool(payload.get("use_adaptive_routing", True)),
+        "strict_hard_fail": bool(payload.get("strict_hard_fail", True)),
+    }
+
+
+def dispatch_request(method: str, path: str, body: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]:
+    """Pure request dispatcher (directly unit-testable without opening sockets)."""
+    payload = body or {}
+    split = urllib.parse.urlsplit(path)
+    clean_path = split.path.rstrip("/") or "/"
+    query = {k: v[-1] for k, v in urllib.parse.parse_qs(split.query).items() if v}
+
+    if method == "GET" and clean_path in ("/", "/health"):
+        bundle = STAGE_RUNNER.load_enterprise_bundle()
+        active_count = sum(1 for f in bundle["fields"] if f.get("is_active", True))
+        retired_count = sum(1 for f in bundle["fields"] if not f.get("is_active", True))
+        lf = LANGFUSE_MOD.LangfuseClientV2()
+        return 200, {
+            "status": "ok",
+            "service": "seo-waterfall-v2-runner",
+            "architecture_version": bundle["routing"].get("architecture_version", "3.0"),
+            "active_fields": active_count,
+            "retired_fields": retired_count,
+            "content_types": list(bundle["templates"].keys()),
+            "validation_rules": len(bundle["rules"]),
+            "langfuse_configured": lf.configured,
+            "langfuse_mode": "live" if lf.configured else "buffered_dry_run",
+        }
+
+    if method == "GET" and clean_path == "/v2/manifest":
+        content_type = query.get("content_type") or payload.get("content_type", "landing_page_sales")
+        return 200, STAGE_RUNNER.get_stage_manifest(content_type=content_type)
+
+    if method == "GET" and clean_path == "/v2/column-wiring-audit":
+        include_cols = str(query.get("include_columns", "true")).lower() in ("1", "true", "yes")
+        stage_q = query.get("stage_level")
+        stage_lvl = int(stage_q) if stage_q and str(stage_q).isdigit() else None
+        ct_q = query.get("content_type") or None
+        return 200, _audit_column_wiring(
+            include_columns=include_cols,
+            stage_level=stage_lvl,
+            content_type=ct_q,
+        )
+
+    if method == "GET" and clean_path == "/v2/jobs/status":
+        job_id = str(query.get("job_id") or payload.get("job_id") or "").strip()
+        if not job_id:
+            return 400, {"error": "Missing required query parameter `job_id`."}
+        rec = _load_job_record(job_id, query.get("gcs_bucket"))
+        if rec is None:
+            return 404, {"error": f"Job not found: {job_id}"}
+        return 200, {"status": "ok", "job": rec}
+
+    if method == "GET" and clean_path == "/v2/jobs/wave-plan":
+        archetype_id = str(
+            query.get("archetype_id") or query.get("content_type") or payload.get("archetype_id") or "landing_page_sales"
+        ).strip()
+        max_cols_raw = query.get("max_llm_cols_per_wave") or payload.get("max_llm_cols_per_wave") or 4
+        max_cols = max(1, min(12, int(max_cols_raw)))
+        defer_media_flag = str(query.get("defer_media", payload.get("defer_media", ""))).strip().lower() in ("1", "true", "yes")
+        media_only_flag = str(query.get("media_only", payload.get("media_only", ""))).strip().lower() in ("1", "true", "yes")
+        try:
+            waves = _build_server_wave_plan(
+                archetype_id,
+                max_llm_cols_per_wave=max_cols,
+                defer_media=defer_media_flag,
+                media_only=media_only_flag,
+            )
+        except ValueError as exc:
+            return 400, {"error": str(exc)}
+        return 200, {
+            "status": "ok",
+            "archetype_id": archetype_id,
+            "max_llm_cols_per_wave": max_cols,
+            "defer_media": defer_media_flag,
+            "media_only": media_only_flag,
+            "wave_count": len(waves),
+            "total_columns": sum(int(w.get("column_count", len(w.get("field_ids", [])))) for w in waves),
+            "waves": waves,
+        }
+
+    if method == "GET" and clean_path == "/v2/self-improve-ledger":
+        evolver = _try_load_sibling("wf2_prompt_evolver", "dynamic_prompt_evolver.py")
+        ledger_summary: dict[str, Any]
+        if evolver is not None and hasattr(evolver, "get_evolution_ledger_summary"):
+            try:
+                ledger_summary = evolver.get_evolution_ledger_summary()
+            except Exception as exc:
+                ledger_summary = {"status": "error", "error": f"{type(exc).__name__}: {exc}", "entries": []}
+        else:
+            ledger_summary = {"status": "unavailable", "entries": []}
+        routing_meta: dict[str, Any] = {}
+        try:
+            policy = STAGE_RUNNER.refresh_adaptive_routing_policy(dry_run=True, force=False)
+            if isinstance(policy, dict):
+                routing_meta = {
+                    "policy_version": policy.get("policy_version"),
+                    "generated_at": policy.get("generated_at"),
+                    "telemetry_window": policy.get("telemetry_window"),
+                    "gcs_state_sync": policy.get("gcs_state_sync"),
+                }
+        except Exception as exc:
+            routing_meta = {"error": f"{type(exc).__name__}: {exc}"}
+        return 200, {
+            "status": "ok",
+            "evolution_ledger": ledger_summary,
+            "routing_override_metadata": routing_meta,
+        }
+
+    if method == "GET" and clean_path == "/v2/provider-circuit-status":
+        now_mono = time.monotonic()
+        depleted_map = getattr(STAGE_RUNNER, "_DEPLETED_MODELS_UNTIL", {}) or {}
+        depleted_entries: list[dict[str, Any]] = []
+        for model_id, until_ts in sorted(depleted_map.items()):
+            remaining = max(0.0, float(until_ts) - now_mono)
+            if remaining > 0.0:
+                depleted_entries.append({"model_id": str(model_id), "remaining_seconds": round(remaining, 2)})
+        emergency_fn = getattr(STAGE_RUNNER, "_get_emergency_fallback_models", None)
+        emergency_models = list(emergency_fn()) if callable(emergency_fn) else []
+        ttl_seconds = float(getattr(STAGE_RUNNER, "BILLING_DEPLETION_TTL_S", 900.0))
+        return 200, {
+            "status": "ok",
+            "depleted_models": depleted_entries,
+            "active_count": len(depleted_entries),
+            "ttl_seconds": ttl_seconds,
+            "emergency_fallback_models": emergency_models,
+        }
+
+    if method == "GET" and clean_path == "/v2/system-readiness":
+        bundle = STAGE_RUNNER.load_enterprise_bundle()
+        routing = bundle.get("routing") or {}
+        all_fields = bundle.get("fields") or []
+        active_fields = [f for f in all_fields if f.get("is_active", True)]
+        retired_fields = [f for f in all_fields if not f.get("is_active", True)]
+        providers_count = len(routing.get("providers") or {})
+        audit = _audit_column_wiring(include_columns=False)
+        now_mono = time.monotonic()
+        depleted_map = getattr(STAGE_RUNNER, "_DEPLETED_MODELS_UNTIL", {}) or {}
+        depleted_active = [
+            {"model_id": str(mid), "remaining_seconds": round(max(0.0, float(ts) - now_mono), 2)}
+            for mid, ts in sorted(depleted_map.items())
+            if float(ts) > now_mono
+        ]
+        emergency_fn = getattr(STAGE_RUNNER, "_get_emergency_fallback_models", None)
+        evolver = _try_load_sibling("wf2_prompt_evolver", "dynamic_prompt_evolver.py")
+        ledger_summary: dict[str, Any] = {"status": "unavailable", "total_cycles": 0}
+        if evolver is not None and hasattr(evolver, "get_evolution_ledger_summary"):
+            try:
+                ledger_summary = evolver.get_evolution_ledger_summary(max_recent=5)
+            except Exception as exc:
+                ledger_summary = {"status": "error", "error": f"{type(exc).__name__}: {exc}", "total_cycles": 0}
+        wiring_ok = bool(audit.get("audit_passed"))
+        return 200, {
+            "status": "ok",
+            "architecture_version": "4.8",
+            "readiness_band": "PRODUCTION_READY" if wiring_ok else "DEGRADED",
+            "active_columns": len(active_fields),
+            "retired_columns": len(retired_fields),
+            "endpoint_count": 36,
+            "providers_count": providers_count,
+            "schema_coverage_ratio": round(
+                sum(1 for f in active_fields if isinstance(f.get("value_json_schema"), dict)) / max(1, len(active_fields)),
+                4,
+            ),
+            "wiring_audit_passed": wiring_ok,
+            "circuit_breaker": {
+                "active_depleted_count": len(depleted_active),
+                "depleted_models": depleted_active,
+                "emergency_fallback_models": list(emergency_fn()) if callable(emergency_fn) else [],
+            },
+            "self_improve_ledger": {
+                "status": ledger_summary.get("status"),
+                "source": ledger_summary.get("source"),
+                "total_cycles": ledger_summary.get("total_cycles", 0),
+                "latest_cycle": ledger_summary.get("latest_cycle"),
+            },
+        }
+
+    if method == "GET" and clean_path == "/v2/excel-template":
+        fmt = str(query.get("format") or "").strip().lower()
+        if fmt == "xlsx_base64":
+            import base64
+            excel_mod = _try_load_sibling("wf2_excel_batch", "excel_batch_runner.py")
+            if excel_mod is None or not hasattr(excel_mod, "generate_blank_excel_template_xlsx_bytes"):
+                return 503, {"error": "excel_batch_runner.generate_blank_excel_template_xlsx_bytes is not available"}
+            raw_xlsx = excel_mod.generate_blank_excel_template_xlsx_bytes(include_structural_guide_row=True)
+            b64 = base64.b64encode(raw_xlsx).decode("ascii")
+            return 200, {
+                "status": "ok",
+                "format": "xlsx_base64",
+                "filename": "waterfall_v3_master_intake_63col.xlsx",
+                "column_count": 63,
+                "xlsx_base64": b64,
+                "byte_length": len(raw_xlsx),
+            }
+        spec_path = STAGE_RUNNER.DATA_DIR / "excel_intake_template_spec_v2.json"
+        csv_path = STAGE_RUNNER.DATA_DIR / "waterfall_v2_excel_master_template.csv"
+        spec_obj = json.loads(spec_path.read_text(encoding="utf-8")) if spec_path.exists() else {}
+        resp_tpl: dict[str, Any] = {
+            "status": "ok",
+            "template_spec": spec_obj,
+        }
+        if str(query.get("include_csv", "true")).lower() in ("1", "true", "yes") and csv_path.exists():
+            resp_tpl["csv_header_and_skeleton"] = csv_path.read_text(encoding="utf-8-sig")
+        return 200, resp_tpl
+
+    if method == "POST" and clean_path == "/v2/parse-excel-intake":
+        if isinstance(payload.get("csv_text"), str) and payload["csv_text"].strip():
+            rows = STAGE_RUNNER.parse_excel_csv_rows(payload["csv_text"])
+        elif payload.get("excel_row") is not None:
+            rows = [STAGE_RUNNER.parse_excel_intake_row(payload["excel_row"])]
+        elif payload.get("excel_base_brief") is not None:
+            rows = [STAGE_RUNNER.parse_excel_intake_row(payload["excel_base_brief"])]
+        else:
+            rows = [STAGE_RUNNER.parse_excel_intake_row(payload)]
+
+        preview_skeleton = None
+        if rows:
+            r0 = rows[0]
+            bundle = STAGE_RUNNER.load_enterprise_bundle()
+            sample_fdef = bundle["fields_by_id"].get("L4-901") or bundle["fields"][0]
+            st_prev = STAGE_RUNNER.init_pipeline_state(
+                content_type=r0["content_type"],
+                keyword=r0["keyword"],
+                location=r0["location"],
+                topic=r0["topic"],
+                desired_outcome=r0["desired_outcome"],
+                source_text=r0["source_text"],
+                site_description=r0["site_description"],
+                excel_base_brief=r0["excel_base_brief"],
+                initial_inputs=r0.get("initial_inputs"),
+            )
+            c_id, c_name = STAGE_RUNNER._state_context_maps(st_prev)
+            preview_skeleton = {
+                "sample_field_id": sample_fdef["field_id"],
+                "hydrated_system_instruction": STAGE_RUNNER.render_system_instruction(sample_fdef, c_name, c_id),
+                "hydrated_dynamic_prompt": STAGE_RUNNER.render_dynamic_prompt(sample_fdef, c_name, c_id),
+            }
+        return 200, {
+            "status": "ok",
+            "parsed_row_count": len(rows),
+            "rows": rows,
+            "skeleton_hydration_preview": preview_skeleton,
+        }
+
+    if method == "GET" and clean_path == "/v2/model-leaderboard":
+        dry_q = str(query.get("dry_run", "")).lower() in ("1", "true", "yes")
+        policy = STAGE_RUNNER.refresh_adaptive_routing_policy(dry_run=dry_q, force=bool(query.get("refresh")))
+        if policy is None:
+            return 500, {"error": "Langfuse model optimizer unavailable"}
+        return 200, {
+            "status": "ok",
+            "policy_version": policy.get("policy_version"),
+            "generated_at": policy.get("generated_at"),
+            "telemetry_window": policy.get("telemetry_window"),
+            "model_leaderboard": policy.get("model_leaderboard"),
+            "alias_leaderboards": policy.get("alias_leaderboards"),
+            "media_and_video_routing": policy.get("media_and_video_routing"),
+        }
+
+    if method == "POST" and clean_path == "/v2/optimize-routing":
+        dry_run = bool(payload.get("dry_run", False))
+        persist = bool(payload.get("persist", not dry_run))
+        policy = STAGE_RUNNER.refresh_adaptive_routing_policy(
+            dry_run=dry_run,
+            persist_to_langfuse=persist,
+            force=True,
+        )
+        if policy is None:
+            return 500, {"error": "Langfuse model optimizer unavailable"}
+        return 200, {
+            "status": "ok",
+            "policy_version": policy.get("policy_version"),
+            "generated_at": policy.get("generated_at"),
+            "telemetry_window": policy.get("telemetry_window"),
+            "model_leaderboard": policy.get("model_leaderboard"),
+            "media_and_video_routing": policy.get("media_and_video_routing"),
+            "langfuse_policy_persisted": policy.get("langfuse_policy_persisted"),
+            "sample_field_overrides": dict(list((policy.get("field_overrides") or {}).items())[:15]),
+        }
+
+    if method == "POST" and clean_path == "/v2/run-stage":
+        stage_level = int(payload.get("stage_level", 1))
+        intake = _intake(payload)
+        content_type = intake["content_type"]
+        dry_run = bool(payload.get("dry_run", True))
+        state = payload.get("state") or STAGE_RUNNER.init_pipeline_state(
+            content_type=content_type,
+            keyword=intake["keyword"],
+            location=intake["location"],
+            analysis_date=str(payload.get("analysis_date", "2026-12-24")),
+            topic=intake["topic"],
+            desired_outcome=intake["desired_outcome"],
+            source_text=intake["source_text"],
+            site_description=intake["site_description"],
+            excel_base_brief=intake.get("excel_base_brief"),
+            initial_inputs=intake.get("initial_inputs"),
+        )
+        res = STAGE_RUNNER.run_stage(
+            stage_level,
+            state,
+            content_type=content_type,
+            dry_run=dry_run,
+            use_batching=intake["use_batching"],
+            batch_size=intake["batch_size"],
+            use_council_deliberation=intake["use_council_deliberation"],
+            use_adaptive_routing=intake["use_adaptive_routing"],
+            strict_hard_fail=intake["strict_hard_fail"],
+            max_workers=payload.get("max_workers"),
+            max_repair_attempts=int(payload.get("max_repair_attempts", 2)),
+            field_ids=payload.get("field_ids"),
+            skip_completed=bool(payload.get("skip_completed", False)),
+        )
+        if stage_level == 7:
+            score_payload = {
+                "content_type": content_type,
+                "keyword": res["state"].get("keyword", ""),
+                "location": res["state"].get("location", ""),
+                "fields": res["state"].get("fields", {}),
+                "stage_reports": list(res["state"].get("stage_reports", {}).values()),
+            }
+            res["masterpiece_score"] = MASTERPIECE_MOD.score_pipeline_output(score_payload)
+            res["state"]["masterpiece_score"] = res["masterpiece_score"]
+        return 200, res
+
+    if method == "POST" and clean_path == "/v2/run-pipeline":
+        try:
+            res = STAGE_RUNNER.run_pipeline(
+                **_intake(payload),
+                analysis_date=payload.get("analysis_date"),
+                start_stage=int(payload.get("start_stage", 1)),
+                end_stage=int(payload.get("end_stage", 7)),
+                dry_run=bool(payload.get("dry_run", True)),
+                max_workers=payload.get("max_workers"),
+                max_repair_attempts=int(payload.get("max_repair_attempts", 2)),
+                defer_media=bool(payload.get("defer_media", False)),
+                media_only=bool(payload.get("media_only", False)),
+                prior_fields=payload.get("prior_fields") if isinstance(payload.get("prior_fields"), dict) else None,
+            )
+        except ValueError as exc:
+            return 400, {"error": str(exc)}
+        return 200, res
+
+    if method == "POST" and clean_path == "/v2/approve-prompts":
+        fn = APPROVAL_RUNNER.run_prompt_approval_batch
+        approve_kwargs: dict[str, Any] = {
+            "field_id": payload.get("field_id"),
+            "stage_level": payload.get("stage_level"),
+            "limit": payload.get("limit"),
+            "dry_run": bool(payload.get("dry_run", True)),
+        }
+        try:
+            sig = inspect.signature(fn)
+            if "skip_deterministic_tools" in payload and "skip_deterministic_tools" in sig.parameters:
+                approve_kwargs["skip_deterministic_tools"] = bool(payload["skip_deterministic_tools"])
+            if "max_column_workers" in payload and "max_column_workers" in sig.parameters and payload["max_column_workers"] is not None:
+                approve_kwargs["max_column_workers"] = int(payload["max_column_workers"])
+            if "field_ids" in payload and "field_ids" in sig.parameters:
+                approve_kwargs["field_ids"] = payload["field_ids"]
+        except (TypeError, ValueError):
+            pass
+        res = fn(**approve_kwargs)
+        return 200, res
+
+    if method == "POST" and clean_path == "/v2/assemble-deliverable":
+        source = payload.get("pipeline_result") or payload.get("state")
+        if not isinstance(source, dict) or not source:
+            return 400, {"error": "Body must include a non-empty `pipeline_result` or `state` object."}
+        try:
+            summary, deliverables, gcs_upload = _assemble_response(source, payload, bool(payload.get("upload_gcs", False)))
+        except ValueError as exc:
+            return 400, {"error": str(exc)}
+        return 200, {
+            "status": "ok",
+            "summary": summary,
+            "deliverables": deliverables,
+            "gcs_upload": gcs_upload,
+        }
+
+    if method == "POST" and clean_path == "/v2/generate-masterpiece":
+        intake = _intake(payload)
+        content_type = intake["content_type"]
+        try:
+            res = STAGE_RUNNER.run_pipeline(
+                **intake,
+                analysis_date=payload.get("analysis_date"),
+                start_stage=int(payload.get("start_stage", 1)),
+                end_stage=int(payload.get("end_stage", 7)),
+                dry_run=bool(payload.get("dry_run", True)),
+                max_workers=payload.get("max_workers"),
+                max_repair_attempts=int(payload.get("max_repair_attempts", 2)),
+                defer_media=bool(payload.get("defer_media", False)),
+                media_only=bool(payload.get("media_only", False)),
+                prior_fields=payload.get("prior_fields") if isinstance(payload.get("prior_fields"), dict) else None,
+            )
+        except ValueError as exc:
+            return 400, {"error": str(exc)}
+        if not isinstance(res.get("masterpiece_score"), dict):
+            res["masterpiece_score"] = MASTERPIECE_MOD.score_pipeline_output(
+                {
+                    "content_type": content_type,
+                    "keyword": res.get("keyword", ""),
+                    "location": res.get("location", ""),
+                    "fields": res.get("fields", {}),
+                    "stage_reports": list(res.get("stage_reports", {}).values())
+                    if isinstance(res.get("stage_reports"), dict)
+                    else res.get("stage_reports", []),
+                }
+            )
+        summary, deliverables, gcs_upload = _assemble_response(res, payload, bool(payload.get("upload_gcs", False)))
+        out: dict[str, Any] = {
+            "status": "ok",
+            "pipeline_status": res.get("status"),
+            "masterpiece_score": res["masterpiece_score"],
+            "summary": summary,
+            "deliverables": deliverables,
+            "gcs_upload": gcs_upload,
+        }
+        if payload.get("include_pipeline_result", True):
+            out["pipeline_result"] = res
+        return 200, out
+
+    if method == "POST" and clean_path == "/v2/run-excel-batch":
+        mod = _try_load_sibling("wf2_excel_batch", "excel_batch_runner.py")
+        if mod is None:
+            return 503, {"error": "excel_batch_runner.py is not available"}
+        csv_text = payload.get("csv_text")
+        xlsx_base64 = payload.get("xlsx_base64")
+        rows_arg = payload.get("rows")
+        if not csv_text and not xlsx_base64 and not rows_arg:
+            return 400, {"error": "Body must include at least one of `csv_text`, `xlsx_base64`, or `rows`."}
+        try:
+            batch_kwargs: dict[str, Any] = {
+                "csv_text": csv_text,
+                "xlsx_base64": xlsx_base64,
+                "rows": rows_arg,
+                "dry_run": bool(payload.get("dry_run", True)),
+                "start_stage": int(payload.get("start_stage", 1)),
+                "end_stage": int(payload.get("end_stage", 7)),
+                "max_rows": int(payload.get("max_rows", 25)),
+            }
+            try:
+                sig = inspect.signature(mod.run_excel_batch)
+                if "compile_deliverables_per_row" in payload and "compile_deliverables_per_row" in sig.parameters:
+                    batch_kwargs["compile_deliverables_per_row"] = bool(payload["compile_deliverables_per_row"])
+                if "site_base_url" in payload and "site_base_url" in sig.parameters:
+                    batch_kwargs["site_base_url"] = payload["site_base_url"]
+                if "upload_gcs" in payload and "upload_gcs" in sig.parameters:
+                    batch_kwargs["upload_gcs"] = bool(payload["upload_gcs"])
+                if "gcs_bucket" in payload and "gcs_bucket" in sig.parameters:
+                    batch_kwargs["gcs_bucket"] = payload["gcs_bucket"]
+                if "gcs_prefix" in payload and "gcs_prefix" in sig.parameters:
+                    batch_kwargs["gcs_prefix"] = payload["gcs_prefix"]
+                if "defer_media" in payload and "defer_media" in sig.parameters:
+                    batch_kwargs["defer_media"] = bool(payload["defer_media"])
+                if "media_only" in payload and "media_only" in sig.parameters:
+                    batch_kwargs["media_only"] = bool(payload["media_only"])
+            except (TypeError, ValueError):
+                pass
+            res = mod.run_excel_batch(**batch_kwargs)
+        except ValueError as exc:
+            return 400, {"error": str(exc)}
+        return 200, res
+
+    if method == "POST" and clean_path == "/v2/evolve-skeletons":
+        mod = _try_load_sibling("wf2_prompt_evolver", "dynamic_prompt_evolver.py")
+        if mod is None:
+            return 503, {"error": "dynamic_prompt_evolver.py is not available"}
+        fn = mod.run_skeleton_evolution_cycle
+        kwargs: dict[str, Any] = {
+            "field_ids": payload.get("field_ids"),
+            "limit": int(payload.get("limit", 5)),
+            "dry_run": bool(payload.get("dry_run", True)),
+            "persist_to_langfuse": bool(payload.get("persist_to_langfuse", False)),
+        }
+        try:
+            sig = inspect.signature(fn)
+            for opt_key in ("observations", "scores"):
+                if opt_key in payload and opt_key in sig.parameters:
+                    kwargs[opt_key] = payload[opt_key]
+        except (TypeError, ValueError):
+            pass
+        try:
+            res = fn(**kwargs)
+        except ValueError as exc:
+            return 400, {"error": str(exc)}
+        if isinstance(res, dict) and "status" not in res:
+            res = {"status": "ok", **res}
+        return 200, res
+
+    if method == "POST" and clean_path == "/v2/validate-media-pack":
+        mod = _try_load_sibling("wf2_multimodal_validator", "multimodal_production_validator.py")
+        if mod is None:
+            return 503, {"error": "multimodal_production_validator.py is not available"}
+        fields_by_id = payload.get("fields_by_id") or payload.get("fields") or payload.get("media_and_voice_production_pack")
+        if not isinstance(fields_by_id, dict):
+            src = payload.get("pipeline_result") or payload.get("state")
+            if isinstance(src, dict):
+                fields_by_id = src.get("fields") or (src.get("state") or {}).get("fields")
+            elif isinstance(payload.get("assets"), dict):
+                fields_by_id = payload
+        if not isinstance(fields_by_id, dict) or not fields_by_id:
+            return 400, {
+                "error": "Body must include a non-empty `fields_by_id`, `fields`, `media_and_voice_production_pack`, `pipeline_result`, or `state`."
+            }
+        site_dna = payload.get("site_dna")
+        if site_dna is None and isinstance(fields_by_id.get("L1-905"), dict):
+            site_dna = fields_by_id.get("L1-905")
+        try:
+            res = mod.validate_multimodal_pack(fields_by_id, site_dna=site_dna)
+        except ValueError as exc:
+            return 400, {"error": str(exc)}
+        if isinstance(res, dict) and "status" not in res:
+            res = {"status": "ok", **res}
+        return 200, res
+
+    if method == "POST" and clean_path == "/v2/compile-render-jobs":
+        mod = _try_load_sibling("wf2_fish_audio_compiler", "fish_audio_pack_compiler.py")
+        if mod is None:
+            return 503, {"error": "fish_audio_pack_compiler.py is not available"}
+        fields_by_id = payload.get("fields_by_id") or payload.get("fields") or payload.get("media_and_voice_production_pack")
+        if not isinstance(fields_by_id, dict):
+            src = payload.get("pipeline_result") or payload.get("state")
+            if isinstance(src, dict):
+                fields_by_id = src.get("fields") or (src.get("state") or {}).get("fields")
+            elif isinstance(payload.get("assets"), dict):
+                fields_by_id = payload
+        if not isinstance(fields_by_id, dict) or not fields_by_id:
+            return 400, {
+                "error": "Body must include a non-empty `fields_by_id`, `fields`, `media_and_voice_production_pack`, `pipeline_result`, or `state`."
+            }
+        routing_cfg = payload.get("routing_config")
+        if routing_cfg is None:
+            routing_cfg = STAGE_RUNNER.load_enterprise_bundle().get("routing")
+        try:
+            res = mod.compile_multimodal_render_jobs(fields_by_id, routing_config=routing_cfg)
+        except ValueError as exc:
+            return 400, {"error": str(exc)}
+        if isinstance(res, dict) and "status" not in res:
+            res = {"status": "ok", **res}
+        return 200, res
+
+    if method == "POST" and clean_path == "/v2/scheduled-self-improve":
+        mod = _try_load_sibling("wf2_prompt_evolver", "dynamic_prompt_evolver.py")
+        if mod is None or not hasattr(mod, "run_scheduled_self_improvement_cycle"):
+            return 503, {"error": "dynamic_prompt_evolver.run_scheduled_self_improvement_cycle is not available"}
+        fn = mod.run_scheduled_self_improvement_cycle
+        dry_run_val = bool(payload.get("dry_run", False))
+        sched_kwargs: dict[str, Any] = {
+            "dry_run": dry_run_val,
+            "max_evolutions": int(payload.get("max_evolutions", 3)),
+            "persist_to_langfuse": bool(payload.get("persist_to_langfuse", not dry_run_val)),
+        }
+        try:
+            sig = inspect.signature(fn)
+            for opt_key in ("field_ids", "observations", "scores", "quality_threshold", "masterpiece_threshold"):
+                if opt_key in payload and opt_key in sig.parameters:
+                    sched_kwargs[opt_key] = payload[opt_key]
+        except (TypeError, ValueError):
+            pass
+        try:
+            res = fn(**sched_kwargs)
+        except ValueError as exc:
+            return 400, {"error": str(exc)}
+        if isinstance(res, dict) and "status" not in res:
+            res = {"status": "ok", **res}
+        return 200, res
+
+    if method == "POST" and clean_path == "/v2/jobs/start":
+        mode = str(payload.get("mode") or "masterpiece").strip().lower()
+        if mode not in ("masterpiece", "excel_batch"):
+            return 400, {"error": f"Unsupported mode {mode!r}; expected 'masterpiece' or 'excel_batch'."}
+        job_id = str(payload.get("job_id") or f"wfjob-{uuid.uuid4().hex[:12]}")
+        run_sync = bool(payload.get("run_synchronously", False))
+        bucket = _gcs_bucket(payload)
+        persist_gcs = bool(payload.get("persist_gcs", bool(payload.get("upload_gcs", False)) or bool(os.getenv("K_SERVICE"))))
+        rec: dict[str, Any] = {
+            "job_id": job_id,
+            "mode": mode,
+            "status": "QUEUED",
+            "created_at": _utc_now_iso(),
+            "updated_at": _utc_now_iso(),
+            "completed_stages": [],
+            "completed_columns": 0,
+            "total_columns": 0,
+            "gcs_bucket": bucket,
+            "checkpoint_uri": f"gs://{bucket}/v3-jobs/{job_id}.json",
+        }
+        _persist_job_record(rec, persist_gcs=persist_gcs)
+        if run_sync:
+            final_rec = _execute_async_job(job_id, payload)
+            return 200, {"status": "ok", "job_id": job_id, "job": final_rec}
+        worker = threading.Thread(target=_execute_async_job, args=(job_id, dict(payload)), daemon=True)
+        worker.start()
+        return 202, {"status": "accepted", "job_id": job_id, "job": rec}
+
+    if method == "POST" and clean_path == "/v2/jobs/run-wave":
+        raw_stage = payload.get("stage_level", 1)
+        if isinstance(raw_stage, str) and raw_stage.upper().startswith("L"):
+            stage_level = int(raw_stage[1:])
+        else:
+            stage_level = int(raw_stage)
+        if not 1 <= stage_level <= 7:
+            return 400, {"error": f"stage_level must be between 1 and 7, got {stage_level}"}
+        checkpoint_uri = str(payload.get("checkpoint_uri") or "").strip()
+        row_ctx = payload.get("row_context") or payload.get("state")
+        if not isinstance(row_ctx, dict) and checkpoint_uri:
+            parsed_gs = _parse_gs_uri(checkpoint_uri)
+            if parsed_gs:
+                row_ctx = _read_json_from_gcs(parsed_gs[0], parsed_gs[1])
+        intake = _intake(payload)
+        content_type = str(
+            (row_ctx.get("content_type") if isinstance(row_ctx, dict) else None) or intake["content_type"]
+        )
+        if not isinstance(row_ctx, dict):
+            row_ctx = STAGE_RUNNER.init_pipeline_state(
+                content_type=content_type,
+                keyword=intake["keyword"],
+                location=intake["location"],
+                analysis_date=str(payload.get("analysis_date") or "2026-12-27"),
+                topic=intake["topic"],
+                desired_outcome=intake["desired_outcome"],
+                source_text=intake["source_text"],
+                site_description=intake["site_description"],
+                excel_base_brief=intake.get("excel_base_brief"),
+                initial_inputs=intake.get("initial_inputs"),
+            )
+        stage_res = STAGE_RUNNER.run_stage(
+            stage_level,
+            row_ctx,
+            content_type=content_type,
+            dry_run=bool(payload.get("dry_run", True)),
+            use_batching=intake["use_batching"],
+            batch_size=intake["batch_size"],
+            use_council_deliberation=intake["use_council_deliberation"],
+            use_adaptive_routing=intake["use_adaptive_routing"],
+            strict_hard_fail=intake["strict_hard_fail"],
+            max_workers=payload.get("max_workers"),
+            max_repair_attempts=int(payload.get("max_repair_attempts", 2)),
+            field_ids=payload.get("field_ids"),
+            skip_completed=bool(payload.get("skip_completed", True)),
+        )
+        updated_ctx = stage_res["state"]
+        checkpoint_saved = False
+        if checkpoint_uri:
+            parsed_gs = _parse_gs_uri(checkpoint_uri)
+            if parsed_gs:
+                wr = _write_json_to_gcs(parsed_gs[0], parsed_gs[1], updated_ctx)
+                checkpoint_saved = wr.get("status") in ("uploaded", "dry_run")
+        is_complete = stage_level >= 7 and not payload.get("field_ids")
+        next_stage = None if stage_level >= 7 else f"L{stage_level + 1}"
+        resp_wave: dict[str, Any] = {
+            "status": "ok",
+            "stage_level": stage_level,
+            "stage": f"L{stage_level}",
+            "next_stage": next_stage,
+            "is_complete": is_complete,
+            "stage_status": stage_res.get("status"),
+            "completed_columns": len(updated_ctx.get("fields") or {}),
+            "checkpoint_uri": checkpoint_uri or None,
+            "checkpoint_saved": checkpoint_saved,
+            "row_context": updated_ctx,
+        }
+        if is_complete:
+            score_payload = {
+                "content_type": content_type,
+                "keyword": updated_ctx.get("keyword", ""),
+                "location": updated_ctx.get("location", ""),
+                "fields": updated_ctx.get("fields", {}),
+                "stage_reports": list((updated_ctx.get("stage_reports") or {}).values())
+                if isinstance(updated_ctx.get("stage_reports"), dict)
+                else (updated_ctx.get("stage_reports") or []),
+            }
+            resp_wave["masterpiece_score"] = MASTERPIECE_MOD.score_pipeline_output(score_payload)
+        return 200, resp_wave
+
+    if method == "POST" and clean_path == "/v2/compile-cms-pack":
+        row_ctx = payload.get("row_context") or payload.get("pipeline_result") or payload.get("state")
+        if not isinstance(row_ctx, dict) or not row_ctx:
+            if isinstance(payload.get("fields"), dict) and payload["fields"]:
+                row_ctx = payload
+            else:
+                return 400, {"error": "Body must include a non-empty `row_context`, `pipeline_result`, or `state` object."}
+        targets = payload.get("targets")
+        if targets is not None and not isinstance(targets, list):
+            return 400, {"error": "`targets` must be a list of CMS target strings."}
+        try:
+            cms_pack = ASSEMBLE_MOD.compile_multi_cms_import_pack(
+                row_ctx,
+                assembled=payload.get("assembled"),
+                targets=targets,
+            )
+        except ValueError as exc:
+            return 400, {"error": str(exc)}
+        return 200, {
+            "status": "ok",
+            "archetype_id": cms_pack.get("content_type"),
+            "targets": cms_pack.get("targets"),
+            "cms_import_pack": cms_pack,
+        }
+
+    if method == "POST" and clean_path == "/v2/build-interlinking-graph":
+        excel_mod = _try_load_sibling("wf2_excel_batch", "excel_batch_runner.py")
+        if excel_mod is None or not hasattr(excel_mod, "build_cross_row_sibling_link_index"):
+            return 503, {"error": "excel_batch_runner.build_cross_row_sibling_link_index is not available"}
+        rows_arg = payload.get("rows")
+        csv_text = payload.get("csv_text")
+        xlsx_base64 = payload.get("xlsx_base64")
+        if not rows_arg and not csv_text and not xlsx_base64:
+            return 400, {"error": "Body must include at least one of `rows`, `csv_text`, or `xlsx_base64`."}
+        try:
+            parsed_rows = excel_mod.parse_uploaded_excel_payload(
+                csv_text=csv_text,
+                xlsx_base64=xlsx_base64,
+                rows=rows_arg,
+            )
+            graph = excel_mod.build_cross_row_sibling_link_index(parsed_rows)
+        except ValueError as exc:
+            return 400, {"error": str(exc)}
+        return 200, {
+            "status": "ok",
+            "row_count": len(parsed_rows),
+            "cross_row_interlinking_graph": graph,
+        }
+
+    if method == "POST" and clean_path == "/v2/compile-site-cluster":
+        import xml.sax.saxutils as saxutils
+
+        site_name = str(payload.get("site_name") or "Site Cluster").strip()
+        base_url = str(payload.get("base_url") or "https://example.com").strip().rstrip("/")
+        pages = payload.get("pages")
+        if not isinstance(pages, list) or not pages:
+            return 400, {"error": "Body must include a non-empty `pages` list."}
+        excel_mod = _try_load_sibling("wf2_excel_batch", "excel_batch_runner.py")
+        if excel_mod is None or not hasattr(excel_mod, "build_cross_row_sibling_link_index"):
+            return 503, {"error": "excel_batch_runner.build_cross_row_sibling_link_index is not available"}
+
+        norm_rows: list[dict[str, Any]] = []
+        meta_by_slug: dict[str, dict[str, Any]] = {}
+        today = _utc_now_iso()[:10]
+        for pg in pages:
+            if not isinstance(pg, dict):
+                continue
+            arch = str(pg.get("archetype_id") or pg.get("content_type") or "informational_blog").strip()
+            kw = str(pg.get("primary_keyword") or pg.get("keyword") or "").strip()
+            slug = str(pg.get("target_url_slug") or pg.get("slug") or kw).strip().strip("/").lower()
+            slug = re.sub(r"[^a-z0-9\-/]+", "-", slug).strip("-") or "page"
+            title = str(pg.get("title") or kw or slug).strip()
+            summary_txt = str(pg.get("summary") or f"{title} ({arch})").strip()
+            ms = pg.get("masterpiece_score")
+            norm_rows.append(
+                {
+                    "content_type": arch,
+                    "keyword": kw or title,
+                    "target_url_slug": slug,
+                }
+            )
+            meta_by_slug[slug] = {
+                "archetype_id": arch,
+                "primary_keyword": kw or title,
+                "target_url_slug": slug,
+                "url": f"{base_url}/{slug}",
+                "title": title,
+                "summary": summary_txt,
+                "masterpiece_score": ms,
+                "is_pillar": arch in ("landing_page_sales", "main_service_page"),
+            }
+
+        graph = excel_mod.build_cross_row_sibling_link_index(norm_rows)
+
+        # Standard sitemap.xml
+        url_nodes: list[str] = []
+        for node in graph.get("nodes") or []:
+            slug = str(node.get("slug") or "").strip("/")
+            meta = meta_by_slug.get(slug) or {
+                "url": f"{base_url}/{slug}",
+                "is_pillar": node.get("hub_role") == "pillar",
+            }
+            loc = saxutils.escape(meta["url"])
+            prio = "1.0" if meta["is_pillar"] else "0.8"
+            url_nodes.append(
+                f"  <url>\n    <loc>{loc}</loc>\n    <lastmod>{today}</lastmod>\n    <priority>{prio}</priority>\n  </url>"
+            )
+        sitemap_xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+            + "\n".join(url_nodes)
+            + "\n</urlset>\n"
+        )
+
+        # 2026 GEO llms.txt
+        pillars = [m for m in meta_by_slug.values() if m["is_pillar"]]
+        spokes = [m for m in meta_by_slug.values() if not m["is_pillar"]]
+        llms_lines = [f"# {site_name}", "", f"> Canonical site cluster compiled from {len(meta_by_slug)} pages.", ""]
+        llms_lines.append("## Pillars")
+        for m in pillars:
+            llms_lines.append(f"- [{m['title']}]({m['url']}): {m['summary']}")
+        if not pillars:
+            llms_lines.append("- None")
+        llms_lines += ["", "## Guides & Technical Deep Dives"]
+        for m in spokes:
+            llms_lines.append(f"- [{m['title']}]({m['url']}): {m['summary']}")
+        if not spokes:
+            llms_lines.append("- None")
+        llms_txt = "\n".join(llms_lines) + "\n"
+
+        # internal_link_patches grouped by source_slug
+        internal_link_patches: dict[str, list[dict[str, Any]]] = {}
+        for edge in graph.get("directed_edges") or []:
+            src = str(edge.get("source_slug") or "")
+            tgt = str(edge.get("target_slug") or "")
+            if not src or not tgt:
+                continue
+            internal_link_patches.setdefault(src, []).append(
+                {
+                    "target_slug": tgt,
+                    "target_url": f"{base_url}/{tgt}",
+                    "anchor_text_hint": edge.get("anchor_text_hint") or tgt,
+                    "link_relation": edge.get("link_relation") or "related",
+                }
+            )
+
+        return 200, {
+            "status": "ok",
+            "site_name": site_name,
+            "base_url": base_url,
+            "page_count": len(meta_by_slug),
+            "cross_row_interlinking_graph": graph,
+            "sitemap_xml": sitemap_xml,
+            "llms_txt": llms_txt,
+            "internal_link_patches": internal_link_patches,
+        }
+
+    if method == "POST" and clean_path == "/v2/compile-release-bundle":
+        sc_code, sc_resp = dispatch_request("POST", "/v2/compile-site-cluster", payload)
+        if sc_code != 200:
+            return sc_code, sc_resp
+        base_url = str(sc_resp.get("base_url") or "https://example.com").rstrip("/")
+        ai_bots = ("Googlebot", "OAI-SearchBot", "PerplexityBot", "ClaudeBot", "Google-Extended")
+        robots_lines = ["User-agent: *", "Allow: /", ""]
+        for bot in ai_bots:
+            robots_lines += [f"User-agent: {bot}", "Allow: /", ""]
+        robots_lines.append(f"Sitemap: {base_url}/sitemap.xml")
+        robots_txt = "\n".join(robots_lines) + "\n"
+        return 200, {
+            **sc_resp,
+            "release_version": "4.0",
+            "robots_txt": robots_txt,
+            "allowed_ai_bots": list(ai_bots),
+        }
+
+    if method == "POST" and clean_path == "/v2/compile-seo-head":
+        html_head_tags = ASSEMBLE_MOD.compile_seo_head_tags(payload)
+        tag_count = sum(1 for ln in html_head_tags.splitlines() if ln.strip().startswith("<"))
+        return 200, {
+            "status": "ok",
+            "html_head_tags": html_head_tags,
+            "tag_count": tag_count,
+        }
+
+    if method == "POST" and clean_path == "/v2/audit-html-seo":
+        html_text = payload.get("html_text")
+        if html_text is None and isinstance(payload.get("row_context"), dict):
+            compiled = ASSEMBLE_MOD.compile_deliverables(payload["row_context"])
+            html_text = (compiled.get("deliverables") or {}).get("masterpiece_page_ssr_html") or ""
+        if not isinstance(html_text, str):
+            return 400, {"error": "Provide 'html_text' string or 'row_context' dict"}
+        audit = ASSEMBLE_MOD.audit_rendered_html_seo(html_text)
+        return 200, {
+            "status": "ok",
+            "audit": audit,
+        }
+
+    if method == "POST" and clean_path == "/v2/audit-prose-quality":
+        markdown_text = payload.get("markdown_text")
+        if not isinstance(markdown_text, str):
+            return 400, {"error": "Provide 'markdown_text' string"}
+        primary_keyword = str(payload.get("primary_keyword") or "")
+        audit = ASSEMBLE_MOD.audit_prose_readability_and_slop(markdown_text, primary_keyword)
+        return 200, {
+            "status": "ok",
+            "audit": audit,
+        }
+
+    if method == "POST" and clean_path == "/v2/pre-publish-gate":
+        html_text = payload.get("html_text")
+        markdown_text = payload.get("markdown_text")
+        if not isinstance(html_text, str) or not isinstance(markdown_text, str):
+            return 400, {"error": "Provide 'html_text' and 'markdown_text' strings"}
+        primary_keyword = str(payload.get("primary_keyword") or "")
+        media_pack = payload.get("media_pack") if isinstance(payload.get("media_pack"), dict) else None
+        raw_hr = payload.get("human_review") if isinstance(payload.get("human_review"), dict) else {}
+        human_review: dict[str, Any] = dict(raw_hr)
+        top_approval_id = str(payload.get("approval_id") or "").strip()
+        top_target_ref = str(payload.get("target_ref") or "").strip()
+        if top_approval_id and not human_review.get("approval_id"):
+            human_review["approval_id"] = top_approval_id
+        if top_target_ref and not human_review.get("target_ref"):
+            human_review["target_ref"] = top_target_ref
+        approval_id = str(human_review.get("approval_id") or "").strip()
+        if approval_id and (not human_review.get("approved_by") or not human_review.get("approved_at")):
+            store = globals().setdefault("_HUMAN_REVIEW_APPROVALS", [])
+            if not store:
+                gcs_bucket = str(payload.get("gcs_bucket") or os.getenv("GCS_ASSETS_BUCKET") or GCS_ASSETS_BUCKET_DEFAULT).strip()
+                try:
+                    token_fn = getattr(OPTIMIZER_MOD, "_fetch_gcs_access_token", None)
+                    token = token_fn(timeout_s=5.0) if callable(token_fn) else None
+                    if token and gcs_bucket:
+                        obj_q = urllib.parse.quote("v3-state/human_review_approvals.json".lstrip("/"), safe="")
+                        url = f"https://storage.googleapis.com/storage/v1/b/{urllib.parse.quote(gcs_bucket, safe='')}/o/{obj_q}?alt=media"
+                        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"}, method="GET")
+                        with urllib.request.urlopen(req, timeout=8.0) as resp:
+                            parsed = json.loads(resp.read().decode("utf-8"))
+                        if isinstance(parsed, list):
+                            store.extend(parsed)
+                except Exception:
+                    pass
+            matched = next(
+                (rec for rec in store if isinstance(rec, dict) and rec.get("approval_id") == approval_id),
+                None,
+            )
+            if isinstance(matched, dict):
+                nested_hr = matched.get("human_review") if isinstance(matched.get("human_review"), dict) else {}
+                for k in ("approved_by", "approved_at", "notes"):
+                    if not human_review.get(k) and nested_hr.get(k):
+                        human_review[k] = nested_hr[k]
+                if "checklist_verified" not in human_review and "checklist_verified" in matched:
+                    human_review["checklist_verified"] = bool(matched.get("checklist_verified"))
+                if not human_review.get("target_ref") and matched.get("target_ref"):
+                    human_review["target_ref"] = matched.get("target_ref")
+        human_review_arg = human_review if human_review else None
+        gate = ASSEMBLE_MOD.run_pre_publish_gate(html_text, markdown_text, primary_keyword, media_pack, human_review_arg)
+        return 200, {
+            "status": "ok",
+            "gate": gate,
+        }
+
+    if method == "POST" and clean_path == "/v2/validate-schema-graph":
+        schema_input: Any = payload.get("schema_graph")
+        if schema_input is None:
+            schema_input = payload.get("html_text")
+        if schema_input is None:
+            return 400, {"error": "Provide 'schema_graph' (dict/list) or 'html_text' (string)"}
+        validation = ASSEMBLE_MOD.validate_entity_schema_graph_2026(schema_input)
+        return 200, {
+            "status": "ok",
+            "validation": validation,
+        }
+
+    if method == "GET" and clean_path == "/v2/published-artifacts":
+        qs = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
+        bucket = (qs.get("bucket", [""])[0] or os.getenv("GCS_ASSETS_BUCKET") or GCS_ASSETS_BUCKET_DEFAULT).strip()
+        prefix = (qs.get("prefix", [""])[0] or "").strip()
+        try:
+            max_results = max(1, min(1000, int(qs.get("max_results", ["200"])[0])))
+        except Exception:
+            max_results = 200
+
+        token = os.getenv("GCP_ACCESS_TOKEN", "").strip()
+        if not token:
+            try:
+                tok_req = urllib.request.Request(
+                    "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
+                    headers={"Metadata-Flavor": "Google"},
+                )
+                with urllib.request.urlopen(tok_req, timeout=2.0) as tok_resp:
+                    token = str(json.loads(tok_resp.read().decode("utf-8")).get("access_token") or "").strip()
+            except Exception:
+                token = ""
+
+        if not token:
+            return 200, {
+                "status": "ok",
+                "source": "offline_no_token",
+                "bucket": bucket,
+                "prefix": prefix,
+                "total_objects": 0,
+                "total_bytes": 0,
+                "bundle_count": 0,
+                "bundles": [],
+                "artifacts": [],
+            }
+
+        api_params: dict[str, str] = {"maxResults": str(max_results)}
+        if prefix:
+            api_params["prefix"] = prefix
+        api_url = (
+            f"https://storage.googleapis.com/storage/v1/b/{urllib.parse.quote(bucket, safe='')}/o?"
+            + urllib.parse.urlencode(api_params)
+        )
+        try:
+            gcs_req = urllib.request.Request(api_url, headers={"Authorization": f"Bearer {token}"})
+            with urllib.request.urlopen(gcs_req, timeout=10.0) as gcs_resp:
+                body = json.loads(gcs_resp.read().decode("utf-8"))
+        except Exception as exc:
+            return 200, {
+                "status": "ok",
+                "source": "gcs_error",
+                "error": f"{type(exc).__name__}: {exc}",
+                "bucket": bucket,
+                "prefix": prefix,
+                "total_objects": 0,
+                "total_bytes": 0,
+                "bundle_count": 0,
+                "bundles": [],
+                "artifacts": [],
+            }
+
+        items = body.get("items") or []
+        grouped: dict[str, dict[str, Any]] = {}
+        total_bytes = 0
+        for obj in items:
+            name = str(obj.get("name") or "")
+            if not name or name.endswith("/"):
+                continue
+            size = int(obj.get("size") or 0)
+            total_bytes += size
+            parts = name.split("/")
+            if len(parts) >= 3:
+                bprefix = "/".join(parts[:2])
+                fname = "/".join(parts[2:])
+            elif len(parts) == 2:
+                bprefix = parts[0]
+                fname = parts[1]
+            else:
+                bprefix = "(root)"
+                fname = name
+            entry = grouped.setdefault(
+                bprefix,
+                {"bundle_prefix": bprefix, "object_count": 0, "total_bytes": 0, "files": []},
+            )
+            entry["object_count"] += 1
+            entry["total_bytes"] += size
+            entry["files"].append(fname)
+
+        bundles = sorted(grouped.values(), key=lambda b: b["bundle_prefix"])
+        return 200, {
+            "status": "ok",
+            "source": "gcs_live",
+            "bucket": bucket,
+            "prefix": prefix,
+            "total_objects": sum(b["object_count"] for b in bundles),
+            "total_bytes": total_bytes,
+            "bundle_count": len(bundles),
+            "bundles": bundles,
+        }
+
+    if method == "GET" and clean_path == "/v2/dashboard":
+        _ = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
+        _, readiness = dispatch_request("GET", "/v2/system-readiness")
+        _, circuit = dispatch_request("GET", "/v2/provider-circuit-status")
+        _, ledger = dispatch_request("GET", "/v2/self-improve-ledger")
+        _, artifacts = dispatch_request("GET", "/v2/published-artifacts")
+
+        esc = html_lib.escape
+        band = str(readiness.get("readiness_band") or "UNKNOWN")
+        arch_ver = str(readiness.get("architecture_version") or "4.7")
+        ep_count = int(readiness.get("endpoint_count") or 35)
+        active_cols = int(readiness.get("active_columns") or 0)
+        retired_cols = int(readiness.get("retired_columns") or 0)
+        depleted_count = int(circuit.get("active_depleted_count") or 0)
+        total_cycles = int(ledger.get("total_cycles") or 0)
+        latest_cycle = ledger.get("latest_cycle") or {}
+        observations_analyzed = int((latest_cycle.get("observations_analyzed") if isinstance(latest_cycle, dict) else None) or 0)
+        total_objs = int(artifacts.get("total_objects") or 0)
+        bundle_cnt = int(artifacts.get("bundle_count") or 0)
+        bundle_rows = "\n".join(
+            f"<tr><td>{esc(str(b.get('bundle_prefix') or ''))}</td>"
+            f"<td>{esc(str(b.get('object_count') or 0))}</td>"
+            f"<td>{esc(str(b.get('total_bytes') or 0))}</td></tr>"
+            for b in (artifacts.get("bundles") or [])
+        )
+        if not bundle_rows:
+            bundle_rows = f"<tr><td colspan='3'>Source: {esc(str(artifacts.get('source') or 'offline_no_token'))} (0 objects)</td></tr>"
+
+        html_doc = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enterprise Waterfall v{esc(arch_ver)} Control Center</title>
+<style>
+body{{background:#0d1117;color:#e6edf3;font-family:system-ui,-apple-system,sans-serif;margin:0;padding:24px;line-height:1.5}}
+h1{{margin:0 0 8px;font-size:1.6rem}}
+.badge{{display:inline-block;background:#238636;color:#fff;padding:3px 10px;border-radius:12px;font-size:.8rem;font-weight:600}}
+.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:20px 0}}
+.card{{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:14px}}
+.label{{color:#8b949e;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em}}
+.val{{font-size:1.5rem;font-weight:700;margin-top:4px}}
+table{{width:100%;border-collapse:collapse;background:#161b22;border:1px solid #30363d;border-radius:8px;overflow:hidden;margin-top:12px}}
+th,td{{padding:8px 12px;border-bottom:1px solid #30363d;text-align:left;font-size:.9rem}}
+th{{color:#8b949e;background:#0d1117}}
+a{{color:#58a6ff;text-decoration:none;margin-right:16px}}
+a:hover{{text-decoration:underline}}
+</style>
+</head>
+<body>
+<h1>Enterprise Waterfall v{esc(arch_ver)} Control Center</h1>
+<span class="badge">{esc(band)}</span>
+<div class="grid">
+  <div class="card"><div class="label">Endpoints</div><div class="val">{ep_count}</div></div>
+  <div class="card"><div class="label">Active / Retired Cols</div><div class="val">{active_cols} / {retired_cols}</div></div>
+  <div class="card"><div class="label">Depleted Circuits</div><div class="val">{depleted_count}</div></div>
+  <div class="card"><div class="label">Self-Improve Cycles</div><div class="val">{total_cycles}</div></div>
+  <div class="card"><div class="label">Observations Analyzed</div><div class="val">{observations_analyzed}</div></div>
+  <div class="card"><div class="label">GCS Objects / Bundles</div><div class="val">{total_objs} / {bundle_cnt}</div></div>
+</div>
+<p>
+  <a href="/v2/excel-template?format=xlsx_base64">Excel Template (.xlsx base64)</a>
+  <a href="/v2/column-wiring-audit">Column Wiring Audit</a>
+  <a href="/v2/model-leaderboard">Model Leaderboard</a>
+</p>
+<p>
+  <a href="/v2/jobs/wave-plan?defer_media=true">Wave Plan (Defer Media)</a>
+  <a href="/v2/jobs/wave-plan?media_only=true">Wave Plan (Media Only)</a>
+</p>
+<h2>Published Artifact Bundles ({esc(str(artifacts.get('source') or 'offline_no_token'))})</h2>
+<table>
+  <thead><tr><th>Bundle Prefix</th><th>Objects</th><th>Bytes</th></tr></thead>
+  <tbody>{bundle_rows}</tbody>
+</table>
+</body>
+</html>
+"""
+        return 200, {
+            "status": "ok",
+            "architecture_version": arch_ver,
+            "content_type": "text/html; charset=utf-8",
+            "html": html_doc,
+        }
+
+    if method == "POST" and clean_path == "/v2/approve-human-review":
+        approved_by = str(payload.get("approved_by") or "").strip()
+        if not approved_by:
+            return 400, {"error": "Missing or blank required field: approved_by"}
+        target_ref = str(payload.get("target_ref") or "").strip()
+        notes = str(payload.get("notes") or "").strip()
+        checklist_verified = bool(payload.get("checklist_verified", False))
+        approval_id = f"hr-{uuid.uuid4().hex[:12]}"
+        approved_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        human_review = {
+            "approved_by": approved_by,
+            "approved_at": approved_at,
+            "notes": notes,
+        }
+        record = {
+            "approval_id": approval_id,
+            "target_ref": target_ref,
+            "checklist_verified": checklist_verified,
+            "human_review": human_review,
+        }
+        # Cold-start durable: hydrate existing approvals from GCS before appending
+        # so Cloud Run cold starts never overwrite prior approvals.
+        store = globals().setdefault("_HUMAN_REVIEW_APPROVALS", [])
+        gcs_bucket = str(payload.get("gcs_bucket") or os.getenv("GCS_ASSETS_BUCKET") or GCS_ASSETS_BUCKET_DEFAULT).strip()
+        hydration_source = "memory_only"
+        if not store:
+            try:
+                token_fn = getattr(OPTIMIZER_MOD, "_fetch_gcs_access_token", None)
+                token = token_fn(timeout_s=5.0) if callable(token_fn) else None
+                if token and gcs_bucket:
+                    obj_q = urllib.parse.quote("v3-state/human_review_approvals.json".lstrip("/"), safe="")
+                    url = f"https://storage.googleapis.com/storage/v1/b/{urllib.parse.quote(gcs_bucket, safe='')}/o/{obj_q}?alt=media"
+                    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"}, method="GET")
+                    with urllib.request.urlopen(req, timeout=8.0) as resp:
+                        parsed = json.loads(resp.read().decode("utf-8"))
+                    if isinstance(parsed, list):
+                        store.extend(parsed)
+                        hydration_source = "gcs_hydrated"
+            except Exception:
+                hydration_source = "offline_hydration_failed"
+        store.append(record)
+        gcs_sync: dict[str, Any] = {"uploaded": False, "source": "offline_no_token", "object": "v3-state/human_review_approvals.json", "hydration_source": hydration_source}
+        if hasattr(ASSEMBLE_MOD, "upload_bytes_to_gcs"):
+            try:
+                raw_store = json.dumps(store, ensure_ascii=False, indent=2).encode("utf-8")
+                up_res = ASSEMBLE_MOD.upload_bytes_to_gcs(
+                    [("human_review_approvals.json", raw_store, "application/json; charset=utf-8")],
+                    bucket_name=gcs_bucket,
+                    prefix="v3-state",
+                )
+                if isinstance(up_res, dict):
+                    gcs_sync = up_res
+                    gcs_sync["hydration_source"] = hydration_source
+            except Exception as exc:
+                gcs_sync = {"uploaded": False, "source": "offline_no_token", "error": f"{type(exc).__name__}: {exc}", "hydration_source": hydration_source}
+        return 200, {
+            "status": "ok",
+            "approval_id": approval_id,
+            "target_ref": target_ref,
+            "gcs_sync": gcs_sync,
+            "human_review": human_review,
+        }
+
+    return 404, {"error": f"Route not found: {method} {clean_path}"}
+
+
+class WaterfallV2Handler(BaseHTTPRequestHandler):
+    def _send(self, code: int, data: dict[str, Any]) -> None:
+        raw = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def do_GET(self) -> None:  # noqa: N802
+        try:
+            code, resp = dispatch_request("GET", self.path)
+            sp = urllib.parse.urlsplit(self.path)
+            qs = urllib.parse.parse_qs(sp.query)
+            if (
+                code == 200
+                and sp.path == "/v2/dashboard"
+                and qs.get("format", [""])[0].lower() != "json"
+                and isinstance(resp.get("html"), str)
+            ):
+                raw = resp["html"].encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
+            self._send(code, resp)
+        except Exception as exc:
+            self._send(500, {"error": str(exc)})
+
+    def do_POST(self) -> None:  # noqa: N802
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
+            body = json.loads(raw) if raw.strip() else {}
+            code, resp = dispatch_request("POST", self.path, body)
+            self._send(code, resp)
+        except Exception as exc:
+            self._send(400, {"error": str(exc)})
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Enterprise Waterfall v2 Cloud Run Server")
+    parser.add_argument("--port", type=int, default=int(os.getenv("PORT", "8080")))
+    parser.add_argument("--host", default="0.0.0.0")
+    args = parser.parse_args()
+
+    server = ThreadingHTTPServer((args.host, args.port), WaterfallV2Handler)
+    print(f"seo-waterfall-v2-runner listening on http://{args.host}:{args.port}", flush=True)
+    server.serve_forever()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

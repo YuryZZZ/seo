@@ -1,0 +1,60 @@
+{
+  "architecture_version": "4.8",
+  "orchestrator": "thin_7stage_runner",
+  "compatible_engines": [
+    "langgraph",
+    "langflow_v2"
+  ],
+  "design_rule": "Never embed column prompts or concrete model IDs inside Langflow nodes. Each of the 7 Langflow/LangGraph stages executes its lean v3 column pack (60 active columns total) resolving abstract capability_tier / render_tier via external model_routing_config_v2.json.",
+  "stages": [
+    {
+      "stage_level": 1,
+      "node_name": "L1_Inputs_and_Content_Profile",
+      "description": "Deterministic intake normalization (L1-000..L1-902), LLM Site-DNA adapter (L1-905), and audience/persona profile (L1-005)",
+      "field_count": 10,
+      "execution_mode": "parallel_pack_with_topological_deps"
+    },
+    {
+      "stage_level": 2,
+      "node_name": "L2_Strategy_GEO_and_Research",
+      "description": "Search intent JSON enum, entity/competitor gap map, GSC GenAI metrics, query fan-out lattice, Discover check, and device-segmented CRO baseline",
+      "field_count": 6,
+      "execution_mode": "parallel_pack_with_topological_deps"
+    },
+    {
+      "stage_level": 3,
+      "node_name": "L3_Planning_Outline_and_Offer",
+      "description": "Multipart outline, part-by-part blueprint, internal link graph, 3-second confidence hero, and conversion offer stack",
+      "field_count": 5,
+      "execution_mode": "parallel_pack_with_topological_deps"
+    },
+    {
+      "stage_level": 4,
+      "node_name": "L4_Pro_Human_Longform_and_Schema",
+      "description": "SEO metadata/slug, Parts 01-06 long-form prose, 10-15 grounded human UX FAQs, microcopy, deterministic rhythm check, 2026 JSON-LD & agentic feed attrs",
+      "field_count": 14,
+      "execution_mode": "parallel_pack_with_topological_deps"
+    },
+    {
+      "stage_level": 5,
+      "node_name": "L5_Media_Images_Video_and_Voice",
+      "description": "Art direction, hero/illustration/infographic/PDP/thumbnail image tiers, video storyboard & AI prompts, Fish Audio SSML voiceover & prosody, audio mix, captions, and 9:16 cutdowns",
+      "field_count": 14,
+      "execution_mode": "parallel_pack_with_topological_deps"
+    },
+    {
+      "stage_level": 6,
+      "node_name": "L6_Audit_SSR_CWV_and_Governance",
+      "description": "Deterministic SSR HTML parity, p75 CWV & Web Pixel checks, PMax governance, editorial/factual judge, unified publish manifest, and multimodal render queue",
+      "field_count": 7,
+      "execution_mode": "parallel_pack_with_topological_deps"
+    },
+    {
+      "stage_level": 7,
+      "node_name": "L7_Expansion_and_Repurposing",
+      "description": "Omnichannel distribution pack, topic-cluster spoke plan, freshness/decay schedule, and Langfuse/CRO experiment plan",
+      "field_count": 4,
+      "execution_mode": "parallel_pack_with_topological_deps"
+    }
+  ]
+}

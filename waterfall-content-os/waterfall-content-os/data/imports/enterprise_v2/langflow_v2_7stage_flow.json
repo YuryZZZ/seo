@@ -1,0 +1,3503 @@
+{
+  "id": "enterprise-waterfall-v2-7stage-flow",
+  "name": "Enterprise Waterfall v4.8 (60 Active Cols) — Excel Intake + Site-DNA + 7-Stage Pipeline",
+  "description": "Turnkey subject-independent, tier-decoupled Langflow v2 flow for rolewf-langflow orchestrating L0_Excel_Base_Intake (/v2/parse-excel-intake or /v2/run-excel-batch), optional 5-Agent Prompt Approval (A0) and Langfuse Adaptive Routing (R0), and 7 thin stage nodes (L1..L7 covering all 60 active v3 columns with per-row L1-905 Site-DNA adaptation, deterministic L6 tool checks, and escalation-only councils) over ${SEO_WATERFALL_V2_URL} with zero hardcoded URLs, secrets, or model IDs.",
+  "endpoint_name": "enterprise-waterfall-v2-7stage",
+  "is_component": false,
+  "last_tested_version": "2.0.0",
+  "tags": [
+    "enterprise-waterfall-v3",
+    "60-columns",
+    "tier-decoupled",
+    "subject-independent",
+    "excel-intake",
+    "site-dna",
+    "langfuse-adaptive-routing",
+    "langflow-v2",
+    "7-stage",
+    "cloud-run"
+  ],
+  "metadata": {
+    "architecture_version": "4.8",
+    "contract_version": "2026.12-v4.8",
+    "subject_independent": true,
+    "zero_hardcoded_model_ids": true,
+    "total_active_columns": 60,
+    "total_retired_columns": 176,
+    "stage_field_counts": {
+      "L1": 10,
+      "L2": 6,
+      "L3": 5,
+      "L4": 14,
+      "L5": 14,
+      "L6": 7,
+      "L7": 4
+    },
+    "orchestrator": "thin_7stage_runner",
+    "contract_source": "waterfall-content-os/waterfall-content-os/data/imports/enterprise_v2/langflow_7stage_adapter_contract.json",
+    "external_routing_config_source": "waterfall-content-os/waterfall-content-os/data/imports/enterprise_v2/model_routing_config_v2.json",
+    "target_service": "seo-waterfall-v2-runner",
+    "design_rule": "Never embed column prompts or concrete model IDs inside Langflow nodes. Wire 1 leftmost Excel Base Intake node (L0_Excel_Base_Intake -> /v2/parse-excel-intake or /v2/run-excel-batch), optional pre-flight 5-Agent Prompt Approval (A0) and Langfuse Adaptive Routing (R0) nodes, and 7 thin stage nodes (L1..L7 covering all 60 active v3 columns) invoking POST ${SEO_WATERFALL_V2_URL}/v2/run-stage with abstract capability_tier / render_tier resolution via external model_routing_config_v2.json.",
+    "env_placeholders": {
+      "SEO_WATERFALL_V2_URL": "Base URL of Cloud Run service seo-waterfall-v2-runner (no trailing slash)",
+      "SEO_WATERFALL_V2_AUTH_TOKEN": "Optional Bearer / OIDC ID token for authenticated Cloud Run invocation"
+    },
+    "abstract_tier_contract": {
+      "capability_tiers": [
+        "reasoning_tier",
+        "writer_tier",
+        "extractor_tier",
+        "judge_tier",
+        "deterministic_tool_tier"
+      ],
+      "render_tiers": [
+        "image_render_tier",
+        "video_render_tier",
+        "tts_tier"
+      ],
+      "council_trigger_mode": "escalation_only",
+      "resolution_source": "model_routing_config_v2.json (external runtime binding — zero concrete vendor model strings in flow/contract)"
+    },
+    "v4_8_runtime_gates": {
+      "human_review": {
+        "enforced_on": "POST ${SEO_WATERFALL_V2_URL}/v2/pre-publish-gate",
+        "required_fields": [
+          "approved_by",
+          "approved_at"
+        ],
+        "unapproved_status": "AWAITING_HUMAN_REVIEW",
+        "approved_status": "APPROVED_FOR_PUBLISH"
+      },
+      "first_party_evidence": {
+        "role": "E-E-A-T grounding input attached to L1-000/L1-905 and validated through drafting stages",
+        "required_for_live_claims": true
+      },
+      "research_brief": {
+        "source": "search-silo",
+        "fields": [
+          "research_brief_path",
+          "research_brief_sha256"
+        ],
+        "purpose": "Verified external research brief binding for deterministic citation provenance"
+      }
+    },
+    "leftmost_excel_intake": {
+      "node_id": "L0_Excel_Base_Intake",
+      "node_name": "L0_Excel_Base_Intake",
+      "position": "leftmost (column index 1 / canvas x=0)",
+      "parse_endpoint": "POST ${SEO_WATERFALL_V2_URL}/v2/parse-excel-intake",
+      "batch_endpoint": "POST ${SEO_WATERFALL_V2_URL}/v2/run-excel-batch",
+      "template_endpoint": "GET ${SEO_WATERFALL_V2_URL}/v2/excel-template",
+      "supported_upload_modes": {
+        "single_first_column_mode": {
+          "target_column": "L1-000 (excel_base_brief — Column A on the far left)",
+          "accepted_formats": [
+            "Key: Value lines (Site Description: ... / Type: ... / Keyword: ... / Topics: ... / Outcome: ... / Market: ...)",
+            "JSON object in cell A",
+            "Pipe-separated or bullet-pointed brief in cell A",
+            "Freeform natural-language site & page description in cell A"
+          ],
+          "single_cell_skeleton_template": "Site Description: <describe website, business/domain, authority, brand voice>\nPage Type: <landing_page_sales | main_service_page | informational_blog | technical_deep_dive>\nMain Keyword: <primary target keyword>\nTopics: <comma-separated subtopics or questions to cover>\nDesired Outcome: <target conversion or reader action>\nTarget Market: <Global, country, or city>"
+        },
+        "multi_column_left_intake_mode": {
+          "leftmost_columns": [
+            {
+              "col": "A",
+              "field_id": "L1-000",
+              "field_name": "excel_base_brief",
+              "required": false,
+              "note": "Fill Col A alone OR fill Cols B-F"
+            },
+            {
+              "col": "B",
+              "field_id": "L1-903",
+              "field_name": "overall_site_description",
+              "required": true
+            },
+            {
+              "col": "C",
+              "field_id": "L1-901",
+              "field_name": "content_type_profile",
+              "required": true
+            },
+            {
+              "col": "D",
+              "field_id": "L1-001",
+              "field_name": "keyword",
+              "required": true
+            },
+            {
+              "col": "E",
+              "field_id": "L1-904",
+              "field_name": "page_topics_and_outcome",
+              "required": true
+            },
+            {
+              "col": "F",
+              "field_id": "L1-002",
+              "field_name": "location",
+              "required": false,
+              "default": "Global"
+            },
+            {
+              "col": "G",
+              "field_id": "L1-007",
+              "field_name": "site_base_url",
+              "required": false,
+              "default": "<site_base_url>"
+            }
+          ],
+          "llm_adapter_column": {
+            "col": "I",
+            "field_id": "L1-905",
+            "field_name": "dynamic_site_dna_and_prompt_adapter",
+            "behavior": "LLM AI reads Cols A-F and dynamically updates system_instruction and dynamic_prompt skeletons across all downstream columns L1-005 and L2..L7."
+          }
+        }
+      },
+      "total_columns_left_to_right": 60
+    },
+    "dynamic_site_dna_adaptation": {
+      "adapter_field_id": "L1-905",
+      "adapter_field_name": "dynamic_site_dna_and_prompt_adapter",
+      "stage_level": 1,
+      "depends_on": [
+        "L1-000",
+        "L1-001",
+        "L1-002",
+        "L1-901",
+        "L1-903",
+        "L1-904"
+      ],
+      "capability_tier": "reasoning_tier",
+      "render_tier": null,
+      "required_output_keys": [
+        "inferred_subject_vertical",
+        "adapted_system_directive",
+        "adapted_prompt_framing",
+        "brand_voice_and_persona",
+        "compliance_guardrails",
+        "visual_style_seed"
+      ],
+      "skeleton_version": "enterprise_v4_dynamic_skeleton_4.8",
+      "downstream_hydration_slots": [
+        "excel_base_brief",
+        "overall_site_description",
+        "content_type_profile",
+        "main_keyword",
+        "page_topics_and_outcome",
+        "llm_adapted_site_dna"
+      ],
+      "self_reference_guard": "L1-000..L1-905 never self-reference {{dynamic_site_dna_and_prompt_adapter}}; only strictly downstream columns (L1-005 and L2..L7) inject {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}.",
+      "behavior": "Executed per row inside Stage L1: infers exact domain vertical, regulated YMYL status, audience register, compliance guardrails, and visual aesthetic seed from Col A (L1-000) / Cols B-G, then dynamically hydrates system_instruction.dynamic_context_skeleton and dynamic_prompt across all downstream v3 columns.",
+      "skeleton_evolution_endpoint": "POST ${SEO_WATERFALL_V2_URL}/v2/evolve-skeletons"
+    },
+    "langfuse_adaptive_routing": {
+      "node_id": "R0_Langfuse_Adaptive_Routing",
+      "optimize_endpoint": "POST ${SEO_WATERFALL_V2_URL}/v2/optimize-routing",
+      "leaderboard_endpoint": "GET ${SEO_WATERFALL_V2_URL}/v2/model-leaderboard",
+      "column_wiring_audit_endpoint": "GET ${SEO_WATERFALL_V2_URL}/v2/column-wiring-audit",
+      "prompt_approval_endpoint": "POST ${SEO_WATERFALL_V2_URL}/v2/approve-prompts",
+      "media_validation_endpoint": "POST ${SEO_WATERFALL_V2_URL}/v2/validate-media-pack",
+      "compile_render_jobs_endpoint": "POST ${SEO_WATERFALL_V2_URL}/v2/compile-render-jobs",
+      "scheduled_self_improve_endpoint": "POST ${SEO_WATERFALL_V2_URL}/v2/scheduled-self-improve",
+      "self_improve_ledger_endpoint": "GET ${SEO_WATERFALL_V2_URL}/v2/self-improve-ledger",
+      "provider_circuit_status_endpoint": "GET ${SEO_WATERFALL_V2_URL}/v2/provider-circuit-status",
+      "telemetry_strategy": "user_id_indexed_waterfall_filtering",
+      "trace_user_id": "seo-waterfall-v3",
+      "per_row_and_column_router": "langfuse_model_optimizer.resolve_row_and_column_routing(field_def, policy, site_dna, content_type)",
+      "capabilities": [
+        "Resolves abstract capability_tier and render_tier dynamically via external model_routing_config_v2.json",
+        "Queries Langfuse traces via indexed userId=seo-waterfall-v3 for O(1) multi-tenant telemetry isolation",
+        "Skips deterministic_tool columns (0 LLM calls; honest pre-publish tool states on L6-901..903, L4-909, L6-502, L6-515)",
+        "Combines column telemetry policy with per-row L1-905 Site-DNA complexity & regulated YMYL escalation flags",
+        "Triggers multi-model council deliberation strictly on escalation (first_pass_rate < 0.85, repair_rate > 0.25, YMYL, or force_council)",
+        "Optimizes image_render_tier, video_render_tier, and tts_tier engines via Langfuse cohesion telemetry"
+      ]
+    },
+    "endpoint_catalog": [
+      {
+        "method": "GET",
+        "path": "/health",
+        "url": "${SEO_WATERFALL_V2_URL}/health",
+        "purpose": "Service readiness, active column count (60), validation rule count, and Langfuse connectivity mode."
+      },
+      {
+        "method": "GET",
+        "path": "/v2/manifest",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/manifest",
+        "purpose": "Inspect stage manifest, topological waves, capability_tier / render_tier bindings, and validation rules."
+      },
+      {
+        "method": "GET",
+        "path": "/v2/column-wiring-audit",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/column-wiring-audit",
+        "purpose": "Machine-verified audit of all 60 active v3 columns (tier decoupling, Langfuse tracing, dynamic skeletons, L->R refs, deterministic L6)."
+      },
+      {
+        "method": "GET",
+        "path": "/v2/excel-template",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/excel-template",
+        "purpose": "Download subject-independent Excel intake template spec & CSV header skeleton (Cols A..G + 60 active columns)."
+      },
+      {
+        "method": "POST",
+        "path": "/v2/parse-excel-intake",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/parse-excel-intake",
+        "purpose": "Parse single Col-A brief or multi-column Cols A..G intake into normalized row payloads + skeleton hydration preview."
+      },
+      {
+        "method": "POST",
+        "path": "/v2/run-excel-batch",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/run-excel-batch",
+        "purpose": "Execute multi-row .xlsx/.csv batch across all 60 active columns + 3 summary columns (63 cols) with optional per-row deliverable compilation. Supports v4.8.4 two-phase deferred media: defer_media=true skips L5 media columns in Phase 1, media_only=true runs only L5 in Phase 2."
+      },
+      {
+        "method": "POST",
+        "path": "/v2/approve-prompts",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/approve-prompts",
+        "purpose": "Run tier-routed 5-agent Langfuse prompt approval loop (A1 -> A5) with userId=seo-waterfall-v3 trace indexing."
+      },
+      {
+        "method": "POST",
+        "path": "/v2/evolve-skeletons",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/evolve-skeletons",
+        "purpose": "Run Langfuse-driven subject-independent skeleton evolution preserving all {{...}} slots."
+      },
+      {
+        "method": "GET",
+        "path": "/v2/model-leaderboard",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/model-leaderboard",
+        "purpose": "Inspect live Langfuse tier/model performance leaderboard and multimodal render routing."
+      },
+      {
+        "method": "POST",
+        "path": "/v2/optimize-routing",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/optimize-routing",
+        "purpose": "Refresh trace-indexed (userId=seo-waterfall-v3) Langfuse adaptive routing policy and optional Langfuse persistence."
+      },
+      {
+        "method": "POST",
+        "path": "/v2/scheduled-self-improve",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/scheduled-self-improve",
+        "purpose": "Atomic 15-minute autonomous self-improvement cycle: refresh Langfuse routing policy, diagnose weak/repaired columns, evolve subject-independent skeletons preserving {{...}} slots, and promote via 5-agent approval."
+      },
+      {
+        "method": "GET",
+        "path": "/v2/self-improve-ledger",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/self-improve-ledger",
+        "purpose": "Return durable GCS-synced skeleton evolution ledger summary and active routing override metadata."
+      },
+      {
+        "method": "GET",
+        "path": "/v2/provider-circuit-status",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/provider-circuit-status",
+        "purpose": "Return live depleted-model TTL circuit-breaker state and emergency cross-provider fallback models."
+      },
+      {
+        "method": "GET",
+        "path": "/v2/system-readiness",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/system-readiness",
+        "purpose": "Return unified production readiness scorecard (architecture version, column/schema coverage, wiring audit, circuit breaker, and self-improve ledger)."
+      },
+      {
+        "method": "GET",
+        "path": "/v2/published-artifacts",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/published-artifacts",
+        "purpose": "List and group live GCS published artifact bundles via GCS JSON API with graceful offline fallback."
+      },
+      {
+        "method": "GET",
+        "path": "/v2/dashboard",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/dashboard",
+        "purpose": "Serve zero-dependency dark-mode HTML5 control center dashboard displaying live readiness, circuit-breaker, ledger, and published artifacts (supports ?format=json)."
+      },
+      {
+        "method": "POST",
+        "path": "/v2/jobs/start",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/jobs/start",
+        "purpose": "Start async background masterpiece or excel_batch job returning job_id (HTTP 202) with per-stage GCS checkpointing."
+      },
+      {
+        "method": "GET",
+        "path": "/v2/jobs/status",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/jobs/status",
+        "purpose": "Poll live or GCS-persisted async job progress and final result by ?job_id=..."
+      },
+      {
+        "method": "POST",
+        "path": "/v2/jobs/run-wave",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/jobs/run-wave",
+        "purpose": "Stateless bounded wave-stepping endpoint immune to 600s Cloud Run request limits and scale-to-zero."
+      },
+      {
+        "method": "GET",
+        "path": "/v2/jobs/wave-plan",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/jobs/wave-plan",
+        "purpose": "Return deterministic timeout-safe dependency-ordered wave schedule splitting heavy L4/L5 stages into sub-waves <= 4 LLM columns each. Supports v4.8.4 two-phase deferred media: ?defer_media=true skips L5 media columns in Phase 1 (content-first), ?media_only=true runs only L5 media columns in Phase 2 (deferred media studio)."
+      },
+      {
+        "method": "POST",
+        "path": "/v2/run-stage",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/run-stage",
+        "purpose": "Execute a single thin stage pack (L1..L7) with resumable checkpoint state handoff."
+      },
+      {
+        "method": "POST",
+        "path": "/v2/run-pipeline",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/run-pipeline",
+        "purpose": "Execute contiguous stages (default L1 -> L7) across all active v3 columns and emit archetype-normalized masterpiece_score. Supports v4.8.4 two-phase deferred media: defer_media=true skips L5 media columns in Phase 1, media_only=true runs only L5 in Phase 2, prior_fields=dict hydrates from a previous content-first pass."
+      },
+      {
+        "method": "POST",
+        "path": "/v2/validate-media-pack",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/validate-media-pack",
+        "purpose": "Validate L5-901..L5-914 visual style lock, resolution floor, video continuity, SSML/prosody, -14.0 LUFS, and SRT monotonicity."
+      },
+      {
+        "method": "POST",
+        "path": "/v2/compile-render-jobs",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/compile-render-jobs",
+        "purpose": "Compile L5-902..L5-906 and L5-909..L5-914 into ready-to-submit TTS (tts_tier), image (image_render_tier), and scene video (video_render_tier) API render jobs."
+      },
+      {
+        "method": "POST",
+        "path": "/v2/compile-cms-pack",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/compile-cms-pack",
+        "purpose": "Compile draft-safe, subject-independent multi-CMS import payloads (wordpress_rest_v2, webflow_cms_v2, shopify_os2, nextjs_app_router) with HTML and @graph JSON-LD."
+      },
+      {
+        "method": "POST",
+        "path": "/v2/build-interlinking-graph",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/build-interlinking-graph",
+        "purpose": "Build connected hub-and-spoke cross-row sibling interlinking graph (nodes, directed_edges, pillar_slugs, orphan_slugs) from multi-row Excel/CSV intake."
+      },
+      {
+        "method": "POST",
+        "path": "/v2/compile-site-cluster",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/compile-site-cluster",
+        "purpose": "Compile multi-page site cluster package with valid sitemap.xml, 2026 GEO llms.txt, connected interlinking graph, and per-page internal link patches."
+      },
+      {
+        "method": "POST",
+        "path": "/v2/compile-release-bundle",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/compile-release-bundle",
+        "purpose": "Compile turnkey site release bundle wrapping site cluster (sitemap.xml, llms.txt, interlinking graph) with 2026 GEO robots.txt for search and AI retrieval bots."
+      },
+      {
+        "method": "POST",
+        "path": "/v2/compile-seo-head",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/compile-seo-head",
+        "purpose": "Compile HTML-escaped HTML5 head SEO/GEO tags (title, description, robots, canonical, OpenGraph, Twitter card, optional JSON-LD @graph)."
+      },
+      {
+        "method": "POST",
+        "path": "/v2/audit-html-seo",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/audit-html-seo",
+        "purpose": "Run deterministic zero-LLM stdlib HTMLParser SEO/GEO audit on rendered HTML (title, meta, canonical, OG, Twitter, JSON-LD, headings, words, links, alt tags, 0-100 score)."
+      },
+      {
+        "method": "POST",
+        "path": "/v2/audit-prose-quality",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/audit-prose-quality",
+        "purpose": "Run deterministic zero-LLM prose readability and anti-AI-slop audit (Flesch reading ease, sentence variance, banned clichés, keyword density, 0-100 score)."
+      },
+      {
+        "method": "POST",
+        "path": "/v2/pre-publish-gate",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/pre-publish-gate",
+        "purpose": "Run unified deterministic one-shot pre-publish gate combining HTML SEO audit, prose readability/anti-slop audit, and media-pack readiness check."
+      },
+      {
+        "method": "POST",
+        "path": "/v2/approve-human-review",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/approve-human-review",
+        "purpose": "Record durable human-review approval (approved_by, approved_at, approval_id) synced to GCS for consumption by POST /v2/pre-publish-gate."
+      },
+      {
+        "method": "POST",
+        "path": "/v2/validate-schema-graph",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/validate-schema-graph",
+        "purpose": "Validate 2026 JSON-LD @graph entity schema from raw JSON-LD or HTML script tag, flagging retired FAQPage/HowTo types and missing @type/@id."
+      },
+      {
+        "method": "POST",
+        "path": "/v2/assemble-deliverable",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/assemble-deliverable",
+        "purpose": "Compile pipeline state into publication-ready Markdown, HTML, JSON-LD, Media/Voice pack, render job queue counts, and Site-DNA manifest."
+      },
+      {
+        "method": "POST",
+        "path": "/v2/generate-masterpiece",
+        "url": "${SEO_WATERFALL_V2_URL}/v2/generate-masterpiece",
+        "purpose": "1-call turnkey endpoint: run L1..L7 pipeline, compute archetype-aware masterpiece_score, assemble deliverables, and optionally upload to GCS. Supports v4.8.4 two-phase deferred media: defer_media=true skips L5 in Phase 1, media_only=true runs only L5 in Phase 2, prior_fields=dict hydrates from a previous content-first pass."
+      }
+    ],
+    "supported_content_types": {
+      "landing_page_sales": {
+        "total_active_fields": 60,
+        "stage_field_counts": {
+          "L1": 10,
+          "L2": 6,
+          "L3": 5,
+          "L4": 14,
+          "L5": 14,
+          "L6": 7,
+          "L7": 4
+        }
+      },
+      "main_service_page": {
+        "total_active_fields": 60,
+        "stage_field_counts": {
+          "L1": 10,
+          "L2": 6,
+          "L3": 5,
+          "L4": 14,
+          "L5": 14,
+          "L6": 7,
+          "L7": 4
+        }
+      },
+      "informational_blog": {
+        "total_active_fields": 52,
+        "stage_field_counts": {
+          "L1": 10,
+          "L2": 5,
+          "L3": 3,
+          "L4": 12,
+          "L5": 13,
+          "L6": 5,
+          "L7": 4
+        }
+      },
+      "technical_deep_dive": {
+        "total_active_fields": 52,
+        "stage_field_counts": {
+          "L1": 10,
+          "L2": 5,
+          "L3": 3,
+          "L4": 12,
+          "L5": 13,
+          "L6": 5,
+          "L7": 4
+        }
+      }
+    },
+    "checkpoint_handoff_required_fields": [
+      "schema_version",
+      "run_id",
+      "content_type",
+      "keyword",
+      "location",
+      "analysis_date",
+      "google_update_window",
+      "completed_stages",
+      "current_stage",
+      "fields",
+      "fields_by_name",
+      "field_metadata",
+      "stage_reports",
+      "validation_summary",
+      "created_at",
+      "updated_at"
+    ]
+  },
+  "data": {
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 0.65
+    },
+    "nodes": [
+      {
+        "id": "L0_Excel_Base_Intake",
+        "type": "genericNode",
+        "position": {
+          "x": 0,
+          "y": 160
+        },
+        "data": {
+          "id": "L0_Excel_Base_Intake",
+          "type": "WaterfallV2ExcelBaseIntakeNode",
+          "node": {
+            "display_name": "L0 — Excel Base Intake (Col A or Cols A-G)",
+            "description": "Leftmost subject-independent Excel/CSV base intake node calling POST ${SEO_WATERFALL_V2_URL}/v2/parse-excel-intake (single-row handoff to L1..L7) or POST ${SEO_WATERFALL_V2_URL}/v2/run-excel-batch (multi-row 60-column v3 batch).",
+            "icon": "file-spreadsheet",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "intake_out",
+                "display_name": "Normalized Intake Out",
+                "method": "run_excel_intake"
+              }
+            ],
+            "field_order": [
+              "service_url",
+              "auth_token",
+              "intake_mode",
+              "excel_base_brief",
+              "overall_site_description",
+              "content_type_profile",
+              "keyword",
+              "page_topics_and_outcome",
+              "location",
+              "site_base_url",
+              "csv_text",
+              "xlsx_base64",
+              "max_rows",
+              "dry_run"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "import json\nimport os\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DropdownInput, IntInput, MultilineInput, Output, SecretStrInput, StrInput\nfrom langflow.schema import Data\n\n\nclass WaterfallV2ExcelBaseIntakeNode(Component):\n    display_name = \"L0 — Excel Base Intake (Col A or Cols A-G)\"\n    description = (\n        \"Leftmost subject-independent Excel/CSV intake node invoking \"\n        \"POST ${SEO_WATERFALL_V2_URL}/v2/parse-excel-intake (single-row handoff to L1..L7) \"\n        \"or POST ${SEO_WATERFALL_V2_URL}/v2/run-excel-batch (multi-row 60-column v3 batch export).\"\n    )\n    icon = \"file-spreadsheet\"\n    name = \"WaterfallV2ExcelBaseIntakeNode\"\n\n    inputs = [\n        StrInput(\n            name=\"service_url\",\n            display_name=\"Waterfall v2 Service URL\",\n            value=\"${SEO_WATERFALL_V2_URL}\",\n            info=\"Env placeholder resolved from SEO_WATERFALL_V2_URL (no trailing slash).\",\n        ),\n        SecretStrInput(\n            name=\"auth_token\",\n            display_name=\"Auth Bearer / OIDC Token\",\n            value=\"${SEO_WATERFALL_V2_AUTH_TOKEN}\",\n            required=False,\n            info=\"Optional Bearer/OIDC ID token resolved from SEO_WATERFALL_V2_AUTH_TOKEN.\",\n        ),\n        DropdownInput(\n            name=\"intake_mode\",\n            display_name=\"Intake Execution Mode\",\n            options=[\"parse_single_row\", \"run_excel_batch\"],\n            value=\"parse_single_row\",\n            info=\"parse_single_row calls /v2/parse-excel-intake -> feeds L1..L7; run_excel_batch calls /v2/run-excel-batch.\",\n        ),\n        MultilineInput(\n            name=\"excel_base_brief\",\n            display_name=\"Col A: Excel Base Brief (L1-000)\",\n            value=\"\",\n            required=False,\n            info=\"Single-cell structured/freeform brief (Site Description, Page Type, Main Keyword, Topics, Desired Outcome, Target Market).\",\n        ),\n        MultilineInput(\n            name=\"overall_site_description\",\n            display_name=\"Col B: Overall Site Description (L1-903)\",\n            value=\"\",\n            required=False,\n            info=\"Subject-independent description of the website, vertical, authority, and voice.\",\n        ),\n        DropdownInput(\n            name=\"content_type_profile\",\n            display_name=\"Col C: Content Type Profile (L1-901)\",\n            options=[\n                \"landing_page_sales\",\n                \"main_service_page\",\n                \"informational_blog\",\n                \"technical_deep_dive\",\n            ],\n            value=\"landing_page_sales\",\n        ),\n        StrInput(\n            name=\"keyword\",\n            display_name=\"Col D: Main Keyword (L1-001)\",\n            value=\"\",\n            required=False,\n        ),\n        MultilineInput(\n            name=\"page_topics_and_outcome\",\n            display_name=\"Col E: Topics & Desired Outcome (L1-904)\",\n            value=\"\",\n            required=False,\n        ),\n        StrInput(\n            name=\"location\",\n            display_name=\"Col F: Target Market / Location (L1-002)\",\n            value=\"Global\",\n            required=False,\n        ),\n        StrInput(\n            name=\"site_base_url\",\n            display_name=\"Col G: Site Base URL (L1-007)\",\n            value=\"\",\n            required=False,\n        ),\n        MultilineInput(\n            name=\"csv_text\",\n            display_name=\"Optional Multi-Row CSV Upload\",\n            value=\"\",\n            required=False,\n            advanced=True,\n        ),\n        MultilineInput(\n            name=\"xlsx_base64\",\n            display_name=\"Optional Base64 .xlsx Workbook Upload\",\n            value=\"\",\n            required=False,\n            advanced=True,\n        ),\n        IntInput(\n            name=\"max_rows\",\n            display_name=\"Batch Max Rows (optional)\",\n            value=25,\n            advanced=True,\n        ),\n        BoolInput(\n            name=\"dry_run\",\n            display_name=\"Dry Run\",\n            value=True,\n        ),\n    ]\n\n    outputs = [\n        Output(\n            display_name=\"Normalized Intake Out\",\n            name=\"intake_out\",\n            method=\"run_excel_intake\",\n        ),\n    ]\n\n    def _resolve_env(self, raw_value: str, env_key: str) -> str:\n        val = (raw_value or \"\").strip()\n        if not val or val == (\"${\" + env_key + \"}\"):\n            return os.getenv(env_key, \"\").strip()\n        return val\n\n    def run_excel_intake(self) -> Data:\n        base_url = self._resolve_env(self.service_url, \"SEO_WATERFALL_V2_URL\").rstrip(\"/\")\n        if not base_url:\n            raise ValueError(\"SEO_WATERFALL_V2_URL is not configured.\")\n\n        token = self._resolve_env(self.auth_token, \"SEO_WATERFALL_V2_AUTH_TOKEN\")\n        headers = {\"Content-Type\": \"application/json\"}\n        if token:\n            headers[\"Authorization\"] = f\"Bearer {token}\"\n\n        if self.intake_mode == \"run_excel_batch\":\n            endpoint = f\"{base_url}/v2/run-excel-batch\"\n            payload = {\n                \"csv_text\": self.csv_text or None,\n                \"xlsx_base64\": self.xlsx_base64 or None,\n                \"dry_run\": bool(self.dry_run),\n                \"start_stage\": 1,\n                \"end_stage\": 7,\n                \"max_rows\": int(self.max_rows) if self.max_rows else None,\n            }\n            if not payload[\"csv_text\"] and not payload[\"xlsx_base64\"]:\n                payload[\"rows\"] = [\n                    {\n                        \"excel_base_brief\": self.excel_base_brief,\n                        \"overall_site_description\": self.overall_site_description,\n                        \"content_type\": self.content_type_profile,\n                        \"keyword\": self.keyword,\n                        \"topic\": self.page_topics_and_outcome,\n                        \"location\": self.location or \"Global\",\n                        \"site_base_url\": self.site_base_url,\n                    }\n                ]\n        else:\n            endpoint = f\"{base_url}/v2/parse-excel-intake\"\n            if (self.csv_text or \"\").strip():\n                payload = {\"csv_text\": self.csv_text}\n            elif (self.excel_base_brief or \"\").strip():\n                payload = {\"excel_base_brief\": self.excel_base_brief}\n            else:\n                payload = {\n                    \"overall_site_description\": self.overall_site_description,\n                    \"content_type\": self.content_type_profile,\n                    \"keyword\": self.keyword,\n                    \"topic\": self.page_topics_and_outcome,\n                    \"location\": self.location or \"Global\",\n                    \"site_base_url\": self.site_base_url,\n                }\n\n        req = urllib.request.Request(\n            endpoint,\n            data=json.dumps(payload).encode(\"utf-8\"),\n            headers=headers,\n            method=\"POST\",\n        )\n        with urllib.request.urlopen(req, timeout=600) as resp:\n            result = json.loads(resp.read().decode(\"utf-8\"))\n        return Data(data=result)\n",
+                "dynamic": true
+              },
+              "service_url": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "service_url",
+                "display_name": "Waterfall v2 Service URL",
+                "value": "${SEO_WATERFALL_V2_URL}",
+                "info": "Env placeholder resolved from SEO_WATERFALL_V2_URL (no trailing slash)."
+              },
+              "auth_token": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": true,
+                "multiline": false,
+                "name": "auth_token",
+                "display_name": "Auth Bearer / OIDC Token",
+                "value": "${SEO_WATERFALL_V2_AUTH_TOKEN}",
+                "info": "Optional Bearer/OIDC ID token resolved from SEO_WATERFALL_V2_AUTH_TOKEN."
+              },
+              "intake_mode": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "intake_mode",
+                "display_name": "Intake Execution Mode",
+                "value": "parse_single_row",
+                "info": "",
+                "options": [
+                  "parse_single_row",
+                  "run_excel_batch"
+                ]
+              },
+              "excel_base_brief": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": true,
+                "name": "excel_base_brief",
+                "display_name": "Col A: Excel Base Brief (L1-000)",
+                "value": "",
+                "info": ""
+              },
+              "overall_site_description": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": true,
+                "name": "overall_site_description",
+                "display_name": "Col B: Overall Site Description (L1-903)",
+                "value": "",
+                "info": ""
+              },
+              "content_type_profile": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "content_type_profile",
+                "display_name": "Col C: Content Type Profile (L1-901)",
+                "value": "landing_page_sales",
+                "info": "",
+                "options": [
+                  "informational_blog",
+                  "landing_page_sales",
+                  "main_service_page",
+                  "technical_deep_dive"
+                ]
+              },
+              "keyword": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "keyword",
+                "display_name": "Col D: Main Keyword (L1-001)",
+                "value": "",
+                "info": ""
+              },
+              "page_topics_and_outcome": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": true,
+                "name": "page_topics_and_outcome",
+                "display_name": "Col E: Topics & Desired Outcome (L1-904)",
+                "value": "",
+                "info": ""
+              },
+              "location": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "location",
+                "display_name": "Col F: Target Market / Location (L1-002)",
+                "value": "Global",
+                "info": ""
+              },
+              "site_base_url": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "site_base_url",
+                "display_name": "Col G: Site Base URL (L1-007)",
+                "value": "",
+                "info": ""
+              },
+              "csv_text": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": true,
+                "name": "csv_text",
+                "display_name": "Optional Multi-Row CSV Upload",
+                "value": "",
+                "info": ""
+              },
+              "xlsx_base64": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": true,
+                "name": "xlsx_base64",
+                "display_name": "Optional Base64 .xlsx Workbook Upload",
+                "value": "",
+                "info": ""
+              },
+              "max_rows": {
+                "type": "int",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "max_rows",
+                "display_name": "Batch Max Rows (optional)",
+                "value": 25,
+                "info": ""
+              },
+              "dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "dry_run",
+                "display_name": "Dry Run",
+                "value": true,
+                "info": ""
+              }
+            },
+            "metadata": {
+              "role": "leftmost_excel_base_intake",
+              "subject_independent": true,
+              "total_columns_left_to_right": 60,
+              "supported_upload_modes": {
+                "single_first_column_mode": {
+                  "target_column": "L1-000 (excel_base_brief — Column A on the far left)",
+                  "accepted_formats": [
+                    "Key: Value lines (Site Description: ... / Type: ... / Keyword: ... / Topics: ... / Outcome: ... / Market: ...)",
+                    "JSON object in cell A",
+                    "Pipe-separated or bullet-pointed brief in cell A",
+                    "Freeform natural-language site & page description in cell A"
+                  ],
+                  "single_cell_skeleton_template": "Site Description: <describe website, business/domain, authority, brand voice>\nPage Type: <landing_page_sales | main_service_page | informational_blog | technical_deep_dive>\nMain Keyword: <primary target keyword>\nTopics: <comma-separated subtopics or questions to cover>\nDesired Outcome: <target conversion or reader action>\nTarget Market: <Global, country, or city>"
+                },
+                "multi_column_left_intake_mode": {
+                  "leftmost_columns": [
+                    {
+                      "col": "A",
+                      "field_id": "L1-000",
+                      "field_name": "excel_base_brief",
+                      "required": false,
+                      "note": "Fill Col A alone OR fill Cols B-F"
+                    },
+                    {
+                      "col": "B",
+                      "field_id": "L1-903",
+                      "field_name": "overall_site_description",
+                      "required": true
+                    },
+                    {
+                      "col": "C",
+                      "field_id": "L1-901",
+                      "field_name": "content_type_profile",
+                      "required": true
+                    },
+                    {
+                      "col": "D",
+                      "field_id": "L1-001",
+                      "field_name": "keyword",
+                      "required": true
+                    },
+                    {
+                      "col": "E",
+                      "field_id": "L1-904",
+                      "field_name": "page_topics_and_outcome",
+                      "required": true
+                    },
+                    {
+                      "col": "F",
+                      "field_id": "L1-002",
+                      "field_name": "location",
+                      "required": false,
+                      "default": "Global"
+                    },
+                    {
+                      "col": "G",
+                      "field_id": "L1-007",
+                      "field_name": "site_base_url",
+                      "required": false,
+                      "default": "<site_base_url>"
+                    }
+                  ],
+                  "llm_adapter_column": {
+                    "col": "I",
+                    "field_id": "L1-905",
+                    "field_name": "dynamic_site_dna_and_prompt_adapter",
+                    "behavior": "LLM AI reads Cols A-F and dynamically updates system_instruction and dynamic_prompt skeletons across all downstream columns L1-005 and L2..L7."
+                  }
+                }
+              },
+              "http_config": {
+                "method": "POST",
+                "url": "${SEO_WATERFALL_V2_URL}/v2/parse-excel-intake",
+                "batch_url": "${SEO_WATERFALL_V2_URL}/v2/run-excel-batch",
+                "template_url": "${SEO_WATERFALL_V2_URL}/v2/excel-template",
+                "headers": {
+                  "Content-Type": "application/json",
+                  "Authorization": "Bearer ${SEO_WATERFALL_V2_AUTH_TOKEN}"
+                },
+                "request_body_template": {
+                  "excel_base_brief": "<optional Col A brief>",
+                  "overall_site_description": "<optional Col B site description>",
+                  "content_type": "landing_page_sales",
+                  "keyword": "<primary_keyword>",
+                  "topic": "<topics_and_desired_outcome>",
+                  "location": "Global",
+                  "site_base_url": "<site_base_url>"
+                },
+                "batch_request_body_template": {
+                  "csv_text": "<optional CSV text>",
+                  "xlsx_base64": "<optional base64 .xlsx workbook>",
+                  "dry_run": true,
+                  "start_stage": 1,
+                  "end_stage": 7,
+                  "max_rows": 25
+                },
+                "response_keys": [
+                  "status",
+                  "parsed_row_count",
+                  "rows",
+                  "skeleton_hydration_preview"
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "A0_5Agent_Prompt_Approval",
+        "type": "genericNode",
+        "position": {
+          "x": 420,
+          "y": -180
+        },
+        "data": {
+          "id": "A0_5Agent_Prompt_Approval",
+          "type": "WaterfallV2PromptApprovalNode",
+          "node": {
+            "display_name": "A0 — 5-Agent Prompt Approval (A1 -> A5)",
+            "description": "Optional trigger node calling POST ${SEO_WATERFALL_V2_URL}/v2/approve-prompts to run tier-routed 5-agent Langfuse prompt approval (A1..A5) across 60 active v3 columns before Stage L1.",
+            "icon": "shield-check",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "approval_gate_out",
+                "display_name": "Approval Gate Out",
+                "method": "run_approval_gate"
+              }
+            ],
+            "field_order": [
+              "service_url",
+              "auth_token",
+              "run_approval",
+              "stage_level",
+              "field_id",
+              "limit",
+              "dry_run",
+              "fail_on_held_in_staging"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "import json\nimport os\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, Output, SecretStrInput, StrInput\nfrom langflow.schema import Data\n\n\nclass WaterfallV2PromptApprovalNode(Component):\n    display_name = \"A0 — 5-Agent Prompt Approval (A1 -> A5)\"\n    description = (\n        \"Optional pre-flight trigger invoking POST ${SEO_WATERFALL_V2_URL}/v2/approve-prompts \"\n        \"for tier-routed 5-agent Langfuse prompt deliberation (A1 -> A5) across 60 active v3 columns before Stage L1.\"\n    )\n    icon = \"shield-check\"\n    name = \"WaterfallV2PromptApprovalNode\"\n\n    inputs = [\n        StrInput(\n            name=\"service_url\",\n            display_name=\"Waterfall v2 Service URL\",\n            value=\"${SEO_WATERFALL_V2_URL}\",\n            info=\"Env placeholder resolved from SEO_WATERFALL_V2_URL (no trailing slash).\",\n        ),\n        SecretStrInput(\n            name=\"auth_token\",\n            display_name=\"Auth Bearer / OIDC Token\",\n            value=\"${SEO_WATERFALL_V2_AUTH_TOKEN}\",\n            required=False,\n            info=\"Optional Bearer/OIDC ID token resolved from SEO_WATERFALL_V2_AUTH_TOKEN.\",\n        ),\n        BoolInput(\n            name=\"run_approval\",\n            display_name=\"Run 5-Agent Prompt Approval\",\n            value=True,\n            info=\"Set False to pass through directly to L1 without calling /v2/approve-prompts.\",\n        ),\n        StrInput(\n            name=\"stage_level\",\n            display_name=\"Stage Level Filter (optional)\",\n            value=\"\",\n            required=False,\n            info=\"Optional integer 1..7 to restrict prompt approval to one stage.\",\n        ),\n        StrInput(\n            name=\"field_id\",\n            display_name=\"Field ID Filter (optional)\",\n            value=\"\",\n            required=False,\n            info=\"Optional single field_id (e.g. L1-905 or L4-907).\",\n        ),\n        StrInput(\n            name=\"limit\",\n            display_name=\"Batch Limit (optional)\",\n            value=\"\",\n            required=False,\n            info=\"Optional maximum number of columns to evaluate.\",\n        ),\n        BoolInput(\n            name=\"dry_run\",\n            display_name=\"Dry Run\",\n            value=True,\n        ),\n        BoolInput(\n            name=\"fail_on_held_in_staging\",\n            display_name=\"Halt If Columns Held In Staging\",\n            value=False,\n        ),\n    ]\n\n    outputs = [\n        Output(\n            display_name=\"Approval Gate Out\",\n            name=\"approval_gate_out\",\n            method=\"run_approval_gate\",\n        ),\n    ]\n\n    def _resolve_env(self, raw_value: str, env_key: str) -> str:\n        val = (raw_value or \"\").strip()\n        if not val or val == (\"${\" + env_key + \"}\"):\n            return os.getenv(env_key, \"\").strip()\n        return val\n\n    def run_approval_gate(self) -> Data:\n        if not self.run_approval:\n            return Data(data={\"status\": \"SKIPPED\", \"run_approval\": False})\n\n        base_url = self._resolve_env(self.service_url, \"SEO_WATERFALL_V2_URL\").rstrip(\"/\")\n        if not base_url:\n            raise ValueError(\"SEO_WATERFALL_V2_URL is not configured.\")\n\n        token = self._resolve_env(self.auth_token, \"SEO_WATERFALL_V2_AUTH_TOKEN\")\n        payload = {\n            \"field_id\": self.field_id.strip() or None,\n            \"stage_level\": int(self.stage_level) if str(self.stage_level).strip() else None,\n            \"limit\": int(self.limit) if str(self.limit).strip() else None,\n            \"dry_run\": bool(self.dry_run),\n        }\n        headers = {\"Content-Type\": \"application/json\"}\n        if token:\n            headers[\"Authorization\"] = f\"Bearer {token}\"\n\n        req = urllib.request.Request(\n            f\"{base_url}/v2/approve-prompts\",\n            data=json.dumps(payload).encode(\"utf-8\"),\n            headers=headers,\n            method=\"POST\",\n        )\n        with urllib.request.urlopen(req, timeout=300) as resp:\n            result = json.loads(resp.read().decode(\"utf-8\"))\n\n        if self.fail_on_held_in_staging and int(result.get(\"held_in_staging\", 0)) > 0:\n            raise RuntimeError(\n                f\"5-Agent Prompt Approval held {result.get('held_in_staging')} column(s) in staging.\"\n            )\n        return Data(data=result)\n",
+                "dynamic": true
+              },
+              "service_url": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "service_url",
+                "display_name": "Waterfall v2 Service URL",
+                "value": "${SEO_WATERFALL_V2_URL}",
+                "info": "Env placeholder resolved from SEO_WATERFALL_V2_URL (no trailing slash)."
+              },
+              "auth_token": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": true,
+                "multiline": false,
+                "name": "auth_token",
+                "display_name": "Auth Bearer / OIDC Token",
+                "value": "${SEO_WATERFALL_V2_AUTH_TOKEN}",
+                "info": ""
+              },
+              "run_approval": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "run_approval",
+                "display_name": "Run 5-Agent Prompt Approval",
+                "value": true,
+                "info": ""
+              },
+              "stage_level": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "stage_level",
+                "display_name": "Stage Level Filter (optional)",
+                "value": "",
+                "info": ""
+              },
+              "field_id": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "field_id",
+                "display_name": "Field ID Filter (optional)",
+                "value": "",
+                "info": ""
+              },
+              "limit": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "limit",
+                "display_name": "Batch Limit (optional)",
+                "value": "",
+                "info": ""
+              },
+              "dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "dry_run",
+                "display_name": "Dry Run",
+                "value": true,
+                "info": ""
+              },
+              "fail_on_held_in_staging": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "fail_on_held_in_staging",
+                "display_name": "Halt If Columns Held In Staging",
+                "value": false,
+                "info": ""
+              }
+            },
+            "metadata": {
+              "role": "prompt_approval_trigger",
+              "total_active_columns": 60,
+              "min_approval_score": 0.9,
+              "http_config": {
+                "method": "POST",
+                "url": "${SEO_WATERFALL_V2_URL}/v2/approve-prompts",
+                "headers": {
+                  "Content-Type": "application/json",
+                  "Authorization": "Bearer ${SEO_WATERFALL_V2_AUTH_TOKEN}"
+                },
+                "request_body_template": {
+                  "field_id": null,
+                  "stage_level": null,
+                  "limit": null,
+                  "dry_run": true
+                },
+                "response_keys": [
+                  "status",
+                  "dry_run",
+                  "min_agents_per_column",
+                  "columns_evaluated",
+                  "promoted_to_production",
+                  "held_in_staging",
+                  "langfuse_events_logged",
+                  "results"
+                ]
+              },
+              "five_agents": [
+                {
+                  "step": 1,
+                  "agent_id": "A1_domain_architect",
+                  "role": "Domain & SEO/GEO Architect",
+                  "capability_tier": "reasoning_tier"
+                },
+                {
+                  "step": 2,
+                  "agent_id": "A2_prompt_engineer",
+                  "role": "Dynamic Prompt & Template Engineer",
+                  "capability_tier": "writer_tier"
+                },
+                {
+                  "step": 3,
+                  "agent_id": "A3_row_ref_dag_auditor",
+                  "role": "Left-to-Right Row-Reference & DAG Auditor",
+                  "capability_tier": "extractor_tier"
+                },
+                {
+                  "step": 4,
+                  "agent_id": "A4_adversarial_critic",
+                  "role": "Compliance, Anti-Slop & Conversion Critic",
+                  "capability_tier": "judge_tier"
+                },
+                {
+                  "step": 5,
+                  "agent_id": "A5_final_approver_gate",
+                  "role": "Final Approval Authority & Langfuse Promoter",
+                  "capability_tier": "judge_tier"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "R0_Langfuse_Adaptive_Routing",
+        "type": "genericNode",
+        "position": {
+          "x": 420,
+          "y": 500
+        },
+        "data": {
+          "id": "R0_Langfuse_Adaptive_Routing",
+          "type": "WaterfallV2LangfuseRoutingNode",
+          "node": {
+            "display_name": "R0 — Langfuse Adaptive Routing Optimizer",
+            "description": "Optional pre-flight node calling POST ${SEO_WATERFALL_V2_URL}/v2/optimize-routing to refresh trace-indexed Langfuse tier & multimodal routing policies across 60 active v3 columns.",
+            "icon": "git-branch",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "routing_policy_out",
+                "display_name": "Adaptive Routing Policy Out",
+                "method": "run_optimize"
+              }
+            ],
+            "field_order": [
+              "service_url",
+              "auth_token",
+              "run_optimize_routing",
+              "persist_policy",
+              "dry_run"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "import json\nimport os\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, Output, SecretStrInput, StrInput\nfrom langflow.schema import Data\n\n\nclass WaterfallV2LangfuseRoutingNode(Component):\n    display_name = \"R0 — Langfuse Adaptive Routing Optimizer\"\n    description = (\n        \"Optional pre-flight node invoking POST ${SEO_WATERFALL_V2_URL}/v2/optimize-routing \"\n        \"to refresh trace-indexed Langfuse tier routing policies across all 60 active v3 columns \"\n        \"(skipping deterministic_tool columns and escalating councils only when warranted).\"\n    )\n    icon = \"git-branch\"\n    name = \"WaterfallV2LangfuseRoutingNode\"\n\n    inputs = [\n        StrInput(\n            name=\"service_url\",\n            display_name=\"Waterfall v2 Service URL\",\n            value=\"${SEO_WATERFALL_V2_URL}\",\n            info=\"Env placeholder resolved from SEO_WATERFALL_V2_URL (no trailing slash).\",\n        ),\n        SecretStrInput(\n            name=\"auth_token\",\n            display_name=\"Auth Bearer / OIDC Token\",\n            value=\"${SEO_WATERFALL_V2_AUTH_TOKEN}\",\n            required=False,\n            info=\"Optional Bearer/OIDC ID token resolved from SEO_WATERFALL_V2_AUTH_TOKEN.\",\n        ),\n        BoolInput(\n            name=\"run_optimize_routing\",\n            display_name=\"Refresh Langfuse Routing Policy\",\n            value=True,\n            info=\"Set False to pass through and let L1..L7 use cached external tier routing policy.\",\n        ),\n        BoolInput(\n            name=\"persist_policy\",\n            display_name=\"Persist Policy To Langfuse\",\n            value=False,\n        ),\n        BoolInput(\n            name=\"dry_run\",\n            display_name=\"Dry Run\",\n            value=True,\n        ),\n    ]\n\n    outputs = [\n        Output(\n            display_name=\"Adaptive Routing Policy Out\",\n            name=\"routing_policy_out\",\n            method=\"run_optimize\",\n        ),\n    ]\n\n    def _resolve_env(self, raw_value: str, env_key: str) -> str:\n        val = (raw_value or \"\").strip()\n        if not val or val == (\"${\" + env_key + \"}\"):\n            return os.getenv(env_key, \"\").strip()\n        return val\n\n    def run_optimize(self) -> Data:\n        if not self.run_optimize_routing:\n            return Data(data={\"status\": \"SKIPPED\", \"use_adaptive_routing\": True})\n\n        base_url = self._resolve_env(self.service_url, \"SEO_WATERFALL_V2_URL\").rstrip(\"/\")\n        if not base_url:\n            raise ValueError(\"SEO_WATERFALL_V2_URL is not configured.\")\n\n        token = self._resolve_env(self.auth_token, \"SEO_WATERFALL_V2_AUTH_TOKEN\")\n        payload = {\n            \"dry_run\": bool(self.dry_run),\n            \"persist\": bool(self.persist_policy),\n        }\n        headers = {\"Content-Type\": \"application/json\"}\n        if token:\n            headers[\"Authorization\"] = f\"Bearer {token}\"\n\n        req = urllib.request.Request(\n            f\"{base_url}/v2/optimize-routing\",\n            data=json.dumps(payload).encode(\"utf-8\"),\n            headers=headers,\n            method=\"POST\",\n        )\n        with urllib.request.urlopen(req, timeout=300) as resp:\n            result = json.loads(resp.read().decode(\"utf-8\"))\n        return Data(data=result)\n",
+                "dynamic": true
+              },
+              "service_url": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "service_url",
+                "display_name": "Waterfall v2 Service URL",
+                "value": "${SEO_WATERFALL_V2_URL}",
+                "info": "Env placeholder resolved from SEO_WATERFALL_V2_URL (no trailing slash)."
+              },
+              "auth_token": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": true,
+                "multiline": false,
+                "name": "auth_token",
+                "display_name": "Auth Bearer / OIDC Token",
+                "value": "${SEO_WATERFALL_V2_AUTH_TOKEN}",
+                "info": ""
+              },
+              "run_optimize_routing": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "run_optimize_routing",
+                "display_name": "Refresh Langfuse Routing Policy",
+                "value": true,
+                "info": ""
+              },
+              "persist_policy": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "persist_policy",
+                "display_name": "Persist Policy To Langfuse",
+                "value": false,
+                "info": ""
+              },
+              "dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "dry_run",
+                "display_name": "Dry Run",
+                "value": true,
+                "info": ""
+              }
+            },
+            "metadata": {
+              "role": "langfuse_adaptive_routing_optimizer",
+              "total_active_columns": 60,
+              "telemetry_strategy": "user_id_indexed_waterfall_filtering",
+              "per_row_and_column_router": "langfuse_model_optimizer.resolve_row_and_column_routing(field_def, policy, site_dna, content_type)",
+              "external_routing_config_source": "waterfall-content-os/waterfall-content-os/data/imports/enterprise_v2/model_routing_config_v2.json",
+              "http_config": {
+                "method": "POST",
+                "url": "${SEO_WATERFALL_V2_URL}/v2/optimize-routing",
+                "leaderboard_url": "${SEO_WATERFALL_V2_URL}/v2/model-leaderboard",
+                "scheduled_self_improve_url": "${SEO_WATERFALL_V2_URL}/v2/scheduled-self-improve",
+                "headers": {
+                  "Content-Type": "application/json",
+                  "Authorization": "Bearer ${SEO_WATERFALL_V2_AUTH_TOKEN}"
+                },
+                "request_body_template": {
+                  "dry_run": true,
+                  "persist": false
+                },
+                "response_keys": [
+                  "status",
+                  "policy_version",
+                  "generated_at",
+                  "telemetry_window",
+                  "model_leaderboard",
+                  "media_and_video_routing",
+                  "langfuse_policy_persisted",
+                  "sample_field_overrides"
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "L1_Inputs_and_Content_Profile",
+        "type": "genericNode",
+        "position": {
+          "x": 840,
+          "y": 160
+        },
+        "data": {
+          "id": "L1_Inputs_and_Content_Profile",
+          "type": "WaterfallV2Stage1Node",
+          "node": {
+            "display_name": "L1 — Inputs, Excel Intake & Site-DNA Adapter",
+            "description": "Deterministic intake normalization (L1-000..L1-902), LLM Site-DNA adapter (L1-905), and audience/persona profile (L1-005)",
+            "icon": "layers",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "state_out",
+                "display_name": "Checkpoint State Out",
+                "method": "run_stage_node"
+              }
+            ],
+            "field_order": [
+              "excel_intake_in",
+              "approval_gate_in",
+              "adaptive_routing_in",
+              "service_url",
+              "auth_token",
+              "content_type",
+              "keyword",
+              "location",
+              "site_description",
+              "analysis_date",
+              "use_adaptive_routing",
+              "dry_run",
+              "halt_on_hard_fail",
+              "stage_level"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "import json\nimport os\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, DropdownInput, IntInput, MultilineInput, Output, SecretStrInput, StrInput\nfrom langflow.schema import Data\n\n\nclass WaterfallV2Stage1Node(Component):\n    display_name = \"L1 — Inputs, Excel Intake & Site-DNA Adapter\"\n    description = (\n        \"Stage 1 (L1, 10 active v3 cols) calling POST ${SEO_WATERFALL_V2_URL}/v2/run-stage: \"\n        \"runs deterministic intake normalization (L1-000..L1-902), executes L1-905 dynamic_site_dna_and_prompt_adapter \"\n        \"(reasoning_tier), and builds audience_and_persona_profile (L1-005) to hydrate downstream L2..L7 skeletons.\"\n    )\n    icon = \"layers\"\n    name = \"WaterfallV2Stage1Node\"\n\n    inputs = [\n        DataInput(\n            name=\"excel_intake_in\",\n            display_name=\"Excel Base Intake In (from L0)\",\n            required=False,\n            info=\"Connected from L0_Excel_Base_Intake.intake_out (normalized row or Col A brief).\",\n        ),\n        DataInput(\n            name=\"approval_gate_in\",\n            display_name=\"Prompt Approval Gate (optional)\",\n            required=False,\n            info=\"Connected from A0_5Agent_Prompt_Approval.approval_gate_out.\",\n        ),\n        DataInput(\n            name=\"adaptive_routing_in\",\n            display_name=\"Langfuse Adaptive Routing (optional)\",\n            required=False,\n            info=\"Connected from R0_Langfuse_Adaptive_Routing.routing_policy_out.\",\n        ),\n        StrInput(\n            name=\"service_url\",\n            display_name=\"Waterfall v2 Service URL\",\n            value=\"${SEO_WATERFALL_V2_URL}\",\n            info=\"Env placeholder resolved from SEO_WATERFALL_V2_URL (no trailing slash).\",\n        ),\n        SecretStrInput(\n            name=\"auth_token\",\n            display_name=\"Auth Bearer / OIDC Token\",\n            value=\"${SEO_WATERFALL_V2_AUTH_TOKEN}\",\n            required=False,\n            info=\"Optional Bearer/OIDC ID token resolved from SEO_WATERFALL_V2_AUTH_TOKEN.\",\n        ),\n        IntInput(\n            name=\"stage_level\",\n            display_name=\"Stage Level\",\n            value=1,\n            advanced=True,\n        ),\n        DropdownInput(\n            name=\"content_type\",\n            display_name=\"Content Type Profile\",\n            options=[\n                \"landing_page_sales\",\n                \"main_service_page\",\n                \"informational_blog\",\n                \"technical_deep_dive\",\n            ],\n            value=\"landing_page_sales\",\n        ),\n        StrInput(\n            name=\"keyword\",\n            display_name=\"Main Keyword (override)\",\n            value=\"\",\n            required=False,\n        ),\n        StrInput(\n            name=\"location\",\n            display_name=\"Target Market / Location\",\n            value=\"Global\",\n            required=False,\n        ),\n        MultilineInput(\n            name=\"site_description\",\n            display_name=\"Overall Site Description (override)\",\n            value=\"\",\n            required=False,\n        ),\n        StrInput(\n            name=\"analysis_date\",\n            display_name=\"Analysis Date (YYYY-MM-DD)\",\n            value=\"2026-12-24\",\n        ),\n        BoolInput(\n            name=\"use_adaptive_routing\",\n            display_name=\"Use Langfuse Adaptive Routing\",\n            value=True,\n        ),\n        BoolInput(\n            name=\"dry_run\",\n            display_name=\"Dry Run\",\n            value=True,\n        ),\n        BoolInput(\n            name=\"halt_on_hard_fail\",\n            display_name=\"Halt On HARD_FAIL\",\n            value=True,\n        ),\n    ]\n\n    outputs = [\n        Output(\n            display_name=\"Checkpoint State Out\",\n            name=\"state_out\",\n            method=\"run_stage_node\",\n        ),\n    ]\n\n    def _resolve_env(self, raw_value: str, env_key: str) -> str:\n        val = (raw_value or \"\").strip()\n        if not val or val == (\"${\" + env_key + \"}\"):\n            return os.getenv(env_key, \"\").strip()\n        return val\n\n    def _extract_intake_row(self) -> dict:\n        raw = self.excel_intake_in.data if hasattr(self.excel_intake_in, \"data\") else self.excel_intake_in\n        if not isinstance(raw, dict):\n            return {}\n        rows = raw.get(\"rows\")\n        if isinstance(rows, list) and rows and isinstance(rows[0], dict):\n            return rows[0]\n        return raw\n\n    def run_stage_node(self) -> Data:\n        base_url = self._resolve_env(self.service_url, \"SEO_WATERFALL_V2_URL\").rstrip(\"/\")\n        if not base_url:\n            raise ValueError(\"SEO_WATERFALL_V2_URL is not configured.\")\n\n        intake_row = self._extract_intake_row()\n        token = self._resolve_env(self.auth_token, \"SEO_WATERFALL_V2_AUTH_TOKEN\")\n        payload = {\n            \"stage_level\": int(self.stage_level),\n            \"content_type\": str(intake_row.get(\"content_type\") or self.content_type),\n            \"keyword\": str(self.keyword or intake_row.get(\"keyword\") or \"\"),\n            \"location\": str(intake_row.get(\"location\") or self.location or \"Global\"),\n            \"site_description\": str(self.site_description or intake_row.get(\"site_description\") or \"\"),\n            \"topic\": str(intake_row.get(\"topic\") or \"\"),\n            \"desired_outcome\": str(intake_row.get(\"desired_outcome\") or \"\"),\n            \"source_text\": str(intake_row.get(\"source_text\") or \"\"),\n            \"excel_base_brief\": intake_row.get(\"excel_base_brief\"),\n            \"initial_inputs\": intake_row.get(\"initial_inputs\") or {},\n            \"analysis_date\": str(self.analysis_date),\n            \"use_adaptive_routing\": bool(self.use_adaptive_routing),\n            \"dry_run\": bool(self.dry_run),\n            \"state\": None,\n        }\n        headers = {\"Content-Type\": \"application/json\"}\n        if token:\n            headers[\"Authorization\"] = f\"Bearer {token}\"\n\n        req = urllib.request.Request(\n            f\"{base_url}/v2/run-stage\",\n            data=json.dumps(payload).encode(\"utf-8\"),\n            headers=headers,\n            method=\"POST\",\n        )\n        with urllib.request.urlopen(req, timeout=600) as resp:\n            result = json.loads(resp.read().decode(\"utf-8\"))\n\n        if self.halt_on_hard_fail and result.get(\"status\") == \"HARD_FAIL\":\n            raise RuntimeError(\n                f\"Stage L{self.stage_level} halted on HARD_FAIL: {result.get('stage_report', {})}\"\n            )\n        return Data(data=result)\n",
+                "dynamic": true
+              },
+              "excel_intake_in": {
+                "type": "Data",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "excel_intake_in",
+                "display_name": "Excel Base Intake In (from L0)",
+                "value": null,
+                "info": "Connected from L0_Excel_Base_Intake.intake_out.",
+                "input_types": [
+                  "Data"
+                ]
+              },
+              "approval_gate_in": {
+                "type": "Data",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "approval_gate_in",
+                "display_name": "Prompt Approval Gate (optional)",
+                "value": null,
+                "info": "Connected from A0_5Agent_Prompt_Approval.approval_gate_out.",
+                "input_types": [
+                  "Data"
+                ]
+              },
+              "adaptive_routing_in": {
+                "type": "Data",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "adaptive_routing_in",
+                "display_name": "Langfuse Adaptive Routing (optional)",
+                "value": null,
+                "info": "Connected from R0_Langfuse_Adaptive_Routing.routing_policy_out.",
+                "input_types": [
+                  "Data"
+                ]
+              },
+              "service_url": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "service_url",
+                "display_name": "Waterfall v2 Service URL",
+                "value": "${SEO_WATERFALL_V2_URL}",
+                "info": "Env placeholder resolved from SEO_WATERFALL_V2_URL (no trailing slash)."
+              },
+              "auth_token": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": true,
+                "multiline": false,
+                "name": "auth_token",
+                "display_name": "Auth Bearer / OIDC Token",
+                "value": "${SEO_WATERFALL_V2_AUTH_TOKEN}",
+                "info": ""
+              },
+              "stage_level": {
+                "type": "int",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "stage_level",
+                "display_name": "Stage Level",
+                "value": 1,
+                "info": ""
+              },
+              "content_type": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "content_type",
+                "display_name": "Content Type Profile",
+                "value": "landing_page_sales",
+                "info": "",
+                "options": [
+                  "informational_blog",
+                  "landing_page_sales",
+                  "main_service_page",
+                  "technical_deep_dive"
+                ]
+              },
+              "keyword": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "keyword",
+                "display_name": "Main Keyword (override)",
+                "value": "",
+                "info": ""
+              },
+              "location": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "location",
+                "display_name": "Target Market / Location",
+                "value": "Global",
+                "info": ""
+              },
+              "site_description": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": true,
+                "name": "site_description",
+                "display_name": "Overall Site Description (override)",
+                "value": "",
+                "info": ""
+              },
+              "analysis_date": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "analysis_date",
+                "display_name": "Analysis Date (YYYY-MM-DD)",
+                "value": "2026-12-24",
+                "info": ""
+              },
+              "use_adaptive_routing": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "use_adaptive_routing",
+                "display_name": "Use Langfuse Adaptive Routing",
+                "value": true,
+                "info": ""
+              },
+              "dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "dry_run",
+                "display_name": "Dry Run",
+                "value": true,
+                "info": ""
+              },
+              "halt_on_hard_fail": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "halt_on_hard_fail",
+                "display_name": "Halt On HARD_FAIL",
+                "value": true,
+                "info": ""
+              }
+            },
+            "metadata": {
+              "role": "waterfall_stage",
+              "stage_level": 1,
+              "stage_id": "L1",
+              "active_field_count": 10,
+              "active_field_ids": [
+                "L1-000",
+                "L1-903",
+                "L1-901",
+                "L1-001",
+                "L1-904",
+                "L1-002",
+                "L1-007",
+                "L1-902",
+                "L1-905",
+                "L1-005"
+              ],
+              "execution_mode": "parallel_pack_with_topological_deps",
+              "field_counts_by_content_type": {
+                "landing_page_sales": 10,
+                "main_service_page": 10,
+                "informational_blog": 10,
+                "technical_deep_dive": 10
+              },
+              "capability_tiers_used": [
+                "deterministic_tool_tier",
+                "extractor_tier",
+                "reasoning_tier"
+              ],
+              "render_tiers_used": [],
+              "deterministic_tool_fields": [
+                "L1-000",
+                "L1-903",
+                "L1-901",
+                "L1-001",
+                "L1-904",
+                "L1-002",
+                "L1-007",
+                "L1-902"
+              ],
+              "council_trigger_mode": "escalation_only",
+              "escalation_eligible_council_fields": [
+                "L1-905"
+              ],
+              "hard_fail_gates": [
+                "HF_ANTI_AI_SLOP",
+                "HF_JSON_SCHEMA_STRICT",
+                "HF_NO_EMPTY_OUTPUT"
+              ],
+              "checkpoint_handoff_fields": {
+                "reads": [
+                  "excel_base_brief",
+                  "site_description",
+                  "content_type",
+                  "keyword",
+                  "topic",
+                  "desired_outcome",
+                  "location",
+                  "site_base_url",
+                  "analysis_date",
+                  "initial_inputs"
+                ],
+                "writes": [
+                  "google_update_window",
+                  "fields.L1-000",
+                  "fields.L1-903",
+                  "fields.L1-901",
+                  "fields.L1-001",
+                  "fields.L1-904",
+                  "fields.L1-002",
+                  "fields.L1-007",
+                  "fields.L1-902",
+                  "fields.L1-905",
+                  "fields.L1-005",
+                  "fields_by_name.*",
+                  "field_metadata.L1-*",
+                  "stage_reports.L1",
+                  "completed_stages",
+                  "current_stage",
+                  "validation_summary"
+                ]
+              },
+              "site_dna_hydration_source": "L1-905 (dynamic_site_dna_and_prompt_adapter)",
+              "langfuse_adaptive_routing_enabled": true,
+              "http_config": {
+                "method": "POST",
+                "url": "${SEO_WATERFALL_V2_URL}/v2/run-stage",
+                "headers": {
+                  "Content-Type": "application/json",
+                  "Authorization": "Bearer ${SEO_WATERFALL_V2_AUTH_TOKEN}"
+                },
+                "request_body": {
+                  "stage_level": 1,
+                  "excel_base_brief": "<L0_Excel_Base_Intake.intake_out.rows[0].excel_base_brief>",
+                  "site_description": "<L0_Excel_Base_Intake.intake_out.rows[0].site_description>",
+                  "content_type": "landing_page_sales",
+                  "keyword": "<primary_keyword>",
+                  "location": "Global",
+                  "analysis_date": "2026-12-24",
+                  "use_adaptive_routing": true,
+                  "dry_run": true,
+                  "state": null
+                },
+                "response_keys": [
+                  "stage_level",
+                  "node_id",
+                  "node_name",
+                  "status",
+                  "stage_report",
+                  "stage_fields",
+                  "state"
+                ]
+              },
+              "dynamic_site_dna_adaptation": {
+                "adapter_field_id": "L1-905",
+                "adapter_field_name": "dynamic_site_dna_and_prompt_adapter",
+                "stage_level": 1,
+                "depends_on": [
+                  "L1-000",
+                  "L1-001",
+                  "L1-002",
+                  "L1-901",
+                  "L1-903",
+                  "L1-904"
+                ],
+                "capability_tier": "reasoning_tier",
+                "render_tier": null,
+                "required_output_keys": [
+                  "inferred_subject_vertical",
+                  "adapted_system_directive",
+                  "adapted_prompt_framing",
+                  "brand_voice_and_persona",
+                  "compliance_guardrails",
+                  "visual_style_seed"
+                ],
+                "skeleton_version": "enterprise_v4_dynamic_skeleton_4.8",
+                "downstream_hydration_slots": [
+                  "excel_base_brief",
+                  "overall_site_description",
+                  "content_type_profile",
+                  "main_keyword",
+                  "page_topics_and_outcome",
+                  "llm_adapted_site_dna"
+                ],
+                "self_reference_guard": "L1-000..L1-905 never self-reference {{dynamic_site_dna_and_prompt_adapter}}; only strictly downstream columns (L1-005 and L2..L7) inject {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}.",
+                "behavior": "Executed per row inside Stage L1: infers exact domain vertical, regulated YMYL status, audience register, compliance guardrails, and visual aesthetic seed from Col A (L1-000) / Cols B-G, then dynamically hydrates system_instruction.dynamic_context_skeleton and dynamic_prompt across all downstream v3 columns.",
+                "skeleton_evolution_endpoint": "POST ${SEO_WATERFALL_V2_URL}/v2/evolve-skeletons"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "L2_Strategy_GEO_and_Research",
+        "type": "genericNode",
+        "position": {
+          "x": 1260,
+          "y": 160
+        },
+        "data": {
+          "id": "L2_Strategy_GEO_and_Research",
+          "type": "WaterfallV2Stage2Node",
+          "node": {
+            "display_name": "L2 — Strategy, GEO & Research",
+            "description": "Search intent JSON enum, entity/competitor gap map, GSC GenAI metrics, query fan-out lattice, Discover check, and device-segmented CRO baseline",
+            "icon": "layers",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "state_out",
+                "display_name": "Checkpoint State Out",
+                "method": "run_stage_node"
+              }
+            ],
+            "field_order": [
+              "state_in",
+              "service_url",
+              "auth_token",
+              "use_adaptive_routing",
+              "dry_run",
+              "halt_on_hard_fail",
+              "stage_level"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "import json\nimport os\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, IntInput, Output, SecretStrInput, StrInput\nfrom langflow.schema import Data\n\n\nclass WaterfallV2Stage2Node(Component):\n    display_name = \"L2 — Strategy, GEO & Research\"\n    description = (\n        \"Stage 2 (L2, 6 active v3 cols) thin orchestrator node calling \"\n        \"POST ${SEO_WATERFALL_V2_URL}/v2/run-stage with checkpoint state, L1-905 Site-DNA hydration, \"\n        \"and tier-based Langfuse adaptive routing from L1.\"\n    )\n    icon = \"layers\"\n    name = \"WaterfallV2Stage2Node\"\n\n    inputs = [\n        DataInput(\n            name=\"state_in\",\n            display_name=\"Checkpoint State In (from L1)\",\n            required=True,\n            info=\"Connected from L1.state_out; forwards resumable checkpoint state to stage 2.\",\n        ),\n        StrInput(\n            name=\"service_url\",\n            display_name=\"Waterfall v2 Service URL\",\n            value=\"${SEO_WATERFALL_V2_URL}\",\n            info=\"Env placeholder resolved from SEO_WATERFALL_V2_URL (no trailing slash).\",\n        ),\n        SecretStrInput(\n            name=\"auth_token\",\n            display_name=\"Auth Bearer / OIDC Token\",\n            value=\"${SEO_WATERFALL_V2_AUTH_TOKEN}\",\n            required=False,\n            info=\"Optional Bearer/OIDC ID token resolved from SEO_WATERFALL_V2_AUTH_TOKEN.\",\n        ),\n        IntInput(\n            name=\"stage_level\",\n            display_name=\"Stage Level\",\n            value=2,\n            advanced=True,\n        ),\n        BoolInput(\n            name=\"use_adaptive_routing\",\n            display_name=\"Use Langfuse Adaptive Routing\",\n            value=True,\n        ),\n        BoolInput(\n            name=\"dry_run\",\n            display_name=\"Dry Run\",\n            value=True,\n        ),\n        BoolInput(\n            name=\"halt_on_hard_fail\",\n            display_name=\"Halt On HARD_FAIL\",\n            value=True,\n        ),\n    ]\n\n    outputs = [\n        Output(\n            display_name=\"Checkpoint State Out\",\n            name=\"state_out\",\n            method=\"run_stage_node\",\n        ),\n    ]\n\n    def _resolve_env(self, raw_value: str, env_key: str) -> str:\n        val = (raw_value or \"\").strip()\n        if not val or val == (\"${\" + env_key + \"}\"):\n            return os.getenv(env_key, \"\").strip()\n        return val\n\n    def run_stage_node(self) -> Data:\n        base_url = self._resolve_env(self.service_url, \"SEO_WATERFALL_V2_URL\").rstrip(\"/\")\n        if not base_url:\n            raise ValueError(\"SEO_WATERFALL_V2_URL is not configured.\")\n\n        upstream = self.state_in.data if hasattr(self.state_in, \"data\") else (self.state_in or {})\n        checkpoint_state = upstream.get(\"state\") if isinstance(upstream, dict) and \"state\" in upstream else upstream\n        if not isinstance(checkpoint_state, dict):\n            raise ValueError(\"Missing valid checkpoint state dict from upstream stage L1.\")\n\n        token = self._resolve_env(self.auth_token, \"SEO_WATERFALL_V2_AUTH_TOKEN\")\n        payload = {\n            \"stage_level\": int(self.stage_level),\n            \"content_type\": str(checkpoint_state.get(\"content_type\", \"landing_page_sales\")),\n            \"keyword\": str(checkpoint_state.get(\"keyword\", \"\")),\n            \"location\": str(checkpoint_state.get(\"location\", \"Global\")),\n            \"analysis_date\": str(checkpoint_state.get(\"analysis_date\", \"\")),\n            \"use_adaptive_routing\": bool(self.use_adaptive_routing),\n            \"dry_run\": bool(self.dry_run),\n            \"state\": checkpoint_state,\n        }\n        headers = {\"Content-Type\": \"application/json\"}\n        if token:\n            headers[\"Authorization\"] = f\"Bearer {token}\"\n\n        req = urllib.request.Request(\n            f\"{base_url}/v2/run-stage\",\n            data=json.dumps(payload).encode(\"utf-8\"),\n            headers=headers,\n            method=\"POST\",\n        )\n        with urllib.request.urlopen(req, timeout=600) as resp:\n            result = json.loads(resp.read().decode(\"utf-8\"))\n\n        if self.halt_on_hard_fail and result.get(\"status\") == \"HARD_FAIL\":\n            raise RuntimeError(\n                f\"Stage L{self.stage_level} halted on HARD_FAIL: {result.get('stage_report', {})}\"\n            )\n        return Data(data=result)\n",
+                "dynamic": true
+              },
+              "state_in": {
+                "type": "Data",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "state_in",
+                "display_name": "Checkpoint State In (from L1)",
+                "value": null,
+                "info": "Receives resumable checkpoint state from L1.state_out.",
+                "input_types": [
+                  "Data"
+                ]
+              },
+              "service_url": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "service_url",
+                "display_name": "Waterfall v2 Service URL",
+                "value": "${SEO_WATERFALL_V2_URL}",
+                "info": "Env placeholder resolved from SEO_WATERFALL_V2_URL (no trailing slash)."
+              },
+              "auth_token": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": true,
+                "multiline": false,
+                "name": "auth_token",
+                "display_name": "Auth Bearer / OIDC Token",
+                "value": "${SEO_WATERFALL_V2_AUTH_TOKEN}",
+                "info": ""
+              },
+              "stage_level": {
+                "type": "int",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "stage_level",
+                "display_name": "Stage Level",
+                "value": 2,
+                "info": ""
+              },
+              "use_adaptive_routing": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "use_adaptive_routing",
+                "display_name": "Use Langfuse Adaptive Routing",
+                "value": true,
+                "info": ""
+              },
+              "dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "dry_run",
+                "display_name": "Dry Run",
+                "value": true,
+                "info": ""
+              },
+              "halt_on_hard_fail": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "halt_on_hard_fail",
+                "display_name": "Halt On HARD_FAIL",
+                "value": true,
+                "info": ""
+              }
+            },
+            "metadata": {
+              "role": "waterfall_stage",
+              "stage_level": 2,
+              "stage_id": "L2",
+              "active_field_count": 6,
+              "active_field_ids": [
+                "L2-101",
+                "L2-102",
+                "L2-901",
+                "L2-902",
+                "L2-903",
+                "L2-904"
+              ],
+              "execution_mode": "parallel_pack_with_topological_deps",
+              "field_counts_by_content_type": {
+                "landing_page_sales": 6,
+                "main_service_page": 6,
+                "informational_blog": 5,
+                "technical_deep_dive": 5
+              },
+              "capability_tiers_used": [
+                "extractor_tier",
+                "judge_tier",
+                "reasoning_tier"
+              ],
+              "render_tiers_used": [],
+              "deterministic_tool_fields": [],
+              "council_trigger_mode": "escalation_only",
+              "escalation_eligible_council_fields": [
+                "L2-902"
+              ],
+              "hard_fail_gates": [
+                "HF_JSON_SCHEMA_STRICT"
+              ],
+              "checkpoint_handoff_fields": {
+                "reads": [
+                  "fields.L1-*",
+                  "fields.L1-905",
+                  "fields_by_name.*",
+                  "content_type",
+                  "google_update_window"
+                ],
+                "writes": [
+                  "fields.L2-*",
+                  "fields_by_name.*",
+                  "field_metadata.L2-*",
+                  "stage_reports.L2",
+                  "completed_stages",
+                  "current_stage",
+                  "validation_summary"
+                ]
+              },
+              "site_dna_hydration_source": "L1-905 (dynamic_site_dna_and_prompt_adapter)",
+              "langfuse_adaptive_routing_enabled": true,
+              "http_config": {
+                "method": "POST",
+                "url": "${SEO_WATERFALL_V2_URL}/v2/run-stage",
+                "headers": {
+                  "Content-Type": "application/json",
+                  "Authorization": "Bearer ${SEO_WATERFALL_V2_AUTH_TOKEN}"
+                },
+                "request_body": {
+                  "stage_level": 2,
+                  "use_adaptive_routing": true,
+                  "dry_run": true,
+                  "state": "<L1.state_out.state>"
+                },
+                "response_keys": [
+                  "stage_level",
+                  "node_id",
+                  "node_name",
+                  "status",
+                  "stage_report",
+                  "stage_fields",
+                  "state"
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "L3_Planning_Outline_and_Offer",
+        "type": "genericNode",
+        "position": {
+          "x": 1680,
+          "y": 160
+        },
+        "data": {
+          "id": "L3_Planning_Outline_and_Offer",
+          "type": "WaterfallV2Stage3Node",
+          "node": {
+            "display_name": "L3 — Planning, Outline & Offer",
+            "description": "Multipart outline, part-by-part blueprint, internal link graph, 3-second confidence hero, and conversion offer stack",
+            "icon": "layers",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "state_out",
+                "display_name": "Checkpoint State Out",
+                "method": "run_stage_node"
+              }
+            ],
+            "field_order": [
+              "state_in",
+              "service_url",
+              "auth_token",
+              "use_adaptive_routing",
+              "dry_run",
+              "halt_on_hard_fail",
+              "stage_level"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "import json\nimport os\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, IntInput, Output, SecretStrInput, StrInput\nfrom langflow.schema import Data\n\n\nclass WaterfallV2Stage3Node(Component):\n    display_name = \"L3 — Planning, Outline & Offer\"\n    description = (\n        \"Stage 3 (L3, 5 active v3 cols) thin orchestrator node calling \"\n        \"POST ${SEO_WATERFALL_V2_URL}/v2/run-stage with checkpoint state, L1-905 Site-DNA hydration, \"\n        \"and tier-based Langfuse adaptive routing from L2.\"\n    )\n    icon = \"layers\"\n    name = \"WaterfallV2Stage3Node\"\n\n    inputs = [\n        DataInput(\n            name=\"state_in\",\n            display_name=\"Checkpoint State In (from L2)\",\n            required=True,\n            info=\"Connected from L2.state_out; forwards resumable checkpoint state to stage 3.\",\n        ),\n        StrInput(\n            name=\"service_url\",\n            display_name=\"Waterfall v2 Service URL\",\n            value=\"${SEO_WATERFALL_V2_URL}\",\n            info=\"Env placeholder resolved from SEO_WATERFALL_V2_URL (no trailing slash).\",\n        ),\n        SecretStrInput(\n            name=\"auth_token\",\n            display_name=\"Auth Bearer / OIDC Token\",\n            value=\"${SEO_WATERFALL_V2_AUTH_TOKEN}\",\n            required=False,\n            info=\"Optional Bearer/OIDC ID token resolved from SEO_WATERFALL_V2_AUTH_TOKEN.\",\n        ),\n        IntInput(\n            name=\"stage_level\",\n            display_name=\"Stage Level\",\n            value=3,\n            advanced=True,\n        ),\n        BoolInput(\n            name=\"use_adaptive_routing\",\n            display_name=\"Use Langfuse Adaptive Routing\",\n            value=True,\n        ),\n        BoolInput(\n            name=\"dry_run\",\n            display_name=\"Dry Run\",\n            value=True,\n        ),\n        BoolInput(\n            name=\"halt_on_hard_fail\",\n            display_name=\"Halt On HARD_FAIL\",\n            value=True,\n        ),\n    ]\n\n    outputs = [\n        Output(\n            display_name=\"Checkpoint State Out\",\n            name=\"state_out\",\n            method=\"run_stage_node\",\n        ),\n    ]\n\n    def _resolve_env(self, raw_value: str, env_key: str) -> str:\n        val = (raw_value or \"\").strip()\n        if not val or val == (\"${\" + env_key + \"}\"):\n            return os.getenv(env_key, \"\").strip()\n        return val\n\n    def run_stage_node(self) -> Data:\n        base_url = self._resolve_env(self.service_url, \"SEO_WATERFALL_V2_URL\").rstrip(\"/\")\n        if not base_url:\n            raise ValueError(\"SEO_WATERFALL_V2_URL is not configured.\")\n\n        upstream = self.state_in.data if hasattr(self.state_in, \"data\") else (self.state_in or {})\n        checkpoint_state = upstream.get(\"state\") if isinstance(upstream, dict) and \"state\" in upstream else upstream\n        if not isinstance(checkpoint_state, dict):\n            raise ValueError(\"Missing valid checkpoint state dict from upstream stage L2.\")\n\n        token = self._resolve_env(self.auth_token, \"SEO_WATERFALL_V2_AUTH_TOKEN\")\n        payload = {\n            \"stage_level\": int(self.stage_level),\n            \"content_type\": str(checkpoint_state.get(\"content_type\", \"landing_page_sales\")),\n            \"keyword\": str(checkpoint_state.get(\"keyword\", \"\")),\n            \"location\": str(checkpoint_state.get(\"location\", \"Global\")),\n            \"analysis_date\": str(checkpoint_state.get(\"analysis_date\", \"\")),\n            \"use_adaptive_routing\": bool(self.use_adaptive_routing),\n            \"dry_run\": bool(self.dry_run),\n            \"state\": checkpoint_state,\n        }\n        headers = {\"Content-Type\": \"application/json\"}\n        if token:\n            headers[\"Authorization\"] = f\"Bearer {token}\"\n\n        req = urllib.request.Request(\n            f\"{base_url}/v2/run-stage\",\n            data=json.dumps(payload).encode(\"utf-8\"),\n            headers=headers,\n            method=\"POST\",\n        )\n        with urllib.request.urlopen(req, timeout=600) as resp:\n            result = json.loads(resp.read().decode(\"utf-8\"))\n\n        if self.halt_on_hard_fail and result.get(\"status\") == \"HARD_FAIL\":\n            raise RuntimeError(\n                f\"Stage L{self.stage_level} halted on HARD_FAIL: {result.get('stage_report', {})}\"\n            )\n        return Data(data=result)\n",
+                "dynamic": true
+              },
+              "state_in": {
+                "type": "Data",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "state_in",
+                "display_name": "Checkpoint State In (from L2)",
+                "value": null,
+                "info": "Receives resumable checkpoint state from L2.state_out.",
+                "input_types": [
+                  "Data"
+                ]
+              },
+              "service_url": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "service_url",
+                "display_name": "Waterfall v2 Service URL",
+                "value": "${SEO_WATERFALL_V2_URL}",
+                "info": "Env placeholder resolved from SEO_WATERFALL_V2_URL (no trailing slash)."
+              },
+              "auth_token": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": true,
+                "multiline": false,
+                "name": "auth_token",
+                "display_name": "Auth Bearer / OIDC Token",
+                "value": "${SEO_WATERFALL_V2_AUTH_TOKEN}",
+                "info": ""
+              },
+              "stage_level": {
+                "type": "int",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "stage_level",
+                "display_name": "Stage Level",
+                "value": 3,
+                "info": ""
+              },
+              "use_adaptive_routing": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "use_adaptive_routing",
+                "display_name": "Use Langfuse Adaptive Routing",
+                "value": true,
+                "info": ""
+              },
+              "dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "dry_run",
+                "display_name": "Dry Run",
+                "value": true,
+                "info": ""
+              },
+              "halt_on_hard_fail": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "halt_on_hard_fail",
+                "display_name": "Halt On HARD_FAIL",
+                "value": true,
+                "info": ""
+              }
+            },
+            "metadata": {
+              "role": "waterfall_stage",
+              "stage_level": 3,
+              "stage_id": "L3",
+              "active_field_count": 5,
+              "active_field_ids": [
+                "L3-901",
+                "L3-902",
+                "L3-903",
+                "L3-904",
+                "L3-905"
+              ],
+              "execution_mode": "parallel_pack_with_topological_deps",
+              "field_counts_by_content_type": {
+                "landing_page_sales": 5,
+                "main_service_page": 5,
+                "informational_blog": 3,
+                "technical_deep_dive": 3
+              },
+              "capability_tiers_used": [
+                "extractor_tier",
+                "reasoning_tier",
+                "writer_tier"
+              ],
+              "render_tiers_used": [],
+              "deterministic_tool_fields": [],
+              "council_trigger_mode": "escalation_only",
+              "escalation_eligible_council_fields": [
+                "L3-901",
+                "L3-904",
+                "L3-905"
+              ],
+              "hard_fail_gates": [
+                "HF_ANTI_AI_SLOP",
+                "HF_JSON_SCHEMA_STRICT"
+              ],
+              "checkpoint_handoff_fields": {
+                "reads": [
+                  "fields.L1-*",
+                  "fields.L2-*",
+                  "fields.L1-905",
+                  "fields_by_name.*",
+                  "content_type",
+                  "google_update_window"
+                ],
+                "writes": [
+                  "fields.L3-*",
+                  "fields_by_name.*",
+                  "field_metadata.L3-*",
+                  "stage_reports.L3",
+                  "completed_stages",
+                  "current_stage",
+                  "validation_summary"
+                ]
+              },
+              "site_dna_hydration_source": "L1-905 (dynamic_site_dna_and_prompt_adapter)",
+              "langfuse_adaptive_routing_enabled": true,
+              "http_config": {
+                "method": "POST",
+                "url": "${SEO_WATERFALL_V2_URL}/v2/run-stage",
+                "headers": {
+                  "Content-Type": "application/json",
+                  "Authorization": "Bearer ${SEO_WATERFALL_V2_AUTH_TOKEN}"
+                },
+                "request_body": {
+                  "stage_level": 3,
+                  "use_adaptive_routing": true,
+                  "dry_run": true,
+                  "state": "<L2.state_out.state>"
+                },
+                "response_keys": [
+                  "stage_level",
+                  "node_id",
+                  "node_name",
+                  "status",
+                  "stage_report",
+                  "stage_fields",
+                  "state"
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "L4_Pro_Human_Longform_and_Schema",
+        "type": "genericNode",
+        "position": {
+          "x": 2100,
+          "y": 160
+        },
+        "data": {
+          "id": "L4_Pro_Human_Longform_and_Schema",
+          "type": "WaterfallV2Stage4Node",
+          "node": {
+            "display_name": "L4 — Pro-Human Longform & Schema",
+            "description": "SEO metadata/slug, Parts 01-06 long-form prose, 10-15 grounded human UX FAQs, microcopy, deterministic rhythm check, 2026 JSON-LD & agentic feed attrs",
+            "icon": "layers",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "state_out",
+                "display_name": "Checkpoint State Out",
+                "method": "run_stage_node"
+              }
+            ],
+            "field_order": [
+              "state_in",
+              "service_url",
+              "auth_token",
+              "use_adaptive_routing",
+              "dry_run",
+              "halt_on_hard_fail",
+              "stage_level"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "import json\nimport os\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, IntInput, Output, SecretStrInput, StrInput\nfrom langflow.schema import Data\n\n\nclass WaterfallV2Stage4Node(Component):\n    display_name = \"L4 — Pro-Human Longform & Schema\"\n    description = (\n        \"Stage 4 (L4, 14 active v3 cols) thin orchestrator node calling \"\n        \"POST ${SEO_WATERFALL_V2_URL}/v2/run-stage with checkpoint state, L1-905 Site-DNA hydration, \"\n        \"and tier-based Langfuse adaptive routing from L3.\"\n    )\n    icon = \"layers\"\n    name = \"WaterfallV2Stage4Node\"\n\n    inputs = [\n        DataInput(\n            name=\"state_in\",\n            display_name=\"Checkpoint State In (from L3)\",\n            required=True,\n            info=\"Connected from L3.state_out; forwards resumable checkpoint state to stage 4.\",\n        ),\n        StrInput(\n            name=\"service_url\",\n            display_name=\"Waterfall v2 Service URL\",\n            value=\"${SEO_WATERFALL_V2_URL}\",\n            info=\"Env placeholder resolved from SEO_WATERFALL_V2_URL (no trailing slash).\",\n        ),\n        SecretStrInput(\n            name=\"auth_token\",\n            display_name=\"Auth Bearer / OIDC Token\",\n            value=\"${SEO_WATERFALL_V2_AUTH_TOKEN}\",\n            required=False,\n            info=\"Optional Bearer/OIDC ID token resolved from SEO_WATERFALL_V2_AUTH_TOKEN.\",\n        ),\n        IntInput(\n            name=\"stage_level\",\n            display_name=\"Stage Level\",\n            value=4,\n            advanced=True,\n        ),\n        BoolInput(\n            name=\"use_adaptive_routing\",\n            display_name=\"Use Langfuse Adaptive Routing\",\n            value=True,\n        ),\n        BoolInput(\n            name=\"dry_run\",\n            display_name=\"Dry Run\",\n            value=True,\n        ),\n        BoolInput(\n            name=\"halt_on_hard_fail\",\n            display_name=\"Halt On HARD_FAIL\",\n            value=True,\n        ),\n    ]\n\n    outputs = [\n        Output(\n            display_name=\"Checkpoint State Out\",\n            name=\"state_out\",\n            method=\"run_stage_node\",\n        ),\n    ]\n\n    def _resolve_env(self, raw_value: str, env_key: str) -> str:\n        val = (raw_value or \"\").strip()\n        if not val or val == (\"${\" + env_key + \"}\"):\n            return os.getenv(env_key, \"\").strip()\n        return val\n\n    def run_stage_node(self) -> Data:\n        base_url = self._resolve_env(self.service_url, \"SEO_WATERFALL_V2_URL\").rstrip(\"/\")\n        if not base_url:\n            raise ValueError(\"SEO_WATERFALL_V2_URL is not configured.\")\n\n        upstream = self.state_in.data if hasattr(self.state_in, \"data\") else (self.state_in or {})\n        checkpoint_state = upstream.get(\"state\") if isinstance(upstream, dict) and \"state\" in upstream else upstream\n        if not isinstance(checkpoint_state, dict):\n            raise ValueError(\"Missing valid checkpoint state dict from upstream stage L3.\")\n\n        token = self._resolve_env(self.auth_token, \"SEO_WATERFALL_V2_AUTH_TOKEN\")\n        payload = {\n            \"stage_level\": int(self.stage_level),\n            \"content_type\": str(checkpoint_state.get(\"content_type\", \"landing_page_sales\")),\n            \"keyword\": str(checkpoint_state.get(\"keyword\", \"\")),\n            \"location\": str(checkpoint_state.get(\"location\", \"Global\")),\n            \"analysis_date\": str(checkpoint_state.get(\"analysis_date\", \"\")),\n            \"use_adaptive_routing\": bool(self.use_adaptive_routing),\n            \"dry_run\": bool(self.dry_run),\n            \"state\": checkpoint_state,\n        }\n        headers = {\"Content-Type\": \"application/json\"}\n        if token:\n            headers[\"Authorization\"] = f\"Bearer {token}\"\n\n        req = urllib.request.Request(\n            f\"{base_url}/v2/run-stage\",\n            data=json.dumps(payload).encode(\"utf-8\"),\n            headers=headers,\n            method=\"POST\",\n        )\n        with urllib.request.urlopen(req, timeout=600) as resp:\n            result = json.loads(resp.read().decode(\"utf-8\"))\n\n        if self.halt_on_hard_fail and result.get(\"status\") == \"HARD_FAIL\":\n            raise RuntimeError(\n                f\"Stage L{self.stage_level} halted on HARD_FAIL: {result.get('stage_report', {})}\"\n            )\n        return Data(data=result)\n",
+                "dynamic": true
+              },
+              "state_in": {
+                "type": "Data",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "state_in",
+                "display_name": "Checkpoint State In (from L3)",
+                "value": null,
+                "info": "Receives resumable checkpoint state from L3.state_out.",
+                "input_types": [
+                  "Data"
+                ]
+              },
+              "service_url": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "service_url",
+                "display_name": "Waterfall v2 Service URL",
+                "value": "${SEO_WATERFALL_V2_URL}",
+                "info": "Env placeholder resolved from SEO_WATERFALL_V2_URL (no trailing slash)."
+              },
+              "auth_token": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": true,
+                "multiline": false,
+                "name": "auth_token",
+                "display_name": "Auth Bearer / OIDC Token",
+                "value": "${SEO_WATERFALL_V2_AUTH_TOKEN}",
+                "info": ""
+              },
+              "stage_level": {
+                "type": "int",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "stage_level",
+                "display_name": "Stage Level",
+                "value": 4,
+                "info": ""
+              },
+              "use_adaptive_routing": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "use_adaptive_routing",
+                "display_name": "Use Langfuse Adaptive Routing",
+                "value": true,
+                "info": ""
+              },
+              "dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "dry_run",
+                "display_name": "Dry Run",
+                "value": true,
+                "info": ""
+              },
+              "halt_on_hard_fail": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "halt_on_hard_fail",
+                "display_name": "Halt On HARD_FAIL",
+                "value": true,
+                "info": ""
+              }
+            },
+            "metadata": {
+              "role": "waterfall_stage",
+              "stage_level": 4,
+              "stage_id": "L4",
+              "active_field_count": 14,
+              "active_field_ids": [
+                "L4-301",
+                "L4-302",
+                "L4-303",
+                "L4-901",
+                "L4-902",
+                "L4-903",
+                "L4-904",
+                "L4-905",
+                "L4-906",
+                "L4-907",
+                "L4-908",
+                "L4-909",
+                "L4-910",
+                "L4-911"
+              ],
+              "execution_mode": "parallel_pack_with_topological_deps",
+              "field_counts_by_content_type": {
+                "landing_page_sales": 14,
+                "main_service_page": 14,
+                "informational_blog": 12,
+                "technical_deep_dive": 12
+              },
+              "capability_tiers_used": [
+                "deterministic_tool_tier",
+                "extractor_tier",
+                "writer_tier"
+              ],
+              "render_tiers_used": [],
+              "deterministic_tool_fields": [
+                "L4-909"
+              ],
+              "council_trigger_mode": "escalation_only",
+              "escalation_eligible_council_fields": [
+                "L4-901",
+                "L4-902",
+                "L4-903",
+                "L4-904",
+                "L4-907"
+              ],
+              "hard_fail_gates": [
+                "HF_ANTI_AI_SLOP",
+                "HF_JSON_SCHEMA_STRICT",
+                "HF_NO_EMPTY_OUTPUT",
+                "HF_NO_RETIRED_SCHEMA"
+              ],
+              "checkpoint_handoff_fields": {
+                "reads": [
+                  "fields.L1-*",
+                  "fields.L2-*",
+                  "fields.L3-*",
+                  "fields.L1-905",
+                  "fields_by_name.*",
+                  "content_type",
+                  "google_update_window"
+                ],
+                "writes": [
+                  "fields.L4-*",
+                  "fields_by_name.*",
+                  "field_metadata.L4-*",
+                  "stage_reports.L4",
+                  "completed_stages",
+                  "current_stage",
+                  "validation_summary"
+                ]
+              },
+              "site_dna_hydration_source": "L1-905 (dynamic_site_dna_and_prompt_adapter)",
+              "langfuse_adaptive_routing_enabled": true,
+              "http_config": {
+                "method": "POST",
+                "url": "${SEO_WATERFALL_V2_URL}/v2/run-stage",
+                "headers": {
+                  "Content-Type": "application/json",
+                  "Authorization": "Bearer ${SEO_WATERFALL_V2_AUTH_TOKEN}"
+                },
+                "request_body": {
+                  "stage_level": 4,
+                  "use_adaptive_routing": true,
+                  "dry_run": true,
+                  "state": "<L3.state_out.state>"
+                },
+                "response_keys": [
+                  "stage_level",
+                  "node_id",
+                  "node_name",
+                  "status",
+                  "stage_report",
+                  "stage_fields",
+                  "state"
+                ]
+              },
+              "wave_stepping_endpoint": "/v2/jobs/run-wave",
+              "async_job_endpoint": "/v2/jobs/start",
+              "timeout_mitigation": "Supports stateless wave-stepping via POST ${SEO_WATERFALL_V2_URL}/v2/jobs/run-wave and async execution via POST ${SEO_WATERFALL_V2_URL}/v2/jobs/start to prevent HTTP 504 timeouts on long-running live generations."
+            }
+          }
+        }
+      },
+      {
+        "id": "L5_Media_Images_Video_and_Voice",
+        "type": "genericNode",
+        "position": {
+          "x": 2520,
+          "y": 160
+        },
+        "data": {
+          "id": "L5_Media_Images_Video_and_Voice",
+          "type": "WaterfallV2Stage5Node",
+          "node": {
+            "display_name": "L5 — Media, Images, Video & Voice",
+            "description": "Art direction, hero/illustration/infographic/PDP/thumbnail image tiers, video storyboard & AI prompts, Fish Audio SSML voiceover & prosody, audio mix, captions, and 9:16 cutdowns",
+            "icon": "layers",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "state_out",
+                "display_name": "Checkpoint State Out",
+                "method": "run_stage_node"
+              }
+            ],
+            "field_order": [
+              "state_in",
+              "service_url",
+              "auth_token",
+              "use_adaptive_routing",
+              "dry_run",
+              "halt_on_hard_fail",
+              "stage_level"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "import json\nimport os\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, IntInput, Output, SecretStrInput, StrInput\nfrom langflow.schema import Data\n\n\nclass WaterfallV2Stage5Node(Component):\n    display_name = \"L5 — Media, Images, Video & Voice\"\n    description = (\n        \"Stage 5 (L5, 14 active v3 cols) thin orchestrator node calling \"\n        \"POST ${SEO_WATERFALL_V2_URL}/v2/run-stage with checkpoint state, L1-905 Site-DNA hydration, \"\n        \"and tier-based Langfuse adaptive routing from L4.\"\n    )\n    icon = \"layers\"\n    name = \"WaterfallV2Stage5Node\"\n\n    inputs = [\n        DataInput(\n            name=\"state_in\",\n            display_name=\"Checkpoint State In (from L4)\",\n            required=True,\n            info=\"Connected from L4.state_out; forwards resumable checkpoint state to stage 5.\",\n        ),\n        StrInput(\n            name=\"service_url\",\n            display_name=\"Waterfall v2 Service URL\",\n            value=\"${SEO_WATERFALL_V2_URL}\",\n            info=\"Env placeholder resolved from SEO_WATERFALL_V2_URL (no trailing slash).\",\n        ),\n        SecretStrInput(\n            name=\"auth_token\",\n            display_name=\"Auth Bearer / OIDC Token\",\n            value=\"${SEO_WATERFALL_V2_AUTH_TOKEN}\",\n            required=False,\n            info=\"Optional Bearer/OIDC ID token resolved from SEO_WATERFALL_V2_AUTH_TOKEN.\",\n        ),\n        IntInput(\n            name=\"stage_level\",\n            display_name=\"Stage Level\",\n            value=5,\n            advanced=True,\n        ),\n        BoolInput(\n            name=\"use_adaptive_routing\",\n            display_name=\"Use Langfuse Adaptive Routing\",\n            value=True,\n        ),\n        BoolInput(\n            name=\"dry_run\",\n            display_name=\"Dry Run\",\n            value=True,\n        ),\n        BoolInput(\n            name=\"halt_on_hard_fail\",\n            display_name=\"Halt On HARD_FAIL\",\n            value=True,\n        ),\n    ]\n\n    outputs = [\n        Output(\n            display_name=\"Checkpoint State Out\",\n            name=\"state_out\",\n            method=\"run_stage_node\",\n        ),\n    ]\n\n    def _resolve_env(self, raw_value: str, env_key: str) -> str:\n        val = (raw_value or \"\").strip()\n        if not val or val == (\"${\" + env_key + \"}\"):\n            return os.getenv(env_key, \"\").strip()\n        return val\n\n    def run_stage_node(self) -> Data:\n        base_url = self._resolve_env(self.service_url, \"SEO_WATERFALL_V2_URL\").rstrip(\"/\")\n        if not base_url:\n            raise ValueError(\"SEO_WATERFALL_V2_URL is not configured.\")\n\n        upstream = self.state_in.data if hasattr(self.state_in, \"data\") else (self.state_in or {})\n        checkpoint_state = upstream.get(\"state\") if isinstance(upstream, dict) and \"state\" in upstream else upstream\n        if not isinstance(checkpoint_state, dict):\n            raise ValueError(\"Missing valid checkpoint state dict from upstream stage L4.\")\n\n        token = self._resolve_env(self.auth_token, \"SEO_WATERFALL_V2_AUTH_TOKEN\")\n        payload = {\n            \"stage_level\": int(self.stage_level),\n            \"content_type\": str(checkpoint_state.get(\"content_type\", \"landing_page_sales\")),\n            \"keyword\": str(checkpoint_state.get(\"keyword\", \"\")),\n            \"location\": str(checkpoint_state.get(\"location\", \"Global\")),\n            \"analysis_date\": str(checkpoint_state.get(\"analysis_date\", \"\")),\n            \"use_adaptive_routing\": bool(self.use_adaptive_routing),\n            \"dry_run\": bool(self.dry_run),\n            \"state\": checkpoint_state,\n        }\n        headers = {\"Content-Type\": \"application/json\"}\n        if token:\n            headers[\"Authorization\"] = f\"Bearer {token}\"\n\n        req = urllib.request.Request(\n            f\"{base_url}/v2/run-stage\",\n            data=json.dumps(payload).encode(\"utf-8\"),\n            headers=headers,\n            method=\"POST\",\n        )\n        with urllib.request.urlopen(req, timeout=600) as resp:\n            result = json.loads(resp.read().decode(\"utf-8\"))\n\n        if self.halt_on_hard_fail and result.get(\"status\") == \"HARD_FAIL\":\n            raise RuntimeError(\n                f\"Stage L{self.stage_level} halted on HARD_FAIL: {result.get('stage_report', {})}\"\n            )\n        return Data(data=result)\n",
+                "dynamic": true
+              },
+              "state_in": {
+                "type": "Data",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "state_in",
+                "display_name": "Checkpoint State In (from L4)",
+                "value": null,
+                "info": "Receives resumable checkpoint state from L4.state_out.",
+                "input_types": [
+                  "Data"
+                ]
+              },
+              "service_url": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "service_url",
+                "display_name": "Waterfall v2 Service URL",
+                "value": "${SEO_WATERFALL_V2_URL}",
+                "info": "Env placeholder resolved from SEO_WATERFALL_V2_URL (no trailing slash)."
+              },
+              "auth_token": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": true,
+                "multiline": false,
+                "name": "auth_token",
+                "display_name": "Auth Bearer / OIDC Token",
+                "value": "${SEO_WATERFALL_V2_AUTH_TOKEN}",
+                "info": ""
+              },
+              "stage_level": {
+                "type": "int",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "stage_level",
+                "display_name": "Stage Level",
+                "value": 5,
+                "info": ""
+              },
+              "use_adaptive_routing": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "use_adaptive_routing",
+                "display_name": "Use Langfuse Adaptive Routing",
+                "value": true,
+                "info": ""
+              },
+              "dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "dry_run",
+                "display_name": "Dry Run",
+                "value": true,
+                "info": ""
+              },
+              "halt_on_hard_fail": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "halt_on_hard_fail",
+                "display_name": "Halt On HARD_FAIL",
+                "value": true,
+                "info": ""
+              }
+            },
+            "metadata": {
+              "role": "waterfall_stage",
+              "stage_level": 5,
+              "stage_id": "L5",
+              "active_field_count": 14,
+              "active_field_ids": [
+                "L5-901",
+                "L5-902",
+                "L5-903",
+                "L5-904",
+                "L5-905",
+                "L5-906",
+                "L5-907",
+                "L5-908",
+                "L5-909",
+                "L5-910",
+                "L5-911",
+                "L5-912",
+                "L5-913",
+                "L5-914"
+              ],
+              "execution_mode": "parallel_pack_with_topological_deps",
+              "field_counts_by_content_type": {
+                "landing_page_sales": 14,
+                "main_service_page": 14,
+                "informational_blog": 13,
+                "technical_deep_dive": 13
+              },
+              "capability_tiers_used": [
+                "extractor_tier",
+                "reasoning_tier",
+                "writer_tier"
+              ],
+              "render_tiers_used": [
+                "image_render_tier",
+                "tts_tier",
+                "video_render_tier"
+              ],
+              "deterministic_tool_fields": [],
+              "council_trigger_mode": "escalation_only",
+              "escalation_eligible_council_fields": [],
+              "hard_fail_gates": [
+                "HF_ANTI_AI_SLOP",
+                "HF_IMAGE_NEGATIVE_PROMPT",
+                "HF_JSON_SCHEMA_STRICT",
+                "HF_NO_EMPTY_OUTPUT"
+              ],
+              "checkpoint_handoff_fields": {
+                "reads": [
+                  "fields.L1-*",
+                  "fields.L2-*",
+                  "fields.L3-*",
+                  "fields.L4-*",
+                  "fields.L1-905",
+                  "fields_by_name.*",
+                  "content_type",
+                  "google_update_window"
+                ],
+                "writes": [
+                  "fields.L5-*",
+                  "fields_by_name.*",
+                  "field_metadata.L5-*",
+                  "stage_reports.L5",
+                  "completed_stages",
+                  "current_stage",
+                  "validation_summary"
+                ]
+              },
+              "site_dna_hydration_source": "L1-905 (dynamic_site_dna_and_prompt_adapter)",
+              "langfuse_adaptive_routing_enabled": true,
+              "http_config": {
+                "method": "POST",
+                "url": "${SEO_WATERFALL_V2_URL}/v2/run-stage",
+                "headers": {
+                  "Content-Type": "application/json",
+                  "Authorization": "Bearer ${SEO_WATERFALL_V2_AUTH_TOKEN}"
+                },
+                "request_body": {
+                  "stage_level": 5,
+                  "use_adaptive_routing": true,
+                  "dry_run": true,
+                  "state": "<L4.state_out.state>"
+                },
+                "response_keys": [
+                  "stage_level",
+                  "node_id",
+                  "node_name",
+                  "status",
+                  "stage_report",
+                  "stage_fields",
+                  "state"
+                ]
+              },
+              "wave_stepping_endpoint": "/v2/jobs/run-wave",
+              "async_job_endpoint": "/v2/jobs/start",
+              "timeout_mitigation": "Supports stateless wave-stepping via POST ${SEO_WATERFALL_V2_URL}/v2/jobs/run-wave and async execution via POST ${SEO_WATERFALL_V2_URL}/v2/jobs/start to prevent HTTP 504 timeouts on long-running live generations."
+            }
+          }
+        }
+      },
+      {
+        "id": "L6_Audit_SSR_CWV_and_Governance",
+        "type": "genericNode",
+        "position": {
+          "x": 2940,
+          "y": 160
+        },
+        "data": {
+          "id": "L6_Audit_SSR_CWV_and_Governance",
+          "type": "WaterfallV2Stage6Node",
+          "node": {
+            "display_name": "L6 — Audit, SSR, CWV & Governance",
+            "description": "Deterministic SSR HTML parity, p75 CWV & Web Pixel checks, PMax governance, editorial/factual judge, unified publish manifest, and multimodal render queue",
+            "icon": "layers",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "state_out",
+                "display_name": "Checkpoint State Out",
+                "method": "run_stage_node"
+              }
+            ],
+            "field_order": [
+              "state_in",
+              "service_url",
+              "auth_token",
+              "use_adaptive_routing",
+              "dry_run",
+              "halt_on_hard_fail",
+              "stage_level"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "import json\nimport os\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, IntInput, Output, SecretStrInput, StrInput\nfrom langflow.schema import Data\n\n\nclass WaterfallV2Stage6Node(Component):\n    display_name = \"L6 — Audit, SSR, CWV & Governance\"\n    description = (\n        \"Stage 6 (L6, 7 active v3 cols) thin orchestrator node calling \"\n        \"POST ${SEO_WATERFALL_V2_URL}/v2/run-stage with checkpoint state, L1-905 Site-DNA hydration, \"\n        \"and tier-based Langfuse adaptive routing from L5.\"\n    )\n    icon = \"layers\"\n    name = \"WaterfallV2Stage6Node\"\n\n    inputs = [\n        DataInput(\n            name=\"state_in\",\n            display_name=\"Checkpoint State In (from L5)\",\n            required=True,\n            info=\"Connected from L5.state_out; forwards resumable checkpoint state to stage 6.\",\n        ),\n        StrInput(\n            name=\"service_url\",\n            display_name=\"Waterfall v2 Service URL\",\n            value=\"${SEO_WATERFALL_V2_URL}\",\n            info=\"Env placeholder resolved from SEO_WATERFALL_V2_URL (no trailing slash).\",\n        ),\n        SecretStrInput(\n            name=\"auth_token\",\n            display_name=\"Auth Bearer / OIDC Token\",\n            value=\"${SEO_WATERFALL_V2_AUTH_TOKEN}\",\n            required=False,\n            info=\"Optional Bearer/OIDC ID token resolved from SEO_WATERFALL_V2_AUTH_TOKEN.\",\n        ),\n        IntInput(\n            name=\"stage_level\",\n            display_name=\"Stage Level\",\n            value=6,\n            advanced=True,\n        ),\n        BoolInput(\n            name=\"use_adaptive_routing\",\n            display_name=\"Use Langfuse Adaptive Routing\",\n            value=True,\n        ),\n        BoolInput(\n            name=\"dry_run\",\n            display_name=\"Dry Run\",\n            value=True,\n        ),\n        BoolInput(\n            name=\"halt_on_hard_fail\",\n            display_name=\"Halt On HARD_FAIL\",\n            value=True,\n        ),\n    ]\n\n    outputs = [\n        Output(\n            display_name=\"Checkpoint State Out\",\n            name=\"state_out\",\n            method=\"run_stage_node\",\n        ),\n    ]\n\n    def _resolve_env(self, raw_value: str, env_key: str) -> str:\n        val = (raw_value or \"\").strip()\n        if not val or val == (\"${\" + env_key + \"}\"):\n            return os.getenv(env_key, \"\").strip()\n        return val\n\n    def run_stage_node(self) -> Data:\n        base_url = self._resolve_env(self.service_url, \"SEO_WATERFALL_V2_URL\").rstrip(\"/\")\n        if not base_url:\n            raise ValueError(\"SEO_WATERFALL_V2_URL is not configured.\")\n\n        upstream = self.state_in.data if hasattr(self.state_in, \"data\") else (self.state_in or {})\n        checkpoint_state = upstream.get(\"state\") if isinstance(upstream, dict) and \"state\" in upstream else upstream\n        if not isinstance(checkpoint_state, dict):\n            raise ValueError(\"Missing valid checkpoint state dict from upstream stage L5.\")\n\n        token = self._resolve_env(self.auth_token, \"SEO_WATERFALL_V2_AUTH_TOKEN\")\n        payload = {\n            \"stage_level\": int(self.stage_level),\n            \"content_type\": str(checkpoint_state.get(\"content_type\", \"landing_page_sales\")),\n            \"keyword\": str(checkpoint_state.get(\"keyword\", \"\")),\n            \"location\": str(checkpoint_state.get(\"location\", \"Global\")),\n            \"analysis_date\": str(checkpoint_state.get(\"analysis_date\", \"\")),\n            \"use_adaptive_routing\": bool(self.use_adaptive_routing),\n            \"dry_run\": bool(self.dry_run),\n            \"state\": checkpoint_state,\n        }\n        headers = {\"Content-Type\": \"application/json\"}\n        if token:\n            headers[\"Authorization\"] = f\"Bearer {token}\"\n\n        req = urllib.request.Request(\n            f\"{base_url}/v2/run-stage\",\n            data=json.dumps(payload).encode(\"utf-8\"),\n            headers=headers,\n            method=\"POST\",\n        )\n        with urllib.request.urlopen(req, timeout=600) as resp:\n            result = json.loads(resp.read().decode(\"utf-8\"))\n\n        if self.halt_on_hard_fail and result.get(\"status\") == \"HARD_FAIL\":\n            raise RuntimeError(\n                f\"Stage L{self.stage_level} halted on HARD_FAIL: {result.get('stage_report', {})}\"\n            )\n        return Data(data=result)\n",
+                "dynamic": true
+              },
+              "state_in": {
+                "type": "Data",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "state_in",
+                "display_name": "Checkpoint State In (from L5)",
+                "value": null,
+                "info": "Receives resumable checkpoint state from L5.state_out.",
+                "input_types": [
+                  "Data"
+                ]
+              },
+              "service_url": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "service_url",
+                "display_name": "Waterfall v2 Service URL",
+                "value": "${SEO_WATERFALL_V2_URL}",
+                "info": "Env placeholder resolved from SEO_WATERFALL_V2_URL (no trailing slash)."
+              },
+              "auth_token": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": true,
+                "multiline": false,
+                "name": "auth_token",
+                "display_name": "Auth Bearer / OIDC Token",
+                "value": "${SEO_WATERFALL_V2_AUTH_TOKEN}",
+                "info": ""
+              },
+              "stage_level": {
+                "type": "int",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "stage_level",
+                "display_name": "Stage Level",
+                "value": 6,
+                "info": ""
+              },
+              "use_adaptive_routing": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "use_adaptive_routing",
+                "display_name": "Use Langfuse Adaptive Routing",
+                "value": true,
+                "info": ""
+              },
+              "dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "dry_run",
+                "display_name": "Dry Run",
+                "value": true,
+                "info": ""
+              },
+              "halt_on_hard_fail": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "halt_on_hard_fail",
+                "display_name": "Halt On HARD_FAIL",
+                "value": true,
+                "info": ""
+              }
+            },
+            "metadata": {
+              "role": "waterfall_stage",
+              "stage_level": 6,
+              "stage_id": "L6",
+              "active_field_count": 7,
+              "active_field_ids": [
+                "L6-501",
+                "L6-502",
+                "L6-515",
+                "L6-901",
+                "L6-902",
+                "L6-903",
+                "L6-904"
+              ],
+              "execution_mode": "parallel_pack_with_topological_deps",
+              "field_counts_by_content_type": {
+                "landing_page_sales": 7,
+                "main_service_page": 7,
+                "informational_blog": 5,
+                "technical_deep_dive": 5
+              },
+              "capability_tiers_used": [
+                "deterministic_tool_tier",
+                "extractor_tier",
+                "judge_tier"
+              ],
+              "render_tiers_used": [],
+              "deterministic_tool_fields": [
+                "L6-502",
+                "L6-515",
+                "L6-901",
+                "L6-902",
+                "L6-903"
+              ],
+              "council_trigger_mode": "escalation_only",
+              "escalation_eligible_council_fields": [
+                "L6-501"
+              ],
+              "hard_fail_gates": [
+                "HF_JSON_SCHEMA_STRICT",
+                "HF_TRACKING_VARIANCE"
+              ],
+              "checkpoint_handoff_fields": {
+                "reads": [
+                  "fields.L1-*",
+                  "fields.L2-*",
+                  "fields.L3-*",
+                  "fields.L4-*",
+                  "fields.L5-*",
+                  "fields.L1-905",
+                  "fields_by_name.*",
+                  "content_type",
+                  "google_update_window"
+                ],
+                "writes": [
+                  "fields.L6-*",
+                  "fields_by_name.*",
+                  "field_metadata.L6-*",
+                  "stage_reports.L6",
+                  "completed_stages",
+                  "current_stage",
+                  "validation_summary"
+                ]
+              },
+              "site_dna_hydration_source": "L1-905 (dynamic_site_dna_and_prompt_adapter)",
+              "langfuse_adaptive_routing_enabled": true,
+              "http_config": {
+                "method": "POST",
+                "url": "${SEO_WATERFALL_V2_URL}/v2/run-stage",
+                "headers": {
+                  "Content-Type": "application/json",
+                  "Authorization": "Bearer ${SEO_WATERFALL_V2_AUTH_TOKEN}"
+                },
+                "request_body": {
+                  "stage_level": 6,
+                  "use_adaptive_routing": true,
+                  "dry_run": true,
+                  "state": "<L5.state_out.state>"
+                },
+                "response_keys": [
+                  "stage_level",
+                  "node_id",
+                  "node_name",
+                  "status",
+                  "stage_report",
+                  "stage_fields",
+                  "state"
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "L7_Expansion_and_Repurposing",
+        "type": "genericNode",
+        "position": {
+          "x": 3360,
+          "y": 160
+        },
+        "data": {
+          "id": "L7_Expansion_and_Repurposing",
+          "type": "WaterfallV2Stage7Node",
+          "node": {
+            "display_name": "L7 — Expansion & Repurposing",
+            "description": "Omnichannel distribution pack, topic-cluster spoke plan, freshness/decay schedule, and Langfuse/CRO experiment plan",
+            "icon": "layers",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "state_out",
+                "display_name": "Checkpoint State Out",
+                "method": "run_stage_node"
+              }
+            ],
+            "field_order": [
+              "state_in",
+              "service_url",
+              "auth_token",
+              "use_adaptive_routing",
+              "dry_run",
+              "halt_on_hard_fail",
+              "stage_level"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "import json\nimport os\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, IntInput, Output, SecretStrInput, StrInput\nfrom langflow.schema import Data\n\n\nclass WaterfallV2Stage7Node(Component):\n    display_name = \"L7 — Expansion & Repurposing\"\n    description = (\n        \"Stage 7 (L7, 4 active v3 cols) thin orchestrator node calling \"\n        \"POST ${SEO_WATERFALL_V2_URL}/v2/run-stage with checkpoint state, L1-905 Site-DNA hydration, \"\n        \"and tier-based Langfuse adaptive routing from L6.\"\n    )\n    icon = \"layers\"\n    name = \"WaterfallV2Stage7Node\"\n\n    inputs = [\n        DataInput(\n            name=\"state_in\",\n            display_name=\"Checkpoint State In (from L6)\",\n            required=True,\n            info=\"Connected from L6.state_out; forwards resumable checkpoint state to stage 7.\",\n        ),\n        StrInput(\n            name=\"service_url\",\n            display_name=\"Waterfall v2 Service URL\",\n            value=\"${SEO_WATERFALL_V2_URL}\",\n            info=\"Env placeholder resolved from SEO_WATERFALL_V2_URL (no trailing slash).\",\n        ),\n        SecretStrInput(\n            name=\"auth_token\",\n            display_name=\"Auth Bearer / OIDC Token\",\n            value=\"${SEO_WATERFALL_V2_AUTH_TOKEN}\",\n            required=False,\n            info=\"Optional Bearer/OIDC ID token resolved from SEO_WATERFALL_V2_AUTH_TOKEN.\",\n        ),\n        IntInput(\n            name=\"stage_level\",\n            display_name=\"Stage Level\",\n            value=7,\n            advanced=True,\n        ),\n        BoolInput(\n            name=\"use_adaptive_routing\",\n            display_name=\"Use Langfuse Adaptive Routing\",\n            value=True,\n        ),\n        BoolInput(\n            name=\"dry_run\",\n            display_name=\"Dry Run\",\n            value=True,\n        ),\n        BoolInput(\n            name=\"halt_on_hard_fail\",\n            display_name=\"Halt On HARD_FAIL\",\n            value=True,\n        ),\n    ]\n\n    outputs = [\n        Output(\n            display_name=\"Checkpoint State Out\",\n            name=\"state_out\",\n            method=\"run_stage_node\",\n        ),\n    ]\n\n    def _resolve_env(self, raw_value: str, env_key: str) -> str:\n        val = (raw_value or \"\").strip()\n        if not val or val == (\"${\" + env_key + \"}\"):\n            return os.getenv(env_key, \"\").strip()\n        return val\n\n    def run_stage_node(self) -> Data:\n        base_url = self._resolve_env(self.service_url, \"SEO_WATERFALL_V2_URL\").rstrip(\"/\")\n        if not base_url:\n            raise ValueError(\"SEO_WATERFALL_V2_URL is not configured.\")\n\n        upstream = self.state_in.data if hasattr(self.state_in, \"data\") else (self.state_in or {})\n        checkpoint_state = upstream.get(\"state\") if isinstance(upstream, dict) and \"state\" in upstream else upstream\n        if not isinstance(checkpoint_state, dict):\n            raise ValueError(\"Missing valid checkpoint state dict from upstream stage L6.\")\n\n        token = self._resolve_env(self.auth_token, \"SEO_WATERFALL_V2_AUTH_TOKEN\")\n        payload = {\n            \"stage_level\": int(self.stage_level),\n            \"content_type\": str(checkpoint_state.get(\"content_type\", \"landing_page_sales\")),\n            \"keyword\": str(checkpoint_state.get(\"keyword\", \"\")),\n            \"location\": str(checkpoint_state.get(\"location\", \"Global\")),\n            \"analysis_date\": str(checkpoint_state.get(\"analysis_date\", \"\")),\n            \"use_adaptive_routing\": bool(self.use_adaptive_routing),\n            \"dry_run\": bool(self.dry_run),\n            \"state\": checkpoint_state,\n        }\n        headers = {\"Content-Type\": \"application/json\"}\n        if token:\n            headers[\"Authorization\"] = f\"Bearer {token}\"\n\n        req = urllib.request.Request(\n            f\"{base_url}/v2/run-stage\",\n            data=json.dumps(payload).encode(\"utf-8\"),\n            headers=headers,\n            method=\"POST\",\n        )\n        with urllib.request.urlopen(req, timeout=600) as resp:\n            result = json.loads(resp.read().decode(\"utf-8\"))\n\n        if self.halt_on_hard_fail and result.get(\"status\") == \"HARD_FAIL\":\n            raise RuntimeError(\n                f\"Stage L{self.stage_level} halted on HARD_FAIL: {result.get('stage_report', {})}\"\n            )\n        return Data(data=result)\n",
+                "dynamic": true
+              },
+              "state_in": {
+                "type": "Data",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "state_in",
+                "display_name": "Checkpoint State In (from L6)",
+                "value": null,
+                "info": "Receives resumable checkpoint state from L6.state_out.",
+                "input_types": [
+                  "Data"
+                ]
+              },
+              "service_url": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "service_url",
+                "display_name": "Waterfall v2 Service URL",
+                "value": "${SEO_WATERFALL_V2_URL}",
+                "info": "Env placeholder resolved from SEO_WATERFALL_V2_URL (no trailing slash)."
+              },
+              "auth_token": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": true,
+                "multiline": false,
+                "name": "auth_token",
+                "display_name": "Auth Bearer / OIDC Token",
+                "value": "${SEO_WATERFALL_V2_AUTH_TOKEN}",
+                "info": ""
+              },
+              "stage_level": {
+                "type": "int",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "stage_level",
+                "display_name": "Stage Level",
+                "value": 7,
+                "info": ""
+              },
+              "use_adaptive_routing": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "use_adaptive_routing",
+                "display_name": "Use Langfuse Adaptive Routing",
+                "value": true,
+                "info": ""
+              },
+              "dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "dry_run",
+                "display_name": "Dry Run",
+                "value": true,
+                "info": ""
+              },
+              "halt_on_hard_fail": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "halt_on_hard_fail",
+                "display_name": "Halt On HARD_FAIL",
+                "value": true,
+                "info": ""
+              }
+            },
+            "metadata": {
+              "role": "waterfall_stage",
+              "stage_level": 7,
+              "stage_id": "L7",
+              "active_field_count": 4,
+              "active_field_ids": [
+                "L7-601",
+                "L7-604",
+                "L7-608",
+                "L7-612"
+              ],
+              "execution_mode": "parallel_pack_with_topological_deps",
+              "field_counts_by_content_type": {
+                "landing_page_sales": 4,
+                "main_service_page": 4,
+                "informational_blog": 4,
+                "technical_deep_dive": 4
+              },
+              "capability_tiers_used": [
+                "extractor_tier",
+                "reasoning_tier",
+                "writer_tier"
+              ],
+              "render_tiers_used": [],
+              "deterministic_tool_fields": [],
+              "council_trigger_mode": "escalation_only",
+              "escalation_eligible_council_fields": [],
+              "hard_fail_gates": [
+                "HF_ANTI_AI_SLOP",
+                "HF_JSON_SCHEMA_STRICT"
+              ],
+              "checkpoint_handoff_fields": {
+                "reads": [
+                  "fields.L1-*",
+                  "fields.L2-*",
+                  "fields.L3-*",
+                  "fields.L4-*",
+                  "fields.L5-*",
+                  "fields.L6-*",
+                  "fields.L1-905",
+                  "fields_by_name.*",
+                  "content_type",
+                  "google_update_window"
+                ],
+                "writes": [
+                  "fields.L7-*",
+                  "fields_by_name.*",
+                  "field_metadata.L7-*",
+                  "stage_reports.L7",
+                  "completed_stages",
+                  "current_stage",
+                  "validation_summary",
+                  "masterpiece_score"
+                ]
+              },
+              "site_dna_hydration_source": "L1-905 (dynamic_site_dna_and_prompt_adapter)",
+              "langfuse_adaptive_routing_enabled": true,
+              "http_config": {
+                "method": "POST",
+                "url": "${SEO_WATERFALL_V2_URL}/v2/run-stage",
+                "headers": {
+                  "Content-Type": "application/json",
+                  "Authorization": "Bearer ${SEO_WATERFALL_V2_AUTH_TOKEN}"
+                },
+                "request_body": {
+                  "stage_level": 7,
+                  "use_adaptive_routing": true,
+                  "dry_run": true,
+                  "state": "<L6.state_out.state>"
+                },
+                "response_keys": [
+                  "stage_level",
+                  "node_id",
+                  "node_name",
+                  "status",
+                  "stage_report",
+                  "stage_fields",
+                  "state",
+                  "masterpiece_score"
+                ]
+              }
+            }
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "edge-L0-to-L1",
+        "source": "L0_Excel_Base_Intake",
+        "target": "L1_Inputs_and_Content_Profile",
+        "sourceHandle": "{\"dataType\":\"WaterfallV2ExcelBaseIntakeNode\",\"id\":\"L0_Excel_Base_Intake\",\"name\":\"intake_out\",\"output_types\":[\"Data\"]}",
+        "targetHandle": "{\"fieldName\":\"excel_intake_in\",\"id\":\"L1_Inputs_and_Content_Profile\",\"inputTypes\":[\"Data\"],\"type\":\"Data\"}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2ExcelBaseIntakeNode",
+            "id": "L0_Excel_Base_Intake",
+            "name": "intake_out",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "excel_intake_in",
+            "id": "L1_Inputs_and_Content_Profile",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "Data"
+          },
+          "handoff_field": "excel_intake",
+          "halt_on_hard_fail": true
+        },
+        "animated": true
+      },
+      {
+        "id": "edge-A0-to-L1",
+        "source": "A0_5Agent_Prompt_Approval",
+        "target": "L1_Inputs_and_Content_Profile",
+        "sourceHandle": "{\"dataType\":\"WaterfallV2PromptApprovalNode\",\"id\":\"A0_5Agent_Prompt_Approval\",\"name\":\"approval_gate_out\",\"output_types\":[\"Data\"]}",
+        "targetHandle": "{\"fieldName\":\"approval_gate_in\",\"id\":\"L1_Inputs_and_Content_Profile\",\"inputTypes\":[\"Data\"],\"type\":\"Data\"}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2PromptApprovalNode",
+            "id": "A0_5Agent_Prompt_Approval",
+            "name": "approval_gate_out",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "approval_gate_in",
+            "id": "L1_Inputs_and_Content_Profile",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "Data"
+          },
+          "handoff_field": "approval_gate",
+          "halt_on_hard_fail": true
+        },
+        "animated": true
+      },
+      {
+        "id": "edge-R0-to-L1",
+        "source": "R0_Langfuse_Adaptive_Routing",
+        "target": "L1_Inputs_and_Content_Profile",
+        "sourceHandle": "{\"dataType\":\"WaterfallV2LangfuseRoutingNode\",\"id\":\"R0_Langfuse_Adaptive_Routing\",\"name\":\"routing_policy_out\",\"output_types\":[\"Data\"]}",
+        "targetHandle": "{\"fieldName\":\"adaptive_routing_in\",\"id\":\"L1_Inputs_and_Content_Profile\",\"inputTypes\":[\"Data\"],\"type\":\"Data\"}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2LangfuseRoutingNode",
+            "id": "R0_Langfuse_Adaptive_Routing",
+            "name": "routing_policy_out",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "adaptive_routing_in",
+            "id": "L1_Inputs_and_Content_Profile",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "Data"
+          },
+          "handoff_field": "routing_policy",
+          "halt_on_hard_fail": false
+        },
+        "animated": true
+      },
+      {
+        "id": "edge-L1-to-L2",
+        "source": "L1_Inputs_and_Content_Profile",
+        "target": "L2_Strategy_GEO_and_Research",
+        "sourceHandle": "{\"dataType\":\"WaterfallV2Stage1Node\",\"id\":\"L1_Inputs_and_Content_Profile\",\"name\":\"state_out\",\"output_types\":[\"Data\"]}",
+        "targetHandle": "{\"fieldName\":\"state_in\",\"id\":\"L2_Strategy_GEO_and_Research\",\"inputTypes\":[\"Data\"],\"type\":\"Data\"}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2Stage1Node",
+            "id": "L1_Inputs_and_Content_Profile",
+            "name": "state_out",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "state_in",
+            "id": "L2_Strategy_GEO_and_Research",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "Data"
+          },
+          "handoff_field": "state",
+          "halt_on_hard_fail": true
+        },
+        "animated": true
+      },
+      {
+        "id": "edge-L2-to-L3",
+        "source": "L2_Strategy_GEO_and_Research",
+        "target": "L3_Planning_Outline_and_Offer",
+        "sourceHandle": "{\"dataType\":\"WaterfallV2Stage2Node\",\"id\":\"L2_Strategy_GEO_and_Research\",\"name\":\"state_out\",\"output_types\":[\"Data\"]}",
+        "targetHandle": "{\"fieldName\":\"state_in\",\"id\":\"L3_Planning_Outline_and_Offer\",\"inputTypes\":[\"Data\"],\"type\":\"Data\"}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2Stage2Node",
+            "id": "L2_Strategy_GEO_and_Research",
+            "name": "state_out",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "state_in",
+            "id": "L3_Planning_Outline_and_Offer",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "Data"
+          },
+          "handoff_field": "state",
+          "halt_on_hard_fail": true
+        },
+        "animated": true
+      },
+      {
+        "id": "edge-L3-to-L4",
+        "source": "L3_Planning_Outline_and_Offer",
+        "target": "L4_Pro_Human_Longform_and_Schema",
+        "sourceHandle": "{\"dataType\":\"WaterfallV2Stage3Node\",\"id\":\"L3_Planning_Outline_and_Offer\",\"name\":\"state_out\",\"output_types\":[\"Data\"]}",
+        "targetHandle": "{\"fieldName\":\"state_in\",\"id\":\"L4_Pro_Human_Longform_and_Schema\",\"inputTypes\":[\"Data\"],\"type\":\"Data\"}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2Stage3Node",
+            "id": "L3_Planning_Outline_and_Offer",
+            "name": "state_out",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "state_in",
+            "id": "L4_Pro_Human_Longform_and_Schema",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "Data"
+          },
+          "handoff_field": "state",
+          "halt_on_hard_fail": true
+        },
+        "animated": true
+      },
+      {
+        "id": "edge-L4-to-L5",
+        "source": "L4_Pro_Human_Longform_and_Schema",
+        "target": "L5_Media_Images_Video_and_Voice",
+        "sourceHandle": "{\"dataType\":\"WaterfallV2Stage4Node\",\"id\":\"L4_Pro_Human_Longform_and_Schema\",\"name\":\"state_out\",\"output_types\":[\"Data\"]}",
+        "targetHandle": "{\"fieldName\":\"state_in\",\"id\":\"L5_Media_Images_Video_and_Voice\",\"inputTypes\":[\"Data\"],\"type\":\"Data\"}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2Stage4Node",
+            "id": "L4_Pro_Human_Longform_and_Schema",
+            "name": "state_out",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "state_in",
+            "id": "L5_Media_Images_Video_and_Voice",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "Data"
+          },
+          "handoff_field": "state",
+          "halt_on_hard_fail": true
+        },
+        "animated": true
+      },
+      {
+        "id": "edge-L5-to-L6",
+        "source": "L5_Media_Images_Video_and_Voice",
+        "target": "L6_Audit_SSR_CWV_and_Governance",
+        "sourceHandle": "{\"dataType\":\"WaterfallV2Stage5Node\",\"id\":\"L5_Media_Images_Video_and_Voice\",\"name\":\"state_out\",\"output_types\":[\"Data\"]}",
+        "targetHandle": "{\"fieldName\":\"state_in\",\"id\":\"L6_Audit_SSR_CWV_and_Governance\",\"inputTypes\":[\"Data\"],\"type\":\"Data\"}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2Stage5Node",
+            "id": "L5_Media_Images_Video_and_Voice",
+            "name": "state_out",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "state_in",
+            "id": "L6_Audit_SSR_CWV_and_Governance",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "Data"
+          },
+          "handoff_field": "state",
+          "halt_on_hard_fail": true
+        },
+        "animated": true
+      },
+      {
+        "id": "edge-L6-to-L7",
+        "source": "L6_Audit_SSR_CWV_and_Governance",
+        "target": "L7_Expansion_and_Repurposing",
+        "sourceHandle": "{\"dataType\":\"WaterfallV2Stage6Node\",\"id\":\"L6_Audit_SSR_CWV_and_Governance\",\"name\":\"state_out\",\"output_types\":[\"Data\"]}",
+        "targetHandle": "{\"fieldName\":\"state_in\",\"id\":\"L7_Expansion_and_Repurposing\",\"inputTypes\":[\"Data\"],\"type\":\"Data\"}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2Stage6Node",
+            "id": "L6_Audit_SSR_CWV_and_Governance",
+            "name": "state_out",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "state_in",
+            "id": "L7_Expansion_and_Repurposing",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "Data"
+          },
+          "handoff_field": "state",
+          "halt_on_hard_fail": true
+        },
+        "animated": true
+      }
+    ]
+  }
+}
