@@ -3570,7 +3570,7 @@
       {
         "method": "POST",
         "route": "/v2/jobs/start",
-        "summary": "Async/sync durable job launcher (masterpiece or excel_batch) immune to 600s Cloud Run timeouts with GCS checkpoints.",
+        "summary": "Synchronous/wave-checkpointed durable job launcher (masterpiece or excel_batch) with GCS checkpoints.",
         "auth": "Cloud Run IAM / OIDC Bearer",
         "request_schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3586,7 +3586,7 @@
             },
             "run_synchronously": {
               "type": "boolean",
-              "default": false
+              "default": true
             },
             "persist_gcs": {
               "type": "boolean",
@@ -3613,6 +3613,20 @@
             "dry_run": {
               "type": "boolean",
               "default": true
+            },
+            "defer_media": {
+              "type": "boolean",
+              "default": false,
+              "description": "v4.8 Phase 1 text-only: skip L5 media stage"
+            },
+            "media_only": {
+              "type": "boolean",
+              "default": false,
+              "description": "v4.8 Phase 2 media-only render pass"
+            },
+            "prior_fields": {
+              "type": "object",
+              "description": "Hydrated Phase 1 fields for Phase 2 media_only execution"
             },
             "upload_gcs": {
               "type": "boolean",
@@ -3722,6 +3736,14 @@
             "dry_run": {
               "type": "boolean",
               "default": true
+            },
+            "defer_media": {
+              "type": "boolean",
+              "default": false
+            },
+            "media_only": {
+              "type": "boolean",
+              "default": false
             },
             "skip_completed": {
               "type": "boolean",

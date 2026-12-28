@@ -3,50 +3,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Search Silo Studio — 2027 SEO/GEO &amp; Langflow</title>
+<title>Search Silo Studio — Enterprise 2027 SEO/GEO &amp; Langflow 1.14.1</title>
 <style>
-  :root { --bg:#0b1020; --panel:#121a30; --border:#233154; --text:#e8eefc; --muted:#9fb0d6; --accent:#4f8cff; --ok:#2ecc71; --warn:#f39c12; }
+  :root { --bg:#0b1020; --panel:#121a30; --border:#233154; --text:#e8eefc; --muted:#9fb0d6; --accent:#4f8cff; --ok:#2ecc71; --warn:#f39c12; --err:#ff6b81; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
-  header { padding:14px 22px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; background:#0e1529; }
+  header { padding:14px 22px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; background:#0e1529; }
   header h1 { margin:0; font-size:18px; letter-spacing:.2px; }
-  header .badge { font-size:12px; color:#b9d2ff; background:#19284d; padding:4px 10px; border-radius:999px; border:1px solid var(--border); }
-  .grid { display:grid; grid-template-columns: 360px 1fr; gap:16px; padding:16px; max-width:1600px; margin:0 auto; }
-  @media (max-width: 960px) { .grid { grid-template-columns:1fr; } }
+  header .badges { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  header .badge { font-size:12px; color:#b9d2ff; background:#19284d; padding:5px 11px; border-radius:999px; border:1px solid var(--border); }
+  header .badge.ok { background:#133826; color:#82f2b5; border-color:#1f5e3f; }
+  .grid { display:grid; grid-template-columns: 370px 1fr; gap:16px; padding:16px; max-width:1680px; margin:0 auto; }
+  @media (max-width: 1020px) { .grid { grid-template-columns:1fr; } }
   .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:16px; }
   .card h2 { margin:0 0 10px; font-size:15px; color:#d7e5ff; }
+  .card h3 { margin:12px 0 8px; font-size:13px; color:#9ec5ff; }
   label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; }
-  input, textarea, select { width:100%; background:#0b1122; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:9px 10px; font:inherit; font-size:13px; }
+  input, textarea, select { width:100%; background:#0b1122; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 10px; font:inherit; font-size:13px; }
   textarea { min-height:84px; resize:vertical; }
-  .row { display:flex; gap:8px; align-items:center; margin-top:10px; }
-  button { background:var(--accent); color:#fff; border:none; border-radius:8px; padding:9px 14px; font-weight:600; cursor:pointer; font-size:13px; }
+  .row { display:flex; gap:8px; align-items:center; margin-top:10px; flex-wrap:wrap; }
+  button { background:var(--accent); color:#fff; border:none; border-radius:8px; padding:8px 13px; font-weight:600; cursor:pointer; font-size:12.5px; }
   button.sec { background:#1d2a4d; color:#d7e5ff; border:1px solid var(--border); }
+  button.sm { padding:5px 10px; font-size:11.5px; }
+  button.ok-btn { background:#196844; color:#e6fff2; border:1px solid #289262; }
   button:disabled { opacity:.55; cursor:not-allowed; }
-  .chat-log { height:280px; overflow:auto; background:#090e1c; border:1px solid var(--border); border-radius:8px; padding:12px; font-size:13px; line-height:1.5; }
+  .chat-log { height:240px; overflow:auto; background:#090e1c; border:1px solid var(--border); border-radius:8px; padding:12px; font-size:13px; line-height:1.5; }
   .msg { margin:0 0 10px; padding:8px 10px; border-radius:8px; }
   .msg.user { background:#1a2b52; margin-left:28px; }
   .msg.bot { background:#111930; border:1px solid #1f2c4f; margin-right:28px; white-space:pre-wrap; }
   .tabs { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
-  .tab { padding:6px 12px; border-radius:8px; background:#162241; color:var(--muted); border:1px solid var(--border); cursor:pointer; font-size:12px; }
+  .tab { padding:7px 12px; border-radius:8px; background:#162241; color:var(--muted); border:1px solid var(--border); cursor:pointer; font-size:12px; font-weight:600; }
   .tab.active { background:var(--accent); color:#fff; border-color:var(--accent); }
-  .silo-box { border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:12px; background:#0d1428; }
+  .silo-box { border:1px solid var(--border); border-radius:10px; padding:13px; margin-bottom:12px; background:#0d1428; }
   .silo-box h3 { margin:0 0 6px; font-size:14px; color:#8ec0ff; }
   .pill { display:inline-block; font-size:11px; padding:2px 8px; border-radius:999px; background:#19284d; color:#c8dcff; margin-right:6px; margin-bottom:4px; }
-  .pill.low { background:#153d2a; color:#7ff0b0; }
-  .pill.medium { background:#403314; color:#ffd479; }
-  .pill.high, .pill.very_high { background:#451b22; color:#ff9aa8; }
-  pre { background:#080d1a; border:1px solid var(--border); border-radius:8px; padding:12px; overflow:auto; max-height:460px; font-size:12px; color:#cfe0ff; }
+  .pill.low, .pill.pass, .pill.ok { background:#153d2a; color:#7ff0b0; }
+  .pill.medium, .pill.warn { background:#403314; color:#ffd479; }
+  .pill.high, .pill.very_high, .pill.fail { background:#451b22; color:#ff9aa8; }
+  .pill.skipped { background:#1f273d; color:#9fb0d6; }
+  pre { background:#080d1a; border:1px solid var(--border); border-radius:8px; padding:12px; overflow:auto; max-height:480px; font-size:12px; color:#cfe0ff; white-space:pre-wrap; word-break:break-word; }
   table { width:100%; border-collapse:collapse; font-size:12px; }
-  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid #1d2a49; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid #1d2a49; vertical-align:top; }
   th { color:var(--muted); font-weight:600; }
   .muted { color:var(--muted); font-size:12px; }
+  .two-col { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width: 820px) { .two-col { grid-template-columns:1fr; } }
+  code { background:#080d1a; padding:2px 6px; border-radius:5px; color:#ffd479; font-size:11.5px; }
+  ul.sub-list { list-style:none; padding-left:0; margin:10px 0 0; }
+  ul.sub-list li { padding:8px 10px; border-top:1px solid #1a2645; display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
 </style>
 </head>
 <body>
 <header>
-  <h1>Search Silo Studio &mdash; 2027 SEO/GEO &amp; Langflow</h1>
-  <div>
-    <span class="badge" id="user-badge" style="display:none"></span>
+  <h1>Search Silo Studio &mdash; Enterprise 2027 SEO/GEO &amp; Langflow 1.14.1</h1>
+  <div class="badges">
+    <button id="btn-gmail-popup" class="sm ok-btn" type="button">Sign in with Gmail (Popup)</button>
+    <span class="badge ok" id="user-badge" style="display:none"></span>
+    <span class="badge ok" id="vertex-badge">Vertex AI: gemini-4-neon (Keyless)</span>
     <span class="badge" id="lf-badge">Langflow v1.14.1</span>
     <span class="badge" id="langfuse-badge">Langfuse: Ready</span>
     <span class="badge" id="project-badge">SEO-GEO-2027</span>
@@ -59,21 +72,27 @@
     <div class="card">
       <h2>1. Target Site &amp; Services</h2>
       <div id="token-box">
-        <label for="token">API Token (not needed when signed in with Gmail)</label>
-        <input id="token" type="password" placeholder="Optional machine token">
+        <label for="token">Access Token (X-Silo-Token — or sign in via Gmail Popup)</label>
+        <div class="row" style="margin-top:4px">
+          <input id="token" type="password" placeholder="Paste SEARCH_SILO_API_TOKEN once" style="flex:1">
+          <button id="btn-save-tok" class="sec sm" type="button">Connect</button>
+        </div>
       </div>
       <label for="brand">Brand / Business Name</label>
       <input id="brand" type="text" placeholder="e.g. Costs &amp; Contracts">
-      <label for="domain">Website Domain (optional)</label>
-      <input id="domain" type="text" placeholder="e.g. example.co.uk">
+      <label for="domain">Website Domain (site-isolated Cloud SQL tables)</label>
+      <div class="row" style="margin-top:4px">
+        <input id="domain" type="text" placeholder="e.g. costs-and-contracts.co.uk" style="flex:1">
+        <button id="btn-load-site" class="sec sm" type="button" title="Load latest Silo Map &amp; Generated Pages from Cloud SQL">Load DB</button>
+      </div>
       <div class="row">
         <div style="flex:1">
-          <label for="country">Country</label>
+          <label for="country">Market</label>
           <select id="country"><option value="gb">UK (gb)</option><option value="us">US (us)</option><option value="au">AU (au)</option><option value="ca">CA (ca)</option><option value="ie">IE (ie)</option></select>
         </div>
         <div style="flex:1">
-          <label for="live">Live SERP + Gemini</label>
-          <select id="live"><option value="true">Yes (Brave + Gemini)</option><option value="false">Fast Blueprint Only</option></select>
+          <label for="live">Live Multi-API Research</label>
+          <select id="live"><option value="true">Yes (All Connected Enterprise APIs)</option><option value="false">Fast Blueprint Only</option></select>
         </div>
       </div>
       <label for="services">Services (one per line)</label>
@@ -86,23 +105,23 @@
     </div>
 
     <div class="card">
-      <h2>2. Langflow Runner (v1.14.1 + Langfuse)</h2>
-      <label for="flow-id">Langflow Flow ID (pre-filled with dedicated 2027 Silo Flow)</label>
+      <h2>2. Langflow 1.14.1 + Keyless Vertex AI</h2>
+      <label for="flow-id">Dedicated Langflow 1.14.1 Flow ID</label>
       <input id="flow-id" type="text" placeholder="Dedicated Langflow 1.14 flow UUID">
       <div class="row">
-        <a id="lf-link" href="#" target="_blank" rel="noopener" class="muted" style="color:#8ec0ff;text-decoration:none">Open Langflow 1.14 Designer &rarr;</a>
+        <a id="lf-link" href="#" target="_blank" rel="noopener" class="muted" style="color:#8ec0ff;text-decoration:none">Open Cloud Langflow 1.14.1 Designer &rarr;</a>
       </div>
     </div>
   </div>
 
   <div>
     <div class="card">
-      <h2>Silo Research &amp; Strategy Chat</h2>
+      <h2>Silo Research &amp; Competitor Strategy Chat (Langflow 1.14.1 + Cloud SQL Context)</h2>
       <div class="chat-log" id="chat-log">
-        <div class="msg bot">Enter your services on the left to build a reusable 2027 SEO/GEO Silo Map Schema, or chat here to refine topics, subtopics, competitiveness, and Langflow workflows.</div>
+        <div class="msg bot">Welcome to Enterprise Search Silo Studio (100% Cloud-Hosted). Enter your services on the left to build a reusable 2027 Silo Map enriched across all connected SEO APIs, generate full competitor-beating pages via Langflow 1.14.1 on Keyless Vertex AI (gemini-4-neon), or open "Connections, Popup Auth &amp; Budgets" to connect additional tools via browser popup.</div>
       </div>
       <div class="row">
-        <input id="chat-input" type="text" placeholder="Ask about topics, subtopics, keyword competitiveness, JSON-LD, or run a Langflow flow...">
+        <input id="chat-input" type="text" placeholder="Ask about topics, subtopics, competitor gaps, 2027 JSON-LD, or run Langflow 1.14.1..." style="flex:1">
         <button id="btn-send">Send</button>
       </div>
     </div>
@@ -112,54 +131,52 @@
         <button class="tab active" data-view="tree">Silo Map &amp; Topics</button>
         <button class="tab" data-view="keywords">Keyword Competitiveness</button>
         <button class="tab" data-view="schema">2027 JSON-LD Templates</button>
+        <button class="tab" data-view="pages">Generated Content Pages</button>
+        <button class="tab" data-view="connections">Connections, Popup Auth &amp; Budgets</button>
         <button class="tab" data-view="raw">Full Reusable JSON</button>
       </div>
-      <div id="view-out"><p class="muted">No silo map generated yet. Add one or more services on the left and click <strong>Generate Full 2027 Silo Map</strong>.</p></div>
+      <div id="view-out"><p class="muted">No silo map loaded yet. Enter services on the left and click <strong>Generate Full 2027 Silo Map</strong>, or switch to <strong>Connections, Popup Auth &amp; Budgets</strong> to manage APIs &amp; browser popup sign-ins.</p></div>
     </div>
   </div>
 </div>
 
 <script>
 let LAST_MAP = null;
+let GENERATED_PAGES = [];
+let PROVIDERS_STATE = null;
+let LAST_SELFCHECK = null;
+let UI_CONFIG = {};
 let ACTIVE_VIEW = "tree";
 const $ = id => document.getElementById(id);
 
-const savedTok = sessionStorage.getItem("silo_token");
+const savedTok = localStorage.getItem("silo_token") || sessionStorage.getItem("silo_token") || "";
 if (savedTok) $("token").value = savedTok;
-$("token").addEventListener("change", () => sessionStorage.setItem("silo_token", $("token").value.trim()));
 
-fetch("/ui/config").then(r => r.json()).then(cfg => {
-  if (cfg.google_auth_enabled && cfg.user_email) {
-    $("user-badge").textContent = cfg.user_email;
-    $("user-badge").style.display = "inline-block";
-    $("logout-link").style.display = "inline-block";
-    $("token-box").style.display = "none";
+function persistToken() {
+  const val = $("token").value.trim();
+  if (val) {
+    localStorage.setItem("silo_token", val);
+    sessionStorage.setItem("silo_token", val);
   }
-  if (cfg.langflow_url) {
-    $("lf-link").href = cfg.langflow_url;
-    $("lf-badge").textContent = "Langflow v" + (cfg.langflow_version || "1.14.1");
-  } else {
-    $("lf-link").style.display = "none";
-  }
-  if (cfg.default_flow_id && !$("flow-id").value) {
-    $("flow-id").value = cfg.default_flow_id;
-  }
-  if (cfg.langfuse && cfg.langfuse.enabled) {
-    $("langfuse-badge").textContent = "Langfuse: Active";
-  }
-  if (cfg.project) {
-    $("project-badge").textContent = cfg.project;
-  }
-}).catch(() => {});
+}
+$("token").addEventListener("change", persistToken);
+$("btn-save-tok").addEventListener("click", async () => {
+  persistToken();
+  await loadProvidersState();
+  if (ACTIVE_VIEW === "connections") renderView();
+});
 
 function headers() {
   const t = $("token").value.trim();
   const h = { "Content-Type": "application/json" };
   if (t) {
-    // Use X-Silo-Token only so Cloud Run's Google frontend never tries to validate it as a GCP OIDC JWT
     h["X-Silo-Token"] = t;
   }
   return h;
+}
+
+function escapeHtml(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 }
 
 function addMsg(role, text) {
@@ -170,18 +187,365 @@ function addMsg(role, text) {
   $("chat-log").scrollTop = $("chat-log").scrollHeight;
 }
 
+async function refreshUiConfig() {
+  try {
+    const r = await fetch("/ui/config");
+    const cfg = await r.json();
+    UI_CONFIG = cfg;
+    if (cfg.authenticated && cfg.user_email) {
+      $("user-badge").textContent = cfg.user_email;
+      $("user-badge").style.display = "inline-block";
+      $("logout-link").style.display = "inline-block";
+      $("btn-gmail-popup").style.display = "none";
+      $("token-box").style.display = "none";
+    } else {
+      $("user-badge").style.display = "none";
+      $("logout-link").style.display = "none";
+      $("btn-gmail-popup").style.display = "inline-block";
+    }
+    if (cfg.vertex_model) {
+      $("vertex-badge").textContent = `Vertex AI: ${cfg.vertex_model} (Keyless)`;
+    }
+    if (cfg.langflow_url) {
+      $("lf-link").href = cfg.langflow_url;
+      $("lf-badge").textContent = "Langflow v" + (cfg.langflow_version || "1.14.1");
+    } else {
+      $("lf-link").style.display = "none";
+    }
+    if (cfg.default_flow_id && !$("flow-id").value) {
+      $("flow-id").value = cfg.default_flow_id;
+    }
+    if (cfg.langfuse && cfg.langfuse.enabled) {
+      $("langfuse-badge").textContent = "Langfuse: Active";
+      $("langfuse-badge").classList.add("ok");
+    }
+    if (cfg.project) {
+      $("project-badge").textContent = cfg.project;
+    }
+  } catch (e) {}
+}
+refreshUiConfig();
+
+function openPopupWindow(url) {
+  const w = 560, h = 700;
+  const left = Math.max(0, Math.round((window.screen.width - w) / 2));
+  const top = Math.max(0, Math.round((window.screen.height - h) / 2));
+  window.open(url, "silo_oauth_popup", `width=${w},height=${h},left=${left},top=${top},resizable=yes,scrollbars=yes`);
+}
+
+$("btn-gmail-popup").addEventListener("click", () => {
+  openPopupWindow("/oauth/start/webui_admin");
+});
+
+window.addEventListener("message", async (ev) => {
+  if (ev.origin !== window.location.origin) return;
+  const d = ev.data || {};
+  if (d.type !== "silo-oauth-done") return;
+  if (d.ok) {
+    addMsg("bot", `Popup authentication succeeded for ${d.service}${d.email ? " (" + d.email + ")" : ""}.`);
+    await refreshUiConfig();
+    await loadProvidersState();
+    if (ACTIVE_VIEW === "connections") renderView();
+  } else {
+    addMsg("bot", `Popup authentication notice (${d.service || d.family || "oauth"}): ${d.error || "cancelled"}`);
+  }
+});
+
+async function loadProvidersState() {
+  try {
+    const dom = $("domain").value.trim();
+    const qs = dom ? `?own_domain=${encodeURIComponent(dom)}` : "";
+    const res = await fetch("/silo/providers" + qs, { headers: headers() });
+    if (!res.ok) return null;
+    PROVIDERS_STATE = await res.json();
+    return PROVIDERS_STATE;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function loadSitePack() {
+  const dom = $("domain").value.trim();
+  if (!dom) { $("build-status").textContent = "Enter a Website Domain first to load saved Cloud SQL data."; return; }
+  $("build-status").textContent = `Loading Cloud SQL data for ${dom}...`;
+  try {
+    const res = await fetch(`/silo/site/${encodeURIComponent(dom)}/content-pack`, { headers: headers() });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Failed (" + res.status + ")");
+    if (data.silo_map) {
+      LAST_MAP = data.silo_map;
+      $("btn-download").disabled = false;
+    }
+    GENERATED_PAGES = data.generated_pages || [];
+    $("build-status").textContent = `Loaded ${dom}: ${data.silo_map ? "Silo Map #" + data.silo_map.db_id : "no map yet"}, ${(data.content_briefs || []).length} briefs, ${GENERATED_PAGES.length} generated pages.`;
+    renderView();
+  } catch (e) {
+    $("build-status").textContent = "Load error: " + e.message;
+  }
+}
+$("btn-load-site").addEventListener("click", loadSitePack);
+
+window.generatePageForNode = async function(service, title, slug, keyword) {
+  const dom = $("domain").value.trim() || (LAST_MAP && LAST_MAP.site && LAST_MAP.site.own_domain) || "costs-and-contracts.co.uk";
+  $("domain").value = dom;
+  addMsg("user", `Generate 2027 competitor-beating page for "${title}" (${slug}) targeting "${keyword}" via Langflow 1.14.1`);
+  $("build-status").textContent = `Generating 2027 page for ${slug} via Langflow 1.14.1 (Vertex AI gemini-4-neon)...`;
+  try {
+    const res = await fetch("/silo/generate-page", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({
+        own_domain: dom,
+        service: service,
+        title: title,
+        slug: slug,
+        keyword: keyword,
+        country: $("country").value,
+        flow_id: $("flow-id").value.trim() || null
+      })
+    });
+    const page = await res.json();
+    if (!res.ok) throw new Error(page.detail || "Page generation failed (" + res.status + ")");
+    GENERATED_PAGES.unshift(page);
+    $("build-status").textContent = `Saved generated page #${page.id} (${page.slug}) to Cloud SQL.`;
+    addMsg("bot", `Generated & saved page #${page.id} for ${page.slug} via ${page.backend} (${page.markdown_body.length} chars). Switching to Generated Content Pages tab.`);
+    document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.view === "pages"));
+    ACTIVE_VIEW = "pages";
+    renderView();
+  } catch (e) {
+    $("build-status").textContent = "Generation error: " + e.message;
+    addMsg("bot", "Page generation error: " + e.message);
+  }
+};
+
+window.startServicePopup = async function(service) {
+  if (service === "webui_admin" && !$("token").value.trim() && !UI_CONFIG.authenticated) {
+    openPopupWindow("/oauth/start/webui_admin");
+    return;
+  }
+  try {
+    const res = await fetch("/silo/providers/oauth-popup", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ service })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Failed to start OAuth popup");
+    openPopupWindow(data.url);
+  } catch (e) {
+    alert("Popup OAuth setup needed: " + e.message);
+  }
+};
+
+window.saveOAuthClient = async function(family) {
+  const cid = $(`oauth-cid-${family}`).value.trim();
+  const csec = $(`oauth-csec-${family}`).value.trim();
+  if (!cid || !csec) { alert("Enter both Client ID and Client Secret."); return; }
+  const res = await fetch("/silo/providers/oauth-client", {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify({ family, client_id: cid, client_secret: csec })
+  });
+  const data = await res.json();
+  if (!res.ok) { alert("Error: " + (data.detail || res.status)); return; }
+  $(`oauth-csec-${family}`).value = "";
+  await loadProvidersState();
+  renderView();
+};
+
+window.saveVaultKey = async function() {
+  const k = $("vault-key-name").value;
+  const v = $("vault-key-val").value.trim();
+  if (!k || !v) { alert("Select a key name and enter its value."); return; }
+  const res = await fetch("/silo/providers/keys", {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify({ keys: { [k]: v } })
+  });
+  const data = await res.json();
+  if (!res.ok) { alert("Error: " + (data.detail || res.status)); return; }
+  $("vault-key-val").value = "";
+  await loadProvidersState();
+  renderView();
+};
+
+window.runLiveSelfcheck = async function(includePaid) {
+  const btn = $("btn-selfcheck");
+  if (btn) { btn.disabled = true; btn.textContent = "Testing live providers..."; }
+  try {
+    const res = await fetch("/silo/providers/test", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ include_paid: !!includePaid })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Selfcheck failed (" + res.status + ")");
+    LAST_SELFCHECK = data;
+    await loadProvidersState();
+    renderView();
+  } catch (e) {
+    alert("Self-check error: " + e.message);
+  }
+};
+
+window.updateBudgetCap = async function() {
+  const prov = $("budget-prov").value.trim();
+  const cap = parseInt($("budget-cap").value, 10);
+  if (!prov || Number.isNaN(cap)) return;
+  const res = await fetch("/silo/budgets", {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify({ provider: prov, daily_cap: cap, site_domain: $("domain").value.trim() })
+  });
+  if (res.ok) {
+    await loadProvidersState();
+    renderView();
+  }
+};
+
+function renderConnectionsView() {
+  const out = $("view-out");
+  if (!PROVIDERS_STATE) {
+    out.innerHTML = `<div class="silo-box"><h3>Sign In Required to Manage Cloud Connections</h3>
+      <p class="muted">Click <strong>Sign in with Gmail (Popup)</strong> in the top header, or paste your <code>SEARCH_SILO_API_TOKEN</code> on the left and click <strong>Connect</strong>.</p></div>`;
+    return;
+  }
+  const st = PROVIDERS_STATE;
+  const cbGoogle = (st.callback_urls && st.callback_urls.google) || "";
+  const cbBing = (st.callback_urls && st.callback_urls.bing) || "";
+
+  const oauthCards = Object.entries(st.oauth_services || {}).map(([svc, info]) => {
+    const badge = info.connected ? `<span class="pill ok">Connected</span>` : `<span class="pill warn">Needs Popup Sign-In</span>`;
+    return `<div class="silo-box" style="margin-bottom:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <div><strong>${escapeHtml(info.title)}</strong><br><span class="muted">OAuth 2.0 (${escapeHtml(info.family)})</span></div>
+        <div>${badge} <button class="sm" onclick="startServicePopup('${escapeHtml(svc)}')">Authenticate via Popup</button></div>
+      </div>
+    </div>`;
+  }).join("");
+
+  const provRows = (st.providers || []).map(p => {
+    const pill = p.configured ? `<span class="pill ok">Configured</span>` : `<span class="pill skipped">Missing: ${escapeHtml((p.missing || []).join(", "))}</span>`;
+    const checkKey = Object.keys((LAST_SELFCHECK && LAST_SELFCHECK.results) || {}).find(k => p.name.includes(k) || (k === "ddg" && p.name.includes("duckduckgo")) || (k === "psi" && p.name.includes("pagespeed")) || (k === "kg" && p.name.includes("knowledge")) || (k === "opr" && p.name.includes("pagerank")) || (k === "gsc" && p.name.includes("search_console")));
+    const sc = checkKey ? LAST_SELFCHECK.results[checkKey] : null;
+    const scHtml = sc ? `<span class="pill ${escapeHtml(sc.status)}">${escapeHtml(sc.status.toUpperCase())}</span> <span class="muted">${escapeHtml((sc.problems && sc.problems[0]) || sc.note || "")}</span>` : `<span class="muted">&mdash;</span>`;
+    return `<tr><td><strong>${escapeHtml(p.name)}</strong></td><td>${pill}</td><td>${scHtml}</td><td class="muted">${escapeHtml(p.notes || "")}</td></tr>`;
+  }).join("");
+
+  const keyOpts = (st.allowed_key_names || []).map(k => {
+    const inVault = (st.vault_saved_keys || []).includes(k) ? " (stored in Cloud SQL)" : "";
+    return `<option value="${escapeHtml(k)}">${escapeHtml(k + inVault)}</option>`;
+  }).join("");
+
+  const budgetRows = (st.budgets_today || []).map(b =>
+    `<tr><td>${escapeHtml(b.site_domain)}</td><td><strong>${escapeHtml(b.provider)}</strong></td><td>${b.calls_used} / ${b.daily_cap}</td><td class="muted">${escapeHtml(b.day_utc)}</td></tr>`
+  ).join("") || `<tr><td colspan="4" class="muted">No paid API calls consumed yet today (defaults active: Brave 500/day, Tavily 500/day, Vertex Gemini 500/day).</td></tr>`;
+
+  const budgetProvOpts = Object.keys(st.default_budget_caps || {}).map(p =>
+    `<option value="${escapeHtml(p)}">${escapeHtml(p)} (default ${st.default_budget_caps[p]}/day)</option>`
+  ).join("");
+
+  out.innerHTML = `
+    <div class="silo-box">
+      <h3>1. Keyless Enterprise Vertex AI &amp; Browser Popup OAuth 2.0</h3>
+      <p class="muted">Vertex AI Gemini runs 100% keyless via Cloud Run IAM on project <code>${escapeHtml(st.vertex_ai.vertex_project)}</code> using model <code>${escapeHtml(st.vertex_ai.model)}</code> (zero Gemini API keys). Connect user-owned webmaster &amp; ads accounts below via browser popup:</p>
+      ${oauthCards}
+      <div class="two-col" style="margin-top:10px">
+        <div class="silo-box" style="margin-bottom:0">
+          <strong>Google Web OAuth Client (${st.oauth_clients.google.configured ? "Configured via " + escapeHtml(st.oauth_clients.google.source) : "Not set"})</strong>
+          <p class="muted">Authorized Redirect URI:<br><code>${escapeHtml(cbGoogle)}</code></p>
+          <input id="oauth-cid-google" type="text" placeholder="Google Web Client ID (.apps.googleusercontent.com)" style="margin-bottom:6px">
+          <input id="oauth-csec-google" type="password" placeholder="Google Web Client Secret" style="margin-bottom:6px">
+          <button class="sec sm" onclick="saveOAuthClient('google')">Save Google OAuth Client to Cloud SQL</button>
+        </div>
+        <div class="silo-box" style="margin-bottom:0">
+          <strong>Microsoft / Bing OAuth Client (${st.oauth_clients.bing.configured ? "Configured via " + escapeHtml(st.oauth_clients.bing.source) : "Not set"})</strong>
+          <p class="muted">Authorized Redirect URI:<br><code>${escapeHtml(cbBing)}</code></p>
+          <input id="oauth-cid-bing" type="text" placeholder="Bing / Azure Client ID" style="margin-bottom:6px">
+          <input id="oauth-csec-bing" type="password" placeholder="Bing / Azure Client Secret" style="margin-bottom:6px">
+          <button class="sec sm" onclick="saveOAuthClient('bing')">Save Bing OAuth Client to Cloud SQL</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="silo-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <h3 style="margin:0">2. Enterprise SEO &amp; AI Providers Live Status</h3>
+        <div>
+          <button id="btn-selfcheck" class="sec sm" onclick="runLiveSelfcheck(false)">Test Free APIs</button>
+          <button class="sm" onclick="runLiveSelfcheck(true)">Run Full Live Self-Check (All Connected APIs)</button>
+        </div>
+      </div>
+      <table style="margin-top:8px"><thead><tr><th>Provider</th><th>Credential State</th><th>Live Verification</th><th>Role</th></tr></thead><tbody>${provRows}</tbody></table>
+    </div>
+
+    <div class="two-col">
+      <div class="silo-box">
+        <h3>3. Encrypted Cloud SQL Key Vault (Fernet AES)</h3>
+        <p class="muted">Add or rotate enterprise API keys (Serper, SerpApi, DataForSEO, Open PageRank, Langfuse, Tavily, Brave). Keys are Fernet-encrypted in Cloud SQL <code>cloud_credentials</code> and never written to disk.</p>
+        <label>Provider Key Name</label>
+        <select id="vault-key-name">${keyOpts}</select>
+        <label>Secret Value</label>
+        <input id="vault-key-val" type="password" placeholder="Paste API key or token">
+        <div class="row"><button class="sm" onclick="saveVaultKey()">Encrypt &amp; Save to Cloud SQL</button></div>
+      </div>
+      <div class="silo-box">
+        <h3>4. Daily API Budget Guardrails (UTC)</h3>
+        <table><thead><tr><th>Scope</th><th>Provider</th><th>Used / Cap</th><th>Day</th></tr></thead><tbody>${budgetRows}</tbody></table>
+        <div class="row" style="margin-top:10px">
+          <select id="budget-prov" style="flex:1">${budgetProvOpts}</select>
+          <input id="budget-cap" type="number" value="500" min="0" max="100000" style="width:105px">
+          <button class="sec sm" onclick="updateBudgetCap()">Set Cap</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderPagesView() {
+  const out = $("view-out");
+  if (!GENERATED_PAGES.length) {
+    out.innerHTML = `<p class="muted">No generated pages loaded yet. Build a Silo Map and click <strong>Generate 2027 Page</strong> on any pillar or subtopic, or enter a domain on the left and click <strong>Load DB</strong>.</p>`;
+    return;
+  }
+  out.innerHTML = GENERATED_PAGES.map(p => `
+    <div class="silo-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <h3>#${p.id} &mdash; ${escapeHtml(p.title)}</h3>
+        <div>
+          <span class="pill ok">Slug: ${escapeHtml(p.slug)}</span>
+          <span class="pill">KW: ${escapeHtml(p.keyword)}</span>
+          ${p.langfuse_trace_id ? `<span class="pill">Langfuse: ${escapeHtml(p.langfuse_trace_id.slice(0,8))}</span>` : ""}
+        </div>
+      </div>
+      <pre>${escapeHtml(p.markdown_body)}</pre>
+      <details style="margin-top:8px"><summary class="muted" style="cursor:pointer">View Embedded 2027 JSON-LD Schema</summary>
+        <pre>${escapeHtml(JSON.stringify(p.jsonld || {}, null, 2))}</pre>
+      </details>
+    </div>`).join("");
+}
+
 function renderView() {
   const out = $("view-out");
-  if (!LAST_MAP) return;
+  if (ACTIVE_VIEW === "connections") {
+    renderConnectionsView();
+    return;
+  }
+  if (ACTIVE_VIEW === "pages") {
+    renderPagesView();
+    return;
+  }
+  if (!LAST_MAP) {
+    out.innerHTML = `<p class="muted">No silo map generated yet. Add one or more services on the left and click <strong>Generate Full 2027 Silo Map</strong>.</p>`;
+    return;
+  }
   if (ACTIVE_VIEW === "raw") {
     out.innerHTML = "<pre>" + escapeHtml(JSON.stringify(LAST_MAP, null, 2)) + "</pre>";
     return;
   }
   if (ACTIVE_VIEW === "schema") {
-    const blocks = LAST_MAP.silos.map(s =>
-      `<div class="silo-box"><h3>${escapeHtml(s.service)} &mdash; 2027 JSON-LD</h3><pre>${escapeHtml(JSON.stringify(s.jsonld_templates, null, 2))}</pre></div>`
+    out.innerHTML = LAST_MAP.silos.map(s =>
+      `<div class="silo-box"><h3>${escapeHtml(s.service)} &mdash; Reusable 2027 JSON-LD</h3><pre>${escapeHtml(JSON.stringify(s.jsonld_templates, null, 2))}</pre></div>`
     ).join("");
-    out.innerHTML = blocks;
     return;
   }
   if (ACTIVE_VIEW === "keywords") {
@@ -189,43 +553,61 @@ function renderView() {
       const c = k.competitiveness || {};
       const band = c.band || "unmeasured";
       const score = c.score != null ? `${c.score}/100 (${band})` : band;
-      return `<tr><td>${escapeHtml(k.service)}</td><td>${escapeHtml(k.keyword)}</td><td>${escapeHtml(k.intent)}</td><td><span class="pill ${escapeHtml(band)}">${escapeHtml(score)}</span></td><td><code>${escapeHtml(k.target_slug)}</code></td></tr>`;
+      return `<tr><td>${escapeHtml(k.service)}</td><td><strong>${escapeHtml(k.keyword)}</strong></td><td>${escapeHtml(k.intent)}</td><td><span class="pill ${escapeHtml(band)}">${escapeHtml(score)}</span></td><td><code>${escapeHtml(k.target_slug)}</code></td></tr>`;
     }).join("");
     out.innerHTML = `<table><thead><tr><th>Service</th><th>Primary Keyword</th><th>Intent</th><th>Competitiveness</th><th>Target URL</th></tr></thead><tbody>${rows}</tbody></table>`;
     return;
   }
   // Tree view
   out.innerHTML = LAST_MAP.silos.map(s => {
-    const comp = s.pillar.competitiveness || {};
+    const p = s.pillar;
+    const comp = p.competitiveness || {};
     const band = comp.band || "unmeasured";
     const scoreText = comp.score != null ? `Competitiveness: ${comp.score}/100 (${band})` : "Competitiveness: blueprint";
-    const subs = s.subtopics.map(st =>
-      `<li><strong>${escapeHtml(st.title)}</strong> <span class="pill">${escapeHtml(st.intent)}</span> <code>${escapeHtml(st.slug)}</code><br><span class="muted">KW: ${escapeHtml(st.primary_keyword)} | Fan-out: ${escapeHtml((st.query_fanout || []).slice(0,2).join(" • "))}</span></li>`
-    ).join("");
-    const serp = (s.pillar.live_serp_top_domains || []).length ? `<p class="muted">Top SERP domains: ${escapeHtml(s.pillar.live_serp_top_domains.slice(0,5).join(", "))}</p>` : "";
-    const ai = (s.pillar.live_ai_cited_domains || []).length ? `<p class="muted">Gemini AI cited: ${escapeHtml(s.pillar.live_ai_cited_domains.slice(0,5).join(", "))}</p>` : "";
-    return `<div class="silo-box"><h3>${escapeHtml(s.pillar.title)}</h3>
-      <div><span class="pill">Pillar: ${escapeHtml(s.pillar.slug)}</span><span class="pill ${escapeHtml(band)}">${escapeHtml(scoreText)}</span></div>
-      ${serp}${ai}<ul>${subs}</ul></div>`;
+    const provs = (p.providers_used || []).map(pr => `<span class="pill ok">${escapeHtml(pr)}</span>`).join("");
+    const kg = (p.knowledge_graph_entities || []).length ? `<p class="muted">Knowledge Graph Entities: ${escapeHtml(p.knowledge_graph_entities.map(e => e.name).join(", "))}</p>` : "";
+    const serp = (p.live_serp_top_domains || []).length ? `<p class="muted">Multi-Engine SERP Leaders: ${escapeHtml(p.live_serp_top_domains.slice(0,6).join(", "))}</p>` : "";
+    const ai = (p.live_ai_cited_domains || []).length ? `<p class="muted">Vertex AI Grounded Citations: ${escapeHtml(p.live_ai_cited_domains.slice(0,6).join(", "))}</p>` : "";
+
+    const subs = s.subtopics.map(st => `
+      <li>
+        <div>
+          <strong>${escapeHtml(st.title)}</strong> <span class="pill">${escapeHtml(st.intent)}</span> <code>${escapeHtml(st.slug)}</code><br>
+          <span class="muted">KW: ${escapeHtml(st.primary_keyword)} | Fan-out: ${escapeHtml((st.query_fanout || []).slice(0,2).join(" • "))}</span>
+        </div>
+        <button class="sec sm" onclick='generatePageForNode(${JSON.stringify(s.service)}, ${JSON.stringify(st.title)}, ${JSON.stringify(st.slug)}, ${JSON.stringify(st.primary_keyword)})'>Generate 2027 Page</button>
+      </li>`).join("");
+
+    return `<div class="silo-box">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
+        <div>
+          <h3>${escapeHtml(p.title)}</h3>
+          <div><span class="pill">Pillar: ${escapeHtml(p.slug)}</span><span class="pill ${escapeHtml(band)}">${escapeHtml(scoreText)}</span>${provs}</div>
+        </div>
+        <button class="sm" onclick='generatePageForNode(${JSON.stringify(s.service)}, ${JSON.stringify(p.title)}, ${JSON.stringify(p.slug)}, ${JSON.stringify(p.primary_keyword)})'>Generate Pillar Page (Langflow 1.14)</button>
+      </div>
+      ${serp}${ai}${kg}
+      <ul class="sub-list">${subs}</ul>
+    </div>`;
   }).join("");
 }
 
-function escapeHtml(s) {
-  return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
-}
-
-document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", () => {
+document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", async () => {
   document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
   btn.classList.add("active");
   ACTIVE_VIEW = btn.dataset.view;
+  if (ACTIVE_VIEW === "connections") {
+    await loadProvidersState();
+  }
   renderView();
 }));
 
 $("btn-build").addEventListener("click", async () => {
+  persistToken();
   const services = $("services").value.split("\n").map(x => x.trim()).filter(Boolean);
   if (!services.length) { $("build-status").textContent = "Enter at least one service first."; return; }
   $("btn-build").disabled = true;
-  $("build-status").textContent = "Building 2027 silo map schema...";
+  $("build-status").textContent = "Running multi-provider 2027 SEO/GEO research & persisting to Cloud SQL...";
   try {
     const res = await fetch("/silo/map", {
       method: "POST",
@@ -242,9 +624,13 @@ $("btn-build").addEventListener("click", async () => {
     if (!res.ok) throw new Error(data.detail || "Request failed (" + res.status + ")");
     LAST_MAP = data;
     $("btn-download").disabled = false;
-    $("build-status").textContent = `Generated ${data.summary.services_count} silo(s), ${data.summary.total_pages} pages, ${data.summary.total_keywords_mapped} keywords.`;
+    $("build-status").textContent = `Saved Silo Map #${data.db_id}: ${data.summary.services_count} silo(s), ${data.summary.total_pages} pages, ${data.summary.total_keywords_mapped} keywords.`;
+    if (ACTIVE_VIEW === "connections" || ACTIVE_VIEW === "pages") {
+      ACTIVE_VIEW = "tree";
+      document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.view === "tree"));
+    }
     renderView();
-    addMsg("bot", `Built 2027 Silo Map for ${services.join(", ")}: ${data.summary.total_pages} pages mapped with JSON-LD templates, internal links, and fan-out queries.`);
+    addMsg("bot", `Built & persisted 2027 Silo Map #${data.db_id} for ${services.join(", ")}: ${data.summary.total_pages} pages mapped with clean 2027 JSON-LD, internal links, and fan-out queries.`);
   } catch (e) {
     $("build-status").textContent = "Error: " + e.message;
   } finally {
@@ -263,6 +649,7 @@ $("btn-download").addEventListener("click", () => {
 });
 
 async function sendChat() {
+  persistToken();
   const text = $("chat-input").value.trim();
   if (!text) return;
   $("chat-input").value = "";
@@ -274,6 +661,7 @@ async function sendChat() {
       headers: headers(),
       body: JSON.stringify({
         message: text,
+        own_domain: $("domain").value.trim() || null,
         flow_id: $("flow-id").value.trim() || null,
         silo_context: LAST_MAP ? { summary: LAST_MAP.summary, site: LAST_MAP.site, services: LAST_MAP.silos.map(s => s.service) } : null
       })

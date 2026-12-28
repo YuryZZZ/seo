@@ -25,7 +25,7 @@ from collections import Counter
 from datetime import date, timedelta
 from typing import Any, Callable
 
-from . import ai_visibility, competitors, envfile, export_brief, site_audit
+from . import ai_visibility, cloud_vault, competitors, envfile, export_brief, site_audit
 from .errors import NotConfigured
 from .models import utcnow
 from .page_audit import domain_of
@@ -397,8 +397,9 @@ def run_all(config: dict[str, Any]) -> dict[str, Any]:
     reg = Registry()
     sites = []
     for site_cfg in cfg["sites"]:
-        store = Store(db_path_for(cfg["db"], site_cfg["domain"]))
+        store = Store(db_path_for(cfg["db"], site_cfg["domain"]), site_domain=site_cfg["domain"])
         try:
+            cloud_vault.sync_cloud_credentials_to_env(store)
             result = run_site(site_cfg, store, reg, cfg["briefs_dir"])
         finally:
             store.close()

@@ -1544,7 +1544,7 @@ def dispatch_request(method: str, path: str, body: dict[str, Any] | None = None)
         if mode not in ("masterpiece", "excel_batch"):
             return 400, {"error": f"Unsupported mode {mode!r}; expected 'masterpiece' or 'excel_batch'."}
         job_id = str(payload.get("job_id") or f"wfjob-{uuid.uuid4().hex[:12]}")
-        run_sync = bool(payload.get("run_synchronously", False))
+        run_sync = bool(payload.get("run_synchronously", True))
         bucket = _gcs_bucket(payload)
         persist_gcs = bool(payload.get("persist_gcs", bool(payload.get("upload_gcs", False)) or bool(os.getenv("K_SERVICE"))))
         rec: dict[str, Any] = {
@@ -1598,6 +1598,14 @@ def dispatch_request(method: str, path: str, body: dict[str, Any] | None = None)
                 excel_base_brief=intake.get("excel_base_brief"),
                 initial_inputs=intake.get("initial_inputs"),
             )
+        defer_media_wave = bool(payload.get("defer_media", (row_ctx.get("defer_media") if isinstance(row_ctx, dict) else False)))
+        media_only_wave = bool(payload.get("media_only", (row_ctx.get("media_only") if isinstance(row_ctx, dict) else False)))
+        row_ctx["defer_media"] = defer_media_wave
+        row_ctx["media_only"] = media_only_wave
+        if defer_media_wave:
+            row_ctx["media_status"] = "DEFERRED_TO_LATER_STAGE"
+        elif media_only_wave:
+            row_ctx["media_status"] = "MEDIA_ONLY_RENDER_PASS"
         stage_res = STAGE_RUNNER.run_stage(
             stage_level,
             row_ctx,
@@ -1614,14 +1622,22 @@ def dispatch_request(method: str, path: str, body: dict[str, Any] | None = None)
             skip_completed=bool(payload.get("skip_completed", True)),
         )
         updated_ctx = stage_res["state"]
+        updated_ctx["defer_media"] = defer_media_wave
+        updated_ctx["media_only"] = media_only_wave
+        if defer_media_wave:
+            updated_ctx["media_status"] = "DEFERRED_TO_LATER_STAGE"
+        elif media_only_wave:
+            updated_ctx["media_status"] = "MEDIA_ONLY_RENDER_PASS"
         checkpoint_saved = False
         if checkpoint_uri:
             parsed_gs = _parse_gs_uri(checkpoint_uri)
             if parsed_gs:
                 wr = _write_json_to_gcs(parsed_gs[0], parsed_gs[1], updated_ctx)
                 checkpoint_saved = wr.get("status") in ("uploaded", "dry_run")
-        is_complete = stage_level >= 7 and not payload.get("field_ids")
-        next_stage = None if stage_level >= 7 else f"L{stage_level + 1}"
+        is_complete = bool(payload.get("final_wave")) or (stage_level >= 7 and not payload.get("field_ids"))
+        next_stage = None if stage_level >= 7 else (
+            "L6" if (defer_media_wave and stage_level == 4) else f"L{stage_level + 1}"
+        )
         resp_wave: dict[str, Any] = {
             "status": "ok",
             "stage_level": stage_level,
@@ -1639,12 +1655,20 @@ def dispatch_request(method: str, path: str, body: dict[str, Any] | None = None)
                 "content_type": content_type,
                 "keyword": updated_ctx.get("keyword", ""),
                 "location": updated_ctx.get("location", ""),
+                "defer_media": defer_media_wave,
+                "media_only": media_only_wave,
+                "media_status": updated_ctx.get("media_status"),
                 "fields": updated_ctx.get("fields", {}),
                 "stage_reports": list((updated_ctx.get("stage_reports") or {}).values())
                 if isinstance(updated_ctx.get("stage_reports"), dict)
                 else (updated_ctx.get("stage_reports") or []),
             }
             resp_wave["masterpiece_score"] = MASTERPIECE_MOD.score_pipeline_output(score_payload)
+            updated_ctx["masterpiece_score"] = resp_wave["masterpiece_score"]
+            if checkpoint_uri and _parse_gs_uri(checkpoint_uri):
+                p_gs = _parse_gs_uri(checkpoint_uri)
+                if p_gs:
+                    _write_json_to_gcs(p_gs[0], p_gs[1], updated_ctx)
         return 200, resp_wave
 
     if method == "POST" and clean_path == "/v2/compile-cms-pack":

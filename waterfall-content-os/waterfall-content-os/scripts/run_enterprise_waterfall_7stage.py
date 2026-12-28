@@ -1394,6 +1394,8 @@ def parse_excel_intake_row(raw_intake: Any) -> dict[str, Any]:
     desired_outcome = ""
     location = ""
     source_notes = ""
+    research_brief_path = ""
+    research_brief_sha256 = ""
     extra_inputs: dict[str, Any] = {}
     intake_mode = "multi_column_or_api"
 
@@ -1479,7 +1481,7 @@ def parse_excel_intake_row(raw_intake: Any) -> dict[str, Any]:
             source_notes = f"{source_notes}\n{joined}".strip()
 
     def _absorb_dict(d: dict[str, Any]) -> None:
-        nonlocal site_desc, content_type, keyword, topics_list, primary_topic, desired_outcome, location, source_notes, intake_mode
+        nonlocal site_desc, content_type, keyword, topics_list, primary_topic, desired_outcome, location, source_notes, research_brief_path, research_brief_sha256, intake_mode
         norm_map: dict[str, Any] = {}
         for raw_k, raw_v in d.items():
             if raw_v in (None, ""):
@@ -1581,6 +1583,16 @@ def parse_excel_intake_row(raw_intake: Any) -> dict[str, Any]:
             ov_val = norm_map.get(fid_opt) or norm_map.get(fname_opt)
             if ov_val not in (None, ""):
                 extra_inputs[fname_opt] = ov_val
+        if norm_map.get("research_brief_path"):
+            research_brief_path = str(norm_map["research_brief_path"]).strip()
+            extra_inputs["research_brief_path"] = research_brief_path
+        if norm_map.get("research_brief_sha256"):
+            research_brief_sha256 = str(norm_map["research_brief_sha256"]).strip()
+            extra_inputs["research_brief_sha256"] = research_brief_sha256
+        if isinstance(norm_map.get("research_brief"), dict) and norm_map["research_brief"]:
+            extra_inputs["research_brief"] = norm_map["research_brief"]
+        if isinstance(norm_map.get("first_party_evidence"), dict) and norm_map["first_party_evidence"]:
+            extra_inputs["first_party_evidence"] = norm_map["first_party_evidence"]
 
     if isinstance(raw_intake, str):
         intake_mode = "single_first_column_excel"
@@ -1631,7 +1643,7 @@ def parse_excel_intake_row(raw_intake: Any) -> dict[str, Any]:
         "desired_outcome": eff_outcome,
         "source_notes": source_notes,
     }
-    excel_base_obj = {
+    excel_base_obj: dict[str, Any] = {
         "intake_mode": intake_mode,
         "overall_site_description": eff_site_desc,
         "content_type_profile": eff_content_type,
@@ -1642,6 +1654,10 @@ def parse_excel_intake_row(raw_intake: Any) -> dict[str, Any]:
         "target_market": eff_location,
         "source_notes": source_notes,
     }
+    if research_brief_path:
+        excel_base_obj["research_brief_path"] = research_brief_path
+    if research_brief_sha256:
+        excel_base_obj["research_brief_sha256"] = research_brief_sha256
     return {
         "intake_mode": intake_mode,
         "excel_base_brief": excel_base_obj,

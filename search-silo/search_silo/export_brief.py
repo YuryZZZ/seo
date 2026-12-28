@@ -8,7 +8,11 @@ import hashlib
 import json
 import os
 import re
+import urllib.parse
+import urllib.request
 from typing import Any
+
+from . import auth
 
 from .competitors import _latest_audit, keyword_gaps
 from .geo_2027 import geo_2027_brief
@@ -264,10 +268,14 @@ def keyword_brief(store: Store, keyword: str, own_domain: str, top_n: int = 10,
     return _build(store, keyword, own, top_n, _gaps_index(store, own, top_n), country)
 
 
+def canonical_json_bytes(payload: dict[str, Any]) -> bytes:
+    """Canonical UTF-8 JSON bytes (keys sorted, compact separators) matching canonical_sha256."""
+    return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
 def canonical_sha256(payload: dict[str, Any]) -> str:
     """SHA-256 hex digest of canonical JSON serialization (keys sorted, compact separators)."""
-    raw = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    return hashlib.sha256(raw).hexdigest()
+    return hashlib.sha256(canonical_json_bytes(payload)).hexdigest()
 
 
 def _brief_uri(domain: str, fname: str, out_dir: str) -> str:
@@ -275,6 +283,32 @@ def _brief_uri(domain: str, fname: str, out_dir: str) -> str:
     if bucket:
         return f"gs://{bucket}/{domain}/{fname}"
     return os.path.join(out_dir, fname)
+
+
+def _maybe_upload_gcs(domain: str, fname: str, raw_bytes: bytes) -> bool:
+    """Upload canonical brief bytes to gs://${GCS_BRIEF_BUCKET}/${domain}/${fname} when running in Cloud Run or GCS_BRIEF_UPLOAD=1."""
+    bucket = (os.getenv("GCS_BRIEF_BUCKET") or "").strip().strip("/")
+    if not bucket:
+        return False
+    enabled = os.getenv("GCS_BRIEF_UPLOAD", "").strip().lower() in ("1", "true", "yes") or bool(
+        os.getenv("K_SERVICE") or os.getenv("CLOUD_RUN_JOB")
+    )
+    if not enabled:
+        return False
+    try:
+        token = auth.google_access_token(["https://www.googleapis.com/auth/devstorage.read_write"])
+        obj_name = urllib.parse.quote(f"{domain}/{fname}", safe="")
+        url = f"https://storage.googleapis.com/upload/storage/v1/b/{urllib.parse.quote(bucket, safe='')}/o?uploadType=media&name={obj_name}"
+        req = urllib.request.Request(
+            url,
+            data=raw_bytes,
+            headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json; charset=utf-8"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            return 200 <= resp.status < 300
+    except Exception:
+        return False
 
 
 def _missing_data_map(
@@ -340,10 +374,12 @@ def export_briefs(store: Store, own_domain: str, out_dir: str, top_n: int = 10,
         geo_packet = geo_2027_brief(store, kw, own, country=brief["country"] or country or "gb", top_n=top_n)
         store.save_content_brief(own, kw, brief["country"] or country or "gb", name, brief, geo_packet)
         fname = f"{name}.json"
-        digest = canonical_sha256(brief)
+        raw_bytes = canonical_json_bytes(brief)
+        digest = hashlib.sha256(raw_bytes).hexdigest()
         brief_path = _brief_uri(own, fname, out_dir)
-        with open(os.path.join(out_dir, fname), "w", encoding="utf-8") as fh:
-            json.dump(brief, fh, sort_keys=True, ensure_ascii=False, indent=2)
+        with open(os.path.join(out_dir, fname), "wb") as fh:
+            fh.write(raw_bytes)
+        _maybe_upload_gcs(own, fname, raw_bytes)
         index.append({"keyword": kw, "country": brief["country"], "file": fname,
                       "research_brief_path": brief_path, "research_brief_sha256": digest,
                       "data_completeness": brief["data_completeness"]})
@@ -351,7 +387,9 @@ def export_briefs(store: Store, own_domain: str, out_dir: str, top_n: int = 10,
             skipped_no_serp += 1
         elif all(brief["data_completeness"].values()):
             complete += 1
-    with open(os.path.join(out_dir, "index.json"), "w", encoding="utf-8") as fh:
-        json.dump(index, fh, ensure_ascii=False, indent=2)
+    idx_bytes = json.dumps(index, ensure_ascii=False, indent=2).encode("utf-8")
+    with open(os.path.join(out_dir, "index.json"), "wb") as fh:
+        fh.write(idx_bytes)
+    _maybe_upload_gcs(own, "index.json", idx_bytes)
     return {"out_dir": out_dir, "briefs": len(index), "complete": complete,
             "skipped_no_serp": skipped_no_serp}

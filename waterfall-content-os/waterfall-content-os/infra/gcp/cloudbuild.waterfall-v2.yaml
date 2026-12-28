@@ -13,9 +13,11 @@ steps:
       - -c
       - |
         set -e
+        pip install --quiet --no-cache-dir jsonschema
         python waterfall-content-os/waterfall-content-os/scripts/build_prompt_approval_flow_spec.py
         python waterfall-content-os/waterfall-content-os/scripts/load_enterprise_v2_to_pg.py --dry-run
         python waterfall-content-os/waterfall-content-os/scripts/run_5agent_prompt_approval.py
+        python scripts/patch_and_validate_waterfall_v4_8_spec.py --check-only
         python waterfall-content-os/waterfall-content-os/tests/test_enterprise_waterfall_v2.py
 
   - name: gcr.io/cloud-builders/docker
@@ -44,7 +46,7 @@ steps:
       - --min-instances=0
       - --max-instances=40
       - --concurrency=2
-      - --no-cpu-throttling
+      - --cpu-throttling
       - --memory=4Gi
       - --cpu=4
       - --timeout=3600

@@ -26,7 +26,8 @@
 /opencode/
 /output/
 /results/
-/scripts/
+/scripts/*
+!/scripts/patch_and_validate_waterfall_v4_8_spec.py
 /seo_geo_framework.egg-info/
 /src/
 /tania_production/

@@ -1,12 +1,11 @@
 <#
 .SYNOPSIS
-    Build and deploy search-silo (Cloud Run Job + API Service + Cloud Scheduler) to GCP project leadenrich-a2b9d.
+    Build and deploy search-silo (Cloud Run Job + API Service + Cloud Scheduler) to an isolated GCP project via env vars.
 .DESCRIPTION
-    Targets leadenrich-a2b9d in europe-west2, mounts existing Secret Manager keys,
-    connects to Cloud SQL Postgres (costs-and-contracts / database search_silo),
-    and schedules the job (default: every 15 minutes, or pass -Schedule "0 6 * * *").
+    100% env-parameterized deployment script (GCP_PROJECT, GCP_REGION, CLOUD_SQL_INSTANCE, GCS_BRIEF_BUCKET),
+    mounts Secret Manager keys, connects to Cloud SQL Postgres, and schedules the daily UTC sweep (default: 15 5 * * *).
 .EXAMPLE
-    .\deploy-leadenrich.ps1 -SitesConfig .\sites.json -Schedule "*/15 * * * *"
+    $env:GCP_PROJECT="my-seo-project"; $env:CLOUD_SQL_INSTANCE="my-pg"; .\deploy-leadenrich.ps1 -SitesConfig .\sites.json -DeployApi
 #>
 [CmdletBinding()]
 param(
@@ -17,7 +16,12 @@ param(
     [string]$SitesConfig = ".\sites.json",
     [string]$Schedule = "15 5 * * *",
     [string]$QueuePollSchedule = "*/15 * * * *",
-    [string]$DefaultLangflowFlowId = $(if ($env:DEFAULT_LANGFLOW_FLOW_ID) { $env:DEFAULT_LANGFLOW_FLOW_ID } else { "" }),
+    [string]$VertexProject = $(if ($env:VERTEX_PROJECT) { $env:VERTEX_PROJECT } else { "" }),
+    [string]$GeminiSearchModel = $(if ($env:GEMINI_SEARCH_MODEL) { $env:GEMINI_SEARCH_MODEL } else { "gemini-3.8-flash" }),
+    [string]$GcsBriefBucket = $(if ($env:GCS_BRIEF_BUCKET) { $env:GCS_BRIEF_BUCKET } else { "" }),
+    [string]$LangflowUrl = $(if ($env:LANGFLOW_URL) { $env:LANGFLOW_URL } else { "" }),
+    [string]$PublicBaseUrl = $(if ($env:PUBLIC_BASE_URL) { $env:PUBLIC_BASE_URL } else { "" }),
+    [string]$DefaultLangflowFlowId = $(if ($env:DEFAULT_LANGFLOW_FLOW_ID) { $env:DEFAULT_LANGFLOW_FLOW_ID } else { "e79c95f7-5dba-4b08-b9c6-514447949982" }),
     [string]$AllowedGoogleEmails = $(if ($env:ALLOWED_GOOGLE_EMAILS) { $env:ALLOWED_GOOGLE_EMAILS } else { "" }),
     [switch]$DeployApi,
     [switch]$DryRun
@@ -27,6 +31,12 @@ $ErrorActionPreference = "Stop"
 
 if (-not $Project) {
     throw "Set `$env:GCP_PROJECT or pass -Project explicitly (no hardcoded project ID)."
+}
+if (-not $VertexProject) {
+    $VertexProject = $Project
+}
+if (-not $GcsBriefBucket) {
+    $GcsBriefBucket = "$Project-search-silo-briefs"
 }
 if (-not $SqlInstance) {
     throw "Set `$env:CLOUD_SQL_INSTANCE or pass -SqlInstance explicitly."
@@ -97,6 +107,8 @@ $secretCandidates = [ordered]@{
     "LANGFUSE_SECRET_KEY"         = @("LANGFUSE_SECRET_KEY", "langfuse-secret-key")
     "GOOGLE_CLIENT_ID"            = @("GOOGLE_CLIENT_ID")
     "GOOGLE_CLIENT_SECRET"        = @("GOOGLE_CLIENT_SECRET")
+    "MS_CLIENT_ID"                = @("MS_CLIENT_ID")
+    "MS_CLIENT_SECRET"            = @("MS_CLIENT_SECRET")
     "SESSION_SECRET_KEY"          = @("OAUTH_STATE_SIGNING_KEY", "seo-silo-api-token")
     "SEARCH_SILO_DB"              = @("seo-silo-db-dsn")
     "SEARCH_SILO_API_TOKEN"       = @("seo-silo-api-token")
@@ -122,7 +134,7 @@ gcloud run jobs $jobCmd search-silo-jobs `
     --region=$Region `
     --project=$Project `
     --set-cloudsql-instances=$SqlConnection `
-    --set-env-vars="VERTEX_PROJECT=$Project,VERTEX_LOCATION=global,GEMINI_SEARCH_MODEL=gemini-3.1-pro-preview" `
+    --set-env-vars="GCP_PROJECT=$Project,VERTEX_PROJECT=$VertexProject,VERTEX_LOCATION=global,GEMINI_SEARCH_MODEL=$GeminiSearchModel,GCS_BRIEF_BUCKET=$GcsBriefBucket" `
     --set-secrets=$secrets `
     --task-timeout=900 `
     --max-retries=0 `
@@ -150,20 +162,22 @@ if ($schedExists) {
 # 8. Optional: Deploy authenticated FastAPI service + WebUI Studio wired to Vertex AI + Langflow v1.14.1 + Langfuse
 if ($DeployApi) {
     $envParts = [System.Collections.Generic.List[string]]::new()
-    $envParts.Add("VERTEX_PROJECT=$Project")
+    $envParts.Add("GCP_PROJECT=$Project")
+    $envParts.Add("VERTEX_PROJECT=$VertexProject")
     $envParts.Add("VERTEX_LOCATION=global")
-    $envParts.Add("GEMINI_SEARCH_MODEL=gemini-3.1-pro-preview")
-    $envParts.Add("LANGFLOW_URL=" + $(if ($env:LANGFLOW_URL) { $env:LANGFLOW_URL } else { "https://langflow-v2-30591337479.us-central1.run.app" }))
-    $envParts.Add("PUBLIC_BASE_URL=" + $(if ($env:PUBLIC_BASE_URL) { $env:PUBLIC_BASE_URL } else { "https://search-silo-api-lbrrkcqwvq-nw.a.run.app" }))
+    $envParts.Add("GEMINI_SEARCH_MODEL=$GeminiSearchModel")
+    $envParts.Add("GCS_BRIEF_BUCKET=$GcsBriefBucket")
+    if ($LangflowUrl) { $envParts.Add("LANGFLOW_URL=$LangflowUrl") }
+    if ($PublicBaseUrl) { $envParts.Add("PUBLIC_BASE_URL=$PublicBaseUrl") }
     if ($AllowedGoogleEmails) { $envParts.Add("ALLOWED_GOOGLE_EMAILS=$AllowedGoogleEmails") }
     if ($DefaultLangflowFlowId) { $envParts.Add("DEFAULT_LANGFLOW_FLOW_ID=$DefaultLangflowFlowId") }
-    if ($env:GCS_BRIEF_BUCKET) { $envParts.Add("GCS_BRIEF_BUCKET=$($env:GCS_BRIEF_BUCKET)") }
     $envVars = "^|^" + ($envParts -join "|")
     gcloud run deploy search-silo-api `
         --image=$Image `
         --region=$Region `
         --project=$Project `
         --allow-unauthenticated `
+        --timeout=300 `
         --set-cloudsql-instances=$SqlConnection `
         --set-env-vars=$envVars `
         --set-secrets=$secrets `

@@ -28,8 +28,9 @@ env/
 
 # ENVIRONMENT & SECRETS
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+!.env.sample
 *.pem
 *.key
 secrets.json

@@ -5349,6 +5349,52 @@ class TestV485DeferredMediaColdStartAndFrameworkUpgrades(unittest.TestCase):
         self.assertEqual(job["total_columns"], 46)
         self.assertEqual(job["masterpiece_score"]["scoring_mode"], "content_first_deferred_media")
 
+    def test_v4810_research_brief_provenance_passthrough_in_l1_000(self) -> None:
+        """parse_excel_intake_row and L1-000 must preserve research_brief_path, research_brief_sha256, and research_brief."""
+        sr = _load_script_cached("run_enterprise_waterfall_7stage.py")
+        parsed = sr.parse_excel_intake_row(
+            {
+                "content_type": "main_service_page",
+                "keyword": "jct contract payment notice",
+                "location": "United Kingdom",
+                "excel_base_brief": {
+                    "research_brief_path": "gs://example-briefs/site/jct-contract-payment-notice.json",
+                    "research_brief_sha256": "c5e05c894beec89c84e6d714afba00f4f3cf9680594b87d78d89c79a053be1c3",
+                },
+                "research_brief": {"schema_version": "4.8", "keyword": "jct contract payment notice"},
+            }
+        )
+        self.assertEqual(
+            parsed["excel_base_brief"]["research_brief_path"],
+            "gs://example-briefs/site/jct-contract-payment-notice.json",
+        )
+        self.assertEqual(
+            parsed["excel_base_brief"]["research_brief_sha256"],
+            "c5e05c894beec89c84e6d714afba00f4f3cf9680594b87d78d89c79a053be1c3",
+        )
+        self.assertEqual(parsed["initial_inputs"]["research_brief"]["schema_version"], "4.8")
+        st = sr.init_pipeline_state(
+            content_type=parsed["content_type"],
+            keyword=parsed["keyword"],
+            location=parsed["location"],
+            topic=parsed["topic"],
+            desired_outcome=parsed["desired_outcome"],
+            source_text=parsed["source_text"],
+            site_description=parsed["site_description"],
+            excel_base_brief=parsed["excel_base_brief"],
+            initial_inputs=parsed["initial_inputs"],
+        )
+        bundle = sr.load_enterprise_bundle()
+        l1_000_out = sr.execute_deterministic_tool_node(bundle["fields_by_id"]["L1-000"], st)
+        self.assertEqual(
+            l1_000_out["research_brief_path"],
+            "gs://example-briefs/site/jct-contract-payment-notice.json",
+        )
+        self.assertEqual(
+            l1_000_out["research_brief_sha256"],
+            "c5e05c894beec89c84e6d714afba00f4f3cf9680594b87d78d89c79a053be1c3",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

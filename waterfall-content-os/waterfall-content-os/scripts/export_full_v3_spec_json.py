@@ -918,8 +918,8 @@ def _build_cloudrun_http_api_schemas() -> dict[str, Any]:
         _ep(
             "POST",
             "/v2/jobs/start",
-            "Async/sync durable job launcher (masterpiece or excel_batch) immune to 600s Cloud Run timeouts with GCS checkpoints.",
-            {"type": "object", "properties": {"mode": {"type": "string", "enum": ["masterpiece", "excel_batch"], "default": "masterpiece"}, "run_synchronously": {"type": "boolean", "default": False}, "persist_gcs": {"type": "boolean", "default": False}, "content_type": {"type": "string"}, "keyword": {"type": "string"}, "location": {"type": "string"}, "site_description": {"type": "string"}, "excel_base_brief": {"type": ["string", "object"]}, "dry_run": {"type": "boolean", "default": True}, "upload_gcs": {"type": "boolean", "default": False}, "gcs_bucket": {"type": "string"}, "gcs_prefix": {"type": "string"}}},
+            "Synchronous/wave-checkpointed durable job launcher (masterpiece or excel_batch) with GCS checkpoints.",
+            {"type": "object", "properties": {"mode": {"type": "string", "enum": ["masterpiece", "excel_batch"], "default": "masterpiece"}, "run_synchronously": {"type": "boolean", "default": True}, "persist_gcs": {"type": "boolean", "default": False}, "content_type": {"type": "string"}, "keyword": {"type": "string"}, "location": {"type": "string"}, "site_description": {"type": "string"}, "excel_base_brief": {"type": ["string", "object"]}, "dry_run": {"type": "boolean", "default": True}, "defer_media": {"type": "boolean", "default": False, "description": "v4.8 Phase 1 text-only: skip L5 media stage"}, "media_only": {"type": "boolean", "default": False, "description": "v4.8 Phase 2 media-only render pass"}, "prior_fields": {"type": "object", "description": "Hydrated Phase 1 fields for Phase 2 media_only execution"}, "upload_gcs": {"type": "boolean", "default": False}, "gcs_bucket": {"type": "string"}, "gcs_prefix": {"type": "string"}}},
             {"type": "object", "required": ["status", "job_id", "job"], "properties": {"status": {"type": "string", "enum": ["accepted", "ok"]}, "job_id": {"type": "string"}, "job": {"type": "object"}}},
         ),
         _ep(
@@ -933,7 +933,7 @@ def _build_cloudrun_http_api_schemas() -> dict[str, Any]:
             "POST",
             "/v2/jobs/run-wave",
             "Stateless single-stage or bounded field_ids wave runner reading/writing checkpoint_uri in GCS.",
-            {"type": "object", "properties": {"stage_level": {"type": ["integer", "string"], "default": 1}, "row_context": {"type": "object"}, "state": {"type": "object"}, "checkpoint_uri": {"type": "string"}, "field_ids": {"type": "array", "items": {"type": "string"}}, "dry_run": {"type": "boolean", "default": True}, "skip_completed": {"type": "boolean", "default": True}}},
+            {"type": "object", "properties": {"stage_level": {"type": ["integer", "string"], "default": 1}, "row_context": {"type": "object"}, "state": {"type": "object"}, "checkpoint_uri": {"type": "string"}, "field_ids": {"type": "array", "items": {"type": "string"}}, "dry_run": {"type": "boolean", "default": True}, "defer_media": {"type": "boolean", "default": False}, "media_only": {"type": "boolean", "default": False}, "skip_completed": {"type": "boolean", "default": True}}},
             {"type": "object", "required": ["status", "stage_level", "stage", "next_stage", "is_complete", "completed_columns", "row_context"], "properties": {"status": {"const": "ok"}, "stage_level": {"type": "integer"}, "stage": {"type": "string"}, "next_stage": {"type": ["string", "null"]}, "is_complete": {"type": "boolean"}, "completed_columns": {"type": "integer"}, "checkpoint_uri": {"type": ["string", "null"]}, "checkpoint_saved": {"type": "boolean"}, "row_context": {"type": "object"}, "masterpiece_score": {"type": "object"}}},
         ),
         _ep(
