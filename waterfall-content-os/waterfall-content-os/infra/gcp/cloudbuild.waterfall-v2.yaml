@@ -1,10 +1,19 @@
-# Cloud Build pipeline for NEW isolated SEO Waterfall v2 runner service.
-# Does NOT touch any frozen legalai-480809 Cloud Run services.
+# Cloud Build pipeline for isolated SEO Waterfall v4.8 runner service (100% project-parameterized via ${PROJECT_ID}, region europe-west2).
 substitutions:
-  _REGION: us-central1
+  _REGION: europe-west2  # Canonical Cloud Run / Cloud SQL / Artifact Registry region
   _SERVICE_NAME: seo-waterfall-v2-runner
   _ARTIFACT_REPO: seo-waterfall
-  _TAG: v2-0-0
+  _TAG: v4-8-13
+  _DATABASE_URL_SECRET: seo-waterfall-db-dsn
+  _LLM_PROXY_URL: direct://in-project
+  _DEPLETED_MODELS: glm-5.3-flash,dola-seed-2.0-lite
+  _REASONING_FALLBACK_MODELS: qwen3.8-max-token-plan,glm-5.4,glm-5.3,qwen3.6-plus-token-plan,deepseek-reasoner,MiniMax-M1,kimi-k2.5
+  _WRITER_FALLBACK_MODELS: qwen3.8-max-token-plan,glm-5.4,glm-5.3,qwen3.6-plus-token-plan,deepseek-chat,MiniMax-M1,kimi-k2.5
+  _JUDGE_FALLBACK_MODELS: glm-5.4,qwen3.8-max-token-plan,deepseek-reasoner,glm-5.3,qwen3.6-plus-token-plan,MiniMax-M1
+  _EXTRACTOR_FALLBACK_MODELS: qwen3.8-flash-token-plan,qwen3.6-plus-token-plan,deepseek-chat,MiniMax-M1,kimi-k2.5
+  _EMERGENCY_FALLBACK_MODELS: qwen3.8-flash-token-plan,glm-5.4,deepseek-chat,MiniMax-M1
+  _CLOUDSQL_INSTANCE: costs-and-contracts
+  _SECRET_BINDINGS: ANTHROPIC_API_KEY=ANTHROPIC_API_KEY:latest,OPENAI_API_KEY=OPENAI_API_KEY:latest,QWEN_TOKEN_PLAN_API_KEY=QWEN_TOKEN_PLAN_API_KEY:latest,QWEN_API_KEY=QWEN_API_KEY:latest,DEEPSEEK_API_KEY=DEEPSEEK_API_KEY:latest,MINIMAX_API_KEY=MINIMAX_API_KEY:latest,ZAI_API_KEY=ZAI_API_KEY:latest,MOONSHOT_API_KEY=MOONSHOT_API_KEY:latest,BYTEPLUS_API_KEY=BYTEPLUS_API_KEY:latest,LANGFUSE_HOST=SEO_LANGFUSE_HOST:latest,LANGFUSE_PUBLIC_KEY=SEO_LANGFUSE_PUBLIC_KEY:latest,LANGFUSE_SECRET_KEY=SEO_LANGFUSE_SECRET_KEY:latest
 
 steps:
   - name: python:3.12-slim
@@ -13,12 +22,27 @@ steps:
       - -c
       - |
         set -e
-        pip install --quiet --no-cache-dir jsonschema
+        export GCP_PROJECT="${PROJECT_ID}"
+        export GCS_ASSETS_BUCKET="${PROJECT_ID}-seo-waterfall-v2-assets"
+        pip install --quiet --no-cache-dir jsonschema pytest
         python waterfall-content-os/waterfall-content-os/scripts/build_prompt_approval_flow_spec.py
         python waterfall-content-os/waterfall-content-os/scripts/load_enterprise_v2_to_pg.py --dry-run
-        python waterfall-content-os/waterfall-content-os/scripts/run_5agent_prompt_approval.py
+        # Structural dry-run validation only (zero live LLM approval calls; pass --live with LLM proxy credentials for live 5-agent approval)
+        echo "=== Structural dry-run validation (not live LLM approval; use --live for LLM gate): run_5agent_prompt_approval.py ==="
+        python waterfall-content-os/waterfall-content-os/scripts/run_5agent_prompt_approval.py --dry-run
         python scripts/patch_and_validate_waterfall_v4_8_spec.py --check-only
-        python waterfall-content-os/waterfall-content-os/tests/test_enterprise_waterfall_v2.py
+        python waterfall-contracts/scripts/validate_contracts.py \
+          --spec full_enterprise_waterfall_v4_8_audit_clean.json \
+          --contracts waterfall-contracts/contracts
+        if [ -f scripts/claude_validate_waterfall_spec.py ] && [ -f full_enterprise_waterfall_v4_8_audit_clean.json ]; then
+          python scripts/claude_validate_waterfall_spec.py full_enterprise_waterfall_v4_8_audit_clean.json
+        else
+          echo "=== claude_validate_waterfall_spec.py not in upload context; relying on contract validator + runtime wiring self-check + pytest ==="
+        fi
+        python -c "import importlib.util; s=importlib.util.spec_from_file_location('srv','waterfall-content-os/waterfall-content-os/scripts/waterfall_v2_cloudrun_server.py'); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); a=m._audit_column_wiring(include_columns=False); assert a.get('status') in ('ok','PASS') and a.get('verified_columns')==60 and not a.get('defects'), a; code,h=m.dispatch_request('GET','/health',{}); assert code==200 and h.get('status')=='ok'; print('Runtime self-check PASS:', a.get('verified_columns'), 'columns verified')"
+        # Full pytest suite: covers test_enterprise_waterfall_v2.py, test_five_model_council.py, test_infra_and_build_gates.py, test_wave_and_excel_security.py, and all hardening tests
+        python -m pytest waterfall-content-os/waterfall-content-os/tests -v
+        cp waterfall-content-os/waterfall-content-os/infra/gcp/Dockerfile.waterfall-v2.dockerignore .dockerignore
 
   - name: gcr.io/cloud-builders/docker
     args:
@@ -44,14 +68,15 @@ steps:
       - --region=${_REGION}
       - --no-allow-unauthenticated
       - --min-instances=0
-      - --max-instances=40
-      - --concurrency=2
+      - --max-instances=10
+      - --concurrency=4
       - --cpu-throttling
-      - --memory=4Gi
-      - --cpu=4
+      - --memory=2Gi
+      - --cpu=2
       - --timeout=3600
-      - --set-env-vars=^@^LLM_PROXY_URL=https://stateless-llm-proxy-nrlzg5ezsa-uc.a.run.app/v1/chat/completions@LLM_PROXY_CALLER_SERVICE=seo-waterfall-v2-runner@DEPLETED_MODELS=glm-5.3-flash@GCS_ASSETS_BUCKET=legalai-480809-seo-waterfall-v2-assets@WATERFALL_EMERGENCY_FALLBACK_MODELS=qwen3.8-flash-token-plan,qwen3.8-max-token-plan,dola-seed-2.0-lite
-      - --set-secrets=LANGFUSE_HOST=LANGFUSE_HOST:latest,LANGFUSE_PUBLIC_KEY=LANGFUSE_PUBLIC_KEY:latest,LANGFUSE_SECRET_KEY=LANGFUSE_SECRET_KEY:latest,LLM_PROXY_API_KEY=stateless-proxy-authorized-keys:latest
+      - --set-cloudsql-instances=${PROJECT_ID}:${_REGION}:${_CLOUDSQL_INSTANCE}
+      - --set-env-vars=^@^GCP_PROJECT=${PROJECT_ID}@GCP_REGION=${_REGION}@VERTEX_PROJECT=${PROJECT_ID}@VERTEX_LOCATION=global@LLM_PROXY_URL=${_LLM_PROXY_URL}@LLM_PROXY_CALLER_SERVICE=${_SERVICE_NAME}@DEPLETED_MODELS=${_DEPLETED_MODELS}@GCS_ASSETS_BUCKET=${PROJECT_ID}-seo-waterfall-v2-assets@GCS_BRIEF_BUCKET=${PROJECT_ID}-search-silo-briefs@WATERFALL_REASONING_FALLBACK_MODELS=${_REASONING_FALLBACK_MODELS}@WATERFALL_WRITER_FALLBACK_MODELS=${_WRITER_FALLBACK_MODELS}@WATERFALL_JUDGE_FALLBACK_MODELS=${_JUDGE_FALLBACK_MODELS}@WATERFALL_EXTRACTOR_FALLBACK_MODELS=${_EXTRACTOR_FALLBACK_MODELS}@WATERFALL_EMERGENCY_FALLBACK_MODELS=${_EMERGENCY_FALLBACK_MODELS}
+      - --set-secrets=${_SECRET_BINDINGS},DATABASE_URL=${_DATABASE_URL_SECRET}:latest
 
 images:
   - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_ARTIFACT_REPO}/${_SERVICE_NAME}:${_TAG}

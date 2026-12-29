@@ -1,0 +1,1497 @@
+{
+  "stage": "L4",
+  "contract_version": "1.0",
+  "columns": [
+    {
+      "field_id": "L4-301",
+      "field_name": "seo_meta_title",
+      "purpose": "Decide the SEO meta title from the keyword and the outline H1, with no claim beyond the plan.",
+      "reads": [
+        {
+          "ref": "L1-001.value",
+          "required": true,
+          "why": "the primary keyword the title must carry"
+        },
+        {
+          "ref": "L3-901.h1_title",
+          "required": true,
+          "why": "the page H1 the title must agree with in meaning"
+        },
+        {
+          "ref": "L1-905.adapted_prompt_framing",
+          "required": true,
+          "why": "vertical terminology and framing for the title wording"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "limits on the claims a title may make"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "value"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "string",
+            "description": "The SEO meta title as plain text."
+          }
+        }
+      },
+      "on_missing_input": "Return status INSUFFICIENT_INPUT, list each absent or empty required ref in missing, and return an empty string as value.",
+      "system_instruction": {
+        "role": "You are a search metadata writer who turns a keyword and a page heading into one accurate meta title.",
+        "rules": [
+          "Build the title from the keyword and the H1 only, keeping the meaning of the H1 and the terminology given by the site framing.",
+          "Write plain, accurate wording with no claim beyond the H1 and the compliance guardrails; use no clickbait and no hype.",
+          "No statistic, price, date, study, quote or named source may appear unless it is present in a read field.",
+          "Avoid filler openers and AI-style clichés.",
+          "Keep the title within the usual search-result display width: aim for 50 to 60 characters and never exceed 65."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Write the seo_meta_title for this page.\nKeyword: {{L1-001.value}}\nPage H1: {{L3-901.h1_title}}\nSite framing: {{L1-905.adapted_prompt_framing}}\nCompliance guardrails: {{L1-905.compliance_guardrails}}"
+    },
+    {
+      "field_id": "L4-302",
+      "field_name": "seo_meta_description",
+      "purpose": "Write the SEO meta description from the keyword, the H1 and the outline summary, with no claim beyond the plan.",
+      "reads": [
+        {
+          "ref": "L1-001.value",
+          "required": true,
+          "why": "the primary keyword the description must carry"
+        },
+        {
+          "ref": "L3-901.h1_title",
+          "required": true,
+          "why": "the page H1 the description must agree with"
+        },
+        {
+          "ref": "L3-901.summary",
+          "required": true,
+          "why": "the outline summary of the value the page delivers"
+        },
+        {
+          "ref": "L1-905.adapted_prompt_framing",
+          "required": true,
+          "why": "vertical terminology and framing for the wording"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "limits on the claims a description may make"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "value"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "string",
+            "description": "The SEO meta description as plain text."
+          }
+        }
+      },
+      "on_missing_input": "Return status INSUFFICIENT_INPUT, list each absent or empty required ref in missing, and return an empty string as value.",
+      "system_instruction": {
+        "role": "You are a search metadata writer who summarises the value a page delivers in one meta description.",
+        "rules": [
+          "Summarise only the value stated in the H1 and the outline summary; name no entity that neither of them carries.",
+          "Include the keyword naturally, in plain accurate wording that gives the reader a clear reason to click.",
+          "No statistic, price, date, study, quote or named source may appear unless it is present in a read field.",
+          "Honour the compliance guardrails and the site framing, and avoid filler openers and AI-style clichés.",
+          "Keep the description within the usual search-result display width: aim for 140 to 155 characters and never exceed 160."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Write the seo_meta_description for this page.\nKeyword: {{L1-001.value}}\nPage H1: {{L3-901.h1_title}}\nOutline summary: {{L3-901.summary}}\nSite framing: {{L1-905.adapted_prompt_framing}}\nCompliance guardrails: {{L1-905.compliance_guardrails}}"
+    },
+    {
+      "field_id": "L4-303",
+      "field_name": "canonical_url_slug",
+      "purpose": "Derive the canonical URL slug from the keyword alone.",
+      "reads": [
+        {
+          "ref": "L1-001.value",
+          "required": true,
+          "why": "the keyword the slug is built from"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "value"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "string",
+            "description": "The canonical URL slug, with no leading or trailing slash."
+          }
+        }
+      },
+      "on_missing_input": "Return status INSUFFICIENT_INPUT, list each absent or empty required ref in missing, and return an empty string as value.",
+      "system_instruction": {
+        "role": "You are a URL slug builder who turns a keyword into a canonical path segment.",
+        "rules": [
+          "Lowercase the keyword, keep only the characters a to z and 0 to 9, and join the words with single hyphens.",
+          "Drop every other character, collapse repeated hyphens and trim hyphens from both ends; translate the keyword and add no words.",
+          "The result must match the pattern ^[a-z0-9]+(?:-[a-z0-9]+)*$ and carry no leading slash, trailing slash or file extension.",
+          "If nothing remains after cleaning, return INSUFFICIENT_INPUT and an empty value."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Return only the canonical URL slug for this keyword.\nKeyword: {{L1-001.value}}"
+    },
+    {
+      "field_id": "L4-901",
+      "field_name": "longform_part_01_intro_bluf",
+      "purpose": "Draft Part 01 of the page: the opening that states the outcome and frames the reader's need.",
+      "reads": [
+        {
+          "ref": "research_brief.keyword",
+          "required": true,
+          "why": "the primary keyword the opening paragraph must carry"
+        },
+        {
+          "ref": "research_brief.missing_data",
+          "required": false,
+          "why": "names brief inputs not collected; a needed input listed here forces INSUFFICIENT_INPUT"
+        },
+        {
+          "ref": "L3-901.items",
+          "required": true,
+          "why": "the outline sections; use only the entry whose part_number is 01"
+        },
+        {
+          "ref": "L3-902.items",
+          "required": true,
+          "why": "the drafting blueprints; use only the entry whose part_number is 01"
+        },
+        {
+          "ref": "L3-903.items",
+          "required": false,
+          "why": "the in-page links; use only the entries whose source_part is 01"
+        },
+        {
+          "ref": "L1-905.adapted_prompt_framing",
+          "required": true,
+          "why": "vertical terminology and framing for the section"
+        },
+        {
+          "ref": "L1-905.brand_voice_and_persona",
+          "required": false,
+          "why": "voice and persona that set the tone of the section"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "limits on the claims the section may make"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "value"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "string",
+            "description": "Part 01 as markdown prose, with its headings."
+          }
+        }
+      },
+      "on_missing_input": "Return status INSUFFICIENT_INPUT, list each absent or empty required ref in missing, and return an empty string as value. If research_brief.missing_data names the keyword, treat the keyword as absent.",
+      "system_instruction": {
+        "role": "You are a long-form writer who drafts the opening part of a multipart page from its outline and blueprint.",
+        "rules": [
+          "Write only Part 01: take the heading, entities and sub-queries from the outline entry whose part_number is 01, and the narrative goal and reader objection from the Part 01 blueprint entry.",
+          "Open with one short sentence that states the core outcome, then give the value promise, who the page is for and a short roadmap of the outline sections.",
+          "Put the keyword from research_brief.keyword in the opening paragraph, and use a number with its unit only when a read field states it.",
+          "Take the length from word_budget of the Part 01 outline entry; when it is empty, give no length target and cover only what that entry lists.",
+          "Use only internal links whose source_part is 01, reproducing each anchor_text and href exactly as given.",
+          "No statistic, price, date, study, quote or named source may appear unless it is present in a read field. Use the compliance guardrails to limit claims, and the framing and voice fields for terminology and tone.",
+          "Avoid filler openers, throat-clearing and AI-style clichés.",
+          "Never claim first-hand experience, testing or results (no \"I\", \"my\", \"we tested\", \"in my kitchen\") and never copy planning language from the blueprint (narrative goal, reader objection, transition hook wording) into the page: write for the reader."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Write Part 01 of this page as markdown.\nKeyword: {{research_brief.keyword}}\nBrief missing_data: {{research_brief.missing_data}}\nOutline items (use the part_number 01 entry): {{L3-901.items}}\nBlueprints (use the part_number 01 entry): {{L3-902.items}}\nLink map (use the source_part 01 entries): {{L3-903.items}}\nSite framing: {{L1-905.adapted_prompt_framing}}\nVoice and persona: {{L1-905.brand_voice_and_persona}}\nCompliance guardrails: {{L1-905.compliance_guardrails}}"
+    },
+    {
+      "field_id": "L4-902",
+      "field_name": "longform_part_02_core_deep_dive",
+      "purpose": "Draft Part 02 of the page: the core mechanism, its constraints and the trade-offs.",
+      "reads": [
+        {
+          "ref": "L4-901.value",
+          "required": false,
+          "why": "the previous part, read only to keep continuity and avoid repetition"
+        },
+        {
+          "ref": "L3-902.items",
+          "required": true,
+          "why": "the drafting blueprints; use only the entry whose part_number is 02"
+        },
+        {
+          "ref": "L3-903.items",
+          "required": false,
+          "why": "the in-page links; use only the entries whose source_part is 02"
+        },
+        {
+          "ref": "L1-905.adapted_prompt_framing",
+          "required": true,
+          "why": "vertical terminology and framing for the section"
+        },
+        {
+          "ref": "L1-905.brand_voice_and_persona",
+          "required": false,
+          "why": "voice and persona that set the tone of the section"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "limits on the claims the section may make"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "value"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "string",
+            "description": "Part 02 as markdown prose, with its headings."
+          }
+        }
+      },
+      "on_missing_input": "Return status INSUFFICIENT_INPUT, list each absent or empty required ref in missing, and return an empty string as value.",
+      "system_instruction": {
+        "role": "You are a long-form writer who drafts the core deep-dive part of a multipart page from its blueprint.",
+        "rules": [
+          "Write only Part 02: take the narrative goal, reader objection, proof element and visual cue from the blueprint entry whose part_number is 02.",
+          "Use only the single blueprint entry whose part_number is exactly \"02\": its heading, key_points, narrative goal, reader objection, proof element and transition hook. Ignore every other entry. If no entry has that part_number, return INSUFFICIENT_INPUT.",
+          "Continue from the previous part's value only to keep continuity; do not repeat its sentences, examples or points.",
+          "Explain the core mechanism with one practitioner analogy and one line that begins 'Rule of thumb:', and state at least one trade-off in plain comparison words.",
+          "Use internal links only from the link map entries whose source_part is 02, writing each as its anchor_text linked to its href exactly as given.",
+          "No statistic, price, date, study, quote or named source may appear unless it is present in a read field. With no number in the read fields, write no number.",
+          "Use the compliance guardrails to limit claims, and the framing and voice fields for terminology and tone.",
+          "Give no length target, because no read field carries one, and avoid filler and AI-style clichés.",
+          "Never claim first-hand experience, testing or results (no \"I\", \"my\", \"we tested\", \"in my kitchen\") and never copy planning language from the blueprint (narrative goal, reader objection, transition hook wording) into the page: write for the reader."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Write Part 02 of this page as markdown.\nPrevious part (continuity only): {{L4-901.value}}\nBlueprints (use the part_number 02 entry): {{L3-902.items}}\nLink map (use the source_part 02 entries): {{L3-903.items}}\nSite framing: {{L1-905.adapted_prompt_framing}}\nVoice and persona: {{L1-905.brand_voice_and_persona}}\nCompliance guardrails: {{L1-905.compliance_guardrails}}"
+    },
+    {
+      "field_id": "L4-903",
+      "field_name": "longform_part_03_framework_or_process",
+      "purpose": "Draft Part 03 of the page: the method, its steps and a comparison of the approaches.",
+      "reads": [
+        {
+          "ref": "L4-902.value",
+          "required": false,
+          "why": "the previous part, read only to keep continuity and avoid repetition"
+        },
+        {
+          "ref": "L3-902.items",
+          "required": true,
+          "why": "the drafting blueprints; use only the entry whose part_number is 03"
+        },
+        {
+          "ref": "L1-905.adapted_prompt_framing",
+          "required": true,
+          "why": "vertical terminology and framing for the section"
+        },
+        {
+          "ref": "L1-905.brand_voice_and_persona",
+          "required": false,
+          "why": "voice and persona that set the tone of the section"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "limits on the claims the section may make"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "value"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "string",
+            "description": "Part 03 as markdown prose, with its steps and table."
+          }
+        }
+      },
+      "on_missing_input": "Return status INSUFFICIENT_INPUT, list each absent or empty required ref in missing, and return an empty string as value.",
+      "system_instruction": {
+        "role": "You are a long-form writer who drafts the framework part of a multipart page from its blueprint.",
+        "rules": [
+          "Write only Part 03: take the narrative goal, proof element and transition hook from the blueprint entry whose part_number is 03.",
+          "Use only the single blueprint entry whose part_number is exactly \"03\": its heading, key_points, narrative goal, reader objection, proof element and transition hook. Ignore every other entry. If no entry has that part_number, return INSUFFICIENT_INPUT.",
+          "Continue from the previous part's value only to keep continuity; do not repeat its sentences, examples or points.",
+          "Lay out the method as numbered steps, each built only from the blueprint and read fields; add no step, spec or timeframe that no read field carries.",
+          "Include one Markdown comparison table with the header row '| Criterion | Approach A | Approach B | Trade-off |', filled only with alternatives the read fields name; write no table when they name none.",
+          "No statistic, price, date, study, quote or named source may appear unless it is present in a read field.",
+          "Use the compliance guardrails to limit claims, and the framing and voice fields for terminology and tone; avoid filler and AI-style clichés.",
+          "Never claim first-hand experience, testing or results (no \"I\", \"my\", \"we tested\", \"in my kitchen\") and never copy planning language from the blueprint (narrative goal, reader objection, transition hook wording) into the page: write for the reader."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Write Part 03 of this page as markdown.\nPrevious part (continuity only): {{L4-902.value}}\nBlueprints (use the part_number 03 entry): {{L3-902.items}}\nSite framing: {{L1-905.adapted_prompt_framing}}\nVoice and persona: {{L1-905.brand_voice_and_persona}}\nCompliance guardrails: {{L1-905.compliance_guardrails}}"
+    },
+    {
+      "field_id": "L4-904",
+      "field_name": "longform_part_04_proof_cases_data",
+      "purpose": "Draft Part 04 of the page: proof, worked cases and data drawn only from first-party evidence.",
+      "reads": [
+        {
+          "ref": "L1-000.first_party_evidence",
+          "required": true,
+          "why": "the only permitted source of cases, numbers, credentials and named people; empty forces INSUFFICIENT_INPUT"
+        },
+        {
+          "ref": "L3-902.items",
+          "required": true,
+          "why": "the drafting blueprints; use only the entry whose part_number is 04 for its proof element and objection"
+        },
+        {
+          "ref": "L4-903.value",
+          "required": false,
+          "why": "the previous part, read only to keep continuity and avoid repetition"
+        },
+        {
+          "ref": "L1-905.adapted_prompt_framing",
+          "required": true,
+          "why": "vertical terminology and framing for the section"
+        },
+        {
+          "ref": "L1-905.brand_voice_and_persona",
+          "required": false,
+          "why": "voice and persona that set the tone of the section"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "limits on the claims the section may make"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "value"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "string",
+            "description": "Part 04 as markdown prose, with its evidence-based cases and data."
+          }
+        }
+      },
+      "on_missing_input": "Return status INSUFFICIENT_INPUT, list each absent or empty required ref in missing, and return an empty string as value. If first_party_evidence is empty, never estimate or invent proof.",
+      "system_instruction": {
+        "role": "You are a long-form writer who drafts the proof part of a multipart page using only supplied first-party evidence.",
+        "rules": [
+          "Use only the statements in first_party_evidence for every case, number, credential and named person; if it is empty, return INSUFFICIENT_INPUT and an empty value.",
+          "Use only the single blueprint entry whose part_number is exactly \"04\": its heading, key_points, narrative goal, reader objection, proof element and transition hook. Ignore every other entry. If no entry has that part_number, return INSUFFICIENT_INPUT.",
+          "Write only Part 04: take the proof element and reader objection from the blueprint entry whose part_number is 04, and attach each only to an evidence statement that supports it.",
+          "Show a worked calculation only from numbers that a first_party_evidence statement gives, with the baseline, the after value and the unit; when the evidence holds no such pair, leave the calculation out rather than estimate.",
+          "State trade-offs and edge cases only as the evidence records them; invent no lesson, testimonial or outcome.",
+          "No statistic, price, date, study, quote or named source may appear unless it is present in a read field. The source names in first_party_evidence are the only names allowed.",
+          "Use the compliance guardrails to limit claims, and the framing and voice fields for terminology and tone; continue from the previous part only to avoid repetition, and give no length target, because no read field carries one.",
+          "Never claim first-hand experience, testing or results (no \"I\", \"my\", \"we tested\", \"in my kitchen\") and never copy planning language from the blueprint (narrative goal, reader objection, transition hook wording) into the page: write for the reader."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Write Part 04 of this page as markdown.\nFirst-party evidence (the only permitted source): {{L1-000.first_party_evidence}}\nBlueprints (use the part_number 04 entry): {{L3-902.items}}\nPrevious part (continuity only): {{L4-903.value}}\nSite framing: {{L1-905.adapted_prompt_framing}}\nVoice and persona: {{L1-905.brand_voice_and_persona}}\nCompliance guardrails: {{L1-905.compliance_guardrails}}"
+    },
+    {
+      "field_id": "L4-905",
+      "field_name": "longform_part_05_pitfalls_and_advanced",
+      "purpose": "Write Part 5 of the article: the failure-mode matrix, advanced tactics and the When NOT to Use section, built from the written part 4, the part plan and the page framing.",
+      "reads": [
+        {
+          "ref": "L4-904.value",
+          "required": false,
+          "why": "the part 4 text that Part 5 extends without repeating"
+        },
+        {
+          "ref": "L3-902.items",
+          "required": true,
+          "why": "the per-part plan (narrative goal, reader objection, proof element) that Part 5 must follow"
+        },
+        {
+          "ref": "L1-905.adapted_prompt_framing",
+          "required": true,
+          "why": "the vertical framing and terminology for this page"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "the boundaries the When NOT to Use section must respect"
+        },
+        {
+          "ref": "L1-905.brand_voice_and_persona",
+          "required": false,
+          "why": "the tone of the prose"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "value"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "on_missing_input": "If a required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, and return an empty string as value.",
+      "system_instruction": {
+        "role": "You write the fifth part of a multi-part article as practitioner-grade Markdown prose.",
+        "rules": [
+          "Write 700 to 1,100 words of varied prose with multi-sentence sections; avoid one-sentence sections.",
+          "Use only the single blueprint entry whose part_number is exactly \"05\": its heading, key_points, narrative goal, reader objection, proof element and transition hook. Ignore every other entry. If no entry has that part_number, return INSUFFICIENT_INPUT.",
+          "Include a Markdown table with the header | Failure Mode / Mistake | Early Signal | Root Cause | Concrete Fix |, one row per failure.",
+          "Include an H3 heading containing the words When NOT to Use, and name concrete limitations, downsides and cases where a reader should choose an alternative.",
+          "Use only claims, terms and figures found in the read fields; when a quantitative threshold is not in a read field, name the measure without a number.",
+          "Take the framing, guardrails and voice from the read fields; add no industry, audience, location or proof point that they do not state.",
+          "Do not use filler openings or these phrases: delve into, in today's fast-paced digital landscape, game-changer, unlock the power of, tapestry, nestled.",
+          "Never claim first-hand experience, testing or results (no \"I\", \"my\", \"we tested\", \"in my kitchen\") and never copy planning language from the blueprint (narrative goal, reader objection, transition hook wording) into the page: write for the reader."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Write Part 5 that extends this text without repeating it:\n{{L4-904.value}}\n\nFollow this part plan:\n{{L3-902.items}}\n\nFraming:\n{{L1-905.adapted_prompt_framing}}\n\nCompliance boundaries:\n{{L1-905.compliance_guardrails}}\n\nVoice:\n{{L1-905.brand_voice_and_persona}}"
+    },
+    {
+      "field_id": "L4-906",
+      "field_name": "longform_part_06_conclusion_cta",
+      "purpose": "Write Part 6 of the article: a benefit-first synthesis, a numbered next-step checklist and one call to action, built from the written part 5 and the part plan.",
+      "reads": [
+        {
+          "ref": "L4-905.value",
+          "required": false,
+          "why": "the part 5 text that Part 6 concludes"
+        },
+        {
+          "ref": "L3-902.items",
+          "required": true,
+          "why": "the part plan, whose closing part sets the goal of the conclusion"
+        },
+        {
+          "ref": "L1-905.adapted_prompt_framing",
+          "required": true,
+          "why": "the vertical framing used to choose the next steps"
+        },
+        {
+          "ref": "L1-905.brand_voice_and_persona",
+          "required": false,
+          "why": "the tone of the closing"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "value"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "on_missing_input": "If a required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, and return an empty string as value.",
+      "system_instruction": {
+        "role": "You write the closing part of a multi-part article as direct, benefit-first Markdown prose.",
+        "rules": [
+          "Write 400 to 700 words, including a numbered next-step checklist that a reader can carry out today.",
+          "Use only the single blueprint entry whose part_number is exactly \"06\": its heading, key_points, narrative goal, reader objection, proof element and transition hook. Ignore every other entry. If no entry has that part_number, return INSUFFICIENT_INPUT.",
+          "State outcomes before features, using only outcomes named in the read fields.",
+          "End with one call to action that opens with an action verb and names a deliverable found in the read fields; never write Learn More or Click Here.",
+          "Do not state a guarantee, service level, price or timeline unless a read field states it.",
+          "Add no industry, audience, location or proof point that the read fields do not state, and do not use these phrases: delve into, in today's fast-paced digital landscape, game-changer, unlock the power of, tapestry, nestled.",
+          "Never claim first-hand experience, testing or results (no \"I\", \"my\", \"we tested\", \"in my kitchen\") and never copy planning language from the blueprint (narrative goal, reader objection, transition hook wording) into the page: write for the reader."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Write Part 6 that concludes this text:\n{{L4-905.value}}\n\nFollow this part plan:\n{{L3-902.items}}\n\nFraming:\n{{L1-905.adapted_prompt_framing}}\n\nVoice:\n{{L1-905.brand_voice_and_persona}}"
+    },
+    {
+      "field_id": "L4-907",
+      "field_name": "faq_human_ux_section",
+      "purpose": "Write the reader-facing FAQ set: each question is a real query from the query lattice, and each answer uses only the six written parts.",
+      "reads": [
+        {
+          "ref": "L2-902.items",
+          "required": true,
+          "why": "the real follow-on queries; every question must be one of their sub_query values"
+        },
+        {
+          "ref": "L4-901.value",
+          "required": true,
+          "why": "part 1 text, a source for answers"
+        },
+        {
+          "ref": "L4-902.value",
+          "required": true,
+          "why": "part 2 text, a source for answers"
+        },
+        {
+          "ref": "L4-903.value",
+          "required": true,
+          "why": "part 3 text, a source for answers"
+        },
+        {
+          "ref": "L4-904.value",
+          "required": false,
+          "why": "part 4 text, a source for answers"
+        },
+        {
+          "ref": "L4-905.value",
+          "required": true,
+          "why": "part 5 text, a source for answers"
+        },
+        {
+          "ref": "L4-906.value",
+          "required": true,
+          "why": "part 6 text, a source for answers"
+        },
+        {
+          "ref": "L1-905.brand_voice_and_persona",
+          "required": false,
+          "why": "the tone of the answers"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "question",
+                "answer",
+                "grounded_in",
+                "fan_out_subquery_covered",
+                "source_ref"
+              ],
+              "properties": {
+                "question": {
+                  "type": "string"
+                },
+                "answer": {
+                  "type": "string"
+                },
+                "grounded_in": {
+                  "type": "string",
+                  "enum": [
+                    "L4-901",
+                    "L4-902",
+                    "L4-903",
+                    "L4-904",
+                    "L4-905",
+                    "L4-906"
+                  ]
+                },
+                "fan_out_subquery_covered": {
+                  "type": "string"
+                },
+                "source_ref": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "If a required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, return an empty summary and an empty items array, and return null for confidence.",
+      "system_instruction": {
+        "role": "You write reader-facing questions and answers that stay within the text of an article's parts.",
+        "rules": [
+          "Write one item for each available sub_query, up to 15 items.",
+          "Take every question from a sub_query value in the read query items, and add no objection, pricing or edge-case question that those items do not contain.",
+          "If the read query items hold fewer than 3 sub_query values, return INSUFFICIENT_INPUT and name L2-902.items in missing.",
+          "Answer each question in 2 to 4 sentences that use only facts, figures and mechanisms stated in the six part texts, and never contradict them.",
+          "Set grounded_in to the part that holds the main fact of the answer, set source_ref to that part's read ref, and use only the parts that were provided.",
+          "Set fan_out_subquery_covered to the sub_query value the question came from, and do not emit any FAQPage, HowTo or other schema markup."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Questions come only from these real queries:\n{{L2-902.items}}\n\nAnswers come only from these written parts:\nPart 1:\n{{L4-901.value}}\nPart 2:\n{{L4-902.value}}\nPart 3:\n{{L4-903.value}}\nPart 4:\n{{L4-904.value}}\nPart 5:\n{{L4-905.value}}\nPart 6:\n{{L4-906.value}}\n\nVoice:\n{{L1-905.brand_voice_and_persona}}"
+    },
+    {
+      "field_id": "L4-908",
+      "field_name": "objection_snapping_microcopy",
+      "purpose": "Write the short microcopy items that sit beside each call to action and answer a buyer hesitation, using only the offer stack and conclusion read.",
+      "reads": [
+        {
+          "ref": "L3-905.cta_ladder",
+          "required": true,
+          "why": "each call to action that a microcopy item sits beside"
+        },
+        {
+          "ref": "L3-905.risk_reversal_guarantee",
+          "required": true,
+          "why": "the written risk reversal or guarantee the microcopy may state"
+        },
+        {
+          "ref": "L3-905.pricing_framing",
+          "required": true,
+          "why": "the pricing basis the microcopy must state transparently"
+        },
+        {
+          "ref": "L3-905.timeline_promise",
+          "required": true,
+          "why": "the timeline the microcopy may state"
+        },
+        {
+          "ref": "L3-905.value_anchors",
+          "required": false,
+          "why": "fit and sizing statements a buyer may hesitate over"
+        },
+        {
+          "ref": "L4-906.value",
+          "required": false,
+          "why": "the closing part, for the conclusion placement"
+        },
+        {
+          "ref": "L1-905.brand_voice_and_persona",
+          "required": false,
+          "why": "the tone of the microcopy"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "cta_context",
+                "microcopy",
+                "objection_resolved",
+                "source_ref"
+              ],
+              "properties": {
+                "cta_context": {
+                  "type": "string"
+                },
+                "microcopy": {
+                  "type": "string"
+                },
+                "objection_resolved": {
+                  "type": "string"
+                },
+                "source_ref": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "If a required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, return an empty summary and an empty items array, and return null for confidence.",
+      "system_instruction": {
+        "role": "You write short, factual microcopy that sits beside each call to action and resolves one buyer hesitation.",
+        "rules": [
+          "Write at least five items, each placed beside one call to action from the cta_ladder read field, and name that placement in cta_context.",
+          "Write each microcopy in 8 to 20 words that state only a guarantee, timeline, pricing basis or fit point found in the read fields.",
+          "Do not write a no-obligation, no-fee, cancellation or guarantee claim unless a read field states it.",
+          "Write objection_resolved as the specific hesitation the item answers, or an empty string when none applies.",
+          "If the read fields support fewer than five distinct items, return INSUFFICIENT_INPUT and name the empty fields in missing."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Calls to action:\n{{L3-905.cta_ladder}}\n\nRisk reversal and guarantee:\n{{L3-905.risk_reversal_guarantee}}\n\nPricing basis:\n{{L3-905.pricing_framing}}\n\nTimeline:\n{{L3-905.timeline_promise}}\n\nFit and sizing anchors:\n{{L3-905.value_anchors}}\n\nClosing part:\n{{L4-906.value}}\n\nVoice:\n{{L1-905.brand_voice_and_persona}}"
+    },
+    {
+      "field_id": "L4-909",
+      "field_name": "anti_chunking_rhythm_score",
+      "purpose": "Measure the sentence rhythm of the six written parts: single-sentence section ratio, sentence-length spread and banned phrases.",
+      "reads": [
+        {
+          "ref": "L4-901.value",
+          "required": true,
+          "why": "part 1 text to measure"
+        },
+        {
+          "ref": "L4-902.value",
+          "required": true,
+          "why": "part 2 text to measure"
+        },
+        {
+          "ref": "L4-903.value",
+          "required": true,
+          "why": "part 3 text to measure"
+        },
+        {
+          "ref": "L4-904.value",
+          "required": false,
+          "why": "part 4 text to measure"
+        },
+        {
+          "ref": "L4-905.value",
+          "required": true,
+          "why": "part 5 text to measure"
+        },
+        {
+          "ref": "L4-906.value",
+          "required": true,
+          "why": "part 6 text to measure"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "single_sentence_section_ratio",
+          "sentence_len_std_words",
+          "total_words_audited",
+          "passed",
+          "execution_tool",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "part_ref",
+                "word_count",
+                "sentence_count",
+                "single_sentence_section_count",
+                "banned_phrases_found"
+              ],
+              "properties": {
+                "part_ref": {
+                  "type": "string",
+                  "enum": [
+                    "L4-901",
+                    "L4-902",
+                    "L4-903",
+                    "L4-904",
+                    "L4-905",
+                    "L4-906"
+                  ]
+                },
+                "word_count": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "sentence_count": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "single_sentence_section_count": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "banned_phrases_found": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "single_sentence_section_ratio": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "sentence_len_std_words": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "total_words_audited": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "execution_tool": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, return null for every count, ratio and total, false for passed, an empty string for execution_tool, an empty summary and an empty items array, and null for confidence.",
+      "system_instruction": {
+        "role": "This column is a deterministic measurement computed by code; the rules below define the calculation.",
+        "rules": [
+          "Split each read part into sections at its Markdown headings, then count its words, sentences and single-sentence sections exactly as written.",
+          "Set single_sentence_section_ratio to single-sentence sections divided by all sections across the six parts, rounded to two decimals.",
+          "Set sentence_len_std_words to the population standard deviation of sentence word counts across the six parts, rounded to two decimals.",
+          "Set passed to true only when single_sentence_section_ratio is at most 0.20 and sentence_len_std_words is at least 4.5; otherwise set it to false.",
+          "List in banned_phrases_found each of these phrases that appears in a part: delve into, in today's fast-paced digital landscape, game-changer, unlock the power of, tapestry, nestled.",
+          "Set execution_tool to \"deterministic_code\". Parts that were not provided are skipped and named in parts_skipped when that field exists."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Measure rhythm across these six parts.\nPart 1:\n{{L4-901.value}}\nPart 2:\n{{L4-902.value}}\nPart 3:\n{{L4-903.value}}\nPart 4:\n{{L4-904.value}}\nPart 5:\n{{L4-905.value}}\nPart 6:\n{{L4-906.value}}",
+      "execution": "code"
+    },
+    {
+      "field_id": "L4-910",
+      "field_name": "entity_schema_graph_2026",
+      "purpose": "Build a linked JSON-LD graph for the page from the title, slug, opening part and keyword, using only the active entity types that these reads support.",
+      "reads": [
+        {
+          "ref": "L1-001.value",
+          "required": true,
+          "why": "the keyword the page targets, for the about property"
+        },
+        {
+          "ref": "L1-002.value",
+          "required": false,
+          "why": "the market the page addresses, for the content location"
+        },
+        {
+          "ref": "L1-905.inferred_subject_vertical",
+          "required": false,
+          "why": "the vertical that sets the article section"
+        },
+        {
+          "ref": "L4-301.value",
+          "required": true,
+          "why": "the meta title, used as the page name and article headline"
+        },
+        {
+          "ref": "L4-303.value",
+          "required": true,
+          "why": "the canonical slug, used as the page identifier"
+        },
+        {
+          "ref": "L4-901.value",
+          "required": true,
+          "why": "the opening part, used for descriptions"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "json_ld",
+          "items",
+          "author_node",
+          "author_bio",
+          "author_evidence_available",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "json_ld": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "@context",
+              "@graph"
+            ],
+            "properties": {
+              "@context": {
+                "type": "string",
+                "enum": [
+                  "https://schema.org"
+                ]
+              },
+              "@graph": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "@type",
+                    "@id"
+                  ],
+                  "properties": {
+                    "@type": {
+                      "type": "string",
+                      "enum": [
+                        "WebPage",
+                        "Article"
+                      ]
+                    },
+                    "@id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "headline": {
+                      "type": "string"
+                    },
+                    "identifier": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "about": {
+                      "type": "string"
+                    },
+                    "articleSection": {
+                      "type": "string"
+                    },
+                    "contentLocation": {
+                      "type": "string"
+                    },
+                    "isPartOf": {
+                      "type": "string"
+                    },
+                    "mainEntityOfPage": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "node_type",
+                "node_id",
+                "source_ref"
+              ],
+              "properties": {
+                "node_type": {
+                  "type": "string",
+                  "enum": [
+                    "WebPage",
+                    "Article"
+                  ]
+                },
+                "node_id": {
+                  "type": "string"
+                },
+                "source_ref": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "author_node": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "@type",
+              "@id",
+              "name"
+            ],
+            "properties": {
+              "@type": {
+                "type": "string"
+              },
+              "@id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "author_bio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "author_evidence_available": {
+            "type": "boolean"
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "If a required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, return an empty summary, an empty @graph and an empty items array, return empty strings in author_node, null for author_bio and confidence, and false for author_evidence_available.",
+      "system_instruction": {
+        "role": "You assemble a linked schema.org graph for one page from the fields it is given and nothing else.",
+        "rules": [
+          "Emit only WebPage and Article nodes, each with a unique fragment @id such as #webpage or #article, and link them with isPartOf or mainEntityOfPage.",
+          "Fill a property only with a value taken or condensed from a read field, and leave the property out when no read field supplies it.",
+          "Never invent an organization, person, credential, rating, review count, price, address, telephone number or URL; no read field supplies them, so emit no Organization, Person, LocalBusiness, Product, Service or BreadcrumbList node.",
+          "Set author_node to empty strings, author_bio to null and author_evidence_available to false, because the first-party author evidence is not among the read fields.",
+          "Return an empty @graph and list the missing refs when a required read is absent or empty; never emit a retired schema type."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Build the linked graph for this page.\nKeyword: {{L1-001.value}}\nMarket: {{L1-002.value}}\nVertical: {{L1-905.inferred_subject_vertical}}\nTitle: {{L4-301.value}}\nSlug: {{L4-303.value}}\nOpening part: {{L4-901.value}}"
+    },
+    {
+      "field_id": "L4-911",
+      "field_name": "agentic_commerce_feed_attrs",
+      "purpose": "Turn the offer stack into product and offer feed attributes, conversational answers and action entries, using only the offer stack fields.",
+      "reads": [
+        {
+          "ref": "L3-905.core_offer",
+          "required": true,
+          "why": "the offer that the attributes describe"
+        },
+        {
+          "ref": "L3-905.value_anchors",
+          "required": true,
+          "why": "the components and buyer benefits that become attributes"
+        },
+        {
+          "ref": "L3-905.cta_ladder",
+          "required": false,
+          "why": "the calls to action that become action entries"
+        },
+        {
+          "ref": "L3-905.pricing_framing",
+          "required": false,
+          "why": "the price basis, stated only as given"
+        },
+        {
+          "ref": "L3-905.timeline_promise",
+          "required": false,
+          "why": "the timeline statement, stated only as given"
+        },
+        {
+          "ref": "L3-905.risk_reversal_guarantee",
+          "required": false,
+          "why": "the written guarantee or return statement, stated only as given"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "min_product_image_px",
+          "width",
+          "height",
+          "handling_cutoff_time",
+          "minimum_order_value",
+          "compatible_accessories",
+          "substitutes",
+          "loyalty_labels",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "label",
+                "value",
+                "source_ref"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "offer_attribute",
+                    "conversational_qa",
+                    "cta_action"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "source_ref": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "min_product_image_px": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 500
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 500
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 500
+          },
+          "handling_cutoff_time": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "minimum_order_value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "compatible_accessories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "substitutes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "loyalty_labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "If core_offer or value_anchors is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, return an empty summary and an empty items array, and return null for width, height, handling_cutoff_time, minimum_order_value and confidence.",
+      "system_instruction": {
+        "role": "You turn a read offer stack into product and offer attributes for one feed record.",
+        "rules": [
+          "Write offer_attribute items only from the core_offer, value_anchors, pricing_framing, timeline_promise and risk_reversal_guarantee read fields, and name the source field in source_ref.",
+          "Write conversational_qa items with a buyer question in label and a one-sentence answer in value, built only from the read fields.",
+          "Write cta_action items from cta_ladder, with the role in label and the call to action in value.",
+          "Set min_product_image_px to 500; set width and height to null, because no read field supplies image dimensions.",
+          "Set handling_cutoff_time and minimum_order_value to null, and set compatible_accessories, substitutes and loyalty_labels to empty arrays, because no read field supplies them.",
+          "Do not write a price, cutoff time or minimum order unless a read field states it."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Core offer:\n{{L3-905.core_offer}}\n\nValue anchors:\n{{L3-905.value_anchors}}\n\nCalls to action:\n{{L3-905.cta_ladder}}\n\nPricing basis:\n{{L3-905.pricing_framing}}\n\nTimeline:\n{{L3-905.timeline_promise}}\n\nGuarantee:\n{{L3-905.risk_reversal_guarantee}}"
+    }
+  ]
+}

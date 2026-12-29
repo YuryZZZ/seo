@@ -1,0 +1,53 @@
+{
+  "_meta": {
+    "label": "real research, test intake: informational page on cleaning a cast iron skillet",
+    "created_at": "2026-12-28T03:45:00Z",
+    "synthetic": false,
+    "intake_is_test_persona": true,
+    "note": "research_brief holds REAL data: result list from a web search on 2026-12-28 (order as returned, not a rank-tracker position) and page measurements made by search-silo `audit` the same day. user_input is a TEST intake for an invented site, written only to exercise the pipeline; it is not a real business and nothing written from this case may be published.",
+    "brief_built_by": "hand-assembled from web search + search-silo audit, not by search-silo export (no provider keys configured)"
+  },
+  "user_input": {
+    "raw_brief": "Site: a small independent blog that publishes practical care guides for kitchen cookware, written by a home cook for other home cooks. Page type: informational_blog. Main keyword: how to clean a cast iron skillet. Topics: everyday cleaning after cooking; whether soap is safe; removing stuck-on food; removing rust; drying and oiling after washing; mistakes to avoid. Target outcome: reader signs up for the email newsletter. Market: United States, English.",
+    "first_party_evidence": [],
+    "site_url": "https://www.example.com",
+    "research_brief_path": "cases/real_research_test_intake_case.json#research_brief",
+    "research_brief_sha256": ""
+  },
+  "research_brief": {
+    "keyword": "how to clean a cast iron skillet",
+    "own_domain": "example.com",
+    "country": "US",
+    "generated_at": "2026-12-28T03:45:00Z",
+    "data_completeness": {"serp": true, "competitor_pages": true, "owned_metrics": false, "ai_citations": false},
+    "serp": {
+      "engines": {"web_search": [
+        {"position": 1, "url": "https://www.yahoo.com/lifestyle/clean-cast-iron-skillet-161422627.html", "domain": "yahoo.com", "title": "How to Clean A Cast-Iron Skillet"},
+        {"position": 2, "url": "https://homedepot.com/c/ah/how-to-clean-a-cast-iron-skillet/9ba683603be9fa5395fab90ed1e4aef", "domain": "homedepot.com", "title": "How to Wash and Dry a Cast Iron Skillet"},
+        {"position": 3, "url": "https://www.wayfair.com/sca/ideas-and-advice/organization/cleaning-101-how-to-clean-a-cast-iron-pan-T74", "domain": "wayfair.com", "title": "Cleaning 101: How to Clean a Cast-Iron Pan"},
+        {"position": 4, "url": "https://www.tomsguide.com/how-to/how-to-clean-a-cast-iron-skillet-and-remove-rust", "domain": "tomsguide.com", "title": "How to clean a cast iron skillet and remove rust"},
+        {"position": 5, "url": "https://homesandgardens.com/advice/how-to-clean-a-cast-iron-skillet", "domain": "homesandgardens.com", "title": "How to clean a cast iron skillet"},
+        {"position": 6, "url": "https://purewow.com/food/how-to-clean-a-cast-iron-skillet", "domain": "purewow.com", "title": "How to Clean a Cast Iron Skillet"},
+        {"position": 7, "url": "https://www.foodnetwork.com/how-to/packages/food-network-essentials/how-to-clean-a-cast-iron-skillet", "domain": "foodnetwork.com", "title": "How to Clean a Cast-Iron Skillet"},
+        {"position": 8, "url": "https://www.mentalfloss.com/live-smarter/home/how-to-clean-your-cast-iron-skillet", "domain": "mentalfloss.com", "title": "How to Clean Your Cast Iron Skillet the Right Way"},
+        {"position": 9, "url": "https://greatist.com/eat/how-to-clean-a-cast-iron-skillet", "domain": "greatist.com", "title": "How to Clean a Cast-Iron Skillet and 7 Inspiring Recipes"},
+        {"position": 10, "url": "https://home.howstuffworks.com/home-improvement/household-hints-tips/cleaning-organizing/how-to-clean-cast-iron.htm", "domain": "howstuffworks.com", "title": "How to Clean Cast Iron in 5 Easy Steps"},
+        {"position": 11, "url": "https://www.aol.com/lifestyle/cleaning-storing-cast-iron-skillet-160700271.html", "domain": "aol.com", "title": "Cleaning and Storing a Cast-Iron Skillet Correctly Is Paramount. These 3 Tips Guide You Through It"},
+        {"position": 12, "url": "https://www.digitaltrends.com/home/how-to-clean-a-cast-iron-skillet/", "domain": "digitaltrends.com", "title": "How to clean a cast-iron skillet"}
+      ]},
+      "people_also_ask": [],
+      "related_searches": []
+    },
+    "own": {"positions": {"web_search": null}, "ranking_url": null, "search_console": null, "ai_feature_clicks": null},
+    "competitors": [
+      {"domain": "tomsguide.com", "best_position": 4, "url": "https://www.tomsguide.com/how-to/how-to-clean-a-cast-iron-skillet-and-remove-rust", "word_count": 3849, "h2_count": 5, "schema_types": ["Article", "BreadcrumbList", "ImageObject", "ItemList", "ListItem", "Organization", "Person", "SiteNavigationElement", "SpeakableSpecification", "WebPage"], "has_author": true, "date_modified": "2023-01-31T16:05:37Z"},
+      {"domain": "mentalfloss.com", "best_position": 8, "url": "https://www.mentalfloss.com/live-smarter/home/how-to-clean-your-cast-iron-skillet", "word_count": 909, "h2_count": 4, "schema_types": ["Article", "BreadcrumbList", "ImageObject", "ListItem", "Organization", "Person", "WebPage"], "has_author": true, "date_modified": "2025-03-28T22:00:01Z"},
+      {"domain": "greatist.com", "best_position": 9, "url": "https://greatist.com/eat/how-to-clean-a-cast-iron-skillet", "word_count": 2317, "h2_count": 4, "schema_types": ["Article", "CorrectionComment", "ImageObject", "Organization", "Person"], "has_author": true, "date_modified": "2022-03-01T00:00:00Z"},
+      {"domain": "digitaltrends.com", "best_position": 12, "url": "https://www.digitaltrends.com/home/how-to-clean-a-cast-iron-skillet/", "word_count": 2700, "h2_count": 7, "schema_types": ["Article", "BreadcrumbList", "EntryPoint", "ImageObject", "ListItem", "Organization", "Person", "PropertyValueSpecification", "ReadAction", "SearchAction", "SpeakableSpecification", "WebPage", "WebSite"], "has_author": true, "date_modified": "2019-03-12T13:05:19-07:00"}
+    ],
+    "benchmark": {"pages_measured": 4, "median_word_count": 2508.5, "median_h2_count": 4.5, "share_with_author": 1.0},
+    "gaps": {},
+    "ai_citations": {},
+    "missing_data": ["serp.people_also_ask", "serp.related_searches", "own.search_console", "own.ai_feature_clicks", "ai_citations", "gaps"]
+  }
+}

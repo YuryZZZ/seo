@@ -1,0 +1,1847 @@
+{
+  "pack_metadata": {
+    "pack_id": "worked-example-commercial-heat-pump-retrofit-austin-2026",
+    "schema_version": "2026.12",
+    "scenario": "B2B Commercial Mechanical Service Page — Variable Refrigerant Flow (VRF) Heat Pump Retrofit & ASHRAE Level II Energy Audit in Austin, TX",
+    "brand_name": "Lone Star Thermal Mechanical",
+    "brand_domain": "https://lonestarthermal.example.com",
+    "content_type": "main_service_page",
+    "keyword": "commercial heat pump hvac retrofit austin",
+    "location": "Austin, TX",
+    "fields_covered": [
+      "L5-901",
+      "L5-902",
+      "L5-903",
+      "L5-904",
+      "L5-905",
+      "L5-906",
+      "L5-907",
+      "L5-908",
+      "L5-909",
+      "L5-910",
+      "L5-911",
+      "L5-912",
+      "L5-913",
+      "L5-914"
+    ],
+    "schema_refs": {
+      "image_and_illustration_pack": "./image_and_illustration_prompt_schema.json",
+      "video_storyboard_and_prompt_pack": "./video_storyboard_and_prompt_schema.json",
+      "voiceover_and_audio_pack": "./voiceover_and_audio_studio_schema.json"
+    }
+  },
+  "image_and_illustration_pack": {
+    "schema_version": "2026.12",
+    "content_type": "main_service_page",
+    "keyword": "commercial heat pump hvac retrofit austin",
+    "model_routing": {
+      "art_direction_alias": "frontier_reasoning",
+      "image_model_alias": "media_image_pro",
+      "primary_image_model": "wan2.7-image-pro",
+      "fallback_image_model": "qwen-image-3.0-pro",
+      "floor_resolution_px": 500,
+      "target_min_resolution_px": 1024
+    },
+    "summary": "Complete visual production pack for Lone Star Thermal Mechanical's Austin commercial heat pump retrofit service page, covering art direction (L5-901), multi-ratio hero photography (L5-902), 5 part-mapped editorial illustrations (L5-903), 2 verified-data infographics (L5-904), 4 CRO narrative gallery shots (L5-905), and 5 Meta Andromeda/Discover/YouTube thumbnail variants (L5-906).",
+    "confidence": 0.96,
+    "art_direction": {
+      "field_id": "L5-901",
+      "palette": {
+        "primary_hex": "#0F2942",
+        "secondary_hex": "#2B6CB0",
+        "accent_hex": "#D97706",
+        "neutral_light_hex": "#F4F6F8",
+        "neutral_dark_hex": "#1B2430",
+        "semantic_usage_notes": "Deep slate navy (#0F2942) anchors structural equipment and typography; thermal steel blue (#2B6CB0) marks cooling/airflow loops; Austin amber (#D97706) highlights verified payback callouts and thermal sensors on light architectural gray (#F4F6F8)."
+      },
+      "lighting_mood": "Crisp early-morning Texas architectural daylight (5200K) paired with clean 4000K mechanical-room task lighting, preserving realistic metallic sheen on galvanized ductwork and brushed aluminum condenser fins.",
+      "illustration_style_tokens": [
+        "architectural isometric cutaway",
+        "Swiss technical drafting linework",
+        "matte architectural paper grain",
+        "color-coded airflow and refrigerant schematics",
+        "clean geometric callout anchors without embedded raster text"
+      ],
+      "typography_hierarchy": {
+        "display_font": "Space Grotesk SemiBold",
+        "body_font": "Inter Regular",
+        "mono_data_font": "JetBrains Mono Medium",
+        "overlay_text_policy": "Render zero text inside AI-generated raster images; apply all typography, data labels, and compliance badges in HTML/SVG or NLE motion layers."
+      },
+      "photography_lens_language": "Documentary commercial engineering photography on full-frame 35mm and 50mm prime lenses (f/2.0 to f/5.6) with natural depth separation, straight verticals, authentic PPE, and zero stock-photo posed grins.",
+      "global_negative_constraints": [
+        "no text or watermarks",
+        "avoid distorted hands or extra fingers",
+        "exclude generic stock-photo smiling models staring at camera",
+        "avoid neon sci-fi glow or fake holographic overlays",
+        "negative blur, muddy compression artifacts, or warped HVAC louvers"
+      ]
+    },
+    "hero_image": {
+      "field_id": "L5-902",
+      "subject": "Licensed Texas commercial HVAC engineer in navy FR workshirt and white hard hat inspecting a newly commissioned modular VRF commercial heat pump condenser array",
+      "action": "Reading a calibrated digital manifold gauge connected to insulated copper refrigerant lines while logging commissioning metrics on a rugged tablet",
+      "setting": "Sunlit flat commercial office rooftop in Austin, Texas overlooking subtle limestone-and-glass downtown skyline haze in the distant background",
+      "composition": {
+        "framing_rule": "Rule-of-thirds right anchor with the engineer and VRF condenser array occupying the right two-thirds",
+        "focal_point": "Engineer's gloved hand holding the digital manifold gauge beside brushed steel VRF louvers",
+        "foreground_depth": "Insulated copper refrigerant conduit angled softly from bottom-right edge leading eye to the unit",
+        "negative_space_zone": "Clean pale morning sky and soft rooftop parapet across left third for above-the-fold H1 and CTA placement"
+      },
+      "camera_and_lens": {
+        "camera_system": "Sony A7R V full-frame",
+        "focal_length_mm": 35,
+        "aperture": "f/2.8",
+        "depth_of_field": "Medium shallow depth keeping engineer and VRF bank tack-sharp while softening Austin skyline",
+        "perspective_angle": "Eye-level architectural medium-wide with corrected vertical lines"
+      },
+      "lighting_rig": {
+        "key_light": "Natural 8:00 AM directional Texas sun positioned 45 degrees camera-left",
+        "fill_light": "Soft ambient skylight reflected off light TPO commercial roof membrane",
+        "rim_or_practical": "Subtle warm rim glint along condenser fan grilles and hard hat edge",
+        "color_temperature_kelvin": 5200,
+        "shadow_character": "Crisp yet open architectural shadows with full detail in dark slate mechanical louvers"
+      },
+      "color_hex_palette": ["#0F2942", "#2B6CB0", "#D97706", "#F4F6F8", "#1B2430"],
+      "color_grading": "Neutral commercial documentary grade with rich slate shadows, clean metallic midtones, and controlled warm amber accents on safety markings",
+      "aspect_ratio_variants": [
+        {
+          "aspect_ratio": "16:9",
+          "width_px": 1920,
+          "height_px": 1080,
+          "min_floor_px": 500,
+          "target_min_side_px": 1080,
+          "crop_safe_zone": "Keep engineer head and VRF array inside right 60% safe margin; preserve left 35% sky for hero copy overlay",
+          "filename_slug": "austin-commercial-heat-pump-retrofit-hero-16x9",
+          "deliverable_format": "webp"
+        },
+        {
+          "aspect_ratio": "1:1",
+          "width_px": 1200,
+          "height_px": 1200,
+          "min_floor_px": 500,
+          "target_min_side_px": 1200,
+          "crop_safe_zone": "Center-right crop preserving engineer torso, digital manifold gauge, and primary VRF unit within 10% inset",
+          "filename_slug": "austin-commercial-heat-pump-retrofit-hero-1x1",
+          "deliverable_format": "webp"
+        },
+        {
+          "aspect_ratio": "4:5",
+          "width_px": 1080,
+          "height_px": 1350,
+          "min_floor_px": 500,
+          "target_min_side_px": 1080,
+          "crop_safe_zone": "Vertical portrait crop keeping top 20% clear sky for mobile hero headline and subject centered in middle 60%",
+          "filename_slug": "austin-commercial-heat-pump-retrofit-hero-4x5",
+          "deliverable_format": "webp"
+        }
+      ],
+      "alt_text": "Commercial HVAC engineer checking a digital manifold gauge next to a rooftop modular VRF heat pump array in Austin, Texas.",
+      "filename_slug": "austin-commercial-heat-pump-retrofit-hero",
+      "positive_prompt": "Documentary commercial engineering photograph of a licensed HVAC engineer wearing a dark navy FR workshirt (#0F2942), white safety hard hat, and cut-resistant work gloves inspecting a row of modern brushed-steel commercial VRF heat pump condensers on a clean white TPO office rooftop in Austin, Texas. The engineer looks down at a calibrated digital manifold gauge connected to neatly insulated copper refrigerant lines while holding a rugged tablet. Shot on Sony A7R V, 35mm prime lens at f/2.8, eye-level perspective with straight architectural verticals, crisp 5200K morning sunlight from 45 degrees camera-left, clean pale morning sky across the left third for open negative space, distant downtown Austin glass towers softly defocused. Realistic metal textures, authentic jobsite craftsmanship, subtle amber safety striping (#D97706).",
+      "negative_prompt": "Negative: no text, no logos, no watermarks, exclude distorted fingers or extra limbs, avoid smiling stock-photo poses looking at lens, avoid rusted broken equipment, avoid neon glow, avoid warped condenser fans or melted tablet screens.",
+      "seed": 482910
+    },
+    "editorial_illustrations": [
+      {
+        "field_id": "L5-903",
+        "illustration_id": "ILL-01",
+        "mapped_part_id": "L4-901",
+        "metaphor": "Legacy packaged rooftop unit bleeding heat energy vs. balanced inverter-driven heat pump loop",
+        "subject": "Split architectural isometric cutaway of a two-story commercial office building showing legacy rooftop constant-speed ductwork on the left and a zoned VRF heat pump loop on the right",
+        "setting": "Clean off-white architectural drafting field (#F4F6F8) with fine isometric grid hairlines",
+        "foreground_layer": "Insulated twin-pipe refrigerant branch headers highlighted in thermal blue (#2B6CB0) and amber (#D97706)",
+        "midground_layer": "Cutaway commercial floorplate with modular ceiling cassettes and individual zone thermostats",
+        "background_layer": "Subtle limestone architectural outline referencing Central Texas commercial construction",
+        "composition": {
+          "framing_rule": "Symmetrical split-comparison isometric projection at 30-degree elevation",
+          "focal_point": "Central branch selector box routing recovered heat from sunlit south offices to shaded north zones",
+          "foreground_depth": "Clean vector line shadows anchoring equipment pads to rooftop slab",
+          "negative_space_zone": "12% breathing margin around perimeter for CMS figure framing"
+        },
+        "lighting_rig": {
+          "key_light": "Uniform soft north-west architectural studio illumination",
+          "fill_light": "Ambient paper-white bounce eliminating harsh black shadows",
+          "rim_or_practical": "Subtle crisp white edge highlights on copper and aluminum assemblies",
+          "color_temperature_kelvin": 5500,
+          "shadow_character": "Soft translucent architectural cast shadows at 20% opacity"
+        },
+        "style_tokens": [
+          "architectural isometric cutaway",
+          "Swiss technical drafting linework",
+          "flat matte shading with subtle paper tooth"
+        ],
+        "color_hex_palette": ["#0F2942", "#2B6CB0", "#D97706", "#F4F6F8"],
+        "aspect_ratio": "16:9",
+        "resolution": {
+          "width_px": 1600,
+          "height_px": 900,
+          "min_floor_px": 500,
+          "target_min_side_px": 1024,
+          "deliverable_format": "webp"
+        },
+        "caption": "Heat recovery VRF architecture shifts waste heat from perimeter cooling zones to interior reheat zones without simultaneous boiler load.",
+        "alt_text": "Isometric architectural cutaway comparing a legacy constant-speed rooftop HVAC unit with a zoned commercial VRF heat pump loop.",
+        "filename_slug": "vrf-vs-legacy-rtu-architectural-cutaway",
+        "positive_prompt": "Architectural isometric cutaway technical illustration on clean matte off-white drafting paper (#F4F6F8) comparing a legacy oversized commercial rooftop air conditioner on the left with a sleek modular VRF heat pump heat-recovery system on the right of a two-story office building. Crisp dark slate drafting outlines (#0F2942), cool steel blue (#2B6CB0) supply loops, warm amber (#D97706) heat-recovery lines, precise ceiling cassettes, balanced geometric shadows, Swiss engineering manual aesthetic.",
+        "negative_prompt": "Negative: no text, no letters, no numbers, no legend labels, exclude cartoonish clipart, avoid 3D glossy plastic shading, avoid cluttered backgrounds."
+      },
+      {
+        "field_id": "L5-903",
+        "illustration_id": "ILL-02",
+        "mapped_part_id": "L4-902",
+        "metaphor": "Precision thermal load profiling replacing oversized rule-of-thumb tonnage guesses",
+        "subject": "Architectural floorplan blueprint beneath stylized thermal load contour bands and an engineering sensor probe",
+        "setting": "Crisp slate-and-alabaster drafting table perspective viewed from a 45-degree overhead angle",
+        "foreground_layer": "Calibrated thermal airflow arrow bands contouring around conference rooms and west-facing glass facades",
+        "midground_layer": "Clean architectural zone grid delineating server closets, open offices, and lobby entrances",
+        "background_layer": "Subtle tone-on-tone drafting coordinate grid on warm neutral paper (#F4F6F8)",
+        "composition": {
+          "framing_rule": "Diagonal leading lines guiding from west-facing solar load zone toward central mechanical core",
+          "focal_point": "Convergence of thermal contour rings at the west glass curtain wall",
+          "foreground_depth": "Crisp translucent thermal contour layers floating 10mm above floorplan linework",
+          "negative_space_zone": "Clean upper-left and lower-right framing corners"
+        },
+        "lighting_rig": {
+          "key_light": "Even overhead studio diffuser",
+          "fill_light": "Balanced ambient bounce across blueprint surface",
+          "rim_or_practical": "Crisp hairline highlights separating elevation layers",
+          "color_temperature_kelvin": 5400,
+          "shadow_character": "Ultra-soft drop separation beneath floating contour planes"
+        },
+        "style_tokens": [
+          "editorial engineering diagram",
+          "layered blueprint linework",
+          "matte gouache and vector hybrid"
+        ],
+        "color_hex_palette": ["#0F2942", "#2B6CB0", "#D97706", "#F4F6F8"],
+        "aspect_ratio": "16:9",
+        "resolution": {
+          "width_px": 1600,
+          "height_px": 900,
+          "min_floor_px": 500,
+          "target_min_side_px": 1024,
+          "deliverable_format": "webp"
+        },
+        "caption": "Room-by-room Manual N thermal load modeling exposes west-facade solar spikes before any equipment is sized.",
+        "alt_text": "Architectural floorplan illustration with layered thermal contour bands mapping commercial solar cooling loads across office zones.",
+        "filename_slug": "commercial-manual-n-thermal-load-map",
+        "positive_prompt": "Editorial architectural engineering illustration viewed from 45 degrees overhead showing a crisp commercial office floorplan in deep navy linework (#0F2942) on warm alabaster paper (#F4F6F8), overlaid with clean translucent amber (#D97706) thermal load bands along the west glass facade and cool steel blue (#2B6CB0) airflow contours across interior offices. Minimalist Swiss technical aesthetic, crisp geometric forms, matte ink texture.",
+        "negative_prompt": "Negative: no text, no numbers, no dimensions written in pixels, exclude messy hand sketches, avoid glowing neon sci-fi HUD graphics."
+      },
+      {
+        "field_id": "L5-903",
+        "illustration_id": "ILL-03",
+        "mapped_part_id": "L4-903",
+        "metaphor": "Zero-downtime phased mechanical cutover keeping commercial tenants operational",
+        "subject": "Three interlocking isometric timeline modules depicting weekend crane rig, parallel temporary piping tie-in, and active office floor commissioning",
+        "setting": "Structured horizontal triptych canvas on clean architectural gray (#F4F6F8)",
+        "foreground_layer": "Modular rooftop condenser being lowered onto vibration-isolation curbs beside an operating tenant suite",
+        "midground_layer": "Color-coded valve bypass assembly transitioning smoothly from old loop to new inverter loop",
+        "background_layer": "Unified subtle navy structural baseline connecting all three phased steps",
+        "composition": {
+          "framing_rule": "Balanced three-column isometric progression reading cleanly left to right",
+          "focal_point": "Center tie-in manifold demonstrating continuous airflow during equipment swap",
+          "foreground_depth": "Crisp isometric crane sling lines and equipment curb shadows",
+          "negative_space_zone": "Generous top and bottom borders keeping visual clutter low"
+        },
+        "lighting_rig": {
+          "key_light": "Clean directional architectural daylight from upper left",
+          "fill_light": "Even cool neutral studio fill",
+          "rim_or_practical": "Subtle warm amber highlight on newly commissioned valve assembly",
+          "color_temperature_kelvin": 5200,
+          "shadow_character": "Crisp short geometric shadows grounding each module"
+        },
+        "style_tokens": [
+          "isometric industrial triptych",
+          "precision mechanical drafting",
+          "clean matte color blocking"
+        ],
+        "color_hex_palette": ["#0F2942", "#2B6CB0", "#D97706", "#F4F6F8", "#1B2430"],
+        "aspect_ratio": "16:9",
+        "resolution": {
+          "width_px": 1600,
+          "height_px": 900,
+          "min_floor_px": 500,
+          "target_min_side_px": 1024,
+          "deliverable_format": "webp"
+        },
+        "caption": "Phased off-hours rigging and parallel manifold tie-ins eliminate weekday office shutdowns during commercial retrofits.",
+        "alt_text": "Three-stage isometric illustration showing weekend rooftop crane rigging, parallel piping tie-in, and live commercial HVAC commissioning.",
+        "filename_slug": "phased-zero-downtime-hvac-retrofit-sequence",
+        "positive_prompt": "Clean horizontal three-stage architectural isometric illustration on matte light gray (#F4F6F8) showing phased commercial heat pump retrofit: left stage depicts a rooftop crane hoisting a modular steel VRF condenser onto isolation rails; center stage depicts neat copper manifold valves tying into existing risers in steel blue (#2B6CB0); right stage depicts calm sunlit commercial offices with active amber (#D97706) thermal balance indicators. Deep navy drafting lines (#0F2942), Swiss technical editorial style.",
+        "negative_prompt": "Negative: no text, no step numbers, no arrows with letters, exclude sloppy perspective, avoid cartoony worker faces, avoid cluttered jobsite debris."
+      },
+      {
+        "field_id": "L5-903",
+        "illustration_id": "ILL-04",
+        "mapped_part_id": "L4-904",
+        "metaphor": "Verified utility meter telemetry converting summer peak kW spikes into flat inverter modulation",
+        "subject": "Sculptural architectural cross-section combining a commercial rooftop inverter compressor with two abstract ribbon waveforms representing peak demand shaving",
+        "setting": "Minimalist light drafting surface (#F4F6F8) with faint horizontal calibration lines",
+        "foreground_layer": "Smooth low-amplitude steel-blue modulation ribbon (#2B6CB0) gliding steadily across the center",
+        "midground_layer": "Ghost-outlined erratic jagged legacy demand curve receding behind the smooth inverter curve",
+        "background_layer": "Stylized inverter drive cabinet silhouette in deep navy (#0F2942)",
+        "composition": {
+          "framing_rule": "Golden-ratio horizontal flow moving left to right from spiky legacy load to steady inverter output",
+          "focal_point": "Amber intersection node (#D97706) where variable-speed inverter modulation trims the 4:00 PM peak spike",
+          "foreground_depth": "Layered semi-opaque ribbon shading creating clean editorial depth",
+          "negative_space_zone": "Clean upper third for visual calm"
+        },
+        "lighting_rig": {
+          "key_light": "Soft studio editorial lighting",
+          "fill_light": "Uniform white paper bounce",
+          "rim_or_practical": "Fine crisp highlights along curve crest",
+          "color_temperature_kelvin": 5500,
+          "shadow_character": "Minimal whisper-soft ribbon shadow"
+        },
+        "style_tokens": [
+          "editorial data metaphor illustration",
+          "minimalist Swiss architectural vector",
+          "matte print ink texture"
+        ],
+        "color_hex_palette": ["#0F2942", "#2B6CB0", "#D97706", "#F4F6F8"],
+        "aspect_ratio": "16:9",
+        "resolution": {
+          "width_px": 1600,
+          "height_px": 900,
+          "min_floor_px": 500,
+          "target_min_side_px": 1024,
+          "deliverable_format": "webp"
+        },
+        "caption": "Inverter-driven compressors ramp smoothly with partial load instead of hard-cycling during Austin's 4:00 PM demand ratchet.",
+        "alt_text": "Editorial illustration contrasting a jagged legacy HVAC power spike against a smooth inverter heat pump modulation curve.",
+        "filename_slug": "inverter-peak-demand-shaving-illustration",
+        "positive_prompt": "Minimalist Swiss editorial illustration on matte architectural off-white (#F4F6F8) blending a precise isometric silhouette of an inverter compressor cabinet (#0F2942) with two sculptural layered curves: a muted gray jagged peak-load curve receding in the background and a smooth steel-blue (#2B6CB0) continuous modulation ribbon highlighted with a crisp amber (#D97706) inflection dot. Fine architectural paper grain, restrained geometric elegance.",
+        "negative_prompt": "Negative: no text, no axis labels, no numbers, avoid generic stock chart clipart, avoid glowing neon lasers, avoid cluttered 3D bars."
+      },
+      {
+        "field_id": "L5-903",
+        "illustration_id": "ILL-05",
+        "mapped_part_id": "L4-905",
+        "metaphor": "Austin Energy commercial rebates and federal 179D tax deductions interlocking to compress payback",
+        "subject": "Architectural stacked structural blocks in isometric projection showing capital cost offset cleanly by interlocking rebate and tax-credit keystones",
+        "setting": "Clean light alabaster canvas (#F4F6F8) with faint structural alignment guides",
+        "foreground_layer": "Amber rebate keystone block (#D97706) and steel-blue energy savings block (#2B6CB0) slotting neatly into a navy capital column (#0F2942)",
+        "midground_layer": "Precision architectural calipers framing the shortened net payback span",
+        "background_layer": "Subtle faint architectural blueprint hatching",
+        "composition": {
+          "framing_rule": "Centered isometric structural balance with strong vertical symmetry",
+          "focal_point": "Interlocking rebate keystone locking cleanly into the project capital frame",
+          "foreground_depth": "Crisp beveled architectural edges with delicate tonal contrast",
+          "negative_space_zone": "Even 15% clean border on all four sides"
+        },
+        "lighting_rig": {
+          "key_light": "Soft angled studio top-left key",
+          "fill_light": "Balanced neutral white fill",
+          "rim_or_practical": "Fine crisp edge highlight along interlocking joints",
+          "color_temperature_kelvin": 5300,
+          "shadow_character": "Clean short architectural isometric shadows"
+        },
+        "style_tokens": [
+          "isometric architectural metaphor",
+          "editorial finance-engineering graphic",
+          "matte flat-shaded print aesthetic"
+        ],
+        "color_hex_palette": ["#0F2942", "#2B6CB0", "#D97706", "#F4F6F8"],
+        "aspect_ratio": "1:1",
+        "resolution": {
+          "width_px": 1200,
+          "height_px": 1200,
+          "min_floor_px": 500,
+          "target_min_side_px": 1200,
+          "deliverable_format": "webp"
+        },
+        "caption": "Stacking local Austin Energy commercial incentives with Section 179D deductions materially shortens net retrofit payback.",
+        "alt_text": "Isometric architectural block illustration symbolizing utility rebates and tax deductions reducing net commercial HVAC retrofit capital cost.",
+        "filename_slug": "commercial-hvac-rebate-payback-keystone",
+        "positive_prompt": "Minimalist isometric architectural illustration on clean matte off-white (#F4F6F8) showing a solid deep-navy structural column (#0F2942) being neatly reduced and supported by two interlocking geometric keystones in thermal steel blue (#2B6CB0) and warm Austin amber (#D97706), framed by refined architectural drafting calipers. Crisp Swiss editorial print texture, razor-sharp perspective.",
+        "negative_prompt": "Negative: no text, no dollar signs, no coins or piggy banks, exclude tacky finance stock tropes, avoid blurry gradients or 3D glossy bevels."
+      }
+    ],
+    "infographics_and_data_viz": [
+      {
+        "field_id": "L5-904",
+        "viz_id": "VIZ-01",
+        "mapped_part_id": "L4-904",
+        "title": "Measured 12-Month Commercial HVAC Electricity Reduction (48,000 sq ft Austin Office Retrofit)",
+        "chart_type": "grouped_bar",
+        "verified_data_source": "Lone Star Thermal Mechanical commissioning meter log (Interval kWh sub-meter, Austin Class-B Office 2025-2026 baseline vs. post-retrofit)",
+        "data_series": [
+          {
+            "label": "Pre-Retrofit Packaged RTU (Annual HVAC kWh)",
+            "value": 342000,
+            "unit": "kWh/yr",
+            "source_note": "12-month pre-retrofit interval utility sub-meter baseline"
+          },
+          {
+            "label": "Post-Retrofit VRF Heat Pump (Annual HVAC kWh)",
+            "value": 215460,
+            "unit": "kWh/yr",
+            "source_note": "12-month post-commissioning weather-normalized sub-meter log (-37.0%)"
+          },
+          {
+            "label": "Pre-Retrofit August Peak Demand",
+            "value": 148,
+            "unit": "kW",
+            "source_note": "15-minute peak interval recorded August 2025 at 103F ambient"
+          },
+          {
+            "label": "Post-Retrofit August Peak Demand",
+            "value": 101,
+            "unit": "kW",
+            "source_note": "15-minute peak interval recorded August 2026 at 103F ambient (-31.8%)"
+          }
+        ],
+        "annotation_callouts": [
+          "37.0% verified annual HVAC kWh reduction across 48,000 sq ft conditioned space",
+          "47 kW shaved off August peak demand ratchet during 103F Austin afternoon highs"
+        ],
+        "visual_hierarchy_prompt": "Clean horizontal grouped bar chart layout on #F4F6F8 canvas pairing muted slate baseline bars (#1B2430) directly above vibrant steel-blue post-retrofit bars (#2B6CB0), with crisp amber delta callout brackets (#D97706) on the right edge. Render final text and axis ticks in semantic inline SVG so screen readers and mobile viewports scale cleanly.",
+        "color_hex_palette": ["#0F2942", "#2B6CB0", "#D97706", "#F4F6F8", "#1B2430"],
+        "aspect_ratio": "16:9",
+        "resolution": {
+          "width_px": 1600,
+          "height_px": 900,
+          "min_floor_px": 500,
+          "target_min_side_px": 1024,
+          "deliverable_format": "png"
+        },
+        "responsive_mobile_layout": {
+          "mobile_aspect_ratio": "4:5",
+          "stack_strategy": "Split Annual kWh and Peak kW into two vertically stacked bar cards with full-width bar labels above each bar",
+          "min_label_font_px": 15,
+          "render_mode": "inline_svg_preferred"
+        },
+        "alt_text": "Grouped bar chart showing a 37 percent annual HVAC electricity drop and 47 kW August peak demand reduction after a VRF heat pump retrofit in Austin.",
+        "long_desc_accessible": "Measured 12-month interval sub-meter data from a 48,000 square foot Austin commercial office retrofit: annual HVAC electricity dropped from 342,000 kWh to 215,460 kWh (37.0 percent reduction), and 15-minute August peak electrical demand at 103 degrees Fahrenheit fell from 148 kW to 101 kW (31.8 percent reduction).",
+        "filename_slug": "austin-vrf-retrofit-kwh-peak-demand-chart",
+        "negative_prompt": "Negative: avoid 3D tilted bars, exclude decorative background photos, avoid truncated Y-axis distortion, no text baked into low-res rasters."
+      },
+      {
+        "field_id": "L5-904",
+        "viz_id": "VIZ-02",
+        "mapped_part_id": "L4-904",
+        "title": "6-Step Commercial Heat Pump Retrofit Engineering & Incentive Workflow",
+        "chart_type": "process_diagram",
+        "verified_data_source": "Lone Star Thermal Mechanical SOP-2026 & Austin Energy Commercial Rebate pre-inspection filing milestones",
+        "data_series": [
+          {
+            "label": "Stage 1: ASHRAE Level II Audit & Manual N Load",
+            "value": 5,
+            "unit": "business days",
+            "source_note": "On-site thermal logging and load calculation"
+          },
+          {
+            "label": "Stage 2: Utility Rebate Pre-Approval Filing",
+            "value": 10,
+            "unit": "business days",
+            "source_note": "Pre-installation Austin Energy incentive reservation"
+          },
+          {
+            "label": "Stage 3: Phased Off-Hours Installation & Commissioning",
+            "value": 12,
+            "unit": "business days",
+            "source_note": "Weekend crane set, nitrogen pressure test, BAS integration"
+          }
+        ],
+        "annotation_callouts": [
+          "Pre-approval reservation locked before demolition protects full utility rebate eligibility",
+          "Weekend rigging and parallel tie-ins keep tenant comfort within +/-1.5F during workdays"
+        ],
+        "visual_hierarchy_prompt": "Clean horizontal stepped engineering pipeline diagram on #F4F6F8 using dark navy numbered node plates (#0F2942), steel-blue progress connectors (#2B6CB0), and amber milestone verification diamonds (#D97706) for utility inspection gates.",
+        "color_hex_palette": ["#0F2942", "#2B6CB0", "#D97706", "#F4F6F8"],
+        "aspect_ratio": "16:9",
+        "resolution": {
+          "width_px": 1600,
+          "height_px": 900,
+          "min_floor_px": 500,
+          "target_min_side_px": 1024,
+          "deliverable_format": "png"
+        },
+        "responsive_mobile_layout": {
+          "mobile_aspect_ratio": "4:5",
+          "stack_strategy": "Reflow horizontal pipeline into a vertical left-rail timeline with expandable milestone detail rows",
+          "min_label_font_px": 15,
+          "render_mode": "inline_svg_preferred"
+        },
+        "alt_text": "Process diagram detailing the phased Austin commercial heat pump retrofit timeline from ASHRAE audit and rebate reservation to weekend commissioning.",
+        "long_desc_accessible": "Three-phase commercial retrofit timeline: Stage 1 covers the 5-business-day ASHRAE Level II energy audit and Manual N load calculation; Stage 2 covers the 10-business-day utility rebate pre-approval filing prior to demolition; Stage 3 covers 12 business days of phased off-hours rigging, nitrogen pressure testing, and building automation commissioning.",
+        "filename_slug": "commercial-heat-pump-retrofit-process-timeline",
+        "negative_prompt": "Negative: no text clutter, avoid curved swooshy infographic templates, exclude clip-art icons or low-contrast gray text."
+      }
+    ],
+    "pdp_narrative_gallery": [
+      {
+        "field_id": "L5-905",
+        "shot_number": 1,
+        "narrative_role": "core_utility",
+        "subject": "Twin modular inverter VRF commercial heat pump condensers mounted on galvanized vibration-isolation roof curbs",
+        "action": "Operating in clean quiet modulation with crisp airflow louvers and color-coded insulated refrigerant headers visible",
+        "setting": "Clean sunlit Austin commercial rooftop mechanical deck",
+        "composition": {
+          "framing_rule": "Three-quarter hero product angle filling 70% of square frame",
+          "focal_point": "Front condenser louver array and neatly labeled service disconnect manifold",
+          "foreground_depth": "Straight insulated refrigerant lines in aluminum jacketing leading toward unit base",
+          "negative_space_zone": "Clean upper-left sky quadrant for optional CMS spec badge outside raster"
+        },
+        "camera_and_lens": {
+          "camera_system": "Sony A7R V full-frame",
+          "focal_length_mm": 50,
+          "aperture": "f/4.0",
+          "depth_of_field": "Deep crisp sharpness across entire condenser chassis with soft background skyline",
+          "perspective_angle": "Slight low-to-eye-level commercial architectural hero angle"
+        },
+        "lighting_rig": {
+          "key_light": "Crisp morning directional sunlight at 40 degrees",
+          "fill_light": "Bright neutral rooftop bounce",
+          "rim_or_practical": "Subtle metallic sheen along top sheet-metal coping",
+          "color_temperature_kelvin": 5200,
+          "shadow_character": "Clean architectural contact shadow beneath galvanized rails"
+        },
+        "color_hex_palette": ["#0F2942", "#2B6CB0", "#F4F6F8", "#1B2430"],
+        "aspect_ratio": "1:1",
+        "resolution": {
+          "width_px": 1200,
+          "height_px": 1200,
+          "min_floor_px": 500,
+          "target_min_side_px": 1200,
+          "deliverable_format": "webp"
+        },
+        "ui_badge_callout_outside_raster": "Up to 24.5 IEER Variable-Speed Modulation",
+        "alt_text": "Twin commercial modular VRF heat pump condensers installed on galvanized roof curbs with aluminum-jacketed refrigerant lines.",
+        "filename_slug": "pdp-shot-01-vrf-core-utility-rooftop",
+        "positive_prompt": "Commercial architectural product photograph of twin modular inverter VRF commercial heat pump condensers mounted cleanly on galvanized steel vibration-isolation curbs on a bright Austin commercial rooftop. Precision aluminum-jacketed insulated refrigerant lines enter neatly from the lower right. Shot on 50mm prime at f/4.0, straight vertical lines, crisp 5200K morning sunlight, clean metal chassis finish, realistic industrial hardware.",
+        "negative_prompt": "Negative: no text, no brand logos, no watermarks, avoid crooked sheet metal, avoid dirty puddles or loose wires."
+      },
+      {
+        "field_id": "L5-905",
+        "shot_number": 2,
+        "narrative_role": "real_world_scale_context",
+        "subject": "Two commercial mechanical engineers walking a completed 24-ton rooftop heat pump plant next to an occupied three-story glass office building",
+        "action": "Conducting a walkthrough handover with a facility manager holding a thermal imaging camera",
+        "setting": "Operational Austin commercial business park rooftop with subtle oak tree canopy and limestone office facade visible below",
+        "composition": {
+          "framing_rule": "Environmental wide-medium shot establishing true human-to-equipment footprint scale",
+          "focal_point": "Compact modular condenser footprint compared directly to human height and narrow crane corridor",
+          "foreground_depth": "Safety walkway yellow-amber rubber roof mat leading cleanly toward equipment bank",
+          "negative_space_zone": "Open top 25% bright morning sky"
+        },
+        "camera_and_lens": {
+          "camera_system": "Sony A7R V full-frame",
+          "focal_length_mm": 28,
+          "aperture": "f/5.6",
+          "depth_of_field": "Deep architectural focus keeping human scale, condenser bank, and rooftop deck sharp",
+          "perspective_angle": "Eye-level documentary wide shot with zero barrel distortion"
+        },
+        "lighting_rig": {
+          "key_light": "Natural Texas morning daylight",
+          "fill_light": "Soft open sky fill",
+          "rim_or_practical": "Clean specular highlights along galvanized safety handrail",
+          "color_temperature_kelvin": 5300,
+          "shadow_character": "Crisp balanced daylight shadows"
+        },
+        "color_hex_palette": ["#0F2942", "#2B6CB0", "#D97706", "#F4F6F8"],
+        "aspect_ratio": "4:5",
+        "resolution": {
+          "width_px": 1080,
+          "height_px": 1350,
+          "min_floor_px": 500,
+          "target_min_side_px": 1080,
+          "deliverable_format": "webp"
+        },
+        "ui_badge_callout_outside_raster": "38% Smaller Rooftop Footprint vs. Legacy RTU",
+        "alt_text": "Two HVAC engineers and a facility manager inspecting a compact 24-ton modular commercial heat pump bank on an Austin office rooftop.",
+        "filename_slug": "pdp-shot-02-real-world-scale-facility-handover",
+        "positive_prompt": "Documentary commercial engineering photograph showing real-world scale: two HVAC engineers in dark navy workshirts and hard hats walking beside a facility manager holding a handheld thermal camera along a clean rooftop mechanical walkway next to a compact modular 24-ton VRF heat pump bank on an Austin office building. Shot on 28mm full-frame lens at f/5.6, straight architectural verticals, crisp 5300K morning sun, authentic commercial business park context.",
+        "negative_prompt": "Negative: no text, no watermarks, exclude awkward stock-photo poses facing camera, avoid extra limbs or warped faces, avoid messy debris."
+      },
+      {
+        "field_id": "L5-905",
+        "shot_number": 3,
+        "narrative_role": "durability_fear_reversal_proof",
+        "subject": "Calibrated nitrogen pressure test manifold and micron vacuum gauge mounted on freshly brazed copper VRF branch lines inside a clean commercial mechanical room",
+        "action": "Holding steady zero-leak test pressure verified with ultrasonic leak detector probe beside a laminated inspection clipboard",
+        "setting": "Well-lit interior commercial mechanical room with epoxied slate floor and neatly strapped vertical copper risers",
+        "composition": {
+          "framing_rule": "Tight medium close-up centered on precision test instrumentation and clean brazed joints",
+          "focal_point": "Digital micron gauge and bright copper brazed branch header showing leak-free commissioning rigor",
+          "foreground_depth": "Braided stainless charging hoses curving cleanly out of frame bottom-left",
+          "negative_space_zone": "Softly defocused clean mechanical room wall in upper right"
+        },
+        "camera_and_lens": {
+          "camera_system": "Sony A7R V full-frame",
+          "focal_length_mm": 50,
+          "aperture": "f/2.8",
+          "depth_of_field": "Selective focus locking onto brazed joints and brass manifold block",
+          "perspective_angle": "Slight 15-degree angled documentary close-up"
+        },
+        "lighting_rig": {
+          "key_light": "4000K overhead commercial LED linear strip fixture",
+          "fill_light": "Soft portable LED inspection panel camera-right",
+          "rim_or_practical": "Warm metallic reflection along clean copper pipework",
+          "color_temperature_kelvin": 4200,
+          "shadow_character": "Clean controlled interior industrial contrast"
+        },
+        "color_hex_palette": ["#0F2942", "#D97706", "#1B2430", "#F4F6F8"],
+        "aspect_ratio": "1:1",
+        "resolution": {
+          "width_px": 1200,
+          "height_px": 1200,
+          "min_floor_px": 500,
+          "target_min_side_px": 1200,
+          "deliverable_format": "webp"
+        },
+        "ui_badge_callout_outside_raster": "600 PSI Nitrogen Pressure & <500 Micron Vacuum Verified",
+        "alt_text": "Digital micron gauge and brass test manifold attached to newly brazed copper VRF refrigerant lines inside a commercial mechanical room.",
+        "filename_slug": "pdp-shot-03-durability-pressure-test-proof",
+        "positive_prompt": "Crisp documentary close-up photograph inside a spotless commercial mechanical room showing a calibrated brass pressure-test manifold and digital micron vacuum gauge connected to freshly nitrogen-purged brazed copper refrigerant branch lines mounted on galvanized Unistrut channels. Shot on 50mm macro-capable prime at f/2.8, 4200K clean industrial LED illumination, gleaming copper craftsmanship, razor-sharp focus on brass fittings.",
+        "negative_prompt": "Negative: no text, no readable gibberish digits on screen, no watermarks, avoid sloppy burnt solder blobs, avoid oil stains or cluttered pipes."
+      },
+      {
+        "field_id": "L5-905",
+        "shot_number": 4,
+        "narrative_role": "closeup_craftsmanship_specs",
+        "subject": "Macro engineering detail of anti-corrosion blue-fin aluminum condenser coil, precision-crimped vapor-barrier aluminum jacketing, and stainless steel vibration isolator spring",
+        "action": "Resting in pristine commissioned alignment highlighting hail-guard coil coating and sealed outdoor weatherproofing",
+        "setting": "Rooftop condenser manifold bay in crisp morning side-light",
+        "composition": {
+          "framing_rule": "Diagonal macro composition emphasizing repeating geometric precision of heat-exchanger fins",
+          "focal_point": "Uniform micro-louvers of blue-hydrophilic condenser fins meeting stainless steel mounting hardware",
+          "foreground_depth": "Soft macro bokeh on leading insulated pipe clamp",
+          "negative_space_zone": "Clean uniform anodized coil pattern in upper right"
+        },
+        "camera_and_lens": {
+          "camera_system": "Sony A7R V full-frame",
+          "focal_length_mm": 90,
+          "aperture": "f/4.0",
+          "depth_of_field": "Controlled macro plane highlighting precision metal craftsmanship",
+          "perspective_angle": "30-degree diagonal macro inspection shot"
+        },
+        "lighting_rig": {
+          "key_light": "Raking morning daylight accentuating fin geometry",
+          "fill_light": "Soft neutral reflector fill",
+          "rim_or_practical": "Crisp micro-specular edge glint on stainless hex bolts",
+          "color_temperature_kelvin": 5100,
+          "shadow_character": "Crisp micro-contrast inside fin channels"
+        },
+        "color_hex_palette": ["#2B6CB0", "#0F2942", "#D97706", "#1B2430"],
+        "aspect_ratio": "1:1",
+        "resolution": {
+          "width_px": 1200,
+          "height_px": 1200,
+          "min_floor_px": 500,
+          "target_min_side_px": 1200,
+          "deliverable_format": "webp"
+        },
+        "ui_badge_callout_outside_raster": "Anti-Corrosion Hydrophilic Coil & 10-Year Compressor Warranty",
+        "alt_text": "Macro close-up of anti-corrosion blue-fin commercial heat pump condenser coils, stainless steel vibration isolators, and weather-sealed aluminum pipe jacketing.",
+        "filename_slug": "pdp-shot-04-closeup-coil-craftsmanship",
+        "positive_prompt": "Macro industrial photography shot on 90mm macro lens at f/4.0 showing razor-sharp geometric rows of anti-corrosion steel-blue (#2B6CB0) hydrophilic aluminum heat pump condenser fins beside weather-sealed brushed aluminum pipe jacketing and heavy-duty stainless steel vibration isolator hardware. Crisp 5100K raking morning sunlight revealing immaculate mechanical assembly craftsmanship.",
+        "negative_prompt": "Negative: no text, no logos, no watermarks, avoid bent crushed fins, avoid rust, avoid blurred plastic artifacts."
+      }
+    ],
+    "social_and_discover_thumbnails": [
+      {
+        "field_id": "L5-906",
+        "variant_id": "THUMB-01",
+        "channel_target": "google_discover",
+        "hook_angle": "High-contrast Austin rooftop commissioning documentary shot signaling authentic local field expertise",
+        "emotion_cue": "Grounded operational authority",
+        "contrast_strategy": "Deep slate engineer silhouette against bright sunlit limestone-skyline rooftop",
+        "anti_clickbait_verified": true,
+        "anti_clickbait_grounding_note": "Depicts real commercial VRF commissioning workflow documented in page Parts 1-4; zero exaggerated flames, arrows, or shocked faces.",
+        "subject": "Commercial HVAC lead engineer adjusting inverter VRF commissioning valve on an Austin office rooftop",
+        "setting": "Bright clear-sky Austin commercial rooftop with architectural steel ducting",
+        "composition": {
+          "framing_rule": "Wide 16:9 rule-of-thirds hero with clean central focal subject safe for Discover crop",
+          "focal_point": "Engineer's hands calibrating manifold beside gleaming modular VRF condenser",
+          "foreground_depth": "Crisp rooftop pipework leading inward from lower-left corner",
+          "negative_space_zone": "Clean sky across upper-right corner"
+        },
+        "camera_and_lens": {
+          "camera_system": "Sony A7R V full-frame",
+          "focal_length_mm": 35,
+          "aperture": "f/2.8",
+          "depth_of_field": "Medium shallow keeping engineer and VRF bank tack-sharp",
+          "perspective_angle": "Eye-level documentary angle"
+        },
+        "lighting_rig": {
+          "key_light": "Crisp directional 8:30 AM Texas sun",
+          "fill_light": "Bright rooftop bounce",
+          "rim_or_practical": "Warm rim highlight on hard hat and stainless manifold",
+          "color_temperature_kelvin": 5200,
+          "shadow_character": "Crisp clean editorial contrast"
+        },
+        "color_hex_palette": ["#0F2942", "#2B6CB0", "#D97706", "#F4F6F8"],
+        "aspect_ratio": "16:9",
+        "resolution": {
+          "width_px": 1600,
+          "height_px": 900,
+          "min_floor_px": 500,
+          "target_min_side_px": 1024,
+          "deliverable_format": "webp"
+        },
+        "alt_text": "Lead HVAC engineer calibrating a commercial rooftop VRF heat pump manifold in Austin, Texas.",
+        "filename_slug": "thumb-01-discover-rooftop-commissioning-16x9",
+        "positive_prompt": "Editorial documentary photograph (1600x900) of a commercial HVAC engineer in dark navy FR uniform and white hard hat calibrating a modular rooftop VRF heat pump condenser in bright Austin morning sunlight. Shot on 35mm f/2.8, sharp metallic detail, authentic engineering credibility, crisp sky separation.",
+        "negative_prompt": "Negative: no text, no clickbait arrows, no watermarks, avoid shocked facial expressions, avoid distorted hands."
+      },
+      {
+        "field_id": "L5-906",
+        "variant_id": "THUMB-02",
+        "channel_target": "youtube_thumbnail",
+        "hook_angle": "Side-by-side visual contrast of corroded 18-year-old constant-speed RTU vs. modular brushed-steel VRF heat pump plant",
+        "emotion_cue": "Immediate diagnostic clarity",
+        "contrast_strategy": "Weathered dull gray left half vs. bright clean steel-blue and amber right half",
+        "anti_clickbait_verified": true,
+        "anti_clickbait_grounding_note": "Reflects authentic before-and-after commercial rooftop mechanical replacement without fabricated flames or fake utility bills.",
+        "subject": "Split rooftop composition showing an aged weathered box RTU on the left and a modern modular VRF heat pump bank on the right",
+        "setting": "Same Austin commercial office rooftop under crisp high-clarity daylight",
+        "composition": {
+          "framing_rule": "Clean 50/50 vertical split frame with razor-sharp dividing alignment",
+          "focal_point": "Crisp contrast between corroded legacy louvers and pristine modular inverter units",
+          "foreground_depth": "Clean rooftop gravel/membrane foreground continuity",
+          "negative_space_zone": "Clean upper third reserved for NLE YouTube headline overlay outside raster"
+        },
+        "camera_and_lens": {
+          "camera_system": "Sony A7R V full-frame",
+          "focal_length_mm": 35,
+          "aperture": "f/4.0",
+          "depth_of_field": "Deep crisp detail across both sides of the comparison",
+          "perspective_angle": "Straight-on architectural comparison angle"
+        },
+        "lighting_rig": {
+          "key_light": "Consistent overhead morning sunlight across both halves",
+          "fill_light": "Natural ambient rooftop bounce",
+          "rim_or_practical": "Clean glint on new galvanized curbs on right half",
+          "color_temperature_kelvin": 5400,
+          "shadow_character": "Clean realistic outdoor shadows"
+        },
+        "color_hex_palette": ["#0F2942", "#2B6CB0", "#D97706", "#1B2430"],
+        "aspect_ratio": "16:9",
+        "resolution": {
+          "width_px": 1920,
+          "height_px": 1080,
+          "min_floor_px": 500,
+          "target_min_side_px": 1080,
+          "deliverable_format": "webp"
+        },
+        "alt_text": "Split rooftop comparison between an aged legacy packaged HVAC unit and a new modular commercial VRF heat pump system.",
+        "filename_slug": "thumb-02-youtube-before-after-rtu-vs-vrf-16x9",
+        "positive_prompt": "Clean 50/50 split architectural documentary photograph on a commercial Austin rooftop: left side shows an aged, weathered dull-gray packaged rooftop air conditioner; right side shows a sleek, newly commissioned modular VRF heat pump condenser array with clean aluminum-jacketed lines and galvanized vibration curbs. Shot on 35mm f/4.0, bright natural morning light, clear sky across upper third.",
+        "negative_prompt": "Negative: no text, no red circles, no yellow arrows, no cartoon fire or smoke, no watermarks, avoid fake neon effects."
+      },
+      {
+        "field_id": "L5-906",
+        "variant_id": "THUMB-03",
+        "channel_target": "meta_andromeda_feed",
+        "hook_angle": "Thermal infrared camera screen held in front of a sun-baked Austin office rooftop showing real-time energy waste diagnostics",
+        "emotion_cue": "Curiosity and technical proof",
+        "contrast_strategy": "Warm amber/violet thermal screen focal pop against cool slate-blue industrial surroundings",
+        "anti_clickbait_verified": true,
+        "anti_clickbait_grounding_note": "Directly represents the ASHRAE Level II thermal audit process offered as the primary conversion step.",
+        "subject": "Engineer's gloved hand holding a rugged industrial thermal imaging camera aimed at commercial rooftop ductwork",
+        "setting": "Austin commercial building rooftop during mid-morning solar gain",
+        "composition": {
+          "framing_rule": "First-person POV over-the-device framing filling vertical 4:5 mobile feed",
+          "focal_point": "Crisp glowing thermal palette display showing heat signatures on old duct joints",
+          "foreground_depth": "Sharp foreground thermal camera chassis with softly blurred rooftop equipment beyond",
+          "negative_space_zone": "Clean upper 20% sky strip for Meta Reels/Feed caption safe zone"
+        },
+        "camera_and_lens": {
+          "camera_system": "Sony A7R V full-frame",
+          "focal_length_mm": 35,
+          "aperture": "f/2.2",
+          "depth_of_field": "Shallow foreground lock on camera body and gloved hand",
+          "perspective_angle": "POV handheld documentary angle"
+        },
+        "lighting_rig": {
+          "key_light": "Natural sunlight behind subject creating clean screen readability",
+          "fill_light": "Soft ambient shade over camera LCD hood",
+          "rim_or_practical": "Warm amber thermal palette illumination from rugged display",
+          "color_temperature_kelvin": 5200,
+          "shadow_character": "Crisp handheld documentary contrast"
+        },
+        "color_hex_palette": ["#0F2942", "#2B6CB0", "#D97706", "#1B2430"],
+        "aspect_ratio": "4:5",
+        "resolution": {
+          "width_px": 1080,
+          "height_px": 1350,
+          "min_floor_px": 500,
+          "target_min_side_px": 1080,
+          "deliverable_format": "webp"
+        },
+        "alt_text": "Point-of-view shot of an HVAC engineer holding a rugged thermal imaging camera aimed at commercial rooftop ductwork.",
+        "filename_slug": "thumb-03-meta-andromeda-thermal-audit-4x5",
+        "positive_prompt": "First-person documentary photograph in 4:5 vertical framing of an HVAC engineer's gloved hands holding a rugged matte-black industrial thermal imaging camera pointed at commercial rooftop ductwork in Austin, Texas. The thermal screen displays clean abstract blue-to-amber heat gradients without readable gibberish text. Shot on 35mm f/2.2, crisp shallow depth of field, cool slate rooftop background.",
+        "negative_prompt": "Negative: no text, no readable fake numbers, no logos, no watermarks, avoid mutated fingers or floating screens."
+      },
+      {
+        "field_id": "L5-906",
+        "variant_id": "THUMB-04",
+        "channel_target": "meta_gem_square_card",
+        "hook_angle": "Dramatic architectural isometric cutaway thumb-stopper tailored for facility-manager creative retrieval",
+        "emotion_cue": "Clean engineering mastery",
+        "contrast_strategy": "Crisp amber-and-blue refrigerant pathways popping off deep navy blueprint background",
+        "anti_clickbait_verified": true,
+        "anti_clickbait_grounding_note": "Visually explains zoned heat-recovery architecture covered in Part 2 without clickbait promises.",
+        "subject": "Bold high-contrast isometric architectural cutaway of a modern glass commercial building with illuminated thermal airflow loops",
+        "setting": "Deep slate-navy studio drafting backdrop (#0F2942) for instant feed scroll-stop",
+        "composition": {
+          "framing_rule": "Centered 1:1 architectural jewel composition with 14% perimeter margin",
+          "focal_point": "Glowing clean geometric blue and amber pipe loops linking rooftop heat pump to office floors",
+          "foreground_depth": "Crisp layered isometric floor slabs",
+          "negative_space_zone": "Clean uniform dark navy corners"
+        },
+        "camera_and_lens": {
+          "camera_system": "Orthographic isometric technical render",
+          "focal_length_mm": 85,
+          "aperture": "f/5.6",
+          "depth_of_field": "Edge-to-edge architectural sharpness",
+          "perspective_angle": "30-degree elevated isometric view"
+        },
+        "lighting_rig": {
+          "key_light": "Crisp directional studio rim lighting",
+          "fill_light": "Subtle slate ambient fill",
+          "rim_or_practical": "Clean luminous line highlights along thermal supply and recovery pipes",
+          "color_temperature_kelvin": 5000,
+          "shadow_character": "Crisp architectural depth shadows"
+        },
+        "color_hex_palette": ["#0F2942", "#2B6CB0", "#D97706", "#F4F6F8"],
+        "aspect_ratio": "1:1",
+        "resolution": {
+          "width_px": 1200,
+          "height_px": 1200,
+          "min_floor_px": 500,
+          "target_min_side_px": 1200,
+          "deliverable_format": "webp"
+        },
+        "alt_text": "Dark-mode isometric architectural cutaway of a commercial office building illustrating blue cooling and amber heat-recovery VRF piping.",
+        "filename_slug": "thumb-04-meta-gem-dark-isometric-1x1",
+        "positive_prompt": "Bold 1:1 architectural isometric cutaway illustration of a sleek commercial office building set against a deep navy drafting backdrop (#0F2942). Clean alabaster floor slabs (#F4F6F8) reveal crisp steel-blue (#2B6CB0) cooling lines and warm amber (#D97706) heat-recovery lines linking rooftop modular VRF heat pumps to interior ceiling zones. Swiss architectural precision, high mobile feed contrast.",
+        "negative_prompt": "Negative: no text, no numbers, no logos, avoid cheesy sci-fi hologram clutter, avoid blurry edges."
+      },
+      {
+        "field_id": "L5-906",
+        "variant_id": "THUMB-05",
+        "channel_target": "linkedin_editorial_card",
+        "hook_angle": "Weekend crane-pick engineering shot appealing directly to commercial property owners worried about tenant disruption",
+        "emotion_cue": "Zero-downtime operational confidence",
+        "contrast_strategy": "Warm golden-hour crane silhouette lifting brushed-steel VRF unit against cool indigo dawn sky",
+        "anti_clickbait_verified": true,
+        "anti_clickbait_grounding_note": "Illustrates the real weekend off-hours crane rigging execution described in Part 3.",
+        "subject": "Mobile hydraulic crane hoisting a modular commercial heat pump unit smoothly onto an Austin office building roof at sunrise",
+        "setting": "Quiet Saturday dawn commercial office park in Austin, Texas with empty parking lot below",
+        "composition": {
+          "framing_rule": "Dynamic low-angle diagonal crane boom sweeping from bottom-left to upper-right rooftop pad",
+          "focal_point": "Suspended modular heat pump guided by two rigging technicians in high-vis vests on the roof parapet",
+          "foreground_depth": "Clean architectural roofline silhouette framing the lift",
+          "negative_space_zone": "Clean dawn sky gradient across upper-left quadrant"
+        },
+        "camera_and_lens": {
+          "camera_system": "Sony A7R V full-frame",
+          "focal_length_mm": 50,
+          "aperture": "f/4.0",
+          "depth_of_field": "Deep crisp detail across crane boom, rigging straps, and rooftop crew",
+          "perspective_angle": "Low-angle architectural documentary shot"
+        },
+        "lighting_rig": {
+          "key_light": "Warm low-angle sunrise sunlight at 3600K",
+          "fill_light": "Cool blue pre-dawn zenith sky fill",
+          "rim_or_practical": "Golden sunrise rim light tracing crane cables and brushed steel housing",
+          "color_temperature_kelvin": 4400,
+          "shadow_character": "Crisp dramatic architectural sunrise contrast"
+        },
+        "color_hex_palette": ["#0F2942", "#2B6CB0", "#D97706", "#1B2430"],
+        "aspect_ratio": "16:9",
+        "resolution": {
+          "width_px": 1600,
+          "height_px": 900,
+          "min_floor_px": 500,
+          "target_min_side_px": 1024,
+          "deliverable_format": "webp"
+        },
+        "alt_text": "Hydraulic crane hoisting a modular commercial heat pump unit onto an Austin office rooftop at sunrise during an off-hours retrofit.",
+        "filename_slug": "thumb-05-linkedin-weekend-crane-rig-16x9",
+        "positive_prompt": "Editorial architectural documentary photograph at Saturday sunrise in Austin, Texas showing a hydraulic crane boom lifting a sleek modular brushed-steel commercial VRF heat pump unit cleanly toward an office rooftop where two rigging technicians in navy uniforms and hard hats guide the placement. Warm golden sunrise light (#D97706) against a cool deep-blue dawn sky (#0F2942). Shot on 50mm f/4.0, razor-sharp cables and realistic industrial precision.",
+        "negative_prompt": "Negative: no text, no company names on crane boom, no watermarks, avoid unsafe rigging poses, avoid blurry motion smears."
+      }
+    ]
+  },
+  "video_storyboard_and_prompt_pack": {
+    "schema_version": "2026.12",
+    "content_type": "main_service_page",
+    "keyword": "commercial heat pump hvac retrofit austin",
+    "model_routing": {
+      "brief_and_storyboard_alias": "frontier_reasoning",
+      "video_model_alias": "media_video_pro",
+      "primary_video_model": "wan3.0-video",
+      "fallback_video_model": "happyhorse-1.1-t2v",
+      "captions_extractor_alias": "fast_extractor",
+      "cutdown_writer_alias": "frontier_writer",
+      "default_resolution": "1080p"
+    },
+    "summary": "60-second 16:9 commercial engineering explainer VSL (7 continuity-locked scenes in 4s/8s/12s clips) plus SRT captions, YouTube chapters, Schema.org VideoObject JSON-LD, and 3 vertical 9:16 cutdowns for Reels, Shorts, and Meta Ads.",
+    "confidence": 0.95,
+    "creative_brief": {
+      "field_id": "L5-907",
+      "video_title": "Austin Commercial Heat Pump Retrofit: Cut Peak HVAC kW by 31% Without Tenant Downtime",
+      "objective": "Convert Austin commercial facility managers and building owners into booking an ASHRAE Level II thermal audit and Austin Energy rebate pre-qualification.",
+      "audience_intent": "commercial_evaluation",
+      "target_runtime_sec": 60,
+      "primary_aspect_ratio": "16:9",
+      "cutdown_aspect_ratio": "9:16",
+      "default_resolution": "1080p",
+      "hook_0_to_3s": {
+        "visual_hook": "Macro push-in on an Austin commercial rooftop electric sub-meter spinning beside an aged rattling packaged RTU at 103F afternoon heat",
+        "spoken_hook": "In an Austin August, an oversized rooftop unit does not just waste kilowatt-hours—it triggers a demand ratchet you pay for months.",
+        "kinetic_text_hook": "103°F PEAK DEMAND RATCHET"
+      },
+      "retention_beats": [
+        {
+          "timestamp_sec": 4,
+          "beat_label": "Problem Diagnosis",
+          "pattern_interrupt": "Hard J-cut to handheld thermal camera scanning hot leaky duct joints"
+        },
+        {
+          "timestamp_sec": 12,
+          "beat_label": "Engineering Mechanism",
+          "pattern_interrupt": "Match-cut into crisp isometric VRF heat-recovery cutaway showing smooth inverter modulation"
+        },
+        {
+          "timestamp_sec": 24,
+          "beat_label": "Verified Meter Proof",
+          "pattern_interrupt": "Animated telemetry bar comparison revealing 37% annual kWh and 47 kW August peak reduction"
+        },
+        {
+          "timestamp_sec": 36,
+          "beat_label": "Zero-Downtime Objection Reversal",
+          "pattern_interrupt": "Saturday dawn crane lift hoisting modular VRF condenser while offices stay open Monday"
+        },
+        {
+          "timestamp_sec": 52,
+          "beat_label": "Audit CTA",
+          "pattern_interrupt": "Clean architectural end-card paired with engineer tablet walkthrough"
+        }
+      ],
+      "cta_destination": {
+        "cta_label": "Book Your ASHRAE Level II Retrofit Audit",
+        "destination_url": "https://lonestarthermal.example.com/austin-commercial-heat-pump-retrofit#audit-booking",
+        "conversion_event": "commercial_audit_request_submitted"
+      },
+      "brand_safety_constraints": [
+        "Every efficiency metric must cite the 48,000 sq ft Austin commissioning sub-meter case baseline.",
+        "Never imply guaranteed rebate approval prior to Austin Energy pre-inspection reservation.",
+        "Show OSHA-compliant hard hats, gloves, and rooftop perimeter awareness in every jobsite shot."
+      ]
+    },
+    "scene_storyboard": [
+      {
+        "field_id": "L5-908",
+        "scene_id": "SC-01",
+        "start_sec": 0,
+        "end_sec": 4,
+        "duration_sec": 4,
+        "narrative_beat": "hook",
+        "framing": "CU",
+        "camera_movement": "slow_dolly_in",
+        "visual_prompt": "Tight documentary close-up on an aged, weathered commercial packaged rooftop AC unit vibrating slightly in harsh late-afternoon Texas heat shimmer as sun glints off dusty louvers.",
+        "on_screen_kinetic_text": {
+          "text": "103°F PEAK DEMAND RATCHET",
+          "position": "lower_third",
+          "animation_style": "crisp_slide_up_mono",
+          "max_words": 4
+        },
+        "transition": "j_cut",
+        "sfx_cue": {
+          "cue_name": "legacy_compressor_clunk",
+          "trigger_sec": 0.4,
+          "description": "Heavy metallic relay clunk followed by loud constant-speed condenser hum",
+          "level_db": -14.0
+        },
+        "voiceover_sync_id": "VO-01"
+      },
+      {
+        "field_id": "L5-908",
+        "scene_id": "SC-02",
+        "start_sec": 4,
+        "end_sec": 12,
+        "duration_sec": 8,
+        "narrative_beat": "problem_agitation",
+        "framing": "MCU",
+        "camera_movement": "tracking_lateral",
+        "visual_prompt": "Lead commercial HVAC engineer in dark navy FR workshirt and white hard hat walks along a rooftop duct run holding a rugged thermal imaging camera that highlights bright amber heat loss along unsealed seams.",
+        "on_screen_kinetic_text": {
+          "text": "FIXED-SPEED UNITS HARD-CYCLE AT FULL LOAD",
+          "position": "lower_third",
+          "animation_style": "clean_type_reveal",
+          "max_words": 6
+        },
+        "transition": "match_cut",
+        "sfx_cue": {
+          "cue_name": "thermal_camera_shutter_beep",
+          "trigger_sec": 6.2,
+          "description": "Crisp subtle diagnostic instrument capture chime",
+          "level_db": -16.0
+        },
+        "voiceover_sync_id": "VO-02"
+      },
+      {
+        "field_id": "L5-908",
+        "scene_id": "SC-03",
+        "start_sec": 12,
+        "end_sec": 24,
+        "duration_sec": 12,
+        "narrative_beat": "mechanism_demo",
+        "framing": "WS",
+        "camera_movement": "orbit_arc",
+        "visual_prompt": "Smooth architectural isometric 3D-drafted cutaway of a two-story Austin office building showing modular rooftop VRF heat pumps modulating smoothly as steel-blue cooling lines and amber heat-recovery lines balance sunlit west offices and shaded interior rooms simultaneously.",
+        "on_screen_kinetic_text": {
+          "text": "INVERTER VRF: SIMULTANEOUS COOLING + HEAT RECOVERY",
+          "position": "upper_left",
+          "animation_style": "architectural_line_draw",
+          "max_words": 6
+        },
+        "transition": "graphic_wipe",
+        "sfx_cue": {
+          "cue_name": "quiet_inverter_ramp_glide",
+          "trigger_sec": 13.0,
+          "description": "Soft clean pitched airflow glide signaling quiet variable-speed modulation",
+          "level_db": -18.0
+        },
+        "voiceover_sync_id": "VO-03"
+      },
+      {
+        "field_id": "L5-908",
+        "scene_id": "SC-04",
+        "start_sec": 24,
+        "end_sec": 36,
+        "duration_sec": 12,
+        "narrative_beat": "proof_data",
+        "framing": "split_screen",
+        "camera_movement": "static_locked",
+        "visual_prompt": "Left half shows the lead engineer inspecting a newly commissioned brushed-steel VRF condenser bank with a digital manifold gauge; right half displays clean motion-graphics SVG bars comparing 342,000 kWh vs. 215,460 kWh annual HVAC consumption and 148 kW vs. 101 kW August peak.",
+        "on_screen_kinetic_text": {
+          "text": "-37% ANNUAL kWh | -47 kW AUGUST PEAK",
+          "position": "split_right",
+          "animation_style": "numeric_counter_lock",
+          "max_words": 7
+        },
+        "transition": "l_cut",
+        "sfx_cue": {
+          "cue_name": "data_bar_lock_tick",
+          "trigger_sec": 27.5,
+          "description": "Two crisp low-frequency UI tick accents syncing with metric bar stops",
+          "level_db": -15.0
+        },
+        "voiceover_sync_id": "VO-04"
+      },
+      {
+        "field_id": "L5-908",
+        "scene_id": "SC-05",
+        "start_sec": 36,
+        "end_sec": 44,
+        "duration_sec": 8,
+        "narrative_beat": "objection_reversal",
+        "framing": "MWS",
+        "camera_movement": "tilt_up",
+        "visual_prompt": "Golden Saturday sunrise on an Austin commercial office building as a hydraulic crane smoothly lowers a compact modular VRF condenser onto galvanized vibration-isolation rails while two uniformed rigging techs guide it cleanly into position.",
+        "on_screen_kinetic_text": {
+          "text": "WEEKEND CRANE RIG — ZERO WEEKDAY DOWNTIME",
+          "position": "lower_third",
+          "animation_style": "crisp_slide_up_mono",
+          "max_words": 6
+        },
+        "transition": "hard_cut",
+        "sfx_cue": {
+          "cue_name": "hydraulic_rig_settle",
+          "trigger_sec": 38.0,
+          "description": "Controlled soft hydraulic winch hum settling gently onto rubber isolation pads",
+          "level_db": -17.0
+        },
+        "voiceover_sync_id": "VO-05"
+      },
+      {
+        "field_id": "L5-908",
+        "scene_id": "SC-06",
+        "start_sec": 44,
+        "end_sec": 52,
+        "duration_sec": 8,
+        "narrative_beat": "proof_data",
+        "framing": "MCU",
+        "camera_movement": "push_in_macro",
+        "visual_prompt": "Inside a clean commercial mechanical room, crisp close-up of freshly nitrogen-brazed copper branch headers holding vacuum pressure alongside a clean architectural graphic badge illustrating Austin Energy commercial rebate + Section 179D tax deduction stacking.",
+        "on_screen_kinetic_text": {
+          "text": "PRE-APPROVED REBATES + 179D DEDUCTION",
+          "position": "lower_third",
+          "animation_style": "clean_type_reveal",
+          "max_words": 5
+        },
+        "transition": "cross_dissolve",
+        "sfx_cue": {
+          "cue_name": "precision_valve_click",
+          "trigger_sec": 45.8,
+          "description": "Clean tactile brass manifold valve detent click",
+          "level_db": -16.0
+        },
+        "voiceover_sync_id": "VO-06"
+      },
+      {
+        "field_id": "L5-908",
+        "scene_id": "SC-07",
+        "start_sec": 52,
+        "end_sec": 60,
+        "duration_sec": 8,
+        "narrative_beat": "cta_close",
+        "framing": "MS",
+        "camera_movement": "slow_dolly_out",
+        "visual_prompt": "Lead engineer hands a commissioning tablet summary to a commercial facility manager on the clean sunlit rooftop beside the gleaming VRF condenser row, transitioning smoothly into a deep navy architectural end-card (#0F2942) with clear audit booking URL.",
+        "on_screen_kinetic_text": {
+          "text": "BOOK YOUR ASHRAE LEVEL II RETROFIT AUDIT",
+          "position": "center_safe",
+          "animation_style": "architectural_line_draw",
+          "max_words": 7
+        },
+        "transition": "fade_to_black",
+        "sfx_cue": {
+          "cue_name": "clean_warm_resolve_chime",
+          "trigger_sec": 55.5,
+          "description": "Subtle low-mid harmonic resolve chime anchoring CTA end-card",
+          "level_db": -15.0
+        },
+        "voiceover_sync_id": "VO-07"
+      }
+    ],
+    "ai_video_generation_prompts": {
+      "field_id": "L5-909",
+      "global_continuity_bible": {
+        "continuity_seed": 774219,
+        "character_and_wardrobe_lock": "Same lead HVAC engineer across SC-02, SC-04, SC-07: late-30s Hispanic male, trimmed short dark hair, clean dark navy FR workshirt (#0F2942) with subtle sleeve pocket, matte white OSHA hard hat, charcoal safety glasses, slate work trousers, black cut-resistant gloves.",
+        "environment_lock": "Consistent Austin Texas 3-story commercial office rooftop with bright off-white TPO membrane, galvanized Unistrut pipe racks, limestone parapet cap, and subtle distant downtown Austin skyline.",
+        "lighting_continuity_rule": "SC-01 uses harsh 4:00 PM amber heat light (4300K); SC-02, SC-04, SC-07 maintain crisp 8:30 AM Texas sunlight (5200K) from camera-left; SC-05 uses low-angle 6:45 AM golden sunrise (3800K); SC-06 uses clean 4200K interior LED mechanical room lighting.",
+        "color_lut_reference": "LST_Commercial_Doc_Rec709_v2.cube"
+      },
+      "scene_prompts": [
+        {
+          "scene_id": "SC-01",
+          "continuity_seed": 774219,
+          "start_frame_image_prompt": "Close-up documentary still of a weathered gray commercial packaged rooftop HVAC cabinet in late afternoon Austin sun, sharp metal louvers, faint heat haze rising above the top fan grille.",
+          "motion_prompt": "Slow steady camera dolly-in toward the weathered rooftop HVAC louvers as subtle heat shimmer ripples above the spinning top condenser fan and the sheet-metal side panel trembles slightly under heavy fixed-speed compressor load.",
+          "camera_vector": {
+            "movement": "slow_dolly_in",
+            "speed": "subtle",
+            "axis_notes": "Smooth 8-inch forward push along Z-axis locked on tripod slider, zero roll."
+          },
+          "lighting_continuity": "Harsh 4300K late-afternoon Texas sun casting deep crisp shadows across worn metal fins.",
+          "duration_sec": 4,
+          "fps": 24,
+          "resolution": "1920x1080",
+          "aspect_ratio": "16:9",
+          "negative_prompt": "Negative: no text, no watermarks, avoid morphing fan blades, avoid cartoon smoke or flames, avoid frame flicker or camera warp."
+        },
+        {
+          "scene_id": "SC-02",
+          "continuity_seed": 774219,
+          "start_frame_image_prompt": "Medium close-up of the lead commercial HVAC engineer in dark navy FR shirt and white hard hat standing beside galvanized rooftop ductwork holding a matte-black thermal imaging camera.",
+          "motion_prompt": "Smooth lateral tracking shot moving right alongside the engineer as he pans the rugged thermal imaging camera steadily along an insulated commercial duct seam while glancing attentively at the glowing amber-blue thermal screen.",
+          "camera_vector": {
+            "movement": "tracking_lateral",
+            "speed": "subtle",
+            "axis_notes": "Smooth gimbal lateral track left-to-right maintaining steady framing on engineer torso and thermal device."
+          },
+          "lighting_continuity": "Crisp 5200K morning Austin daylight from 45 degrees camera-left with clean sky fill.",
+          "duration_sec": 8,
+          "fps": 24,
+          "resolution": "1920x1080",
+          "aspect_ratio": "16:9",
+          "negative_prompt": "Negative: no text, no warped hands or fingers, avoid face morphing, avoid flickering thermal screen gibberish, avoid jittery handheld shake."
+        },
+        {
+          "scene_id": "SC-03",
+          "continuity_seed": 774219,
+          "start_frame_image_prompt": "Crisp isometric architectural cutaway of a two-story limestone-and-glass Austin office building on off-white drafting background (#F4F6F8) showing rooftop VRF condensers connected to steel-blue and amber internal refrigerant loops.",
+          "motion_prompt": "Gentle controlled 18-degree architectural orbit arc around the cutaway office building as smooth luminous pulses glide along the steel-blue (#2B6CB0) cooling loop and amber (#D97706) heat-recovery loop while rooftop condenser fans spin quietly in variable-speed sync.",
+          "camera_vector": {
+            "movement": "orbit_arc",
+            "speed": "subtle",
+            "axis_notes": "Slow 18-degree clockwise orthographic orbit maintaining fixed 30-degree elevation angle."
+          },
+          "lighting_continuity": "Even 5500K Swiss architectural studio lighting with clean soft contact shadows.",
+          "duration_sec": 12,
+          "fps": 24,
+          "resolution": "1920x1080",
+          "aspect_ratio": "16:9",
+          "negative_prompt": "Negative: no text, no floating letters, avoid melting walls or shifting architectural geometry, avoid neon sci-fi haze."
+        },
+        {
+          "scene_id": "SC-04",
+          "continuity_seed": 774219,
+          "start_frame_image_prompt": "Clean composition framed in left half of 16:9 frame showing the lead HVAC engineer checking a calibrated digital manifold gauge connected to aluminum-jacketed VRF lines on the bright Austin rooftop, right half clean bright architectural background for NLE chart composite.",
+          "motion_prompt": "Locked tripod documentary shot as the engineer gently turns a brass manifold valve, checks the commissioning gauge, and taps a note onto his rugged tablet while condenser fan grilles rotate smoothly behind him.",
+          "camera_vector": {
+            "movement": "static_locked",
+            "speed": "subtle",
+            "axis_notes": "Locked tripod frame keeping right 50% completely stable for crisp SVG bar-chart compositing."
+          },
+          "lighting_continuity": "Consistent 5200K morning Texas sunlight matching SC-02 skin tones and navy uniform color.",
+          "duration_sec": 12,
+          "fps": 24,
+          "resolution": "1920x1080",
+          "aspect_ratio": "16:9",
+          "negative_prompt": "Negative: no text, no watermarks, avoid mutated fingers turning valve, avoid background skyline warping, avoid exposure flicker."
+        },
+        {
+          "scene_id": "SC-05",
+          "continuity_seed": 774219,
+          "start_frame_image_prompt": "Wide-medium shot of an Austin office rooftop at golden Saturday sunrise as a yellow-slate hydraulic crane boom suspends a modular brushed-steel VRF heat pump above galvanized roof curbs.",
+          "motion_prompt": "Smooth slow camera tilt-up following the taut crane rigging straps as the modular VRF heat pump lowers steadily onto rubber vibration-isolation rails while two uniformed technicians hold nylon taglines with calm precision.",
+          "camera_vector": {
+            "movement": "tilt_up",
+            "speed": "subtle",
+            "axis_notes": "Steady upward tilt from roof curb rails to crane hook and sunrise skyline."
+          },
+          "lighting_continuity": "Warm 3800K golden sunrise rim light against cool deep-indigo Austin dawn sky.",
+          "duration_sec": 8,
+          "fps": 24,
+          "resolution": "1920x1080",
+          "aspect_ratio": "16:9",
+          "negative_prompt": "Negative: no text, no logos on crane, avoid snapping or disappearing cables, avoid swinging physics glitches or extra limbs."
+        },
+        {
+          "scene_id": "SC-06",
+          "continuity_seed": 774219,
+          "start_frame_image_prompt": "Macro-detail interior shot of freshly brazed copper VRF branch headers strapped to galvanized Unistrut in a clean mechanical room with brass pressure-test manifold attached.",
+          "motion_prompt": "Slow macro push-in gliding smoothly along gleaming nitrogen-brazed copper joints toward the calibrated brass test manifold as clean 4200K industrial LED highlights trace the metallic sheen.",
+          "camera_vector": {
+            "movement": "push_in_macro",
+            "speed": "subtle",
+            "axis_notes": "Precision 6-inch macro slider push along copper header axis with shallow f/2.8 focus pull."
+          },
+          "lighting_continuity": "Clean 4200K interior commercial LED mechanical room lighting with zero flicker.",
+          "duration_sec": 8,
+          "fps": 24,
+          "resolution": "1920x1080",
+          "aspect_ratio": "16:9",
+          "negative_prompt": "Negative: no text, no distorted gauge dials, avoid flickering LED bands, avoid melting copper pipes or oil smudges."
+        },
+        {
+          "scene_id": "SC-07",
+          "continuity_seed": 774219,
+          "start_frame_image_prompt": "Medium shot on the sunlit Austin rooftop of the lead HVAC engineer reviewing a commissioning report on a rugged tablet with a facility manager beside the completed VRF condenser array.",
+          "motion_prompt": "Smooth slow dolly-out revealing the full gleaming row of newly commissioned modular VRF heat pumps as the engineer gestures cleanly toward the equipment bank and the facility manager nods with quiet confidence.",
+          "camera_vector": {
+            "movement": "slow_dolly_out",
+            "speed": "subtle",
+            "axis_notes": "Steady 2-foot dolly-out widening to reveal clean negative sky space for end-card fade."
+          },
+          "lighting_continuity": "Crisp 5200K morning Austin sunlight matching SC-02 and SC-04 exactly.",
+          "duration_sec": 8,
+          "fps": 24,
+          "resolution": "1920x1080",
+          "aspect_ratio": "16:9",
+          "negative_prompt": "Negative: no text, no watermarks, avoid exaggerated fake smiles, avoid face drift from continuity seed, avoid hand distortions."
+        }
+      ]
+    },
+    "captions_srt_and_chapters": {
+      "field_id": "L5-913",
+      "language_code": "en-US",
+      "caption_standards": {
+        "max_chars_per_line": 42,
+        "max_lines": 2,
+        "max_reading_speed_cps": 18
+      },
+      "srt_cues": [
+        {
+          "index": 1,
+          "start_tc": "00:00:00,200",
+          "end_tc": "00:00:04,000",
+          "text": "In an Austin August, an oversized\nrooftop unit triggers a demand ratchet",
+          "speaker_label": "Narrator"
+        },
+        {
+          "index": 2,
+          "start_tc": "00:00:04,100",
+          "end_tc": "00:00:08,200",
+          "text": "you keep paying for months.\nFixed-speed compressors slam on at 100%",
+          "speaker_label": "Narrator"
+        },
+        {
+          "index": 3,
+          "start_tc": "00:00:08,300",
+          "end_tc": "00:00:12,000",
+          "text": "just to fight west-facing solar spikes\nwhile interior zones overcool.",
+          "speaker_label": "Narrator"
+        },
+        {
+          "index": 4,
+          "start_tc": "00:00:12,200",
+          "end_tc": "00:00:18,000",
+          "text": "An inverter-driven VRF heat pump\nretrofit replaces brute-force cycling",
+          "speaker_label": "Narrator"
+        },
+        {
+          "index": 5,
+          "start_tc": "00:00:18,100",
+          "end_tc": "00:00:24,000",
+          "text": "with zoned heat recovery—moving excess\nperimeter heat instead of wasting it.",
+          "speaker_label": "Narrator"
+        },
+        {
+          "index": 6,
+          "start_tc": "00:00:24,200",
+          "end_tc": "00:00:30,000",
+          "text": "Across a 48,000-square-foot Austin\noffice retrofit, interval sub-meters",
+          "speaker_label": "Narrator"
+        },
+        {
+          "index": 7,
+          "start_tc": "00:00:30,100",
+          "end_tc": "00:00:36,000",
+          "text": "verified 37% lower annual HVAC kWh\nand 47 kW shaved off August peak.",
+          "speaker_label": "Narrator"
+        },
+        {
+          "index": 8,
+          "start_tc": "00:00:36,200",
+          "end_tc": "00:00:44,000",
+          "text": "With weekend crane rigging and parallel\ntie-ins, tenants stay open Monday morning.",
+          "speaker_label": "Narrator"
+        },
+        {
+          "index": 9,
+          "start_tc": "00:00:44,200",
+          "end_tc": "00:00:52,000",
+          "text": "Every joint is nitrogen-tested, and we\nlock Austin Energy rebates plus 179D.",
+          "speaker_label": "Narrator"
+        },
+        {
+          "index": 10,
+          "start_tc": "00:00:52,200",
+          "end_tc": "00:00:59,400",
+          "text": "Book your ASHRAE Level II retrofit\naudit with Lone Star Thermal today.",
+          "speaker_label": "Narrator"
+        }
+      ],
+      "youtube_chapters": [
+        {
+          "start_tc": "00:00",
+          "start_sec": 0,
+          "title": "Why Austin Peak Demand Ratchets Spike Commercial HVAC Bills"
+        },
+        {
+          "start_tc": "00:12",
+          "start_sec": 12,
+          "title": "How Inverter VRF Heat Recovery Eliminates Simultaneous Load Waste"
+        },
+        {
+          "start_tc": "00:24",
+          "start_sec": 24,
+          "title": "Verified 48,000 sq ft Austin Sub-Meter Results (-37% kWh)"
+        },
+        {
+          "start_tc": "00:36",
+          "start_sec": 36,
+          "title": "Zero-Downtime Weekend Rigging, Rebates & ASHRAE Level II Audit"
+        }
+      ],
+      "thumbnail_pairing": {
+        "primary_variant_id": "THUMB-02",
+        "ab_test_variant_ids": ["THUMB-01", "THUMB-05"]
+      },
+      "video_object_json_ld": {
+        "@context": "https://schema.org",
+        "@type": "VideoObject",
+        "name": "Austin Commercial Heat Pump Retrofit: Cut Peak HVAC kW by 31% Without Tenant Downtime",
+        "description": "Engineering walkthrough of a phased commercial VRF heat pump retrofit in Austin, Texas, detailing Manual N load modeling, verified 37% annual kWh reduction across 48,000 sq ft, weekend crane rigging, and Austin Energy commercial rebate pre-qualification.",
+        "thumbnailUrl": [
+          "https://lonestarthermal.example.com/media/thumb-02-youtube-before-after-rtu-vs-vrf-16x9.webp",
+          "https://lonestarthermal.example.com/media/austin-commercial-heat-pump-retrofit-hero-16x9.webp"
+        ],
+        "uploadDate": "2026-12-15T14:00:00-06:00",
+        "duration": "PT60S",
+        "contentUrl": "https://lonestarthermal.example.com/media/austin-commercial-heat-pump-retrofit-explainer.mp4",
+        "embedUrl": "https://lonestarthermal.example.com/embed/austin-commercial-heat-pump-retrofit-explainer",
+        "inLanguage": "en-US",
+        "transcript": "In an Austin August, an oversized rooftop unit triggers a demand ratchet you keep paying for months. Fixed-speed compressors slam on at 100% just to fight west-facing solar spikes while interior zones overcool. An inverter-driven VRF heat pump retrofit replaces brute-force cycling with zoned heat recovery—moving excess perimeter heat instead of wasting it. Across a 48,000-square-foot Austin office retrofit, interval sub-meters verified 37% lower annual HVAC kWh and 47 kW shaved off August peak. With weekend crane rigging and parallel tie-ins, tenants stay open Monday morning. Every joint is nitrogen-tested, and we lock Austin Energy rebates plus 179D deductions before installation begins. Book your ASHRAE Level II retrofit audit with Lone Star Thermal today.",
+        "hasPart": [
+          {
+            "@type": "Clip",
+            "name": "Why Austin Peak Demand Ratchets Spike Commercial HVAC Bills",
+            "startOffset": 0,
+            "endOffset": 12,
+            "url": "https://lonestarthermal.example.com/austin-commercial-heat-pump-retrofit?t=0"
+          },
+          {
+            "@type": "Clip",
+            "name": "How Inverter VRF Heat Recovery Eliminates Simultaneous Load Waste",
+            "startOffset": 12,
+            "endOffset": 24,
+            "url": "https://lonestarthermal.example.com/austin-commercial-heat-pump-retrofit?t=12"
+          },
+          {
+            "@type": "Clip",
+            "name": "Verified 48,000 sq ft Austin Sub-Meter Results (-37% kWh)",
+            "startOffset": 24,
+            "endOffset": 36,
+            "url": "https://lonestarthermal.example.com/austin-commercial-heat-pump-retrofit?t=24"
+          },
+          {
+            "@type": "Clip",
+            "name": "Zero-Downtime Weekend Rigging, Rebates & ASHRAE Level II Audit",
+            "startOffset": 36,
+            "endOffset": 60,
+            "url": "https://lonestarthermal.example.com/austin-commercial-heat-pump-retrofit?t=36"
+          }
+        ]
+      }
+    },
+    "vertical_cutdowns_9x16": [
+      {
+        "field_id": "L5-914",
+        "cutdown_id": "CUT-01",
+        "title": "How a 48,000 sq ft Austin Office Shaved 47 kW Off August Peak Demand",
+        "platform_targets": ["youtube_shorts", "linkedin_vertical", "meta_reels_ad"],
+        "aspect_ratio": "9:16",
+        "resolution": "1080x1920",
+        "duration_sec": 36,
+        "opening_hook_0_to_3s": {
+          "visual_action": "Tight 9:16 punch-in on legacy rooftop condenser rattling in 103F Austin glare cutting immediately to thermal camera screen",
+          "spoken_line": "One 15-minute August spike on an oversized rooftop AC can inflate your commercial power bill for months.",
+          "on_screen_caption": "47 kW SHAVED OFF AUGUST PEAK"
+        },
+        "source_scene_ids": ["SC-01", "SC-02", "SC-04", "SC-07"],
+        "reframe_safe_zone_notes": "Center-crop engineer and thermal camera inside middle 58% vertical safe zone; keep top 14% and bottom 24% clear of Reels/Shorts UI buttons and captions.",
+        "voiceover_trim_ssml": "<speak>One 15-minute August spike on an oversized rooftop unit can inflate your power bill for months. <break time=\"300ms\"/> On a 48,000-square-foot Austin office retrofit, switching to inverter VRF heat pumps cut annual HVAC kilowatt-hours by <emphasis level=\"moderate\">37 percent</emphasis> and shaved 47 kilowatts off August peak. <break time=\"350ms\"/> Book your ASHRAE Level Two audit with Lone Star Thermal.</speak>",
+        "caption_style": {
+          "style_name": "bold_word_karaoke_box",
+          "highlight_hex": "#D97706",
+          "safe_vertical_zone": "Center-lower 62% to 74% viewport height above platform description chrome"
+        },
+        "cta": {
+          "spoken_cta": "Tap the link to schedule your ASHRAE Level Two retrofit audit.",
+          "overlay_cta": "Book ASHRAE Audit",
+          "destination_url": "https://lonestarthermal.example.com/austin-commercial-heat-pump-retrofit#audit-booking"
+        }
+      },
+      {
+        "field_id": "L5-914",
+        "cutdown_id": "CUT-02",
+        "title": "Weekend Crane Rig: Replacing Commercial HVAC Without Closing Monday",
+        "platform_targets": ["instagram_reels", "linkedin_vertical", "youtube_shorts"],
+        "aspect_ratio": "9:16",
+        "resolution": "1080x1920",
+        "duration_sec": 34,
+        "opening_hook_0_to_3s": {
+          "visual_action": "Saturday dawn crane hoisting a brushed-steel modular VRF condenser over an Austin commercial roofline",
+          "spoken_line": "Think replacing a commercial HVAC plant means shutting down your tenants for a week? Watch this Saturday sunrise lift.",
+          "on_screen_caption": "ZERO WEEKDAY TENANT DOWNTIME"
+        },
+        "source_scene_ids": ["SC-05", "SC-06", "SC-04", "SC-07"],
+        "reframe_safe_zone_notes": "Track crane hook and modular VRF condenser vertically through center safe strip; place kinetic text strictly in upper-middle band avoiding bottom UI.",
+        "voiceover_trim_ssml": "<speak>Think replacing a commercial HVAC plant means shutting down tenants for a week? <break time=\"320ms\"/> By rigging modular VRF condensers at Saturday dawn and tying into parallel headers, offices open Monday morning at exact set-point. <break time=\"280ms\"/> Every brazed joint passes 600 PSI nitrogen testing before commissioning. <break time=\"350ms\"/> Request your phased retrofit schedule today.</speak>",
+        "caption_style": {
+          "style_name": "clean_slate_bar_highlight",
+          "highlight_hex": "#2B6CB0",
+          "safe_vertical_zone": "Center-lower 64% to 75% viewport height with 96px right margin"
+        },
+        "cta": {
+          "spoken_cta": "Request your phased zero-downtime retrofit schedule at Lone Star Thermal.",
+          "overlay_cta": "Get Phased Retrofit Plan",
+          "destination_url": "https://lonestarthermal.example.com/austin-commercial-heat-pump-retrofit#phased-plan"
+        }
+      },
+      {
+        "field_id": "L5-914",
+        "cutdown_id": "CUT-03",
+        "title": "Stop Losing Austin Energy Commercial Rebates Before Demolition",
+        "platform_targets": ["meta_reels_ad", "instagram_reels", "youtube_shorts"],
+        "aspect_ratio": "9:16",
+        "resolution": "1080x1920",
+        "duration_sec": 38,
+        "opening_hook_0_to_3s": {
+          "visual_action": "Macro push-in on freshly brazed copper VRF manifolds transitioning to crisp isometric heat-recovery cutaway",
+          "spoken_line": "Most Austin building owners forfeit commercial HVAC rebates simply because their contractor pulls old units before utility pre-inspection.",
+          "on_screen_caption": "DON'T FORFEIT UTILITY REBATES"
+        },
+        "source_scene_ids": ["SC-06", "SC-03", "SC-04", "SC-07"],
+        "reframe_safe_zone_notes": "Reframe isometric cutaway to tight vertical building core; reserve bottom 26% for Meta Ad CTA banner and safe caption clearance.",
+        "voiceover_trim_ssml": "<speak>Most Austin building owners forfeit commercial HVAC rebates simply because a contractor tears out legacy units before utility pre-inspection. <break time=\"340ms\"/> We run a Manual N load profile first, reserve your Austin Energy incentive, and document Section 179D eligibility before crane day. <break time=\"300ms\"/> Start with a verified ASHRAE Level Two audit.</speak>",
+        "caption_style": {
+          "style_name": "bold_word_karaoke_box",
+          "highlight_hex": "#D97706",
+          "safe_vertical_zone": "Center 58% to 70% viewport height above Meta Ad CTA bar"
+        },
+        "cta": {
+          "spoken_cta": "Book your pre-inspection ASHRAE audit before you replace a single unit.",
+          "overlay_cta": "Check Rebate Eligibility",
+          "destination_url": "https://lonestarthermal.example.com/austin-commercial-heat-pump-retrofit#rebates"
+        }
+      }
+    ]
+  },
+  "voiceover_and_audio_pack": {
+    "schema_version": "2026.12",
+    "content_type": "main_service_page",
+    "keyword": "commercial heat pump hvac retrofit austin",
+    "model_routing": {
+      "script_writer_alias": "frontier_writer",
+      "voice_model_alias": "voice_tts_pro",
+      "primary_voice_model": "elevenlabs-multilingual-v2",
+      "fallback_voice_model": "qwen-audio-3.1-realtime-plus",
+      "loudness_target_lufs": -14.0
+    },
+    "summary": "Synchronized 60-second SSML voiceover script (L5-910), ElevenLabs Multilingual v2 voice casting + A/B variant (L5-911), and 96 BPM modern acoustic-industrial music/SFX mixing spec mastered to -14.0 LUFS with -15.0 dB voiceover ducking (L5-912).",
+    "confidence": 0.96,
+    "voiceover_script": {
+      "field_id": "L5-910",
+      "language_locale": "en-US",
+      "baseline_wpm": 144,
+      "estimated_duration_sec": 59.4,
+      "full_ssml_document": "<speak><prosody rate=\"102%\">In an Austin August, an oversized rooftop unit doesn't just waste kilowatt-hours <break time=\"220ms\"/> it triggers a <emphasis level=\"moderate\">demand ratchet</emphasis> you keep paying for months.</prosody><break time=\"350ms\"/><prosody rate=\"98%\">Fixed-speed compressors slam on at one hundred percent just to fight west-facing solar spikes, <break time=\"200ms\"/> while interior office zones freeze and burn reheat energy.</prosody><break time=\"380ms\"/><prosody rate=\"96%\">An inverter-driven <sub alias=\"V R F\">VRF</sub> heat pump retrofit replaces brute-force cycling with zoned heat recovery <break time=\"240ms\"/> pulling excess heat out of sunlit perimeter offices and moving it precisely where needed, instead of throwing it into the sky.</prosody><break time=\"350ms\"/><prosody rate=\"95%\">On a forty-eight-thousand-square-foot Austin office retrofit, twelve months of interval sub-meters verified <emphasis level=\"moderate\">thirty-seven percent</emphasis> lower annual HVAC kilowatt-hours <break time=\"220ms\"/> and forty-seven kilowatts shaved right off the August peak.</prosody><break time=\"360ms\"/><prosody rate=\"100%\">Worried about disrupting tenants? <break time=\"260ms\"/> We hoist modular units at Saturday dawn and tie into parallel headers, so every suite opens Monday morning on schedule.</prosody><break time=\"340ms\"/><prosody rate=\"97%\">Every brazed joint is nitrogen-tested to six hundred <sub alias=\"P S I\">PSI</sub>, <break time=\"220ms\"/> and we lock Austin Energy pre-approval plus Section one-seventy-nine-D documentation before demolition starts.</prosody><break time=\"400ms\"/><prosody rate=\"94%\">Book your <sub alias=\"ASH-ray\">ASHRAE</sub> Level Two retrofit audit with Lone Star Thermal today, <break time=\"220ms\"/> and see your building's exact payback before you replace a single unit.</prosody></speak>",
+      "pronunciation_lexicon": [
+        {
+          "term": "ASHRAE",
+          "ipa": "/ˈæʃ.reɪ/",
+          "phonetic_respelling": "ASH-ray",
+          "notes": "Two crisp syllables, stress on first syllable."
+        },
+        {
+          "term": "VRF",
+          "ipa": "/ˌviː.ɑːrˈɛf/",
+          "phonetic_respelling": "VEE-ar-EFF",
+          "notes": "Spell out clearly as individual letters."
+        },
+        {
+          "term": "kWh",
+          "ipa": "/ˈkɪl.ə.wɒt ˈaʊ.ərz/",
+          "phonetic_respelling": "KILL-oh-watt HOURS",
+          "notes": "Always read full spoken form rather than letters."
+        },
+        {
+          "term": "179D",
+          "ipa": "/ˌwʌn ˈsɛv.ən.ti naɪn diː/",
+          "phonetic_respelling": "one-seventy-nine-DEE",
+          "notes": "Referencing federal EPAct commercial building energy deduction."
+        }
+      ],
+      "segments": [
+        {
+          "segment_id": "VO-01",
+          "scene_id": "SC-01",
+          "start_sec": 0.2,
+          "end_sec": 4.0,
+          "target_wpm": 152,
+          "tone_shift": "analytical_urgent",
+          "emphasis_words": ["Austin August", "demand ratchet"],
+          "ssml_text": "In an Austin August, an oversized rooftop unit doesn't just waste kilowatt-hours <break time=\"220ms\"/> it triggers a <emphasis level=\"moderate\">demand ratchet</emphasis> you keep paying for months.",
+          "plain_text": "In an Austin August, an oversized rooftop unit doesn't just waste kilowatt-hours—it triggers a demand ratchet you keep paying for months.",
+          "delivery_direction": "Crisp, grounded opener; slight vocal drop on 'demand ratchet' to signal real cost consequence without hype."
+        },
+        {
+          "segment_id": "VO-02",
+          "scene_id": "SC-02",
+          "start_sec": 4.2,
+          "end_sec": 11.8,
+          "target_wpm": 144,
+          "tone_shift": "diagnostic_clear",
+          "emphasis_words": ["Fixed-speed", "west-facing"],
+          "ssml_text": "Fixed-speed compressors slam on at one hundred percent just to fight west-facing solar spikes, <break time=\"200ms\"/> while interior office zones freeze and burn reheat energy.",
+          "plain_text": "Fixed-speed compressors slam on at one hundred percent just to fight west-facing solar spikes, while interior office zones freeze and burn reheat energy.",
+          "delivery_direction": "Measured diagnostic cadence synced with thermal camera movement."
+        },
+        {
+          "segment_id": "VO-03",
+          "scene_id": "SC-03",
+          "start_sec": 12.2,
+          "end_sec": 23.8,
+          "target_wpm": 140,
+          "tone_shift": "authoritative_explainer",
+          "emphasis_words": ["zoned heat recovery", "precisely where needed"],
+          "ssml_text": "An inverter-driven <sub alias=\"V R F\">VRF</sub> heat pump retrofit replaces brute-force cycling with zoned heat recovery <break time=\"240ms\"/> pulling excess heat out of sunlit perimeter offices and moving it precisely where needed, instead of throwing it into the sky.",
+          "plain_text": "An inverter-driven VRF heat pump retrofit replaces brute-force cycling with zoned heat recovery—pulling excess heat out of sunlit perimeter offices and moving it precisely where needed, instead of throwing it into the sky.",
+          "delivery_direction": "Smooth, unhurried architectural explanation matching isometric airflow animation."
+        },
+        {
+          "segment_id": "VO-04",
+          "scene_id": "SC-04",
+          "start_sec": 24.2,
+          "end_sec": 35.8,
+          "target_wpm": 136,
+          "tone_shift": "evidence_anchored",
+          "emphasis_words": ["thirty-seven percent", "forty-seven kilowatts"],
+          "ssml_text": "On a forty-eight-thousand-square-foot Austin office retrofit, twelve months of interval sub-meters verified <emphasis level=\"moderate\">thirty-seven percent</emphasis> lower annual HVAC kilowatt-hours <break time=\"220ms\"/> and forty-seven kilowatts shaved right off the August peak.",
+          "plain_text": "On a 48,000-square-foot Austin office retrofit, twelve months of interval sub-meters verified 37% lower annual HVAC kilowatt-hours and 47 kilowatts shaved right off the August peak.",
+          "delivery_direction": "Slow slightly on numerical proof points so viewers read synchronized SVG bars cleanly."
+        },
+        {
+          "segment_id": "VO-05",
+          "scene_id": "SC-05",
+          "start_sec": 36.2,
+          "end_sec": 43.8,
+          "target_wpm": 146,
+          "tone_shift": "reassuring_operational",
+          "emphasis_words": ["Saturday dawn", "Monday morning"],
+          "ssml_text": "Worried about disrupting tenants? <break time=\"260ms\"/> We hoist modular units at Saturday dawn and tie into parallel headers, so every suite opens Monday morning on schedule.",
+          "plain_text": "Worried about disrupting tenants? We hoist modular units at Saturday dawn and tie into parallel headers, so every suite opens Monday morning on schedule.",
+          "delivery_direction": "Conversational upward lift on opening question, settling into calm logistical assurance."
+        },
+        {
+          "segment_id": "VO-06",
+          "scene_id": "SC-06",
+          "start_sec": 44.2,
+          "end_sec": 51.8,
+          "target_wpm": 142,
+          "tone_shift": "precision_trust",
+          "emphasis_words": ["six hundred PSI", "before demolition starts"],
+          "ssml_text": "Every brazed joint is nitrogen-tested to six hundred <sub alias=\"P S I\">PSI</sub>, <break time=\"220ms\"/> and we lock Austin Energy pre-approval plus Section one-seventy-nine-D documentation before demolition starts.",
+          "plain_text": "Every brazed joint is nitrogen-tested to 600 PSI, and we lock Austin Energy pre-approval plus Section 179D documentation before demolition starts.",
+          "delivery_direction": "Crisp consonant articulation emphasizing engineering compliance and financial protection."
+        },
+        {
+          "segment_id": "VO-07",
+          "scene_id": "SC-07",
+          "start_sec": 52.2,
+          "end_sec": 59.4,
+          "target_wpm": 134,
+          "tone_shift": "direct_decisive_close",
+          "emphasis_words": ["ASHRAE Level Two", "exact payback"],
+          "ssml_text": "Book your <sub alias=\"ASH-ray\">ASHRAE</sub> Level Two retrofit audit with Lone Star Thermal today, <break time=\"220ms\"/> and see your building's exact payback before you replace a single unit.",
+          "plain_text": "Book your ASHRAE Level II retrofit audit with Lone Star Thermal today, and see your building's exact payback before you replace a single unit.",
+          "delivery_direction": "Warm, confident closing drop with clean 600ms tail room before end-card fade."
+        }
+      ]
+    },
+    "voice_casting_profile": {
+      "field_id": "L5-911",
+      "primary_voice": {
+        "voice_label": "Principal Mechanical Advisor (Male Baritone)",
+        "archetype": "Seasoned Senior Project Engineer — calm, factual, zero-hype peer to commercial facility directors",
+        "age_range": "36-46",
+        "accent_locale": "en-US (Neutral Southwest / Austin professional, subtle warmth without regional caricature)",
+        "vocal_texture": "Warm close-mic baritone with crisp diction and natural conversational breath rhythm",
+        "baseline_wpm": 144,
+        "tts_parameters": {
+          "provider_model_id": "eleven_multilingual_v2",
+          "stability": 0.58,
+          "similarity_boost": 0.78,
+          "style": 0.22,
+          "speaker_boost": true,
+          "speed": 1.0
+        },
+        "output_audio_format": "wav_48000_24bit"
+      },
+      "scene_emotional_arc": [
+        {
+          "scene_id": "SC-01",
+          "emotion": "alert_analytical",
+          "energy_1_to_10": 7,
+          "target_wpm": 152,
+          "pitch_direction": "grounded_low"
+        },
+        {
+          "scene_id": "SC-02",
+          "emotion": "diagnostic_focused",
+          "energy_1_to_10": 6,
+          "target_wpm": 144,
+          "pitch_direction": "neutral_conversational"
+        },
+        {
+          "scene_id": "SC-03",
+          "emotion": "clear_authoritative",
+          "energy_1_to_10": 6,
+          "target_wpm": 140,
+          "pitch_direction": "neutral_conversational"
+        },
+        {
+          "scene_id": "SC-04",
+          "emotion": "evidence_confident",
+          "energy_1_to_10": 7,
+          "target_wpm": 136,
+          "pitch_direction": "grounded_low"
+        },
+        {
+          "scene_id": "SC-05",
+          "emotion": "empathetic_reassuring",
+          "energy_1_to_10": 6,
+          "target_wpm": 146,
+          "pitch_direction": "lifted_curious"
+        },
+        {
+          "scene_id": "SC-06",
+          "emotion": "meticulous_trustworthy",
+          "energy_1_to_10": 6,
+          "target_wpm": 142,
+          "pitch_direction": "neutral_conversational"
+        },
+        {
+          "scene_id": "SC-07",
+          "emotion": "decisive_inviting",
+          "energy_1_to_10": 7,
+          "target_wpm": 134,
+          "pitch_direction": "firm_closing"
+        }
+      ],
+      "ab_voice_variant": {
+        "variant_id": "VOICE-AB-B",
+        "test_hypothesis": "A crisp female commercial energy-engineer narrator may increase 15-second hold rate and audit CTA clicks among CRE asset managers on LinkedIn and Meta feeds.",
+        "primary_kpi": "15s_thruplay_rate_and_audit_cta_ctr",
+        "voice_spec": {
+          "voice_label": "Commercial Energy Director (Female Alto)",
+          "archetype": "Executive Energy Auditor — articulate, modern, direct B2B advisor",
+          "age_range": "34-44",
+          "accent_locale": "en-US (General American, polished commercial broadcast clarity)",
+          "vocal_texture": "Clear resonant alto with poised pacing and crisp technical pronunciation",
+          "baseline_wpm": 146,
+          "tts_parameters": {
+            "provider_model_id": "eleven_multilingual_v2",
+            "stability": 0.54,
+            "similarity_boost": 0.8,
+            "style": 0.28,
+            "speaker_boost": true,
+            "speed": 1.02
+          },
+          "output_audio_format": "wav_48000_24bit"
+        }
+      }
+    },
+    "music_and_sfx_mixing_spec": {
+      "field_id": "L5-912",
+      "music_bed": {
+        "genre": "Modern Minimalist Corporate-Industrial Documentary",
+        "mood": "Forward-moving, precise, calm confidence",
+        "bpm": 96,
+        "musical_key": "D Minor resolving to F Major at CTA",
+        "instrument_palette": [
+          "muted palm-picked electric guitar pulse",
+          "warm analog sub-bass",
+          "subtle brushed rimshot percussion",
+          "clean felt-piano harmonic pads"
+        ],
+        "ai_music_prompt": "Instrumental 96 BPM modern architectural documentary score in D minor, driven by a subtle muted palm-picked electric guitar pulse, warm analog bass, delicate brushed rim percussion, and clean felt-piano chords resolving gently to F major at 0:52. High headroom, sparse mid-range between 800Hz and 3.5kHz to leave wide clarity for male or female voiceover.",
+        "negative_music_constraints": "No vocals, no corporate ukulele whistles, no cheesy handclaps, no aggressive EDM drops or distorted brass stabs.",
+        "section_dynamics": [
+          {
+            "start_sec": 0,
+            "end_sec": 12,
+            "energy_level": "medium_low",
+            "arrangement_note": "Sparse muted guitar pulse + low bass drone underscoring peak-load problem."
+          },
+          {
+            "start_sec": 12,
+            "end_sec": 36,
+            "energy_level": "medium",
+            "arrangement_note": "Introduce soft brushed percussion and clean felt-piano harmonics as VRF mechanism and sub-meter proof land."
+          },
+          {
+            "start_sec": 36,
+            "end_sec": 52,
+            "energy_level": "medium_high",
+            "arrangement_note": "Add gentle upward chord lift during weekend crane lift and rebate verification."
+          },
+          {
+            "start_sec": 52,
+            "end_sec": 60,
+            "energy_level": "resolve",
+            "arrangement_note": "Drop percussion cleanly at 52.0s; sustain warm F-major felt-piano pad tapering naturally to -inf dB by 59.8s."
+          }
+        ]
+      },
+      "sfx_timestamp_table": [
+        {
+          "sfx_id": "SFX-01",
+          "scene_id": "SC-01",
+          "timestamp_sec": 0.4,
+          "duration_ms": 1800,
+          "cue_name": "legacy_compressor_clunk",
+          "sound_design_prompt": "Realistic outdoor recording of a heavy commercial HVAC contactor relay clunk followed by brief low-mid fixed-speed compressor hum",
+          "gain_db": -14.0,
+          "pan_position": "center"
+        },
+        {
+          "sfx_id": "SFX-02",
+          "scene_id": "SC-02",
+          "timestamp_sec": 6.2,
+          "duration_ms": 320,
+          "cue_name": "thermal_camera_shutter_beep",
+          "sound_design_prompt": "Subtle crisp handheld industrial thermal camera capture click and quiet single confirmation tone",
+          "gain_db": -16.0,
+          "pan_position": "right_20"
+        },
+        {
+          "sfx_id": "SFX-03",
+          "scene_id": "SC-03",
+          "timestamp_sec": 13.0,
+          "duration_ms": 1400,
+          "cue_name": "quiet_inverter_ramp_glide",
+          "sound_design_prompt": "Ultra-clean subtle soft airflow sweep with smooth rising harmonic shimmer symbolizing quiet variable-speed modulation",
+          "gain_db": -18.0,
+          "pan_position": "stereo_wide"
+        },
+        {
+          "sfx_id": "SFX-04",
+          "scene_id": "SC-04",
+          "timestamp_sec": 27.5,
+          "duration_ms": 450,
+          "cue_name": "data_bar_lock_tick",
+          "sound_design_prompt": "Pair of refined wooden-tactile low-mid UI ticks syncing cleanly with verified SVG metric bars locking in",
+          "gain_db": -15.0,
+          "pan_position": "right_20"
+        },
+        {
+          "sfx_id": "SFX-05",
+          "scene_id": "SC-05",
+          "timestamp_sec": 38.0,
+          "duration_ms": 2200,
+          "cue_name": "hydraulic_rig_settle",
+          "sound_design_prompt": "Distant morning outdoor hydraulic crane winch hum easing gently down onto rubber isolation pads",
+          "gain_db": -17.0,
+          "pan_position": "stereo_wide"
+        },
+        {
+          "sfx_id": "SFX-06",
+          "scene_id": "SC-06",
+          "timestamp_sec": 45.8,
+          "duration_ms": 260,
+          "cue_name": "precision_valve_click",
+          "sound_design_prompt": "Crisp close-mic metallic brass manifold valve detent turn inside a clean mechanical room",
+          "gain_db": -16.0,
+          "pan_position": "left_20"
+        },
+        {
+          "sfx_id": "SFX-07",
+          "scene_id": "SC-07",
+          "timestamp_sec": 55.5,
+          "duration_ms": 1600,
+          "cue_name": "clean_warm_resolve_chime",
+          "sound_design_prompt": "Restrained low-mid felt marimba harmonic resolve accent tailored for B2B architectural end-card",
+          "gain_db": -15.0,
+          "pan_position": "center"
+        }
+      ],
+      "mixing_and_loudness_spec": {
+        "integrated_loudness_target_lufs": -14.0,
+        "loudness_tolerance_lu": 0.5,
+        "true_peak_ceiling_dbtp": -1.0,
+        "loudness_range_lu_max": 6.0,
+        "voiceover_bus_target_lufs": -15.0,
+        "music_bed_nominal_db": -16.0,
+        "music_ducking_db": -15.0,
+        "ducking_attack_ms": 40,
+        "ducking_release_ms": 260,
+        "voice_eq_highpass_hz": 85,
+        "sample_rate_hz": 48000,
+        "bit_depth": 24,
+        "deliverable_stems": [
+          "master_mix_wav",
+          "master_mix_aac_256k",
+          "vo_dry_wav",
+          "music_bed_wav",
+          "sfx_stem_wav",
+          "mix_minus_vo_wav"
+        ]
+      }
+    }
+  }
+}

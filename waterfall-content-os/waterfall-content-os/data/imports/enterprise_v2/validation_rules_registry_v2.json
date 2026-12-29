@@ -1,0 +1,299 @@
+[
+  {
+    "rule_id": "VAL_NON_EMPTY",
+    "rule_name": "Non-empty output",
+    "rule_type": "word_count_min",
+    "rule_config_json": {
+      "min_words": 1
+    },
+    "severity": "error"
+  },
+  {
+    "rule_id": "HF_NO_EMPTY_OUTPUT",
+    "rule_name": "Hard-fail empty output",
+    "rule_type": "word_count_min",
+    "rule_config_json": {
+      "min_words": 1
+    },
+    "severity": "hard_fail"
+  },
+  {
+    "rule_id": "VAL_JSON_VALID",
+    "rule_name": "Valid JSON structure",
+    "rule_type": "json_valid",
+    "rule_config_json": {},
+    "severity": "error"
+  },
+  {
+    "rule_id": "HF_JSON_SCHEMA_STRICT",
+    "rule_name": "Hard-fail invalid JSON",
+    "rule_type": "json_valid",
+    "rule_config_json": {
+      "strict_schema": true
+    },
+    "severity": "hard_fail"
+  },
+  {
+    "rule_id": "VAL_LIST_MIN_1",
+    "rule_name": "List has >= 1 item",
+    "rule_type": "list_min_len",
+    "rule_config_json": {
+      "min_len": 1
+    },
+    "severity": "error",
+    "is_active": false,
+    "inactive_reason": "No active column references this rule."
+  },
+  {
+    "rule_id": "VAL_LIST_MIN_5",
+    "rule_name": "List has >= 5 items",
+    "rule_type": "list_min_len",
+    "rule_config_json": {
+      "min_len": 5
+    },
+    "severity": "error"
+  },
+  {
+    "rule_id": "VAL_LIST_RANGE_10_15",
+    "rule_name": "List has 10 to 15 items",
+    "rule_type": "list_len_range",
+    "rule_config_json": {
+      "min_len": 10,
+      "max_len": 15
+    },
+    "severity": "error"
+  },
+  {
+    "rule_id": "VAL_LONGFORM_PART_MIN",
+    "rule_name": "Long-form part >= 550 words",
+    "rule_type": "word_count_min",
+    "rule_config_json": {
+      "min_words": 550
+    },
+    "severity": "error"
+  },
+  {
+    "rule_id": "HF_ANTI_AI_SLOP",
+    "rule_name": "Hard-fail banned AI slop clichés",
+    "rule_type": "forbidden_terms_absent",
+    "rule_config_json": {
+      "terms": [
+        "delve into",
+        "in today's fast-paced digital landscape",
+        "game-changer",
+        "unlock the power of",
+        "tapestry",
+        "nestled"
+      ]
+    },
+    "severity": "hard_fail"
+  },
+  {
+    "rule_id": "VAL_ANTI_CHUNKING",
+    "rule_name": "Single-sentence section ratio <= 0.20",
+    "rule_type": "custom",
+    "rule_config_json": {
+      "max_single_sentence_section_ratio": 0.2,
+      "min_sentence_len_std_words": 4
+    },
+    "severity": "error"
+  },
+  {
+    "rule_id": "HF_NO_RETIRED_SCHEMA",
+    "rule_name": "Hard-fail retired FAQPage/HowTo organic markup",
+    "rule_type": "forbidden_terms_absent",
+    "rule_config_json": {
+      "terms": [
+        "\"@type\":\"FAQPage\"",
+        "\"@type\": \"FAQPage\"",
+        "\"@type\":\"HowTo\"",
+        "\"@type\": \"HowTo\""
+      ]
+    },
+    "severity": "hard_fail"
+  },
+  {
+    "rule_id": "VAL_FAN_OUT_80",
+    "rule_name": "Query fan-out coverage >= 0.80 (>=5 sub-queries)",
+    "rule_type": "custom",
+    "rule_config_json": {
+      "min_subqueries": 5,
+      "min_coverage": 0.8
+    },
+    "severity": "error"
+  },
+  {
+    "rule_id": "VAL_IMAGE_500_FLOOR",
+    "rule_name": "Product/hero image >= 500x500px",
+    "rule_type": "custom",
+    "rule_config_json": {
+      "min_side_px": 500,
+      "min_area_px2": 250000
+    },
+    "severity": "error"
+  },
+  {
+    "rule_id": "HF_IMAGE_NEGATIVE_PROMPT",
+    "rule_name": "Image prompt must specify negative constraints",
+    "rule_type": "required_contains",
+    "rule_config_json": {
+      "contains_any": [
+        "negative",
+        "exclude",
+        "avoid",
+        "no text"
+      ]
+    },
+    "severity": "hard_fail"
+  },
+  {
+    "rule_id": "VAL_SSML_VOICE_READY",
+    "rule_name": "Voice script contains pacing/pause markers",
+    "rule_type": "required_contains",
+    "rule_config_json": {
+      "contains_any": [
+        "<break",
+        "[pause]",
+        "WPM",
+        "tone"
+      ]
+    },
+    "severity": "error"
+  },
+  {
+    "rule_id": "VAL_SSR_PARITY_90",
+    "rule_name": "SSR raw HTML token coverage >= 0.90",
+    "rule_type": "custom",
+    "rule_config_json": {
+      "min_token_coverage": 0.9
+    },
+    "severity": "error"
+  },
+  {
+    "rule_id": "VAL_CWV_P75",
+    "rule_name": "CWV p75 INP<=200ms, LCP<=2500ms, CLS<=0.10 or honest pre-publish status",
+    "rule_type": "custom",
+    "rule_config_json": {
+      "inp_ms_max": 200,
+      "lcp_ms_max": 2500,
+      "cls_max": 0.1,
+      "allow_pre_publish_status": "PRE_PUBLISH_NO_FIELD_RUM"
+    },
+    "severity": "error"
+  },
+  {
+    "rule_id": "VAL_FACT_JUDGE",
+    "rule_name": "LLM judge factual grounding",
+    "rule_type": "llm_judge_factual",
+    "rule_config_json": {
+      "min_score": 0.85
+    },
+    "severity": "error"
+  },
+  {
+    "rule_id": "HF_TRACKING_VARIANCE",
+    "rule_name": "Hard-fail Web Pixel variance >= 2% (allows honest pre-publish status)",
+    "rule_type": "custom",
+    "rule_config_json": {
+      "max_variance_pct": 2.0,
+      "allow_pre_publish_status": "PRE_PUBLISH_AWAITING_STORE_EVENTS"
+    },
+    "severity": "hard_fail"
+  },
+  {
+    "rule_id": "val_json",
+    "rule_name": "Valid JSON check",
+    "rule_type": "json_valid",
+    "rule_config_json": {},
+    "severity": "error",
+    "is_active": false,
+    "inactive_reason": "No active column references this rule."
+  },
+  {
+    "rule_id": "val_list_min_3",
+    "rule_name": "List has >= 3 items",
+    "rule_type": "list_min_len",
+    "rule_config_json": {
+      "min_len": 3
+    },
+    "severity": "error",
+    "is_active": false,
+    "inactive_reason": "No active column references this rule."
+  },
+  {
+    "rule_id": "val_non_empty",
+    "rule_name": "Non-empty output",
+    "rule_type": "word_count_min",
+    "rule_config_json": {
+      "min_words": 1
+    },
+    "severity": "error",
+    "is_active": false,
+    "inactive_reason": "No active column references this rule."
+  },
+  {
+    "rule_id": "val_html_valid",
+    "rule_name": "Valid HTML fragment",
+    "rule_type": "custom",
+    "rule_config_json": {
+      "check": "html_well_formed"
+    },
+    "severity": "error",
+    "is_active": false,
+    "inactive_reason": "No active column references this rule."
+  },
+  {
+    "rule_id": "val_intent_enum",
+    "rule_name": "Search intent JSON enum",
+    "rule_type": "json_enum",
+    "rule_config_json": {
+      "json_key": "intent",
+      "allowed": [
+        "informational",
+        "commercial",
+        "transactional",
+        "navigational",
+        "local"
+      ]
+    },
+    "severity": "error"
+  },
+  {
+    "rule_id": "val_max_chars_60",
+    "rule_name": "SEO title <= 60 chars",
+    "rule_type": "max_length",
+    "rule_config_json": {
+      "max_chars": 60
+    },
+    "severity": "error"
+  },
+  {
+    "rule_id": "val_max_chars_160",
+    "rule_name": "Meta description <= 160 chars",
+    "rule_type": "max_length",
+    "rule_config_json": {
+      "max_chars": 160
+    },
+    "severity": "error"
+  },
+  {
+    "rule_id": "val_min_3000",
+    "rule_name": "Long-form >= 3000 words",
+    "rule_type": "word_count_min",
+    "rule_config_json": {
+      "min_words": 3000
+    },
+    "severity": "error",
+    "is_active": false,
+    "inactive_reason": "No active column references this rule."
+  },
+  {
+    "rule_id": "val_slug_pattern",
+    "rule_name": "URL slug pattern",
+    "rule_type": "regex_match",
+    "rule_config_json": {
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "severity": "error"
+  }
+]

@@ -1273,17 +1273,31 @@ def apply_sql_to_postgres(
                 "PostgreSQL driver not installed. Install 'psycopg[binary]' (or 'psycopg2-binary') before running --apply."
             ) from exc
 
+    base_schema_path = PROJECT_ROOT / "packages" / "db" / "schema.sql"
+    base_schema_sql: Optional[str] = None
+    if schema_migration_path is not None and base_schema_path.is_file():
+        base_schema_sql = base_schema_path.read_text(encoding="utf-8")
+
     schema_sql: Optional[str] = None
     if schema_migration_path is not None and schema_migration_path.is_file():
         schema_sql = schema_migration_path.read_text(encoding="utf-8")
+
+    mig_003_path = PROJECT_ROOT / "packages" / "db" / "migrations" / "003_excel_batch_and_skeleton_evolution.sql"
+    mig_003_sql: Optional[str] = None
+    if schema_migration_path is not None and mig_003_path.is_file():
+        mig_003_sql = mig_003_path.read_text(encoding="utf-8")
 
     conn = driver.connect(database_url)
     try:
         conn.autocommit = True
         with conn.cursor() as cur:
+            if base_schema_sql:
+                cur.execute(base_schema_sql)
             if schema_sql:
                 cur.execute(schema_sql)
             cur.execute(sql_text)
+            if mig_003_sql:
+                cur.execute(mig_003_sql)
     finally:
         conn.close()
 

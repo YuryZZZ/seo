@@ -1,0 +1,50 @@
+{
+  "architecture_version": "4.8",
+  "total_fields_including_retired": 236,
+  "active_fields": 60,
+  "active_json_fields": 45,
+  "active_scalar_fields": 15,
+  "retired_fields": 176,
+  "duplicate_active_ids": [],
+  "missing_dependencies": [],
+  "cycle_field_count": 0,
+  "missing_validation_rule_ids": 0,
+  "missing_hard_fail_rule_ids": 0,
+  "json_without_schema": 0,
+  "json_schema_violations": [],
+  "value_schema_violations": [],
+  "hardcoded_model_id_violations": [],
+  "undeclared_prompt_dependencies": [],
+  "self_referential_l1_violations": [],
+  "subject_bias_hits": [],
+  "template_dependency_errors": [],
+  "by_level": {
+    "1": 10,
+    "2": 6,
+    "3": 5,
+    "4": 14,
+    "5": 14,
+    "6": 7,
+    "7": 4
+  },
+  "by_section": {
+    "Inputs": 8,
+    "Core": 1,
+    "GEO": 1,
+    "Strategy": 6,
+    "Planning": 5,
+    "Publish": 14,
+    "Media": 14,
+    "Audit": 7,
+    "Expansion": 4
+  },
+  "by_capability_tier": {
+    "deterministic_tool_tier": 14,
+    "reasoning_tier": 9,
+    "extractor_tier": 23,
+    "judge_tier": 2,
+    "writer_tier": 12
+  },
+  "status": "OK",
+  "excel_master_template_columns": 60
+}

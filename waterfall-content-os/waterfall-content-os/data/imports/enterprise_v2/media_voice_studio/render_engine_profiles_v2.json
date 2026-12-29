@@ -1,0 +1,389 @@
+{
+  "schema_version": "4.8",
+  "spec_version": "4.8",
+  "profile_name": "enterprise_v3_multimodal_render_engine_profiles",
+  "subject_independence_rule": "All prompt grammars, aspect-ratio matrices, camera vectors, seed-lock rules, SSML and TTS prosody limits, and -14.0 LUFS mastering rules are 100% subject-independent. Every subject, environment, palette, and voice archetype MUST be dynamically hydrated at runtime from L1-905 (visual_style_seed, inferred_subject_vertical, brand_voice_and_persona) and L5-901 (visual_brand_art_direction).",
+  "global_standards": {
+    "image_resolution": {
+      "floor_px": 500,
+      "floor_area_px2": 250000,
+      "target_min_side_px": 1024,
+      "discover_min_width_px": 1200,
+      "supported_aspect_ratios": [
+        "16:9",
+        "1:1",
+        "4:5",
+        "9:16"
+      ],
+      "aspect_ratio_targets": {
+        "16:9": {
+          "width_px": 1920,
+          "height_px": 1080,
+          "min_width_px": 1200,
+          "min_height_px": 675,
+          "surfaces": [
+            "hero_banner",
+            "google_discover",
+            "youtube_thumbnail",
+            "editorial_illustration",
+            "infographic_desktop"
+          ]
+        },
+        "1:1": {
+          "width_px": 1200,
+          "height_px": 1200,
+          "min_width_px": 1024,
+          "min_height_px": 1024,
+          "surfaces": [
+            "pdp_narrative_gallery",
+            "meta_gem_square_card",
+            "merchant_center_feed"
+          ]
+        },
+        "4:5": {
+          "width_px": 1080,
+          "height_px": 1350,
+          "min_width_px": 1024,
+          "min_height_px": 1280,
+          "surfaces": [
+            "meta_andromeda_feed",
+            "mobile_hero_portrait",
+            "mobile_infographic_stack"
+          ]
+        },
+        "9:16": {
+          "width_px": 1080,
+          "height_px": 1920,
+          "min_width_px": 720,
+          "min_height_px": 1280,
+          "surfaces": [
+            "youtube_shorts",
+            "instagram_reels",
+            "tiktok_shop",
+            "meta_reels_ad"
+          ]
+        }
+      },
+      "zero_raster_text_policy": true,
+      "required_negative_prompt_tokens": [
+        "negative",
+        "exclude",
+        "avoid",
+        "no text"
+      ]
+    },
+    "video_continuity": {
+      "allowed_clip_durations_sec": [
+        4,
+        8,
+        12
+      ],
+      "supported_fps": [
+        24,
+        25,
+        30,
+        60
+      ],
+      "default_fps": 24,
+      "default_resolution": "1080p",
+      "resolution_presets": {
+        "1080p_16x9": {
+          "width_px": 1920,
+          "height_px": 1080
+        },
+        "1080p_9x16": {
+          "width_px": 1080,
+          "height_px": 1920
+        },
+        "1080p_1x1": {
+          "width_px": 1080,
+          "height_px": 1080
+        },
+        "4k_16x9": {
+          "width_px": 3840,
+          "height_px": 2160
+        }
+      },
+      "seed_lock_rules": {
+        "require_integer_continuity_seed": true,
+        "require_consistent_seed_within_sequence": true,
+        "require_character_and_environment_lock": true,
+        "require_lighting_temperature_continuity": true,
+        "require_1_to_1_storyboard_scene_mapping": true
+      }
+    },
+    "camera_vector_vocabulary": {
+      "framing": [
+        "ECU",
+        "CU",
+        "MCU",
+        "MS",
+        "MWS",
+        "WS",
+        "EWS",
+        "OTS",
+        "POV",
+        "overhead_flatlay",
+        "split_screen"
+      ],
+      "movements": [
+        "static_locked",
+        "slow_dolly_in",
+        "slow_dolly_out",
+        "pan_left",
+        "pan_right",
+        "tilt_up",
+        "tilt_down",
+        "tracking_lateral",
+        "orbit_arc",
+        "handheld_micro",
+        "rack_focus",
+        "push_in_macro"
+      ],
+      "speeds": [
+        "subtle",
+        "moderate",
+        "dynamic"
+      ],
+      "transitions": [
+        "hard_cut",
+        "j_cut",
+        "l_cut",
+        "match_cut",
+        "whip_pan",
+        "cross_dissolve",
+        "graphic_wipe",
+        "fade_to_black"
+      ]
+    },
+    "ssml_prosody_standards": {
+      "root_tag": "speak",
+      "allowed_tags": [
+        "speak",
+        "break",
+        "emphasis",
+        "prosody",
+        "sub",
+        "p",
+        "s"
+      ],
+      "min_break_tags": 2,
+      "recommended_break_density_per_100_words": {
+        "min": 1.0,
+        "max": 12.0
+      },
+      "max_single_break_ms": 1500,
+      "wpm_bounds": {
+        "min": 110,
+        "max": 185,
+        "default_target": 145
+      }
+    },
+    "fish_audio_prosody_standards": {
+      "supported_inline_tags": [
+        "calm",
+        "confident",
+        "empathetic",
+        "serious",
+        "warm",
+        "curious",
+        "urgent",
+        "authoritative",
+        "soft tone",
+        "emphatic",
+        "pause",
+        "short pause",
+        "long pause",
+        "whisper",
+        "excited",
+        "matter-of-fact"
+      ],
+      "reference_id_pattern": "^[a-zA-Z0-9_\\-]{4,128}$",
+      "parameter_bounds": {
+        "temperature": [
+          0.0,
+          1.0
+        ],
+        "top_p": [
+          0.0,
+          1.0
+        ],
+        "repetition_penalty": [
+          1.0,
+          1.5
+        ],
+        "speed": [
+          0.5,
+          2.0
+        ],
+        "volume_db": [
+          -12.0,
+          12.0
+        ],
+        "chunk_length": [
+          100,
+          300
+        ]
+      }
+    },
+    "audio_loudness_standards": {
+      "integrated_loudness_target_lufs": -14.0,
+      "loudness_tolerance_lu": 0.5,
+      "valid_lufs_range": [
+        -14.5,
+        -13.5
+      ],
+      "true_peak_ceiling_dbtp": -1.5,
+      "loudness_range_lu_max": 9.0,
+      "voiceover_bus_target_lufs": -15.0,
+      "music_ducking_db_range": [
+        -18.0,
+        -12.0
+      ],
+      "sample_rate_hz_allowed": [
+        44100,
+        48000
+      ],
+      "bit_depth_allowed": [
+        16,
+        24
+      ]
+    },
+    "srt_and_chapter_standards": {
+      "max_chars_per_line": 42,
+      "max_lines": 2,
+      "max_reading_speed_cps": 21,
+      "require_monotonic_srt_timecodes": true,
+      "require_monotonic_chapters": true,
+      "first_chapter_start_sec": 0,
+      "banned_retired_schema_types": [
+        "FAQPage",
+        "HowTo"
+      ]
+    }
+  },
+  "render_tiers": {
+    "image_render_tier": {
+      "modality": "image",
+      "prompt_capability_tier": "extractor_tier",
+      "primary_engine": "ref:external_runtime_routing_config.tiers.image_render_tier.render_model",
+      "fallback_engine": "ref:external_runtime_routing_config.tiers.image_render_tier.fallback_render_model",
+      "candidates": "ref:external_runtime_routing_config.tiers.image_render_tier.render_model_candidates"
+    },
+    "video_render_tier": {
+      "modality": "video",
+      "prompt_capability_tier": "extractor_tier",
+      "primary_engine": "ref:external_runtime_routing_config.tiers.video_render_tier.render_model",
+      "fallback_engine": "ref:external_runtime_routing_config.tiers.video_render_tier.fallback_render_model",
+      "candidates": "ref:external_runtime_routing_config.tiers.video_render_tier.render_model_candidates"
+    },
+    "tts_tier": {
+      "modality": "audio",
+      "prompt_capability_tier": "extractor_tier",
+      "primary_engine": "ref:external_runtime_routing_config.tiers.tts_tier.render_model",
+      "fallback_engine": "ref:external_runtime_routing_config.tiers.tts_tier.fallback_render_model",
+      "candidates": "ref:external_runtime_routing_config.tiers.tts_tier.render_model_candidates"
+    }
+  },
+  "multimodal_column_routing": {
+    "L5-901": {
+      "field_name": "visual_brand_art_direction",
+      "modality": "art_direction",
+      "capability_tier": "reasoning_tier",
+      "render_tier": null,
+      "inherits_palette_from_l5_901": false
+    },
+    "L5-902": {
+      "field_name": "hero_image_prompt_pro",
+      "modality": "image",
+      "capability_tier": "extractor_tier",
+      "render_tier": "image_render_tier",
+      "inherits_palette_from_l5_901": true
+    },
+    "L5-903": {
+      "field_name": "editorial_illustration_prompts",
+      "modality": "image",
+      "capability_tier": "extractor_tier",
+      "render_tier": "image_render_tier",
+      "inherits_palette_from_l5_901": true
+    },
+    "L5-904": {
+      "field_name": "infographic_data_viz_spec",
+      "modality": "image",
+      "capability_tier": "extractor_tier",
+      "render_tier": "image_render_tier",
+      "inherits_palette_from_l5_901": true
+    },
+    "L5-905": {
+      "field_name": "pdp_narrative_gallery_prompts",
+      "modality": "image",
+      "capability_tier": "extractor_tier",
+      "render_tier": "image_render_tier",
+      "inherits_palette_from_l5_901": true
+    },
+    "L5-906": {
+      "field_name": "social_thumbnail_variants",
+      "modality": "image",
+      "capability_tier": "extractor_tier",
+      "render_tier": "image_render_tier",
+      "inherits_palette_from_l5_901": true
+    },
+    "L5-907": {
+      "field_name": "video_creative_brief",
+      "modality": "video_planning",
+      "capability_tier": "reasoning_tier",
+      "render_tier": null,
+      "inherits_palette_from_l5_901": false
+    },
+    "L5-908": {
+      "field_name": "video_scene_storyboard_json",
+      "modality": "video_planning",
+      "capability_tier": "reasoning_tier",
+      "render_tier": null,
+      "inherits_palette_from_l5_901": false
+    },
+    "L5-909": {
+      "field_name": "video_ai_generation_prompts",
+      "modality": "video",
+      "capability_tier": "extractor_tier",
+      "render_tier": "video_render_tier",
+      "inherits_palette_from_l5_901": true
+    },
+    "L5-910": {
+      "field_name": "voiceover_full_script_ssml",
+      "modality": "audio_script",
+      "capability_tier": "writer_tier",
+      "render_tier": "tts_tier",
+      "inherits_palette_from_l5_901": false
+    },
+    "L5-911": {
+      "field_name": "voice_casting_and_prosody_profile",
+      "modality": "audio",
+      "capability_tier": "extractor_tier",
+      "render_tier": "tts_tier",
+      "inherits_palette_from_l5_901": false
+    },
+    "L5-912": {
+      "field_name": "audio_sound_design_and_music_spec",
+      "modality": "audio",
+      "capability_tier": "extractor_tier",
+      "render_tier": "tts_tier",
+      "inherits_palette_from_l5_901": false
+    },
+    "L5-913": {
+      "field_name": "video_captions_srt_and_chapters",
+      "modality": "video_metadata",
+      "capability_tier": "extractor_tier",
+      "render_tier": null,
+      "inherits_palette_from_l5_901": false
+    },
+    "L5-914": {
+      "field_name": "shortform_repurpose_cutdowns",
+      "modality": "video",
+      "capability_tier": "extractor_tier",
+      "render_tier": "video_render_tier",
+      "inherits_palette_from_l5_901": true
+    }
+  },
+  "engines_ref": "external_runtime_routing_config.render_engines"
+}

@@ -1,0 +1,1353 @@
+{
+  "model_counts": {
+    "gpt-4o": 72,
+    "gpt-4o-mini": 37,
+    "gpt-5": 67
+  },
+  "fields": {
+    "L1-001": {
+      "field_name": "keyword",
+      "section": "Core",
+      "model_id": null,
+      "temperature": 0.0,
+      "max_tokens": 100
+    },
+    "L1-002": {
+      "field_name": "location",
+      "section": "GEO",
+      "model_id": null,
+      "temperature": 0.0,
+      "max_tokens": 100
+    },
+    "L1-003": {
+      "field_name": "service_data_json",
+      "section": "Inputs",
+      "model_id": null,
+      "temperature": 0.0,
+      "max_tokens": 100
+    },
+    "L1-004": {
+      "field_name": "persona_profile",
+      "section": "Inputs",
+      "model_id": null,
+      "temperature": 0.0,
+      "max_tokens": 100
+    },
+    "L1-005": {
+      "field_name": "audience_profile",
+      "section": "Inputs",
+      "model_id": null,
+      "temperature": 0.0,
+      "max_tokens": 100
+    },
+    "L1-006": {
+      "field_name": "brand_voice",
+      "section": "Inputs",
+      "model_id": null,
+      "temperature": 0.0,
+      "max_tokens": 100
+    },
+    "L1-007": {
+      "field_name": "site_base_url",
+      "section": "Inputs",
+      "model_id": null,
+      "temperature": 0.0,
+      "max_tokens": 100
+    },
+    "L1-008": {
+      "field_name": "primary_offer",
+      "section": "Inputs",
+      "model_id": null,
+      "temperature": 0.0,
+      "max_tokens": 100
+    },
+    "L1-009": {
+      "field_name": "service_category",
+      "section": "Inputs",
+      "model_id": null,
+      "temperature": 0.0,
+      "max_tokens": 100
+    },
+    "L1-010": {
+      "field_name": "price_positioning",
+      "section": "Inputs",
+      "model_id": null,
+      "temperature": 0.0,
+      "max_tokens": 100
+    },
+    "L1-011": {
+      "field_name": "service_radius",
+      "section": "Inputs",
+      "model_id": null,
+      "temperature": 0.0,
+      "max_tokens": 100
+    },
+    "L1-012": {
+      "field_name": "compliance_requirements",
+      "section": "Inputs",
+      "model_id": null,
+      "temperature": 0.0,
+      "max_tokens": 100
+    },
+    "L1-013": {
+      "field_name": "review_highlights",
+      "section": "Inputs",
+      "model_id": null,
+      "temperature": 0.0,
+      "max_tokens": 100
+    },
+    "L1-014": {
+      "field_name": "seasonality_notes",
+      "section": "Inputs",
+      "model_id": null,
+      "temperature": 0.0,
+      "max_tokens": 100
+    },
+    "L1-015": {
+      "field_name": "offer_constraints",
+      "section": "Inputs",
+      "model_id": null,
+      "temperature": 0.0,
+      "max_tokens": 100
+    },
+    "L1-016": {
+      "field_name": "competitor_examples",
+      "section": "Inputs",
+      "model_id": null,
+      "temperature": 0.0,
+      "max_tokens": 100
+    },
+    "L2-101": {
+      "field_name": "search_intent",
+      "section": "Strategy",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L2-102": {
+      "field_name": "service_entity_summary",
+      "section": "Strategy",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L2-103": {
+      "field_name": "competitor_gaps",
+      "section": "Strategy",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 2420
+    },
+    "L2-104": {
+      "field_name": "audience_pain_points",
+      "section": "Strategy",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L2-105": {
+      "field_name": "local_proof_points",
+      "section": "Strategy",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L2-106": {
+      "field_name": "faq_candidates",
+      "section": "Strategy",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L2-107": {
+      "field_name": "internal_link_targets",
+      "section": "Strategy",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L2-108": {
+      "field_name": "offer_differentiators",
+      "section": "Strategy",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L2-109": {
+      "field_name": "objection_map",
+      "section": "Strategy",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L2-110": {
+      "field_name": "buying_stage_map",
+      "section": "Strategy",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L2-111": {
+      "field_name": "service_area_insights",
+      "section": "Strategy",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L2-112": {
+      "field_name": "pricing_expectations",
+      "section": "Strategy",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L2-113": {
+      "field_name": "urgency_triggers",
+      "section": "Strategy",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L2-114": {
+      "field_name": "trust_signal_inventory",
+      "section": "Strategy",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L2-115": {
+      "field_name": "semantic_keyword_clusters",
+      "section": "Strategy",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L2-116": {
+      "field_name": "question_clusters",
+      "section": "Strategy",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L2-117": {
+      "field_name": "feature_benefit_map",
+      "section": "Strategy",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L2-118": {
+      "field_name": "risk_reversal_options",
+      "section": "Strategy",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L2-119": {
+      "field_name": "conversion_barriers",
+      "section": "Strategy",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L2-120": {
+      "field_name": "entity_relationships",
+      "section": "Strategy",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L2-121": {
+      "field_name": "local_serp_features",
+      "section": "Strategy",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L2-122": {
+      "field_name": "competitive_message_map",
+      "section": "Strategy",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L2-123": {
+      "field_name": "compliance_topics",
+      "section": "Strategy",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L2-124": {
+      "field_name": "review_sentiment_summary",
+      "section": "Strategy",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L2-125": {
+      "field_name": "voice_guardrails",
+      "section": "Strategy",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L2-126": {
+      "field_name": "proof_gap_analysis",
+      "section": "Strategy",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L2-127": {
+      "field_name": "media_needs_map",
+      "section": "Strategy",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L2-128": {
+      "field_name": "repurposing_opportunities",
+      "section": "Strategy",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L3-201": {
+      "field_name": "content_outline",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L3-202": {
+      "field_name": "onpage_seo_brief",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L3-203": {
+      "field_name": "schema_blueprint",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L3-204": {
+      "field_name": "conversion_brief",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L3-205": {
+      "field_name": "heading_plan",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L3-206": {
+      "field_name": "section_word_budgets",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L3-207": {
+      "field_name": "faq_plan",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L3-208": {
+      "field_name": "internal_link_plan",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 2640
+    },
+    "L3-209": {
+      "field_name": "trust_module_plan",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L3-210": {
+      "field_name": "media_plan",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L3-211": {
+      "field_name": "cta_plan",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L3-212": {
+      "field_name": "proof_plan",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L3-213": {
+      "field_name": "comparison_plan",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L3-214": {
+      "field_name": "service_process_plan",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L3-215": {
+      "field_name": "pricing_plan",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L3-216": {
+      "field_name": "local_angle_plan",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L3-217": {
+      "field_name": "audience_segment_plan",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L3-218": {
+      "field_name": "voice_application_plan",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L3-219": {
+      "field_name": "lead_capture_plan",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L3-220": {
+      "field_name": "schema_field_map",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L3-221": {
+      "field_name": "review_quote_plan",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L3-222": {
+      "field_name": "service_area_plan",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L3-223": {
+      "field_name": "repurposing_plan",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L3-224": {
+      "field_name": "qa_checklist",
+      "section": "Planning",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L3-225": {
+      "field_name": "publish_controls",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L3-226": {
+      "field_name": "conversion_test_hypotheses",
+      "section": "Planning",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L3-227": {
+      "field_name": "video_shot_plan",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.15,
+      "max_tokens": 1800
+    },
+    "L3-228": {
+      "field_name": "image_shot_plan",
+      "section": "Planning",
+      "model_id": "gpt-5",
+      "temperature": 0.15,
+      "max_tokens": 1800
+    },
+    "L4-301": {
+      "field_name": "meta_title",
+      "section": "Publish",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 1600
+    },
+    "L4-302": {
+      "field_name": "meta_description",
+      "section": "Publish",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L4-303": {
+      "field_name": "slug",
+      "section": "Publish",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L4-304": {
+      "field_name": "body_content",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.35,
+      "max_tokens": 3600
+    },
+    "L4-305": {
+      "field_name": "faq_section",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.35,
+      "max_tokens": 1800
+    },
+    "L4-306": {
+      "field_name": "call_to_action",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1600
+    },
+    "L4-307": {
+      "field_name": "schema_markup",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-308": {
+      "field_name": "hero_intro",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.35,
+      "max_tokens": 2200
+    },
+    "L4-309": {
+      "field_name": "problem_summary_section",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.35,
+      "max_tokens": 1800
+    },
+    "L4-310": {
+      "field_name": "service_process_section",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.35,
+      "max_tokens": 1800
+    },
+    "L4-311": {
+      "field_name": "trust_proof_section",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.35,
+      "max_tokens": 1800
+    },
+    "L4-312": {
+      "field_name": "pricing_section",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.35,
+      "max_tokens": 1800
+    },
+    "L4-313": {
+      "field_name": "emergency_section",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-314": {
+      "field_name": "service_area_section",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.35,
+      "max_tokens": 1800
+    },
+    "L4-315": {
+      "field_name": "why_choose_us_section",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.35,
+      "max_tokens": 1800
+    },
+    "L4-316": {
+      "field_name": "objections_section",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.35,
+      "max_tokens": 1800
+    },
+    "L4-317": {
+      "field_name": "review_quote_block",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 5720
+    },
+    "L4-318": {
+      "field_name": "faq_intro",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-319": {
+      "field_name": "closing_section",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.35,
+      "max_tokens": 1800
+    },
+    "L4-320": {
+      "field_name": "sidebar_summary",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-321": {
+      "field_name": "hero_subheadline",
+      "section": "Publish",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 1600
+    },
+    "L4-322": {
+      "field_name": "primary_cta_label",
+      "section": "Publish",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L4-323": {
+      "field_name": "secondary_cta_label",
+      "section": "Publish",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L4-324": {
+      "field_name": "usp_strip",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-325": {
+      "field_name": "benefits_grid",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-326": {
+      "field_name": "service_checklist",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-327": {
+      "field_name": "comparison_table_markdown",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-328": {
+      "field_name": "local_case_study",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-329": {
+      "field_name": "booking_steps",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-330": {
+      "field_name": "guarantee_block",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-331": {
+      "field_name": "compliance_block",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-332": {
+      "field_name": "technical_detail_block",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-333": {
+      "field_name": "customer_fit_section",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-334": {
+      "field_name": "not_a_fit_section",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-335": {
+      "field_name": "time_to_complete_section",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-336": {
+      "field_name": "aftercare_section",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-337": {
+      "field_name": "availability_block",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-338": {
+      "field_name": "phone_script_snippet",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-339": {
+      "field_name": "email_capture_offer",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-340": {
+      "field_name": "breadcrumb_label",
+      "section": "Publish",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L4-341": {
+      "field_name": "og_title",
+      "section": "Publish",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 1600
+    },
+    "L4-342": {
+      "field_name": "og_description",
+      "section": "Publish",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L4-343": {
+      "field_name": "x_title",
+      "section": "Publish",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L4-344": {
+      "field_name": "x_description",
+      "section": "Publish",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L4-345": {
+      "field_name": "hero_headline",
+      "section": "Publish",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L4-346": {
+      "field_name": "faq_schema_source",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-347": {
+      "field_name": "review_schema_source",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-348": {
+      "field_name": "service_schema_source",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-349": {
+      "field_name": "map_embed_note",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-350": {
+      "field_name": "appointment_expectations",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-351": {
+      "field_name": "emergency_callout_banner",
+      "section": "Publish",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L4-352": {
+      "field_name": "financing_options_block",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-353": {
+      "field_name": "maintenance_plan_block",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-354": {
+      "field_name": "brand_story_block",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-355": {
+      "field_name": "author_bio_block",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L4-356": {
+      "field_name": "disclaimer_block",
+      "section": "Publish",
+      "model_id": "gpt-4o",
+      "temperature": 0.2,
+      "max_tokens": 1400
+    },
+    "L5-401": {
+      "field_name": "hero_image_prompts",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1600
+    },
+    "L5-402": {
+      "field_name": "supporting_image_prompts",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1400
+    },
+    "L5-403": {
+      "field_name": "hero_image_alt",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1400
+    },
+    "L5-404": {
+      "field_name": "social_excerpt",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1400
+    },
+    "L5-405": {
+      "field_name": "video_prompts",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1400
+    },
+    "L5-406": {
+      "field_name": "image_prompt_pack_json",
+      "section": "Media",
+      "model_id": "gpt-5",
+      "temperature": 0.15,
+      "max_tokens": 1800
+    },
+    "L5-407": {
+      "field_name": "social_caption_pack",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1400
+    },
+    "L5-408": {
+      "field_name": "short_video_script",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1400
+    },
+    "L5-409": {
+      "field_name": "reel_hook_lines",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1400
+    },
+    "L5-410": {
+      "field_name": "thumbnail_text_options",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1400
+    },
+    "L5-411": {
+      "field_name": "email_subject_lines",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1600
+    },
+    "L5-412": {
+      "field_name": "email_preview_lines",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1400
+    },
+    "L5-413": {
+      "field_name": "ad_headline_options",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1400
+    },
+    "L5-414": {
+      "field_name": "ad_description_options",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1400
+    },
+    "L5-415": {
+      "field_name": "gmb_post_copy",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1760
+    },
+    "L5-416": {
+      "field_name": "review_request_copy",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1400
+    },
+    "L5-417": {
+      "field_name": "sms_followup_copy",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1400
+    },
+    "L5-418": {
+      "field_name": "push_notification_copy",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1400
+    },
+    "L5-419": {
+      "field_name": "faq_social_cards",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1600
+    },
+    "L5-420": {
+      "field_name": "quote_card_copy",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1400
+    },
+    "L5-421": {
+      "field_name": "carousel_slide_copy",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1400
+    },
+    "L5-422": {
+      "field_name": "infographic_brief",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1400
+    },
+    "L5-423": {
+      "field_name": "podcast_snippet_angles",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1400
+    },
+    "L5-424": {
+      "field_name": "webinar_outline",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1400
+    },
+    "L5-425": {
+      "field_name": "newsletter_blurb",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1400
+    },
+    "L5-426": {
+      "field_name": "remarketing_copy",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1400
+    },
+    "L5-427": {
+      "field_name": "referral_program_copy",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1400
+    },
+    "L5-428": {
+      "field_name": "lead_magnet_copy",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1400
+    },
+    "L5-429": {
+      "field_name": "comparison_ad_copy",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1400
+    },
+    "L5-430": {
+      "field_name": "seasonal_campaign_copy",
+      "section": "Media",
+      "model_id": "gpt-4o",
+      "temperature": 0.25,
+      "max_tokens": 1400
+    },
+    "L5-431": {
+      "field_name": "image_asset_manifest",
+      "section": "Media",
+      "model_id": "gpt-5",
+      "temperature": 0.15,
+      "max_tokens": 1800
+    },
+    "L5-432": {
+      "field_name": "video_asset_manifest",
+      "section": "Media",
+      "model_id": "gpt-5",
+      "temperature": 0.15,
+      "max_tokens": 1800
+    },
+    "L6-501": {
+      "field_name": "quality_report",
+      "section": "Audit",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L6-502": {
+      "field_name": "publish_manifest",
+      "section": "Audit",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L6-503": {
+      "field_name": "seo_risk_report",
+      "section": "Audit",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L6-504": {
+      "field_name": "factual_risk_report",
+      "section": "Audit",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L6-505": {
+      "field_name": "link_gap_report",
+      "section": "Audit",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L6-506": {
+      "field_name": "schema_validation_report",
+      "section": "Audit",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L6-507": {
+      "field_name": "brand_voice_report",
+      "section": "Audit",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L6-508": {
+      "field_name": "conversion_readiness_report",
+      "section": "Audit",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L6-509": {
+      "field_name": "local_relevance_report",
+      "section": "Audit",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L6-510": {
+      "field_name": "accessibility_report",
+      "section": "Audit",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L6-511": {
+      "field_name": "editor_handoff_notes",
+      "section": "Audit",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L6-512": {
+      "field_name": "qa_signoff_checklist",
+      "section": "Audit",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L6-513": {
+      "field_name": "cms_field_map",
+      "section": "Audit",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L6-514": {
+      "field_name": "internal_link_bundle",
+      "section": "Audit",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L6-515": {
+      "field_name": "asset_production_queue",
+      "section": "Audit",
+      "model_id": "gpt-5",
+      "temperature": 0.15,
+      "max_tokens": 1800
+    },
+    "L6-516": {
+      "field_name": "experiment_seed_pack",
+      "section": "Audit",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L6-517": {
+      "field_name": "revision_backlog",
+      "section": "Audit",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L6-518": {
+      "field_name": "approval_matrix",
+      "section": "Audit",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L6-519": {
+      "field_name": "release_notes",
+      "section": "Audit",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L6-520": {
+      "field_name": "deployment_checklist",
+      "section": "Audit",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L7-601": {
+      "field_name": "service_variant_pack",
+      "section": "Expansion",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1980
+    },
+    "L7-602": {
+      "field_name": "neighborhood_variant_pack",
+      "section": "Expansion",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L7-603": {
+      "field_name": "city_variant_pack",
+      "section": "Expansion",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L7-604": {
+      "field_name": "landing_page_cluster_plan",
+      "section": "Expansion",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L7-605": {
+      "field_name": "blog_support_plan",
+      "section": "Expansion",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L7-606": {
+      "field_name": "faq_support_plan",
+      "section": "Expansion",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L7-607": {
+      "field_name": "review_generation_plan",
+      "section": "Expansion",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L7-608": {
+      "field_name": "seasonal_refresh_plan",
+      "section": "Expansion",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L7-609": {
+      "field_name": "experiment_backlog",
+      "section": "Expansion",
+      "model_id": "gpt-4o-mini",
+      "temperature": 0.2,
+      "max_tokens": 900
+    },
+    "L7-610": {
+      "field_name": "localization_pack",
+      "section": "Expansion",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L7-611": {
+      "field_name": "sales_enablement_pack",
+      "section": "Expansion",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    },
+    "L7-612": {
+      "field_name": "reporting_snapshot",
+      "section": "Expansion",
+      "model_id": "gpt-5",
+      "temperature": 0.1,
+      "max_tokens": 1800
+    }
+  }
+}

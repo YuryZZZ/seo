@@ -133,6 +133,39 @@ def _call_llm_proxy(
     proxy_url = os.getenv("LLM_PROXY_URL", "").strip()
     if not proxy_url:
         raise RuntimeError("Live 5-agent approval requires LLM_PROXY_URL environment variable.")
+    if proxy_url.lower().startswith("direct"):
+        import importlib.util
+        sr_path = Path(__file__).resolve().parent / "run_enterprise_waterfall_7stage.py"
+        spec = importlib.util.spec_from_file_location("wf2_sr_direct_approval", str(sr_path))
+        if spec and spec.loader:
+            sr_mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(sr_mod)
+            cands = [model_id, *sr_mod._get_emergency_fallback_models("judge_tier")]
+            active_cands = [m for m in cands if m and not sr_mod.is_model_depleted(m)]
+            last_err: Exception | None = None
+            for cand_m in (active_cands or [model_id]):
+                try:
+                    return str(
+                        sr_mod._invoke_proxy_model(
+                            proxy_url,
+                            None,
+                            {
+                                "model": cand_m,
+                                "temperature": temperature,
+                                "messages": [
+                                    {"role": "system", "content": system_prompt},
+                                    {"role": "user", "content": user_prompt},
+                                ],
+                            },
+                            timeout_s=timeout,
+                            context_label=f"approval:{cand_m}",
+                        )
+                        or ""
+                    )
+                except Exception as exc:
+                    last_err = exc
+            if last_err:
+                raise last_err
     lower = proxy_url.rstrip("/").lower()
     if not (lower.endswith("/chat/completions") or lower.endswith("/completions") or lower.endswith("/invoke")):
         proxy_url = proxy_url.rstrip("/") + ("/chat/completions" if lower.endswith("/v1") else "/v1/chat/completions")
@@ -276,8 +309,8 @@ def run_approval_for_column(
                 )
             else:
                 verdict = (
-                    f"APPROVED by {aid} ({tier_name}->{primary_model}): SI objective, anti-slop "
-                    f"guardrails, capability_tier decoupling, and left-to-right row refs verified."
+                    f"DRY_RUN_STRUCTURAL_PASS by {aid} ({tier_name}->{primary_model}): SI objective, anti-slop "
+                    f"guardrails, capability_tier decoupling, and left-to-right row refs checked structurally (no live LLM evaluation)."
                 )
             return agent, tier_name, primary_model, verdict
 
@@ -396,12 +429,23 @@ def run_approval_for_column(
     has_dp = bool(dp.strip())
     score = 0.96 if (a3_audit["passed"] and has_si and has_dp) else 0.45
     promoted = score >= min_approval_score
+    mode = "dry_run_structural_only" if dry_run else "live_council_approved"
+    live_llm_evaluated = (not dry_run) and (not is_det_tool)
+
+    if dry_run:
+        score_comment = (
+            "Dry-run structural check passed (no live LLM evaluation)"
+            if promoted
+            else f"Dry-run structural check failed: {a3_audit['errors']}"
+        )
+    else:
+        score_comment = "Promoted to production" if promoted else f"Held in staging: {a3_audit['errors']}"
 
     lf_client.record_score(
         trace_id,
         "prompt_approval_score",
         score,
-        comment="Promoted to production" if promoted else f"Held in staging: {a3_audit['errors']}",
+        comment=score_comment,
     )
 
     prompt_payload = {
@@ -435,6 +479,8 @@ def run_approval_for_column(
         "field_name": fname,
         "waterfall_level": lvl,
         "prompt_name": prompt_name,
+        "mode": mode,
+        "live_llm_evaluated": live_llm_evaluated,
         "deterministic_tool_mode": is_det_tool,
         "agents_executed": len(agent_steps),
         "agent_models_resolved": {s["agent_id"]: s["model_id"] for s in agent_steps},
@@ -520,9 +566,12 @@ def run_prompt_approval_batch(
 
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
     promoted_count = sum(1 for r in results if r["promoted_to_production"])
+    mode = "dry_run_structural_only" if dry_run else "live_council_approved"
     return {
         "status": "PASS" if promoted_count == len(results) else "PARTIAL",
+        "mode": mode,
         "dry_run": dry_run,
+        "live_llm_evaluated": not dry_run,
         "min_agents_per_column": len(five_agents),
         "columns_evaluated": len(results),
         "max_column_workers": eff_workers,
@@ -540,7 +589,9 @@ def main() -> int:
     parser.add_argument("--field-id", help="Approve a single field ID (e.g. L4-907).")
     parser.add_argument("--stage", type=int, help="Approve all fields in waterfall level 1..7.")
     parser.add_argument("--limit", type=int, help="Max columns to process.")
-    parser.add_argument("--live", action="store_true", help="Call live LLM_PROXY_URL instead of dry-run.")
+    mode_group = parser.add_mutually_exclusive_group()
+    mode_group.add_argument("--live", action="store_true", help="Call live LLM_PROXY_URL instead of dry-run.")
+    mode_group.add_argument("--dry-run", action="store_true", help="Run deterministic structural/DAG dry-run only (default).")
     parser.add_argument(
         "--skip-deterministic-tools",
         action="store_true",

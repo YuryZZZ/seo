@@ -1,0 +1,400 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://waterfall-content-os.local/schemas/enterprise_v2/media_voice_studio/voiceover_and_audio_studio_schema.json",
+  "title": "Enterprise Waterfall v2 Voiceover, TTS Casting & Audio Mixing Studio Schema (L5-910, L5-911, L5-912)",
+  "description": "Strict Draft-07 JSON Schema governing SSML voiceover scripting with <break>, emphasis, WPM, and tone shifts (L5-910), voice casting with ElevenLabs/TTS parameters and A/B voice variants (L5-911), and music/SFX sound design with ducking dB and -14 LUFS loudness compliance (L5-912).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "content_type",
+    "keyword",
+    "model_routing",
+    "summary",
+    "voiceover_script",
+    "voice_casting_profile",
+    "music_and_sfx_mixing_spec",
+    "confidence"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "2026.12"
+    },
+    "content_type": {
+      "type": "string",
+      "enum": [
+        "landing_page_sales",
+        "main_service_page",
+        "informational_blog",
+        "technical_deep_dive"
+      ]
+    },
+    "keyword": {
+      "type": "string",
+      "minLength": 2
+    },
+    "model_routing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "script_writer_alias",
+        "voice_model_alias",
+        "primary_voice_model",
+        "fallback_voice_model",
+        "loudness_target_lufs"
+      ],
+      "properties": {
+        "script_writer_alias": { "type": "string", "const": "frontier_writer" },
+        "voice_model_alias": { "type": "string", "const": "voice_tts_pro" },
+        "primary_voice_model": { "type": "string", "const": "elevenlabs-multilingual-v2" },
+        "fallback_voice_model": { "type": "string", "const": "qwen-audio-3.1-realtime-plus" },
+        "loudness_target_lufs": { "type": "number", "const": -14.0 }
+      }
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 20
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "voiceover_script": {
+      "type": "object",
+      "description": "L5-910 (voiceover_full_script_ssml): Synchronized human-natural voiceover script with SSML <break> pauses, emphasis, WPM pacing, pronunciation lexicon, and scene-level tone shifts (satisfies VAL_SSML_VOICE_READY).",
+      "additionalProperties": false,
+      "required": [
+        "field_id",
+        "language_locale",
+        "baseline_wpm",
+        "estimated_duration_sec",
+        "full_ssml_document",
+        "pronunciation_lexicon",
+        "segments"
+      ],
+      "properties": {
+        "field_id": { "type": "string", "const": "L5-910" },
+        "language_locale": {
+          "type": "string",
+          "pattern": "^[a-z]{2}-[A-Z]{2}$"
+        },
+        "baseline_wpm": { "type": "integer", "minimum": 110, "maximum": 185 },
+        "estimated_duration_sec": { "type": "number", "minimum": 10 },
+        "full_ssml_document": {
+          "type": "string",
+          "minLength": 80,
+          "pattern": "<speak>[\\s\\S]*<break[\\s\\S]*</speak>"
+        },
+        "pronunciation_lexicon": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["term", "ipa", "phonetic_respelling", "notes"],
+            "properties": {
+              "term": { "type": "string", "minLength": 1 },
+              "ipa": { "type": "string", "minLength": 2 },
+              "phonetic_respelling": { "type": "string", "minLength": 2 },
+              "notes": { "type": "string", "minLength": 4 }
+            }
+          }
+        },
+        "segments": {
+          "type": "array",
+          "minItems": 5,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "segment_id",
+              "scene_id",
+              "start_sec",
+              "end_sec",
+              "target_wpm",
+              "tone_shift",
+              "emphasis_words",
+              "ssml_text",
+              "plain_text",
+              "delivery_direction"
+            ],
+            "properties": {
+              "segment_id": { "type": "string", "pattern": "^VO-[0-9]{2}$" },
+              "scene_id": { "type": "string", "pattern": "^SC-[0-9]{2}$" },
+              "start_sec": { "type": "number", "minimum": 0 },
+              "end_sec": { "type": "number", "exclusiveMinimum": 0 },
+              "target_wpm": { "type": "integer", "minimum": 105, "maximum": 195 },
+              "tone_shift": { "type": "string", "minLength": 6 },
+              "emphasis_words": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 2 }
+              },
+              "ssml_text": {
+                "type": "string",
+                "minLength": 20,
+                "pattern": "<break"
+              },
+              "plain_text": { "type": "string", "minLength": 15 },
+              "delivery_direction": { "type": "string", "minLength": 10 }
+            }
+          }
+        }
+      }
+    },
+    "voice_casting_profile": {
+      "type": "object",
+      "description": "L5-911 (voice_casting_and_prosody_profile): Primary TTS voice specification, scene-by-scene emotional arc, ElevenLabs parameters, and controlled A/B voice test variant.",
+      "additionalProperties": false,
+      "required": [
+        "field_id",
+        "primary_voice",
+        "scene_emotional_arc",
+        "ab_voice_variant"
+      ],
+      "properties": {
+        "field_id": { "type": "string", "const": "L5-911" },
+        "primary_voice": { "$ref": "#/definitions/voiceTalentSpec" },
+        "scene_emotional_arc": {
+          "type": "array",
+          "minItems": 5,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "scene_id",
+              "emotion",
+              "energy_1_to_10",
+              "target_wpm",
+              "pitch_direction"
+            ],
+            "properties": {
+              "scene_id": { "type": "string", "pattern": "^SC-[0-9]{2}$" },
+              "emotion": { "type": "string", "minLength": 4 },
+              "energy_1_to_10": { "type": "integer", "minimum": 1, "maximum": 10 },
+              "target_wpm": { "type": "integer", "minimum": 105, "maximum": 195 },
+              "pitch_direction": {
+                "type": "string",
+                "enum": ["grounded_low", "neutral_conversational", "lifted_curious", "firm_closing"]
+              }
+            }
+          }
+        },
+        "ab_voice_variant": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "variant_id",
+            "test_hypothesis",
+            "primary_kpi",
+            "voice_spec"
+          ],
+          "properties": {
+            "variant_id": { "type": "string", "pattern": "^VOICE-AB-[A-Z0-9]+$" },
+            "test_hypothesis": { "type": "string", "minLength": 15 },
+            "primary_kpi": { "type": "string", "minLength": 6 },
+            "voice_spec": { "$ref": "#/definitions/voiceTalentSpec" }
+          }
+        }
+      }
+    },
+    "music_and_sfx_mixing_spec": {
+      "type": "object",
+      "description": "L5-912 (audio_sound_design_and_music_spec): Music bed composition prompt, BPM, mood, SFX cue table, sidechain ducking dB, and -14 LUFS loudness mastering contract.",
+      "additionalProperties": false,
+      "required": [
+        "field_id",
+        "music_bed",
+        "sfx_timestamp_table",
+        "mixing_and_loudness_spec"
+      ],
+      "properties": {
+        "field_id": { "type": "string", "const": "L5-912" },
+        "music_bed": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "genre",
+            "mood",
+            "bpm",
+            "musical_key",
+            "instrument_palette",
+            "ai_music_prompt",
+            "negative_music_constraints",
+            "section_dynamics"
+          ],
+          "properties": {
+            "genre": { "type": "string", "minLength": 4 },
+            "mood": { "type": "string", "minLength": 6 },
+            "bpm": { "type": "integer", "minimum": 50, "maximum": 180 },
+            "musical_key": { "type": "string", "minLength": 2 },
+            "instrument_palette": {
+              "type": "array",
+              "minItems": 3,
+              "items": { "type": "string", "minLength": 3 }
+            },
+            "ai_music_prompt": { "type": "string", "minLength": 40 },
+            "negative_music_constraints": { "type": "string", "minLength": 15 },
+            "section_dynamics": {
+              "type": "array",
+              "minItems": 3,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["start_sec", "end_sec", "energy_level", "arrangement_note"],
+                "properties": {
+                  "start_sec": { "type": "number", "minimum": 0 },
+                  "end_sec": { "type": "number", "exclusiveMinimum": 0 },
+                  "energy_level": { "type": "string", "enum": ["low", "medium_low", "medium", "medium_high", "high", "resolve"] },
+                  "arrangement_note": { "type": "string", "minLength": 8 }
+                }
+              }
+            }
+          }
+        },
+        "sfx_timestamp_table": {
+          "type": "array",
+          "minItems": 5,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sfx_id",
+              "scene_id",
+              "timestamp_sec",
+              "duration_ms",
+              "cue_name",
+              "sound_design_prompt",
+              "gain_db",
+              "pan_position"
+            ],
+            "properties": {
+              "sfx_id": { "type": "string", "pattern": "^SFX-[0-9]{2}$" },
+              "scene_id": { "type": "string", "pattern": "^SC-[0-9]{2}$" },
+              "timestamp_sec": { "type": "number", "minimum": 0 },
+              "duration_ms": { "type": "integer", "minimum": 50, "maximum": 8000 },
+              "cue_name": { "type": "string", "minLength": 3 },
+              "sound_design_prompt": { "type": "string", "minLength": 15 },
+              "gain_db": { "type": "number", "minimum": -36, "maximum": 0 },
+              "pan_position": {
+                "type": "string",
+                "enum": ["center", "left_20", "right_20", "stereo_wide"]
+              }
+            }
+          }
+        },
+        "mixing_and_loudness_spec": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "integrated_loudness_target_lufs",
+            "loudness_tolerance_lu",
+            "true_peak_ceiling_dbtp",
+            "loudness_range_lu_max",
+            "voiceover_bus_target_lufs",
+            "music_bed_nominal_db",
+            "music_ducking_db",
+            "ducking_attack_ms",
+            "ducking_release_ms",
+            "voice_eq_highpass_hz",
+            "sample_rate_hz",
+            "bit_depth",
+            "deliverable_stems"
+          ],
+          "properties": {
+            "integrated_loudness_target_lufs": {
+              "type": "number",
+              "minimum": -14.5,
+              "maximum": -13.5,
+              "description": "Web/YouTube/Meta streaming loudness standard (-14.0 LUFS)."
+            },
+            "loudness_tolerance_lu": { "type": "number", "minimum": 0.2, "maximum": 1.0 },
+            "true_peak_ceiling_dbtp": { "type": "number", "minimum": -2.0, "maximum": -1.0 },
+            "loudness_range_lu_max": { "type": "number", "minimum": 3.0, "maximum": 9.0 },
+            "voiceover_bus_target_lufs": { "type": "number", "minimum": -17.0, "maximum": -13.5 },
+            "music_bed_nominal_db": { "type": "number", "minimum": -24.0, "maximum": -10.0 },
+            "music_ducking_db": {
+              "type": "number",
+              "minimum": -18.0,
+              "maximum": -12.0,
+              "description": "Sidechain voiceover ducking depth (-18 dB to -12 dB per L5-912)."
+            },
+            "ducking_attack_ms": { "type": "integer", "minimum": 15, "maximum": 120 },
+            "ducking_release_ms": { "type": "integer", "minimum": 120, "maximum": 600 },
+            "voice_eq_highpass_hz": { "type": "integer", "minimum": 65, "maximum": 120 },
+            "sample_rate_hz": { "type": "integer", "enum": [44100, 48000] },
+            "bit_depth": { "type": "integer", "enum": [16, 24] },
+            "deliverable_stems": {
+              "type": "array",
+              "minItems": 4,
+              "items": {
+                "type": "string",
+                "enum": [
+                  "master_mix_wav",
+                  "master_mix_aac_256k",
+                  "vo_dry_wav",
+                  "music_bed_wav",
+                  "sfx_stem_wav",
+                  "mix_minus_vo_wav"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "voiceTalentSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "voice_label",
+        "archetype",
+        "age_range",
+        "accent_locale",
+        "vocal_texture",
+        "baseline_wpm",
+        "tts_parameters",
+        "output_audio_format"
+      ],
+      "properties": {
+        "voice_label": { "type": "string", "minLength": 4 },
+        "archetype": { "type": "string", "minLength": 6 },
+        "age_range": {
+          "type": "string",
+          "pattern": "^[0-9]{2}-[0-9]{2}$"
+        },
+        "accent_locale": { "type": "string", "minLength": 5 },
+        "vocal_texture": { "type": "string", "minLength": 8 },
+        "baseline_wpm": { "type": "integer", "minimum": 110, "maximum": 185 },
+        "tts_parameters": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "provider_model_id",
+            "stability",
+            "similarity_boost",
+            "style",
+            "speaker_boost",
+            "speed"
+          ],
+          "properties": {
+            "provider_model_id": { "type": "string", "minLength": 4 },
+            "stability": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+            "similarity_boost": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+            "style": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+            "speaker_boost": { "type": "boolean" },
+            "speed": { "type": "number", "minimum": 0.7, "maximum": 1.2 }
+          }
+        },
+        "output_audio_format": {
+          "type": "string",
+          "enum": ["wav_48000_24bit", "pcm_44100", "mp3_44100_192"]
+        }
+      }
+    }
+  }
+}

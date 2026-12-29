@@ -1,0 +1,45 @@
+{
+  "field_count": 192,
+  "template_count": 10,
+  "level_counts": {
+    "level_1": 16,
+    "level_2": 28,
+    "level_3": 28,
+    "level_4": 56,
+    "level_5": 32,
+    "level_6": 20,
+    "level_7": 12
+  },
+  "templates": {
+    "local_service": {
+      "field_count": 192
+    },
+    "local_service_publish_core": {
+      "field_count": 132
+    },
+    "local_service_media_pack": {
+      "field_count": 109
+    },
+    "local_service_repurpose_pack": {
+      "field_count": 113
+    },
+    "local_service_audit_pack": {
+      "field_count": 41
+    },
+    "local_service_city_page": {
+      "field_count": 168
+    },
+    "local_service_emergency_page": {
+      "field_count": 166
+    },
+    "local_service_comparison_page": {
+      "field_count": 168
+    },
+    "local_service_faq_hub": {
+      "field_count": 160
+    },
+    "local_service_review_page": {
+      "field_count": 165
+    }
+  }
+}

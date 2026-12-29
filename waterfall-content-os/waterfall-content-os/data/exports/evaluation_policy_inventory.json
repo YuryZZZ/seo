@@ -1,0 +1,3626 @@
+{
+  "fields": {
+    "L1-001": {
+      "policy_id": "eval_keyword",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L1-002": {
+      "policy_id": "eval_location",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L1-003": {
+      "policy_id": "eval_service_data_json",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L1-004": {
+      "policy_id": "eval_persona_profile",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L1-005": {
+      "policy_id": "eval_audience_profile",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L1-006": {
+      "policy_id": "eval_brand_voice",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L1-007": {
+      "policy_id": "eval_site_base_url",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L1-008": {
+      "policy_id": "eval_primary_offer",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L1-009": {
+      "policy_id": "eval_service_category",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L1-010": {
+      "policy_id": "eval_price_positioning",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L1-011": {
+      "policy_id": "eval_service_radius",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L1-012": {
+      "policy_id": "eval_compliance_requirements",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L1-013": {
+      "policy_id": "eval_review_highlights",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L1-014": {
+      "policy_id": "eval_seasonality_notes",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L1-015": {
+      "policy_id": "eval_offer_constraints",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L1-016": {
+      "policy_id": "eval_competitor_examples",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-101": {
+      "policy_id": "eval_search_intent",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-102": {
+      "policy_id": "eval_service_entity_summary",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-103": {
+      "policy_id": "eval_competitor_gaps",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-104": {
+      "policy_id": "eval_audience_pain_points",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-105": {
+      "policy_id": "eval_local_proof_points",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-106": {
+      "policy_id": "eval_faq_candidates",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-107": {
+      "policy_id": "eval_internal_link_targets",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-108": {
+      "policy_id": "eval_offer_differentiators",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-109": {
+      "policy_id": "eval_objection_map",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-110": {
+      "policy_id": "eval_buying_stage_map",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-111": {
+      "policy_id": "eval_service_area_insights",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-112": {
+      "policy_id": "eval_pricing_expectations",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-113": {
+      "policy_id": "eval_urgency_triggers",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-114": {
+      "policy_id": "eval_trust_signal_inventory",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-115": {
+      "policy_id": "eval_semantic_keyword_clusters",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-116": {
+      "policy_id": "eval_question_clusters",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-117": {
+      "policy_id": "eval_feature_benefit_map",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-118": {
+      "policy_id": "eval_risk_reversal_options",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-119": {
+      "policy_id": "eval_conversion_barriers",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-120": {
+      "policy_id": "eval_entity_relationships",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-121": {
+      "policy_id": "eval_local_serp_features",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-122": {
+      "policy_id": "eval_competitive_message_map",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-123": {
+      "policy_id": "eval_compliance_topics",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-124": {
+      "policy_id": "eval_review_sentiment_summary",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-125": {
+      "policy_id": "eval_voice_guardrails",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-126": {
+      "policy_id": "eval_proof_gap_analysis",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-127": {
+      "policy_id": "eval_media_needs_map",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L2-128": {
+      "policy_id": "eval_repurposing_opportunities",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-201": {
+      "policy_id": "eval_content_outline",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-202": {
+      "policy_id": "eval_onpage_seo_brief",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-203": {
+      "policy_id": "eval_schema_blueprint",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-204": {
+      "policy_id": "eval_conversion_brief",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-205": {
+      "policy_id": "eval_heading_plan",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-206": {
+      "policy_id": "eval_section_word_budgets",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-207": {
+      "policy_id": "eval_faq_plan",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-208": {
+      "policy_id": "eval_internal_link_plan",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-209": {
+      "policy_id": "eval_trust_module_plan",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-210": {
+      "policy_id": "eval_media_plan",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-211": {
+      "policy_id": "eval_cta_plan",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-212": {
+      "policy_id": "eval_proof_plan",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-213": {
+      "policy_id": "eval_comparison_plan",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-214": {
+      "policy_id": "eval_service_process_plan",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-215": {
+      "policy_id": "eval_pricing_plan",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-216": {
+      "policy_id": "eval_local_angle_plan",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-217": {
+      "policy_id": "eval_audience_segment_plan",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-218": {
+      "policy_id": "eval_voice_application_plan",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-219": {
+      "policy_id": "eval_lead_capture_plan",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-220": {
+      "policy_id": "eval_schema_field_map",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-221": {
+      "policy_id": "eval_review_quote_plan",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-222": {
+      "policy_id": "eval_service_area_plan",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-223": {
+      "policy_id": "eval_repurposing_plan",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-224": {
+      "policy_id": "eval_qa_checklist",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-225": {
+      "policy_id": "eval_publish_controls",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-226": {
+      "policy_id": "eval_conversion_test_hypotheses",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-227": {
+      "policy_id": "eval_video_shot_plan",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L3-228": {
+      "policy_id": "eval_image_shot_plan",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-301": {
+      "policy_id": "eval_meta_title",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.1,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "brevity_and_clarity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-302": {
+      "policy_id": "eval_meta_description",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.1,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "brevity_and_clarity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-303": {
+      "policy_id": "eval_slug",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.1,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "brevity_and_clarity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-304": {
+      "policy_id": "eval_body_content",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-305": {
+      "policy_id": "eval_faq_section",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-306": {
+      "policy_id": "eval_call_to_action",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-307": {
+      "policy_id": "eval_schema_markup",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-308": {
+      "policy_id": "eval_hero_intro",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-309": {
+      "policy_id": "eval_problem_summary_section",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-310": {
+      "policy_id": "eval_service_process_section",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-311": {
+      "policy_id": "eval_trust_proof_section",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-312": {
+      "policy_id": "eval_pricing_section",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-313": {
+      "policy_id": "eval_emergency_section",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-314": {
+      "policy_id": "eval_service_area_section",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-315": {
+      "policy_id": "eval_why_choose_us_section",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-316": {
+      "policy_id": "eval_objections_section",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-317": {
+      "policy_id": "eval_review_quote_block",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-318": {
+      "policy_id": "eval_faq_intro",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-319": {
+      "policy_id": "eval_closing_section",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-320": {
+      "policy_id": "eval_sidebar_summary",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-321": {
+      "policy_id": "eval_hero_subheadline",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.1,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "brevity_and_clarity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-322": {
+      "policy_id": "eval_primary_cta_label",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.1,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "brevity_and_clarity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-323": {
+      "policy_id": "eval_secondary_cta_label",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.1,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "brevity_and_clarity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-324": {
+      "policy_id": "eval_usp_strip",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-325": {
+      "policy_id": "eval_benefits_grid",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-326": {
+      "policy_id": "eval_service_checklist",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-327": {
+      "policy_id": "eval_comparison_table_markdown",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-328": {
+      "policy_id": "eval_local_case_study",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-329": {
+      "policy_id": "eval_booking_steps",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-330": {
+      "policy_id": "eval_guarantee_block",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-331": {
+      "policy_id": "eval_compliance_block",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-332": {
+      "policy_id": "eval_technical_detail_block",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-333": {
+      "policy_id": "eval_customer_fit_section",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-334": {
+      "policy_id": "eval_not_a_fit_section",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-335": {
+      "policy_id": "eval_time_to_complete_section",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-336": {
+      "policy_id": "eval_aftercare_section",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-337": {
+      "policy_id": "eval_availability_block",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-338": {
+      "policy_id": "eval_phone_script_snippet",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-339": {
+      "policy_id": "eval_email_capture_offer",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-340": {
+      "policy_id": "eval_breadcrumb_label",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.1,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "brevity_and_clarity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-341": {
+      "policy_id": "eval_og_title",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.1,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "brevity_and_clarity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-342": {
+      "policy_id": "eval_og_description",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.1,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "brevity_and_clarity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-343": {
+      "policy_id": "eval_x_title",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.1,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "brevity_and_clarity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-344": {
+      "policy_id": "eval_x_description",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.1,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "brevity_and_clarity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-345": {
+      "policy_id": "eval_hero_headline",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.1,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "brevity_and_clarity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-346": {
+      "policy_id": "eval_faq_schema_source",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-347": {
+      "policy_id": "eval_review_schema_source",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-348": {
+      "policy_id": "eval_service_schema_source",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-349": {
+      "policy_id": "eval_map_embed_note",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-350": {
+      "policy_id": "eval_appointment_expectations",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-351": {
+      "policy_id": "eval_emergency_callout_banner",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.1,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "brevity_and_clarity"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-352": {
+      "policy_id": "eval_financing_options_block",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-353": {
+      "policy_id": "eval_maintenance_plan_block",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-354": {
+      "policy_id": "eval_brand_story_block",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-355": {
+      "policy_id": "eval_author_bio_block",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L4-356": {
+      "policy_id": "eval_disclaimer_block",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.72
+    },
+    "L5-401": {
+      "policy_id": "eval_hero_image_prompts",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-402": {
+      "policy_id": "eval_supporting_image_prompts",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-403": {
+      "policy_id": "eval_hero_image_alt",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-404": {
+      "policy_id": "eval_social_excerpt",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-405": {
+      "policy_id": "eval_video_prompts",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-406": {
+      "policy_id": "eval_image_prompt_pack_json",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-407": {
+      "policy_id": "eval_social_caption_pack",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-408": {
+      "policy_id": "eval_short_video_script",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-409": {
+      "policy_id": "eval_reel_hook_lines",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-410": {
+      "policy_id": "eval_thumbnail_text_options",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-411": {
+      "policy_id": "eval_email_subject_lines",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-412": {
+      "policy_id": "eval_email_preview_lines",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-413": {
+      "policy_id": "eval_ad_headline_options",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-414": {
+      "policy_id": "eval_ad_description_options",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-415": {
+      "policy_id": "eval_gmb_post_copy",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-416": {
+      "policy_id": "eval_review_request_copy",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-417": {
+      "policy_id": "eval_sms_followup_copy",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.1,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "brevity_and_clarity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-418": {
+      "policy_id": "eval_push_notification_copy",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.1,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "brevity_and_clarity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-419": {
+      "policy_id": "eval_faq_social_cards",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-420": {
+      "policy_id": "eval_quote_card_copy",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-421": {
+      "policy_id": "eval_carousel_slide_copy",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-422": {
+      "policy_id": "eval_infographic_brief",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-423": {
+      "policy_id": "eval_podcast_snippet_angles",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-424": {
+      "policy_id": "eval_webinar_outline",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-425": {
+      "policy_id": "eval_newsletter_blurb",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-426": {
+      "policy_id": "eval_remarketing_copy",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-427": {
+      "policy_id": "eval_referral_program_copy",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-428": {
+      "policy_id": "eval_lead_magnet_copy",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-429": {
+      "policy_id": "eval_comparison_ad_copy",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-430": {
+      "policy_id": "eval_seasonal_campaign_copy",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-431": {
+      "policy_id": "eval_image_asset_manifest",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L5-432": {
+      "policy_id": "eval_video_asset_manifest",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L6-501": {
+      "policy_id": "eval_quality_report",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.1
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity",
+        "risk_specificity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L6-502": {
+      "policy_id": "eval_publish_manifest",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.1
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity",
+        "risk_specificity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L6-503": {
+      "policy_id": "eval_seo_risk_report",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.1
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity",
+        "risk_specificity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L6-504": {
+      "policy_id": "eval_factual_risk_report",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.1
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity",
+        "risk_specificity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L6-505": {
+      "policy_id": "eval_link_gap_report",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.1
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity",
+        "risk_specificity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L6-506": {
+      "policy_id": "eval_schema_validation_report",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.1
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity",
+        "risk_specificity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L6-507": {
+      "policy_id": "eval_brand_voice_report",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.1
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity",
+        "risk_specificity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L6-508": {
+      "policy_id": "eval_conversion_readiness_report",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.1
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity",
+        "risk_specificity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L6-509": {
+      "policy_id": "eval_local_relevance_report",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.1
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity",
+        "risk_specificity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L6-510": {
+      "policy_id": "eval_accessibility_report",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.1
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity",
+        "risk_specificity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L6-511": {
+      "policy_id": "eval_editor_handoff_notes",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.1
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness",
+        "risk_specificity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L6-512": {
+      "policy_id": "eval_qa_signoff_checklist",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.1
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "risk_specificity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L6-513": {
+      "policy_id": "eval_cms_field_map",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.1
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity",
+        "risk_specificity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L6-514": {
+      "policy_id": "eval_internal_link_bundle",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.1
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity",
+        "risk_specificity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L6-515": {
+      "policy_id": "eval_asset_production_queue",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.1
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity",
+        "risk_specificity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L6-516": {
+      "policy_id": "eval_experiment_seed_pack",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.1
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity",
+        "risk_specificity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L6-517": {
+      "policy_id": "eval_revision_backlog",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.1
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "risk_specificity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L6-518": {
+      "policy_id": "eval_approval_matrix",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.1
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity",
+        "risk_specificity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L6-519": {
+      "policy_id": "eval_release_notes",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.1,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.1
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "publish_readiness",
+        "risk_specificity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L6-520": {
+      "policy_id": "eval_deployment_checklist",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.1
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "risk_specificity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L7-601": {
+      "policy_id": "eval_service_variant_pack",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L7-602": {
+      "policy_id": "eval_neighborhood_variant_pack",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L7-603": {
+      "policy_id": "eval_city_variant_pack",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L7-604": {
+      "policy_id": "eval_landing_page_cluster_plan",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L7-605": {
+      "policy_id": "eval_blog_support_plan",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L7-606": {
+      "policy_id": "eval_faq_support_plan",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L7-607": {
+      "policy_id": "eval_review_generation_plan",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L7-608": {
+      "policy_id": "eval_seasonal_refresh_plan",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L7-609": {
+      "policy_id": "eval_experiment_backlog",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.0,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L7-610": {
+      "policy_id": "eval_localization_pack",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L7-611": {
+      "policy_id": "eval_sales_enablement_pack",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.68
+    },
+    "L7-612": {
+      "policy_id": "eval_reporting_snapshot",
+      "score_weights": {
+        "contract_fidelity": 0.35,
+        "context_grounding": 0.25,
+        "downstream_utility": 0.2,
+        "publish_readiness": 0.0,
+        "schema_validity": 0.1,
+        "brevity_and_clarity": 0.0,
+        "risk_specificity": 0.0
+      },
+      "rubric": [
+        "contract_fidelity",
+        "context_grounding",
+        "downstream_utility",
+        "schema_validity"
+      ],
+      "minimum_pass_score": 0.68
+    }
+  }
+}

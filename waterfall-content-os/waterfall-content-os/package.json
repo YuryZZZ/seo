@@ -1,0 +1,28 @@
+{
+  "name": "waterfall-content-os",
+  "private": true,
+  "packageManager": "pnpm@8.15.7",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "docker compose -f infra/docker/docker-compose.yml up --build",
+    "lint": "echo 'lint not configured yet'",
+    "build": "pnpm -r build",
+    "test": "pnpm build && node --test tests/*.test.mjs",
+    "smoke:ci": "node infra/scripts/smoke_ci.mjs",
+    "v2:validate-seed": "python scripts/load_enterprise_v2_to_pg.py --dry-run",
+    "v2:test": "python -m pytest tests/test_enterprise_waterfall_v2.py tests/test_five_model_council.py tests/test_infra_and_build_gates.py",
+    "fields:generate-local-service-library": "python scripts/generate_local_service_library.py",
+    "db:seed": "tsx packages/db/src/seed.ts",
+    "db:init": "tsx packages/db/src/init.ts",
+    "db:import-full-field-library": "tsx packages/db/src/importFieldLibrary.ts data/imports/complete_waterfall_field_library.json",
+    "db:import-legacy-local-service-library": "tsx packages/db/src/importFieldLibrary.ts data/imports/complete_waterfall_field_library.json",
+    "db:validate-field-library": "tsx packages/db/src/validateFieldLibrary.ts"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.3",
+    "typescript": "^5.6.3"
+  }
+}

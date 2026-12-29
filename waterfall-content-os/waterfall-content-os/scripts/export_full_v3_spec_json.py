@@ -21,6 +21,9 @@ Python 3.12 standard library only.
 
 from __future__ import annotations
 
+import argparse
+import copy
+import glob
 import json
 import re
 import sys
@@ -29,9 +32,12 @@ from typing import Any
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 ROOT = SCRIPT_DIR.parent
+REPO_ROOT = ROOT.parent.parent
 EDIR = ROOT / "data" / "imports" / "enterprise_v2"
+DEFAULT_CONTRACTS_DIR = REPO_ROOT / "waterfall-contracts" / "contracts"
 sys.path.insert(0, str(SCRIPT_DIR))
 
+import contract_runtime_enforcer as enforcer  # noqa: E402
 import run_enterprise_waterfall_7stage as runner  # noqa: E402
 
 OUT_FILENAME = "full_v3_clean_60col_production_spec.json"
@@ -189,17 +195,14 @@ def _build_spec_json_schema() -> dict[str, Any]:
             },
             "SystemInstructionSkeleton": {
                 "type": "object",
-                "required": [
-                    "objective",
-                    "must_do",
-                    "must_not_do",
-                    "skeleton_version",
-                    "subject_independence_rule",
-                    "dynamic_context_skeleton",
-                    "upstream_row_refs",
-                ],
+                "required": ["objective"],
                 "properties": {
                     "objective": {"type": "string", "minLength": 10},
+                    "role": {"type": "string"},
+                    "rules": {"type": "array", "items": {"type": "string"}},
+                    "output_rule": {"type": "string"},
+                    "on_missing_input": {"type": "string"},
+                    "contract_version": {"type": "string"},
                     "must_do": {"type": "array", "items": {"type": "string"}},
                     "must_not_do": {"type": "array", "items": {"type": "string"}},
                     "skeleton_version": {"type": "string"},
@@ -230,6 +233,8 @@ def _build_spec_json_schema() -> dict[str, Any]:
                     "validation_rule_ids": {"type": "array", "items": {"type": "string"}},
                     "hard_fail_rule_ids": {"type": "array", "items": {"type": "string"}},
                     "resolved_output_contract_text": {"type": "string"},
+                    "contract_version": {"type": "string"},
+                    "on_missing_input": {"type": "string"},
                 },
             },
             "ValidationRuleSpec": {
@@ -317,6 +322,23 @@ def _build_spec_json_schema() -> dict[str, Any]:
                     "langfuse_wiring": {"$ref": "#/$defs/LangfuseWiring"},
                     "system_instruction": {"$ref": "#/$defs/SystemInstructionSkeleton"},
                     "dynamic_prompt": {"$ref": "#/$defs/DynamicPromptSkeleton"},
+                    "input_contract": {
+                        "type": "object",
+                        "required": ["reads", "contract_version"],
+                        "properties": {
+                            "reads": {"type": "array", "items": {"type": "object"}},
+                            "contract_version": {"type": "string"},
+                        },
+                    },
+                    "insufficient_input": {
+                        "type": "object",
+                        "required": ["status", "on_missing_input", "required_reads"],
+                        "properties": {
+                            "status": {"const": "INSUFFICIENT_INPUT"},
+                            "on_missing_input": {"type": "string"},
+                            "required_reads": {"type": "array", "items": {"type": "string"}},
+                        },
+                    },
                     "output_contract": {"$ref": "#/$defs/OutputContract"},
                     "validation_rules": {"type": "array", "items": {"$ref": "#/$defs/ValidationRuleSpec"}},
                 },
@@ -1370,7 +1392,7 @@ def _build_cloudrun_http_api_schemas() -> dict[str, Any]:
     return {
         "service_name": "seo-waterfall-v2-runner",
         "region": "us-central1",
-        "gcp_project": "legalai-480809",
+        "gcp_project": "${GCP_PROJECT}",
         "endpoint_count": len(endpoints),
         "cloud_scheduler_jobs": [
             ep["cloud_scheduler_binding"] for ep in endpoints if "cloud_scheduler_binding" in ep
@@ -1942,15 +1964,15 @@ def build_full_v3_spec() -> dict[str, Any]:
     runtime_and_self_improvement_configurations: dict[str, Any] = {
         "cloud_run_deployment_config": {
             "service_name": "seo-waterfall-v2-runner",
-            "gcp_project": "legalai-480809",
+            "gcp_project": "${GCP_PROJECT}",
             "region": "us-central1",
             "http_endpoint_count": api_schemas["endpoint_count"],
-            "gcs_assets_bucket": "gs://legalai-480809-seo-waterfall-v2-assets",
+            "gcs_assets_bucket": "gs://${GCS_ASSETS_BUCKET}",
             "durable_state_gcs_uris": {
-                "live_routing_override": "gs://legalai-480809-seo-waterfall-v2-assets/v3-state/live_routing_override.json",
-                "skeleton_evolution_ledger": "gs://legalai-480809-seo-waterfall-v2-assets/v3-state/skeleton_evolution_ledger.json",
+                "live_routing_override": "gs://${GCS_ASSETS_BUCKET}/v3-state/live_routing_override.json",
+                "skeleton_evolution_ledger": "gs://${GCS_ASSETS_BUCKET}/v3-state/skeleton_evolution_ledger.json",
             },
-            "async_job_checkpoint_prefix": "gs://legalai-480809-seo-waterfall-v2-assets/v3-jobs/",
+            "async_job_checkpoint_prefix": "gs://${GCS_ASSETS_BUCKET}/v3-jobs/",
         },
         "cloud_scheduler_15m_jobs": [
             {"job_name": "seo-waterfall-v2-health-15m", "schedule": "*/15 * * * *", "method": "GET", "route": "/health"},
@@ -2240,7 +2262,12 @@ def _top_level_section_lines(json_text: str, keys: list[str]) -> dict[str, int]:
     return found
 
 
-def _apply_v48_audit_clean(bundle: dict[str, Any]) -> dict[str, Any]:
+def _apply_v48_audit_clean(
+    bundle: dict[str, Any],
+    *,
+    contracts_dir: Path | None = None,
+    with_contracts: bool = True,
+) -> dict[str, Any]:
     """Ensure the exported v4.8 spec satisfies all 27 independent validator checks."""
     model_id_map = {
         "wan2.7-image-pro": "image_render_primary",
@@ -2375,6 +2402,11 @@ def _apply_v48_audit_clean(bundle: dict[str, Any]) -> dict[str, Any]:
             if not any(c.get("name") == "site_base_url" for c in cols_list if isinstance(c, dict)):
                 cols_list.append({"name": "site_base_url", "sql_type": "TEXT", "nullable": True})
 
+    # Merge 60-column input/output contracts from waterfall-contracts/contracts/L1.json..L7.json
+    c_dir = Path(contracts_dir) if contracts_dir is not None else DEFAULT_CONTRACTS_DIR
+    if with_contracts and (contracts_dir is not None or c_dir.is_dir()):
+        cleaned = merge_contracts_into_spec(cleaned, contracts_dir=c_dir)
+
     # Process active columns for A5, A9, A13, B2, B4
     cols = cleaned.get("columns", [])
     active_by_id = {c["field_id"]: c for c in cols}
@@ -2477,18 +2509,285 @@ def _apply_v48_audit_clean(bundle: dict[str, Any]) -> dict[str, Any]:
     audit = cleaned.setdefault("wiring_verification_audit", {})
     audit["undeclared_prompt_dependency_violations"] = undeclared_count
     audit["hardcoded_model_id_violations_in_columns"] = col_leaks_count
+    audit["columns_with_input_contract"] = sum(
+        1 for c in cols if isinstance(c.get("input_contract"), dict) and "reads" in c["input_contract"]
+    )
+    audit["columns_with_insufficient_input_behavior"] = sum(
+        1
+        for c in cols
+        if isinstance(c.get("insufficient_input_behavior"), str)
+        and bool(c["insufficient_input_behavior"].strip())
+    )
+    audit["columns_with_output_contract"] = sum(
+        1 for c in cols if isinstance(c.get("output_contract"), dict) and isinstance(c["output_contract"].get("json_schema"), dict)
+    )
+    audit["columns_with_insufficient_input_template"] = sum(
+        1
+        for c in cols
+        if isinstance(c.get("insufficient_input_template"), dict)
+        and c["insufficient_input_template"].get("status") == "INSUFFICIENT_INPUT"
+    )
+    audit["columns_with_dynamic_prompt_skeleton"] = sum(1 for c in cols if "{{" in str(c.get("dynamic_prompt") or ""))
+    audit["total_nested_left_to_right_row_refs"] = sum(len(c.get("upstream_left_to_right_tokens") or []) for c in cols)
+    audit["json_columns_total"] = sum(
+        1 for c in cols if (c.get("output_contract") or {}).get("output_type") == "json"
+    )
+    audit["json_columns_with_strict_required_and_properties"] = sum(
+        1
+        for c in cols
+        if (c.get("output_contract") or {}).get("output_type") == "json"
+        and isinstance((c.get("output_contract") or {}).get("json_schema"), dict)
+        and bool((c.get("output_contract") or {})["json_schema"].get("required"))
+        and bool((c.get("output_contract") or {})["json_schema"].get("properties"))
+    )
     audit["counters_recomputed_by"] = "scripts/export_full_v3_spec_json.py"
     return cleaned
 
 
-def main() -> int:
+_CONTRACT_BRIEF_ROOTS = ("research_brief", "user_input")
+_CONTRACT_TOKEN_RE = re.compile(r"\{\{([^{}]*)\}\}")
+_WHOLE_COLUMN_TOKEN_RE = re.compile(r"\{\{\s*row\.([^.{}\s]+)\.([^.{}\s]+)\s*\}\}")
+
+
+def _contract_stage_key(stage: str) -> tuple[str, int, str]:
+    match = re.match(r"^([A-Za-z]*)(\d+)(.*)$", stage)
+    if not match:
+        return (stage, 0, "")
+    return (match.group(1), int(match.group(2)), match.group(3))
+
+
+def _iter_contract_strings(node: Any):
+    if isinstance(node, str):
+        yield node
+    elif isinstance(node, dict):
+        for value in node.values():
+            yield from _iter_contract_strings(value)
+    elif isinstance(node, list):
+        for item in node:
+            yield from _iter_contract_strings(item)
+
+
+def load_stage_contracts(contracts_dir: Path | str | None = None) -> dict[str, Any]:
+    """Load every contracts/L*.json present, keyed by stage stem (e.g. 'L1')."""
+    directory = Path(contracts_dir) if contracts_dir is not None else DEFAULT_CONTRACTS_DIR
+    if not directory.is_dir():
+        raise FileNotFoundError(f"contracts directory not found: {directory}")
+    contracts: dict[str, Any] = {}
+    for path_str in sorted(glob.glob(str(directory / "L*.json"))):
+        path = Path(path_str)
+        contracts[path.stem] = json.loads(path.read_text(encoding="utf-8"))
+    return contracts
+
+
+def _rewrite_contract_ref(ref: str, known_ids: set[str], fid: str) -> str:
+    root, sep, path = ref.partition(".")
+    if not sep or not path or "" in path.split("."):
+        raise ValueError(f"{fid}: token {ref!r} must be <root>.<field>")
+    if root in _CONTRACT_BRIEF_ROOTS:
+        return "{{" + ref + "}}"
+    if root not in known_ids:
+        raise ValueError(f"{fid}: token {ref!r} names unknown field_id {root!r}")
+    return "{{row." + ref + "}}"
+
+
+def _rewrite_contract_prompt(text: str, known_ids: set[str], fid: str) -> tuple[str, list[str]]:
+    field_tokens: list[str] = []
+
+    def replace(match: re.Match[str]) -> str:
+        ref = match.group(1).strip()
+        if not ref:
+            raise ValueError(f"{fid}: empty {{{{}}}} token in dynamic_prompt")
+        new = _rewrite_contract_ref(ref, known_ids, fid)
+        if ref.partition(".")[0] not in _CONTRACT_BRIEF_ROOTS:
+            field_tokens.append(new)
+        return new
+
+    return _CONTRACT_TOKEN_RE.sub(replace, text), field_tokens
+
+
+def _build_contract_output_schema(field_id: str, field_name: str, output_schema: dict[str, Any]) -> dict[str, Any]:
+    schema: dict[str, Any] = {
+        "$schema": DRAFT_2020_12,
+        "title": f"{field_id} \u2014 {field_name}",
+    }
+    for key, value in output_schema.items():
+        if key not in ("$schema", "title"):
+            schema[key] = copy.deepcopy(value)
+    return schema
+
+
+def merge_contracts_into_spec(
+    spec: dict[str, Any],
+    *,
+    contracts_dir: Path | str | None = None,
+) -> dict[str, Any]:
+    """Embed input_contract and output_contract schemas for all 60 columns from contracts/L1..L7.json."""
+    columns_in = spec.get("columns") if isinstance(spec, dict) else None
+    if not isinstance(columns_in, list):
+        raise ValueError("spec must be an object with a top-level 'columns' list")
+
+    contracts_by_stage = load_stage_contracts(contracts_dir)
+    contracts: dict[str, tuple[str, str, dict[str, Any]]] = {}
+    versions: set[str] = set()
+    for stage in sorted(contracts_by_stage, key=_contract_stage_key):
+        doc = contracts_by_stage[stage]
+        version = doc.get("contract_version")
+        if version is None:
+            raise ValueError(f"contract for stage {stage} has no contract_version")
+        versions.add(version)
+        for contract in doc.get("columns", []):
+            fid = contract["field_id"]
+            if fid in contracts:
+                raise ValueError(f"duplicate contract for field_id {fid}")
+            contracts[fid] = (stage, version, contract)
+    if len(versions) > 1:
+        raise ValueError(f"contracts disagree on contract_version: {sorted(versions)}")
+    contract_version = next(iter(versions)) if versions else None
+
+    out = copy.deepcopy(spec)
+    known_ids = set(contracts) | {col.get("field_id") for col in out["columns"] if col.get("field_id")}
+    stages_used: set[str] = set()
+    columns_with = 0
+    columns_without = 0
+    field_level_refs = 0
+
+    for col in out["columns"]:
+        fid = col.get("field_id")
+        if fid not in contracts:
+            columns_without += 1
+            continue
+
+        stage, version, contract = contracts[fid]
+        columns_with += 1
+        stages_used.add(stage)
+        reads = contract.get("reads", [])
+        field_level_refs += len(reads)
+
+        for read in reads:
+            _rewrite_contract_ref(read["ref"], known_ids, fid)
+
+        new_prompt, field_tokens = _rewrite_contract_prompt(contract["dynamic_prompt"], known_ids, fid)
+        upstream = sorted(set(field_tokens))
+
+        si = contract["system_instruction"]
+        col["system_instruction"] = {
+            "role": copy.deepcopy(si["role"]),
+            "rules": copy.deepcopy(si["rules"]),
+            "output_rule": si["output_rule"],
+            "objective": contract["purpose"],
+            "on_missing_input": contract["on_missing_input"],
+            "contract_version": version,
+        }
+        col["dynamic_prompt"] = new_prompt
+        col["upstream_left_to_right_tokens"] = upstream
+
+        built_schema = _build_contract_output_schema(
+            fid, contract["field_name"], contract["output_schema"]
+        )
+        insufficient_tpl = enforcer.build_insufficient_input_template(contract["output_schema"])
+        output_contract = col.setdefault("output_contract", {})
+        output_contract["output_type"] = "json"
+        output_contract["json_schema"] = built_schema
+        output_contract["value_json_schema"] = copy.deepcopy(built_schema)
+        output_contract["contract_version"] = version
+        output_contract["on_missing_input"] = contract["on_missing_input"]
+        output_contract["insufficient_input_template"] = copy.deepcopy(insufficient_tpl)
+
+        col["input_contract"] = {
+            "reads": copy.deepcopy(reads),
+            "contract_version": version,
+        }
+        col["insufficient_input_behavior"] = contract["on_missing_input"]
+        col["insufficient_input_template"] = copy.deepcopy(insufficient_tpl)
+        col["insufficient_input"] = {
+            "status": "INSUFFICIENT_INPUT",
+            "on_missing_input": contract["on_missing_input"],
+            "required_reads": [r["ref"] for r in reads if r.get("required")],
+        }
+        if "execution" in contract:
+            col["execution"] = contract["execution"]
+
+    whole_column_refs = 0
+    for col in out["columns"]:
+        if col.get("field_id") in contracts:
+            continue
+        for text in _iter_contract_strings(col):
+            whole_column_refs += len(_WHOLE_COLUMN_TOKEN_RE.findall(text))
+
+    out["contracts_applied"] = {
+        "contract_version": contract_version,
+        "stages": sorted(stages_used, key=_contract_stage_key),
+        "columns_with_contract": columns_with,
+        "columns_without_contract": columns_without,
+        "field_level_refs": field_level_refs,
+        "whole_column_refs_remaining": whole_column_refs,
+    }
+    return out
+
+
+def build_clean_v48_spec(
+    *,
+    contracts_dir: Path | str | None = None,
+    with_contracts: bool = True,
+) -> dict[str, Any]:
+    """Build the clean v4.8 60-column spec with all column contracts merged."""
+    return _apply_v48_audit_clean(
+        build_full_v3_spec(),
+        contracts_dir=Path(contracts_dir) if contracts_dir is not None else None,
+        with_contracts=with_contracts,
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
     import hashlib
+
+    parser = argparse.ArgumentParser(description="Export consolidated Enterprise Waterfall v4.8 spec JSON.")
+    parser.add_argument(
+        "--output",
+        default=None,
+        help="Optional target path; when set, writes only to this path without touching repo spec files.",
+    )
+    parser.add_argument(
+        "--contracts-dir",
+        default=None,
+        help="Optional directory containing L1.json..L7.json column contracts.",
+    )
+    parser.add_argument(
+        "--with-contracts",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Merge L1.json..L7.json input_contract and output_contract schemas (default: True).",
+    )
+    args = parser.parse_args(argv)
+
+    bundle = build_clean_v48_spec(
+        contracts_dir=args.contracts_dir,
+        with_contracts=args.with_contracts,
+    )
+    text = json.dumps(bundle, indent=2, ensure_ascii=False)
+    raw = text.encode("utf-8")
+
+    if args.output:
+        target = Path(args.output)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(raw)
+        print(
+            json.dumps(
+                {
+                    "output_path": str(target.resolve()),
+                    "bytes": len(raw),
+                    "lines": len(text.splitlines()),
+                    "sha256": hashlib.sha256(raw).hexdigest(),
+                    "contracts_applied": bundle.get("contracts_applied"),
+                    "audit": bundle["wiring_verification_audit"],
+                },
+                indent=2,
+            )
+        )
+        return 0
 
     out_path = EDIR / OUT_FILENAME
     legacy_path = EDIR / LEGACY_ALIAS_FILENAME
-    bundle = _apply_v48_audit_clean(build_full_v3_spec())
-    text = json.dumps(bundle, indent=2, ensure_ascii=False)
-    raw = text.encode("utf-8")
     out_path.write_bytes(raw)
     ROOT_REVIEW_V4_8_PATH.write_bytes(raw)
     if not ROOT_REVIEW_V4_7_PATH.exists():

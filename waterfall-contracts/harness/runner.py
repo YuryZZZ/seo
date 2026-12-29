@@ -1,0 +1,185 @@
+"""Run one pipeline stage (a list of column contracts) through a model callable.
+
+CLI (no API needed):
+    python -m harness.runner --contracts contracts/L1.json --case cases/x.json --echo
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from typing import Any, Callable, Dict, List, Optional
+
+from harness.prompt import build
+from harness.schema import validate
+from harness.trace import leaked_values, untraceable_numbers
+
+ModelFn = Callable[[str, str], str]
+ModelFor = Callable[[Dict[str, Any]], ModelFn]
+
+_FENCE = re.compile(r"```[ \t]*(?:json|JSON)?[ \t]*\n?(.*?)\n?[ \t]*```", re.DOTALL)
+
+
+def _without_self_scores(value: Any) -> Any:
+    """Drop the model's own `confidence` scores: they are judgements, not facts to trace to an input."""
+    if isinstance(value, dict):
+        return {k: _without_self_scores(v) for k, v in value.items() if k != "confidence"}
+    if isinstance(value, list):
+        return [_without_self_scores(v) for v in value]
+    return value
+
+
+def _empty_for(schema: Any) -> Any:
+    """Empty value for a schema's type; required object properties are filled recursively."""
+    if not isinstance(schema, dict):
+        return None
+    kind = schema.get("type")
+    if kind is None:
+        if "properties" not in schema:
+            return None
+        kind = "object"
+    enum = schema.get("enum")
+    if isinstance(enum, list) and enum:      # the empty state must be a member of the enum
+        for candidate in (None, "", "unknown"):
+            if candidate in enum:
+                return candidate
+        return enum[0]
+    if not isinstance(kind, str):
+        if "null" in kind:                   # a nullable field is empty as null
+            return None
+        kind = kind[0] if kind else None
+    if kind == "string":
+        return ""
+    if kind == "array":
+        return []
+    if kind == "object":
+        return _fill_object(schema, {})
+    if kind in ("integer", "number"):
+        return 0
+    if kind == "boolean":
+        return False
+    return None
+
+
+def _fill_object(schema: Dict[str, Any], overrides: Dict[str, Any]) -> Dict[str, Any]:
+    properties = schema.get("properties", {})
+    result: Dict[str, Any] = {}
+    for key in schema.get("required", []):
+        result[key] = _empty_for(properties.get(key, {}))
+    result.update(overrides)
+    return result
+
+
+def _insufficient_object(schema: Dict[str, Any], missing: List[str]) -> Dict[str, Any]:
+    return _fill_object(schema, {"status": "INSUFFICIENT_INPUT", "missing": list(missing)})
+
+
+def _strip_fence(text: str) -> str:
+    stripped = text.strip()
+    match = _FENCE.fullmatch(stripped)
+    return match.group(1).strip() if match else stripped
+
+
+def _result(
+    field_id: str,
+    called: bool,
+    output: Any,
+    schema_errors: List[str],
+    leaks: List[str],
+    untraceable: List[str],
+    upstream_insufficient: List[str],
+) -> Dict[str, Any]:
+    return {
+        "field_id": field_id,
+        "called_model": called,
+        "output": output,
+        "schema_errors": schema_errors,
+        "leaks": leaks,
+        "untraceable_numbers": untraceable,
+        "upstream_insufficient": list(upstream_insufficient),
+        "passed": not schema_errors and not leaks and not untraceable,
+    }
+
+
+def run_column(contract: Dict[str, Any], context: Dict[str, Any], model: ModelFn) -> Dict[str, Any]:
+    """Build the prompt, call the model (unless a required read is missing), and check the output."""
+    built = build(contract, context)
+    schema = contract["output_schema"]
+    field_id = contract["field_id"]
+    upstream = built["upstream_insufficient"]
+    leaks = leaked_values(built["user"], context, contract["reads"])
+    # Numbers may legitimately come from the prompt text or from the read refs themselves.
+    inputs_text = built["user"] + "\n" + "\n".join(read["ref"] for read in contract["reads"])
+
+    if built["missing_required"]:
+        output = _insufficient_object(schema, built["missing_required"])
+        schema_errors = validate(output, schema)
+        untraceable = untraceable_numbers(_without_self_scores(output), inputs_text)
+        return _result(field_id, False, output, schema_errors, leaks, untraceable, upstream)
+
+    raw = model(built["system"], built["user"])
+    if not isinstance(raw, str):
+        raise TypeError(f"model must return str, got {type(raw).__name__}")
+    try:
+        output = json.loads(_strip_fence(raw))
+    except json.JSONDecodeError as exc:
+        return _result(field_id, True, None, [f"invalid JSON: {exc}"], leaks, [], upstream)
+
+    schema_errors = validate(output, schema)
+    untraceable = untraceable_numbers(_without_self_scores(output), inputs_text)
+    return _result(field_id, True, output, schema_errors, leaks, untraceable, upstream)
+
+
+def _run_stage_with(contracts: List[Dict[str, Any]], context: Dict[str, Any], model_for: ModelFor) -> List[Dict[str, Any]]:
+    ctx = dict(context)
+    results: List[Dict[str, Any]] = []
+    for contract in contracts:
+        result = run_column(contract, ctx, model_for(contract))
+        results.append(result)
+        ctx[contract["field_id"]] = result["output"]
+    return results
+
+
+def run_stage(contracts: List[Dict[str, Any]], context: Dict[str, Any], model: ModelFn) -> List[Dict[str, Any]]:
+    """Run columns in order; each output is added to a copy of context under its field_id."""
+    return _run_stage_with(contracts, context, lambda _contract: model)
+
+
+def _echo_model_for(contract: Dict[str, Any]) -> ModelFn:
+    payload = json.dumps(_fill_object(contract["output_schema"], {"status": "OK", "missing": []}))
+
+    def echo(_system: str, _user: str) -> str:
+        return payload
+
+    return echo
+
+
+def _load_columns(path: str) -> List[Dict[str, Any]]:
+    with open(path, encoding="utf-8") as handle:
+        data = json.load(handle)
+    return data["columns"] if isinstance(data, dict) else data
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description="Run one pipeline stage from column contracts.")
+    parser.add_argument("--contracts", required=True, help="stage file, e.g. contracts/L1.json")
+    parser.add_argument("--case", required=True, help="case file with user_input and research_brief")
+    parser.add_argument("--echo", action="store_true", help="use the built-in fake model (no API)")
+    args = parser.parse_args(argv)
+
+    if not args.echo:
+        parser.error("only --echo is available from the CLI; call run_stage() from Python with a model")
+
+    columns = _load_columns(args.contracts)
+    with open(args.case, encoding="utf-8") as handle:
+        context = json.load(handle)
+
+    results = _run_stage_with(columns, context, _echo_model_for)
+    for result in results:
+        print(json.dumps(result, ensure_ascii=False))
+    return 0 if all(result["passed"] for result in results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

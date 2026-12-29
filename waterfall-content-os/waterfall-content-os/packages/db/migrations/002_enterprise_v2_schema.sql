@@ -108,7 +108,8 @@ BEGIN
     ADD CONSTRAINT chk_field_library_field_mode
     CHECK (field_mode IN (
       'input', 'research', 'derived', 'generated',
-      'media', 'validation', 'audit', 'content'
+      'media', 'validation', 'audit', 'content',
+      'deterministic_tool'
     ));
 END $$;
 

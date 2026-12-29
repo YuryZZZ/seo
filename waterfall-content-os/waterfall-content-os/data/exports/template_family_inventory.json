@@ -1,0 +1,55 @@
+{
+  "template_count": 10,
+  "templates": {
+    "local_service": {
+      "entity_type": "service_page",
+      "field_count": 192,
+      "description": "Full local service operating system with all strategy, publish, media, audit, and expansion fields."
+    },
+    "local_service_publish_core": {
+      "entity_type": "service_page",
+      "field_count": 132,
+      "description": "Core publishing chain for page generation, metadata, schema, and release controls."
+    },
+    "local_service_media_pack": {
+      "entity_type": "service_page_media",
+      "field_count": 109,
+      "description": "Media, distribution, and creative asset pack fed by the local service page chain."
+    },
+    "local_service_repurpose_pack": {
+      "entity_type": "service_page_repurpose",
+      "field_count": 113,
+      "description": "Repurposing, support content, distribution, and experiment seed package."
+    },
+    "local_service_audit_pack": {
+      "entity_type": "service_page_audit",
+      "field_count": 41,
+      "description": "Review, QA, deployment, and expansion control package for completed page outputs."
+    },
+    "local_service_city_page": {
+      "entity_type": "service_city_page",
+      "field_count": 168,
+      "description": "High-depth city page family with publish, local relevance, media, QA, and grouped execution packs."
+    },
+    "local_service_emergency_page": {
+      "entity_type": "service_emergency_page",
+      "field_count": 166,
+      "description": "High-depth emergency landing page family tuned for urgent conversion paths and fast release."
+    },
+    "local_service_comparison_page": {
+      "entity_type": "service_comparison_page",
+      "field_count": 168,
+      "description": "High-depth competitor and alternative comparison page family using the same grouped-flow contract."
+    },
+    "local_service_faq_hub": {
+      "entity_type": "service_faq_hub",
+      "field_count": 160,
+      "description": "High-depth FAQ and objection-handling hub family with publish, schema, and audit controls."
+    },
+    "local_service_review_page": {
+      "entity_type": "service_review_page",
+      "field_count": 165,
+      "description": "High-depth review and proof-led page family for trust-first local-service publishing."
+    }
+  }
+}

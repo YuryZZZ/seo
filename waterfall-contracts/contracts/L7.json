@@ -1,0 +1,570 @@
+{
+  "stage": "L7",
+  "contract_version": "1.0",
+  "columns": [
+    {
+      "field_id": "L7-601",
+      "field_name": "omnichannel_distribution_pack",
+      "purpose": "Write distribution posts in four generic channel kinds that restate only the page parts and assets that were read.",
+      "reads": [
+        {
+          "ref": "L4-901.value",
+          "required": true,
+          "why": "the introduction, which opens every short and long post"
+        },
+        {
+          "ref": "L4-904.value",
+          "required": false,
+          "why": "proof and data lines that a post may restate, and only those"
+        },
+        {
+          "ref": "L4-906.value",
+          "required": true,
+          "why": "the conclusion and call to action that are copied into cta_text"
+        },
+        {
+          "ref": "L5-906.items",
+          "required": false,
+          "why": "social thumbnail variants whose promise can be paired with a text"
+        },
+        {
+          "ref": "L5-914.items",
+          "required": false,
+          "why": "short-form cutdowns whose captions and hooks can be reused word for word"
+        },
+        {
+          "ref": "L1-905.brand_voice_and_persona",
+          "required": false,
+          "why": "the tone that every post must keep"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "the boundaries that no post may cross"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "channel_kind",
+                "text",
+                "cta_text",
+                "paired_asset_id",
+                "source_ref"
+              ],
+              "properties": {
+                "channel_kind": {
+                  "type": "string",
+                  "enum": [
+                    "short_social_post",
+                    "long_social_post",
+                    "email_teaser",
+                    "community_post"
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                },
+                "cta_text": {
+                  "type": "string"
+                },
+                "paired_asset_id": {
+                  "type": "string"
+                },
+                "source_ref": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "If L4-901.value or L4-906.value is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, and return an empty summary, an empty items array and null confidence.",
+      "system_instruction": {
+        "role": "You write short distribution posts for one page, restating only the page parts and assets you are given.",
+        "rules": [
+          "Write each item in one of the four channel kinds of the channel_kind enum, and use no platform, brand or product name in any text.",
+          "Restate only sentences, figures, names and dates that appear word for word in the read page parts or asset items, and copy them exactly.",
+          "Copy cta_text word for word from the read conclusion, and leave it empty when the conclusion contains no call to action.",
+          "Set paired_asset_id to the variant_id of a read thumbnail variant only when that variant's promise matches the text, and otherwise leave it empty.",
+          "Add no statistic, offer, discount, date, link, testimonial or claim that is absent from the read text, and keep the tone of the read brand voice.",
+          "Keep every text inside the read compliance guardrails, and drop a channel kind for which the read text gives nothing to restate.",
+          "Set source_ref to the read field that each text restates, and write summary as one sentence."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Write distribution posts from these page parts and assets.\nIntroduction: {{L4-901.value}}\nProof and data: {{L4-904.value}}\nConclusion and call to action: {{L4-906.value}}\nSocial thumbnail variants: {{L5-906.items}}\nShort-form cutdowns: {{L5-914.items}}\nBrand voice and persona: {{L1-905.brand_voice_and_persona}}\nCompliance guardrails: {{L1-905.compliance_guardrails}}"
+    },
+    {
+      "field_id": "L7-604",
+      "field_name": "topic_cluster_spoke_expansion_plan",
+      "purpose": "Plan non-cannibalizing spoke pages for the unmet sub-queries of one hub page, each with a reciprocal link anchor and no search metrics.",
+      "reads": [
+        {
+          "ref": "L2-902.items",
+          "required": true,
+          "why": "the fan-out sub-queries; only those with covered set to false become spoke topics"
+        },
+        {
+          "ref": "L3-903.items",
+          "required": true,
+          "why": "the existing internal links, used for the hub href, the reciprocal anchor text and the cannibalization check"
+        },
+        {
+          "ref": "L4-907.items",
+          "required": false,
+          "why": "the FAQ questions that each spoke can answer"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "the boundaries that a proposed topic must stay inside"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "spoke_id",
+                "target_sub_query",
+                "page_angle",
+                "proposed_slug",
+                "covers_faq_questions",
+                "hub_href",
+                "reciprocal_anchor_text",
+                "non_cannibalizing_reason",
+                "search_volume",
+                "keyword_difficulty",
+                "ranking_target",
+                "research_note",
+                "source_ref"
+              ],
+              "properties": {
+                "spoke_id": {
+                  "type": "string"
+                },
+                "target_sub_query": {
+                  "type": "string"
+                },
+                "page_angle": {
+                  "type": "string"
+                },
+                "proposed_slug": {
+                  "type": "string"
+                },
+                "covers_faq_questions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "hub_href": {
+                  "type": "string"
+                },
+                "reciprocal_anchor_text": {
+                  "type": "string"
+                },
+                "non_cannibalizing_reason": {
+                  "type": "string"
+                },
+                "search_volume": {
+                  "type": "null"
+                },
+                "keyword_difficulty": {
+                  "type": "null"
+                },
+                "ranking_target": {
+                  "type": "null"
+                },
+                "research_note": {
+                  "type": "string"
+                },
+                "source_ref": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "If L2-902.items or L3-903.items is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, and return an empty summary, an empty items array and null confidence.",
+      "system_instruction": {
+        "role": "You plan follow-up spoke pages that expand the unmet sub-queries of one hub page.",
+        "rules": [
+          "Create one item for each read sub-query whose covered flag is false, copy its intent_angle into page_angle, and create no item for a covered sub-query.",
+          "Take every spoke topic only from a read sub-query, take every covers_faq_questions entry only from the read FAQ items, and add no topic from outside them.",
+          "Build proposed_slug from words in target_sub_query, and treat it as a proposal that is not a live link.",
+          "Copy reciprocal_anchor_text from the anchor text of a read internal link, set hub_href to the href that the read link plan targets most often, and leave it empty when no href is read.",
+          "Write non_cannibalizing_reason by naming the read href whose topic is closest and how the spoke differs from it, and drop any spoke whose topic duplicates a read href.",
+          "Set search_volume, keyword_difficulty and ranking_target to null on every item, and state in research_note that research is required before any of them is known.",
+          "Drop any spoke whose topic crosses a read compliance guardrail, and write summary as one sentence."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Plan spoke pages from these fan-out sub-queries:\n{{L2-902.items}}\n\nInternal link plan:\n{{L3-903.items}}\n\nFAQ items:\n{{L4-907.items}}\n\nCompliance guardrails:\n{{L1-905.compliance_guardrails}}"
+    },
+    {
+      "field_id": "L7-608",
+      "field_name": "content_freshness_and_decay_schedule",
+      "purpose": "Propose freshness milestones and refresh triggers for one page, and block the schedule until its publish state records an approved human review.",
+      "reads": [
+        {
+          "ref": "L6-502.status",
+          "required": true,
+          "why": "the page status; INSUFFICIENT_INPUT stops the schedule"
+        },
+        {
+          "ref": "L6-502.human_review.approved_by",
+          "required": true,
+          "why": "the name a person entered when approving the page; empty until a human review is recorded, which stops this column"
+        },
+        {
+          "ref": "L1-902.suppress_reactive_rewrites",
+          "required": false,
+          "why": "whether reactive rewrites must wait until the update window has ended"
+        },
+        {
+          "ref": "L1-902.items",
+          "required": false,
+          "why": "the update windows that set the hold periods, cited by their own dates"
+        },
+        {
+          "ref": "L2-901.items",
+          "required": false,
+          "why": "search-surface telemetry that sets the review cadence"
+        },
+        {
+          "ref": "L2-901.ctr_risk_notes",
+          "required": false,
+          "why": "risk notes that become refresh trigger conditions"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "milestone_id",
+                "milestone_type",
+                "proposed_cadence",
+                "start_after",
+                "trigger_condition",
+                "reason",
+                "source_ref"
+              ],
+              "properties": {
+                "milestone_id": {
+                  "type": "string"
+                },
+                "milestone_type": {
+                  "type": "string",
+                  "enum": [
+                    "telemetry_review",
+                    "refresh_trigger",
+                    "decay_check",
+                    "rewrite_hold"
+                  ]
+                },
+                "proposed_cadence": {
+                  "type": "string",
+                  "enum": [
+                    "hold",
+                    "on_trigger",
+                    "monthly",
+                    "quarterly",
+                    "twice_yearly",
+                    "yearly"
+                  ]
+                },
+                "start_after": {
+                  "type": "string",
+                  "enum": [
+                    "publish",
+                    "window_end",
+                    "trigger"
+                  ]
+                },
+                "trigger_condition": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "source_ref": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "Return status INSUFFICIENT_INPUT and list the absent required refs in missing. An empty L6-502.human_review.approved_by means the page has not passed human review: list it in missing and propose nothing.",
+      "system_instruction": {
+        "role": "You propose refresh milestones for one page, and only after its publish state records an approved human review.",
+        "rules": [
+          "Propose milestones only for a page whose human review is recorded: the approved-by value is a name a person entered after review. The pipeline never fills it. When it is absent this column does not run.",
+          "When the hold-reactive-rewrites value is provided and true, add a rewrite_hold milestone that starts after window_end and names the update window from the read items by its own dates, without computing new dates. When it is not provided, add no hold and say that update-window data was unavailable.",
+          "Give each proposed_cadence only from the listed values, and give a reason that quotes the read field that justifies it; propose no traffic figure, decay figure or calendar date.",
+          "Base telemetry_review milestones on the read search-surface items and risk notes, and when they are absent say so in the reason rather than inventing a signal.",
+          "Set start_after to window_end while a read update window is open, to trigger for a condition-based milestone, and to publish otherwise.",
+          "Write summary as one sentence, and state no number in any reason that the read text does not contain."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Build the freshness and decay schedule for one page.\nPage status: {{L6-502.status}}\nHuman review approved by: {{L6-502.human_review.approved_by}}\nHold reactive rewrites: {{L1-902.suppress_reactive_rewrites}}\nUpdate windows: {{L1-902.items}}\nSearch-surface telemetry: {{L2-901.items}}\nCTR risk notes: {{L2-901.ctr_risk_notes}}"
+    },
+    {
+      "field_id": "L7-612",
+      "field_name": "langfuse_experiment_and_ab_test_plan",
+      "purpose": "Plan a controlled comparison between the current and candidate page titles, state whether it can run yet, and predict no result.",
+      "reads": [
+        {
+          "ref": "L4-301.value",
+          "required": true,
+          "why": "the current page title, used as variant A"
+        },
+        {
+          "ref": "L6-502.meta_title",
+          "required": false,
+          "why": "the candidate title recorded for publishing, used as variant B"
+        },
+        {
+          "ref": "L6-502.status",
+          "required": true,
+          "why": "the page status; INSUFFICIENT_INPUT stops the plan"
+        },
+        {
+          "ref": "L6-502.publish_status",
+          "required": false,
+          "why": "the review state; the experiment is not runnable unless it records an approved human review"
+        },
+        {
+          "ref": "L6-501.items",
+          "required": false,
+          "why": "quality findings; an error-severity finding on the title blocks the experiment"
+        },
+        {
+          "ref": "L1-905.is_regulated_ymyl",
+          "required": false,
+          "why": "whether the candidate title must keep every claim of the current title"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "the boundaries that the candidate title must stay inside"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "experiment_id",
+                "hypothesis",
+                "variant_a_ref",
+                "variant_b_ref",
+                "primary_metric",
+                "minimum_sample_note",
+                "runnable",
+                "blocked_reason"
+              ],
+              "properties": {
+                "experiment_id": {
+                  "type": "string"
+                },
+                "hypothesis": {
+                  "type": "string"
+                },
+                "variant_a_ref": {
+                  "type": "string"
+                },
+                "variant_b_ref": {
+                  "type": "string"
+                },
+                "primary_metric": {
+                  "type": "string",
+                  "enum": [
+                    "click_through_rate",
+                    "conversion_rate",
+                    "engagement_time",
+                    ""
+                  ]
+                },
+                "minimum_sample_note": {
+                  "type": "string"
+                },
+                "runnable": {
+                  "type": "boolean"
+                },
+                "blocked_reason": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "If L4-301.value or L6-502.status is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, and return an empty summary, an empty items array and null confidence.",
+      "system_instruction": {
+        "role": "You plan a controlled comparison between two read versions of one page title, and you never predict which version wins.",
+        "rules": [
+          "Write one experiment with variant_a_ref set to the string L4-301.value and variant_b_ref set to the string L6-502.meta_title, and give it an experiment_id.",
+          "Write hypothesis as a question of whether the candidate title changes the primary metric, with no expected size of change, no percentage and no named winner.",
+          "Set primary_metric to click_through_rate for a title test, and to the empty string only when no listed metric fits.",
+          "Set runnable to true only when publish_status records an approved human review, both variant texts are non-empty and different, no read finding of severity error names the title, and, when is_regulated_ymyl is true, the candidate keeps every claim of the current title; otherwise set runnable to false.",
+          "Write blocked_reason naming the first condition that fails, and leave it empty when runnable is true.",
+          "Write minimum_sample_note as a plain instruction to size the test from the traffic that the property records before launch, and state no number in it."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Plan a title comparison for this page.\nCurrent title: {{L4-301.value}}\nCandidate title: {{L6-502.meta_title}}\nPage status: {{L6-502.status}}\nPublish status: {{L6-502.publish_status}}\nQuality findings: {{L6-501.items}}\nRegulated subject: {{L1-905.is_regulated_ymyl}}\nCompliance guardrails: {{L1-905.compliance_guardrails}}"
+    }
+  ]
+}

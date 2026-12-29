@@ -1620,11 +1620,33 @@ def _score_l6_deterministic_and_publish_readiness(
     possible += 10.0
     l6_501 = _parse_json_or_dict(fields.get("L6-501"))
     l6_501_txt = _to_text(fields.get("L6-501"))
-    l6_501_ok = bool(l6_501) and not UNRESOLVED_SLOT_RE.search(l6_501_txt)
+    l6_501_verdict = (
+        str(
+            (l6_501 or {}).get("audit_verdict")
+            or (l6_501 or {}).get("overall_verdict")
+            or (l6_501 or {}).get("verdict")
+            or ""
+        )
+        .strip()
+        .upper()
+        if isinstance(l6_501, dict)
+        else ""
+    )
+    l6_501_verdict_failed = l6_501_verdict in ("FAIL", "HARD_FAIL", "BLOCKED", "REJECTED")
+    l6_501_ok = bool(l6_501) and not UNRESOLVED_SLOT_RE.search(l6_501_txt) and not l6_501_verdict_failed
     if l6_501_ok:
         earned += 10.0
     else:
-        failed_nodes.append({"field_id": "L6-501", "reason": "missing or unhydrated editorial_and_factual_quality_report"})
+        failed_nodes.append(
+            {
+                "field_id": "L6-501",
+                "reason": (
+                    f"L6-501 audit_verdict={l6_501_verdict}"
+                    if l6_501_verdict_failed
+                    else "missing or unhydrated editorial_and_factual_quality_report"
+                ),
+            }
+        )
 
     # 6) L6-502 unified_publish_manifest (10 pts)
     possible += 10.0
@@ -2078,6 +2100,43 @@ def score_pipeline_output(result_dict: dict[str, Any]) -> dict[str, Any]:
     s_dna, site_dna_report, r_dna = _score_site_dna_and_skeleton_alignment(fields, keyword, location)
     s_l6, l6_report, r_l6 = _score_l6_deterministic_and_publish_readiness(fields, content_type)
 
+    # Enforce non-deferred required archetype column coverage (prevent re-normalizing missing or failed/insufficient L4 body/meta to 100.0).
+    field_metadata = result_dict.get("field_metadata") if isinstance(result_dict.get("field_metadata"), dict) else {}
+
+    def _is_unsatisfied_prose_part(fid: str) -> bool:
+        raw_text = _to_text(fields.get(fid)).strip()
+        if not raw_text:
+            return True
+        upper = raw_text.upper()
+        if upper.startswith("INSUFFICIENT_EVIDENCE") or upper.startswith("INSUFFICIENT_DATA"):
+            return True
+        if len(raw_text.split()) < 100:
+            return True
+        meta = field_metadata.get(fid)
+        if isinstance(meta, dict):
+            val_info = meta.get("validation")
+            if isinstance(val_info, dict) and val_info.get("passed") is False:
+                for err in (val_info.get("errors") or []):
+                    if isinstance(err, dict):
+                        rid = str(err.get("canonical_rule_id") or err.get("rule_id") or "")
+                        if rid in ("VAL_LONGFORM_PART_MIN", "EVIDENCE_GATE"):
+                            return True
+        return False
+
+    missing_prose_parts = [fid for fid in V3_PROSE_PART_IDS if _is_unsatisfied_prose_part(fid)]
+    missing_seo_meta = [fid for fid in V3_SEO_META_IDS if not _to_text(fields.get(fid)).strip()]
+    missing_required_l4 = missing_seo_meta + missing_prose_parts
+    if missing_prose_parts:
+        prose_ratio = (len(V3_PROSE_PART_IDS) - len(missing_prose_parts)) / len(V3_PROSE_PART_IDS)
+        s_depth = round(s_depth * prose_ratio, 2)
+        s_rhythm = round(s_rhythm * prose_ratio, 2)
+        r_depth.append(f"Missing required L4 prose body parts: {missing_prose_parts} (scored proportionally; 0.0 when absent).")
+        r_rhythm.append(f"Missing required L4 prose body parts: {missing_prose_parts} (rhythm penalized proportionally).")
+    if missing_seo_meta:
+        meta_ratio = (len(V3_SEO_META_IDS) - len(missing_seo_meta)) / len(V3_SEO_META_IDS)
+        s_hook = round(s_hook * meta_ratio, 2)
+        r_hook.append(f"Missing required L4 SEO meta fields: {missing_seo_meta} (hook/clarity penalized proportionally).")
+
     scores_map = {
         "hook_and_clarity_score": s_hook,
         "explanation_depth_score": s_depth,
@@ -2100,7 +2159,14 @@ def score_pipeline_output(result_dict: dict[str, Any]) -> dict[str, Any]:
         _clamp(sum(scores_map[k] * effective_weights[k] for k in DIMENSION_WEIGHTS)),
         2,
     )
-    if composite >= 92.0:
+    l6_501_failed = not bool(l6_report.get("l6_501_quality_report_ok", True)) and any(
+        isinstance(fn, dict) and fn.get("field_id") == "L6-501" and "audit_verdict=" in str(fn.get("reason") or "")
+        for fn in (l6_report.get("failed_l6_nodes") or [])
+    )
+    if missing_required_l4 or l6_501_failed:
+        composite = min(composite, 69.9)
+        tier = "BELOW_BAR"
+    elif composite >= 92.0:
         tier = "MASTERPIECE"
     elif composite >= 82.0:
         tier = "PUBLICATION_READY"
@@ -2137,6 +2203,7 @@ def score_pipeline_output(result_dict: dict[str, Any]) -> dict[str, Any]:
         "scorer_version": SCORER_VERSION,
         "composite_score": composite,
         "tier": tier,
+        "missing_required_fields": missing_required_l4,
         "media_deferred": media_deferred,
         "scoring_mode": scoring_mode,
         "scores": scores_map,

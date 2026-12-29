@@ -1,0 +1,14 @@
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['build', '-t', 'gcr.io/$PROJECT_ID/api:$SHORT_SHA', '-f', 'apps/api/Dockerfile', '.']
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['build', '-t', 'gcr.io/$PROJECT_ID/admin-ui:$SHORT_SHA', '-f', 'apps/admin-ui/Dockerfile', '.']
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['build', '-t', 'gcr.io/$PROJECT_ID/engine:$SHORT_SHA', '-f', 'apps/engine/Dockerfile', '.']
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['build', '-t', 'gcr.io/$PROJECT_ID/media-worker:$SHORT_SHA', '-f', 'apps/media-worker/Dockerfile', '.']
+images:
+  - 'gcr.io/$PROJECT_ID/api:$SHORT_SHA'
+  - 'gcr.io/$PROJECT_ID/admin-ui:$SHORT_SHA'
+  - 'gcr.io/$PROJECT_ID/engine:$SHORT_SHA'
+  - 'gcr.io/$PROJECT_ID/media-worker:$SHORT_SHA'

@@ -28,6 +28,9 @@
 /results/
 /scripts/*
 !/scripts/patch_and_validate_waterfall_v4_8_spec.py
+!/scripts/claude_validate_waterfall_spec.py
+/search-silo/*
+!/search-silo/deploy-leadenrich.ps1
 /seo_geo_framework.egg-info/
 /src/
 /tania_production/
@@ -40,6 +43,9 @@ __pycache__/
 *.db-shm
 *.db-wal
 *.log
+.env*
+.pytest_cache/
+nul
 /docs/_build/
 /docs/_static/
 /docs/_templates/
@@ -50,7 +56,12 @@ __pycache__/
 /waterfall-content-os/planning/
 /waterfall-content-os/waterfall-content-os/.github/
 /waterfall-content-os/waterfall-content-os/.pnpm-store/
-/waterfall-content-os/waterfall-content-os/apps/
+/waterfall-content-os/waterfall-content-os/apps/*
+!/waterfall-content-os/waterfall-content-os/apps/api/
+/waterfall-content-os/waterfall-content-os/apps/api/*
+!/waterfall-content-os/waterfall-content-os/apps/api/src/
+/waterfall-content-os/waterfall-content-os/apps/api/src/*
+!/waterfall-content-os/waterfall-content-os/apps/api/src/app.ts
 /waterfall-content-os/waterfall-content-os/dist/
 /waterfall-content-os/waterfall-content-os/docs/
 /waterfall-content-os/waterfall-content-os/examples/

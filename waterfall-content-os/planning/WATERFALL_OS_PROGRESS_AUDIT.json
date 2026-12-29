@@ -1,0 +1,39 @@
+{
+  "generated_at": "2026-03-23T13:09:19.634145Z",
+  "contract_path": "C:\\Users\\yuryz\\Documents\\GitHub\\Portals\\seo\\readme\\README.md",
+  "scaffold_root": "C:\\Users\\yuryz\\Documents\\GitHub\\Portals\\seo\\readme\\waterfall-content-os\\waterfall-content-os",
+  "implemented_now": [
+    "Fastify API scaffold with fields, jobs, experiments, and registry routes.",
+    "PostgreSQL schema and seed files for registries, field library, content templates, compiled artifacts, jobs, media jobs, and experiment runs.",
+    "Admin UI control-plane tabs for fields, graph, models, validation, jobs, experiments, media, and manifests.",
+    "Field compiler with normalization and topological sort.",
+    "Field-library integrity reporting at the API and DB-script layers, including template-scoped validation.",
+    "Prompt renderer and starter validation package.",
+    "LangGraph-backed engine workflow with a Postgres checkpointer and resumable job threads.",
+    "Experiment runner and media worker services for queued experiment/media work.",
+    "Docker Compose local wiring and GCP deployment mapping docs."
+  ],
+  "present_capabilities": {
+    "api_fields_route": true,
+    "api_jobs_route": true,
+    "api_experiments_route": true,
+    "api_registries_route": true,
+    "engine_loop": true,
+    "engine_executor": true,
+    "experiment_runner": true,
+    "admin_ui": true,
+    "field_compiler": true,
+    "prompt_renderer": true,
+    "validators": true,
+    "db_schema": true,
+    "db_seeds": true,
+    "docker_compose": true,
+    "gcp_docs": true,
+    "media_worker": true
+  },
+  "missing_or_partial": [],
+  "inventory_counts": {
+    "readme_files": 119,
+    "scaffold_files": 104
+  }
+}

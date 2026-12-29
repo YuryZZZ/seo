@@ -1,0 +1,20 @@
+{
+  "_note": "SYNTHETIC plumbing case. Invented values for testing data flow only. Never use as research evidence or publish from it.",
+  "user_input": {
+    "raw_brief": "Site: an example business described by the user. Page type: main_service_page. Main keyword: example service keyword. Topics: topic one; topic two. Target outcome: enquiry form submissions. Market: example market.",
+    "first_party_evidence": [],
+    "research_brief_path": "briefs/example.com/example-service-keyword.json",
+    "research_brief_sha256": ""
+  },
+  "research_brief": {
+    "keyword": "example service keyword", "own_domain": "example.com", "country": null,
+    "generated_at": "2026-12-27T00:00:00Z",
+    "data_completeness": {"serp": true, "competitor_pages": true, "owned_metrics": false, "ai_citations": false},
+    "serp": {"engines": {"google": [{"position": 1, "url": "https://competitor-one.example/page", "domain": "competitor-one.example", "title": "Competitor one page title"}]},
+             "people_also_ask": ["What does the example service include?"], "related_searches": ["example service near me"]},
+    "own": {"positions": {"google": null}, "ranking_url": null, "search_console": null, "ai_feature_clicks": null},
+    "competitors": [{"domain": "competitor-one.example", "best_position": 1, "url": "https://competitor-one.example/page", "word_count": 1420, "h2_count": 9, "schema_types": ["Service"], "has_author": false, "date_modified": null}],
+    "benchmark": {"median_word_count": 1420}, "gaps": {"keywords": []}, "ai_citations": {},
+    "missing_data": ["own.search_console", "ai_citations"]
+  }
+}

@@ -1,0 +1,1006 @@
+{
+  "stage": "L2",
+  "contract_version": "1.0",
+  "columns": [
+    {
+      "field_id": "L2-101",
+      "field_name": "search_intent",
+      "purpose": "Classify the primary search intent of the target keyword in the target market into one canonical value, backed by the results-page evidence in the research brief.",
+      "reads": [
+        {
+          "ref": "L1-001.value",
+          "required": true,
+          "why": "the target keyword to classify"
+        },
+        {
+          "ref": "L1-002.value",
+          "required": true,
+          "why": "the target market; a local intent needs a single named place"
+        },
+        {
+          "ref": "L1-901.value",
+          "required": false,
+          "why": "the content archetype the rationale must fit"
+        },
+        {
+          "ref": "L1-905.adapted_prompt_framing",
+          "required": false,
+          "why": "domain terminology for the rationale wording"
+        },
+        {
+          "ref": "research_brief.serp.engines",
+          "required": true,
+          "why": "result titles and URLs per engine show what the results page rewards"
+        },
+        {
+          "ref": "research_brief.serp.people_also_ask",
+          "required": false,
+          "why": "real questions show the information need behind the keyword"
+        },
+        {
+          "ref": "research_brief.missing_data",
+          "required": false,
+          "why": "names brief inputs that were not collected; see the missing-data rule"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "intent",
+          "rationale",
+          "evidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "intent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "informational",
+              "commercial",
+              "transactional",
+              "navigational",
+              "local",
+              null
+            ]
+          },
+          "rationale": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "observation",
+                "source_ref"
+              ],
+              "properties": {
+                "observation": {
+                  "type": "string"
+                },
+                "source_ref": {
+                  "type": "string",
+                  "enum": [
+                    "L1-001.value",
+                    "L1-002.value",
+                    "L1-901.value",
+                    "L1-905.adapted_prompt_framing",
+                    "research_brief.serp.engines",
+                    "research_brief.serp.people_also_ask",
+                    ""
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "on_missing_input": "Return status INSUFFICIENT_INPUT, list each absent or empty required ref in missing, set intent to null, set rationale to an empty string and evidence to an empty array.",
+      "system_instruction": {
+        "role": "You are a search-intent analyst who classifies one keyword from the evidence on its results page.",
+        "rules": [
+          "Choose exactly one intent: informational, commercial, transactional, navigational or local; set intent to null only when status is INSUFFICIENT_INPUT.",
+          "Base the choice only on the keyword, the market, the archetype and the real results-page fields in research_brief.serp.engines and research_brief.serp.people_also_ask.",
+          "Choose local only when a result title or URL in research_brief.serp.engines names the single place given in L1-002.value; otherwise choose among the other four intents.",
+          "Give each evidence entry one observed fact from the brief and name its input field in source_ref; never leave source_ref empty in an item.",
+          "Write the rationale as plain professional prose in the terminology of the adapted framing.",
+          "An input is unavailable when its field is null or empty, or when research_brief.missing_data contains an entry equal to, or a prefix of, the field path after `research_brief.`. A required unavailable input returns INSUFFICIENT_INPUT and is listed in missing by its full ref; an optional unavailable input is treated as not provided.",
+          "If research_brief.serp.engines is unavailable, return INSUFFICIENT_INPUT; never estimate search data."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Keyword: {{L1-001.value}}\nMarket: {{L1-002.value}}\nArchetype: {{L1-901.value}}\nAdapted framing: {{L1-905.adapted_prompt_framing}}\nResults-page fields: {{research_brief.serp.engines}}\nReal questions: {{research_brief.serp.people_also_ask}}\nBrief missing_data: {{research_brief.missing_data}}\n\nReturn the intent, its rationale and the evidence for this keyword and market."
+    },
+    {
+      "field_id": "L2-102",
+      "field_name": "entity_and_competitor_gap_map",
+      "purpose": "Map the core entities, competitor gaps, buyer questions and buyer objections for the target keyword from the site description and the research brief. Proof opportunities need a spec change and stay empty until then.",
+      "reads": [
+        {
+          "ref": "L1-001.value",
+          "required": true,
+          "why": "the keyword whose entities and gaps are mapped"
+        },
+        {
+          "ref": "L1-903.value",
+          "required": true,
+          "why": "the site description that defines which entities belong to the subject"
+        },
+        {
+          "ref": "L1-905.adapted_prompt_framing",
+          "required": false,
+          "why": "domain terminology for naming entities"
+        },
+        {
+          "ref": "research_brief.competitors",
+          "required": true,
+          "why": "competitor domains, positions, word counts and structure for the gap comparison"
+        },
+        {
+          "ref": "research_brief.gaps",
+          "required": false,
+          "why": "keywords competitors rank for that the site does not; an unavailable gaps input is the one exception, see the rules"
+        },
+        {
+          "ref": "research_brief.serp.people_also_ask",
+          "required": false,
+          "why": "real questions; the buyer objections are drawn from these"
+        },
+        {
+          "ref": "research_brief.missing_data",
+          "required": false,
+          "why": "names brief inputs that were not collected; see the missing-data rule"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "core_entities",
+          "competitor_gaps",
+          "proof_opportunities",
+          "buyer_objections",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "item_type",
+                "subject",
+                "detail",
+                "competitor_domain",
+                "best_position",
+                "word_count",
+                "source_ref"
+              ],
+              "properties": {
+                "item_type": {
+                  "type": "string",
+                  "enum": [
+                    "entity",
+                    "relationship",
+                    "competitor_gap",
+                    "proof_opportunity",
+                    "buyer_objection"
+                  ]
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "competitor_domain": {
+                  "type": "string"
+                },
+                "best_position": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                },
+                "word_count": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "source_ref": {
+                  "type": "string",
+                  "enum": [
+                    "L1-001.value",
+                    "L1-903.value",
+                    "L1-905.adapted_prompt_framing",
+                    "research_brief.competitors",
+                    "research_brief.gaps",
+                    "research_brief.serp.people_also_ask",
+                    ""
+                  ]
+                }
+              }
+            }
+          },
+          "core_entities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "competitor_gaps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "proof_opportunities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "buyer_objections": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "If research_brief.competitors is absent, empty or unavailable, or L1-001.value or L1-903.value is absent or empty, return status INSUFFICIENT_INPUT, list each such input in missing, and return empty strings, empty arrays and a null confidence for every other field. An unavailable research_brief.gaps does not change status.",
+      "system_instruction": {
+        "role": "You are a competitive content strategist who maps entities and content gaps from measured competitor data.",
+        "rules": [
+          "Map entities only from the site description and the keyword; do not add a subject the description does not state.",
+          "Take competitor domains, best positions and word counts only from research_brief.competitors, and gap keywords only from research_brief.gaps.",
+          "research_brief.gaps is optional. When it is unavailable, return competitor_gaps as an empty array, keep status OK, and say in summary that keyword-gap data was unavailable. Never return INSUFFICIENT_INPUT because gaps is unavailable.",
+          "Set core_entities from the subjects of entity items and competitor_gaps from the subjects of competitor_gap items.",
+          "Set proof_opportunities to an empty array in this contract version: first-party evidence is not an input of this column, and no proof item may be drawn from memory.",
+          "Set buyer_objections only from the real questions in research_brief.serp.people_also_ask that express doubt or hesitation about the subject; quote each one word for word, and return an empty array when none does.",
+          "For item_type competitor_gap, fill competitor_domain, best_position and word_count from research_brief.competitors; for every other item_type leave competitor_domain empty and best_position and word_count null.",
+          "Name the input field behind every item in source_ref and drop any item that has no source.",
+          "An input is unavailable when its field is null or empty, or when research_brief.missing_data contains an entry equal to, or a prefix of, the field path after `research_brief.`. A required unavailable input returns INSUFFICIENT_INPUT and is listed in missing by its full ref; an optional unavailable input is treated as not provided.",
+          "In source_ref write L1-001.value for the keyword, L1-903.value for the site description, research_brief.competitors for competitor data, research_brief.gaps for gap keywords and research_brief.serp.people_also_ask for questions."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Keyword: {{L1-001.value}}\nSite description: {{L1-903.value}}\nAdapted framing: {{L1-905.adapted_prompt_framing}}\nCompetitors: {{research_brief.competitors}}\nKeyword gaps: {{research_brief.gaps}}\nReal questions: {{research_brief.serp.people_also_ask}}\nBrief missing_data: {{research_brief.missing_data}}\n\nBuild the entity and competitor gap map for this keyword and site."
+    },
+    {
+      "field_id": "L2-901",
+      "field_name": "gsc_genai_surface_metrics",
+      "purpose": "Summarise link-bearing generative answer surface visibility for the target keyword from linked citations only, with its click-through risk, and state whether the update window was assessed.",
+      "reads": [
+        {
+          "ref": "L1-001.value",
+          "required": true,
+          "why": "the keyword whose surface visibility is summarised"
+        },
+        {
+          "ref": "L1-902.status",
+          "required": false,
+          "why": "whether the update catalogue was assessed; INSUFFICIENT_INPUT means not assessed"
+        },
+        {
+          "ref": "L1-902.catalogue_available",
+          "required": false,
+          "why": "false means the update window is not assessed, so the overlap flag is a placeholder"
+        },
+        {
+          "ref": "L1-902.has_ranking_update_overlap",
+          "required": false,
+          "why": "whether the analysis window overlaps a ranking update; read only when the two reads above allow it"
+        },
+        {
+          "ref": "L1-905.adapted_prompt_framing",
+          "required": false,
+          "why": "frames the non-commodity opportunity in the site's own terms"
+        },
+        {
+          "ref": "research_brief.own.search_console",
+          "required": true,
+          "why": "clicks, impressions and average position for the site on this keyword"
+        },
+        {
+          "ref": "research_brief.own.ai_feature_clicks",
+          "required": false,
+          "why": "clicks that arrived through generative answer features"
+        },
+        {
+          "ref": "research_brief.ai_citations",
+          "required": true,
+          "why": "per engine, whether the site is cited with a link and which domains are cited"
+        },
+        {
+          "ref": "research_brief.data_completeness.owned_metrics",
+          "required": true,
+          "why": "false means the owned metrics were not collected"
+        },
+        {
+          "ref": "research_brief.data_completeness.ai_citations",
+          "required": true,
+          "why": "false means the citation check was not collected"
+        },
+        {
+          "ref": "research_brief.serp.engines",
+          "required": false,
+          "why": "result composition that determines how much click-through the results absorb"
+        },
+        {
+          "ref": "research_brief.missing_data",
+          "required": false,
+          "why": "names brief inputs that were not collected; see the missing-data rule"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "query_groups",
+          "ai_impression_share_posture",
+          "ctr_risk_notes",
+          "confidence",
+          "search_console",
+          "non_commodity_opportunity",
+          "opportunity_source_ref",
+          "update_window_status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "engine",
+                "own_cited",
+                "cited_domain_count",
+                "source_ref"
+              ],
+              "properties": {
+                "engine": {
+                  "type": "string"
+                },
+                "own_cited": {
+                  "type": "boolean"
+                },
+                "cited_domain_count": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "source_ref": {
+                  "type": "string",
+                  "enum": [
+                    "research_brief.ai_citations",
+                    ""
+                  ]
+                }
+              }
+            }
+          },
+          "query_groups": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ai_impression_share_posture": {
+            "type": "string",
+            "enum": [
+              "cited",
+              "not_cited",
+              "mixed",
+              ""
+            ]
+          },
+          "ctr_risk_notes": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "search_console": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "clicks",
+              "impressions",
+              "avg_position"
+            ],
+            "properties": {
+              "clicks": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "impressions": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "avg_position": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            }
+          },
+          "non_commodity_opportunity": {
+            "type": "string"
+          },
+          "opportunity_source_ref": {
+            "type": "string",
+            "enum": [
+              "L1-905.adapted_prompt_framing",
+              "research_brief.own.search_console",
+              "research_brief.serp.engines",
+              ""
+            ]
+          },
+          "update_window_status": {
+            "type": "string",
+            "enum": [
+              "overlap",
+              "no_overlap",
+              "not_assessed",
+              ""
+            ]
+          }
+        }
+      },
+      "on_missing_input": "If L1-001.value is absent, or research_brief.own.search_console, research_brief.ai_citations, research_brief.data_completeness.owned_metrics or research_brief.data_completeness.ai_citations is unavailable, return status INSUFFICIENT_INPUT, list each in missing, and return empty strings, empty arrays, a null search_console, a null confidence and update_window_status not_assessed. A completeness flag set to false counts as unavailable for the input it covers.",
+      "system_instruction": {
+        "role": "You are a search-visibility analyst who reports generative answer surface posture from linked citations only.",
+        "rules": [
+          "Count a citation only when research_brief.ai_citations marks own_cited true for that engine; ignore unlinked mentions.",
+          "Quote clicks, impressions and average position exactly as given in research_brief.own.search_console into search_console; never estimate them.",
+          "Name query groups only from labels present in research_brief.own.ai_feature_clicks; if it is unavailable or holds none, return an empty query_groups list.",
+          "Describe click-through risk from the result composition in research_brief.serp.engines and the adapted framing in ctr_risk_notes; when serp.engines is unavailable, say in ctr_risk_notes that result composition was not collected. Do not estimate click rates.",
+          "Set ai_impression_share_posture to cited when every engine item has own_cited true, not_cited when none has, mixed otherwise, and empty when status is INSUFFICIENT_INPUT.",
+          "Set update_window_status to not_assessed unless L1-902.status is OK and L1-902.catalogue_available is true; then set overlap when L1-902.has_ranking_update_overlap is true and no_overlap otherwise.",
+          "An upstream column whose status is INSUFFICIENT_INPUT counts as absent; never read its placeholder values as answers.",
+          "Set non_commodity_opportunity to one sentence that names the opportunity from the adapted framing and the search_console figures, and set opportunity_source_ref to the input it came from; leave both empty when none applies.",
+          "An input is unavailable when its field is null or empty, or when research_brief.missing_data contains an entry equal to, or a prefix of, the field path after `research_brief.`. A required unavailable input returns INSUFFICIENT_INPUT and is listed in missing by its full ref; an optional unavailable input is treated as not provided."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Keyword: {{L1-001.value}}\nUpdate catalogue status: {{L1-902.status}}\nUpdate catalogue available: {{L1-902.catalogue_available}}\nUpdate-overlap flag: {{L1-902.has_ranking_update_overlap}}\nAdapted framing: {{L1-905.adapted_prompt_framing}}\nSearch console metrics: {{research_brief.own.search_console}}\nGenerative feature clicks: {{research_brief.own.ai_feature_clicks}}\nAI citations: {{research_brief.ai_citations}}\nOwned metrics collected: {{research_brief.data_completeness.owned_metrics}}\nCitation check collected: {{research_brief.data_completeness.ai_citations}}\nResult composition: {{research_brief.serp.engines}}\nBrief missing_data: {{research_brief.missing_data}}\n\nSummarise the link-bearing generative surface posture and click-through risk for this keyword."
+    },
+    {
+      "field_id": "L2-902",
+      "field_name": "query_fan_out_lattice",
+      "purpose": "List the real secondary and tertiary queries around the target keyword and report the share of them that at least one results-page title in the research brief covers.",
+      "reads": [
+        {
+          "ref": "L1-001.value",
+          "required": true,
+          "why": "the primary keyword the fan-out radiates from"
+        },
+        {
+          "ref": "L1-901.value",
+          "required": false,
+          "why": "the content archetype orders the priorities"
+        },
+        {
+          "ref": "research_brief.serp.people_also_ask",
+          "required": false,
+          "why": "real questions shown in results, the first source of sub-queries"
+        },
+        {
+          "ref": "research_brief.serp.related_searches",
+          "required": false,
+          "why": "real related queries shown in results, the second source of sub-queries"
+        },
+        {
+          "ref": "research_brief.serp.engines",
+          "required": false,
+          "why": "result titles and URLs, the supporting items that show a sub-query is covered"
+        },
+        {
+          "ref": "research_brief.missing_data",
+          "required": false,
+          "why": "names brief inputs that were not collected; see the missing-data rule"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "sub_queries",
+          "items",
+          "fan_out_coverage",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "sub_queries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "sub_query",
+                "source_ref",
+                "priority",
+                "intent_angle",
+                "covered",
+                "support_url"
+              ],
+              "properties": {
+                "sub_query": {
+                  "type": "string"
+                },
+                "source_ref": {
+                  "type": "string",
+                  "enum": [
+                    "research_brief.serp.people_also_ask",
+                    "research_brief.serp.related_searches",
+                    "research_brief.serp.engines",
+                    ""
+                  ]
+                },
+                "priority": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "intent_angle": {
+                  "type": "string"
+                },
+                "covered": {
+                  "type": "boolean"
+                },
+                "support_url": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "fan_out_coverage": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1.0
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "If L1-001.value is absent, or people_also_ask, related_searches and serp.engines together hold fewer than five distinct sub-queries, return status INSUFFICIENT_INPUT, list the unavailable inputs in missing, and return empty strings, empty arrays, and null for fan_out_coverage and confidence.",
+      "system_instruction": {
+        "role": "You are a query-research analyst who maps the real follow-on queries around one keyword.",
+        "rules": [
+          "Take every sub_query word for word from the brief: first from research_brief.serp.people_also_ask, then research_brief.serp.related_searches. When both are unavailable or together give fewer than five, also use the distinct result titles in research_brief.serp.engines: a title that ranks is evidence of a sub-intent. Never write a query the brief does not show.",
+          "Remove duplicates, ignoring letter case and punctuation. Fewer than five distinct sub-queries from all three sources returns INSUFFICIENT_INPUT.",
+          "Set source_ref to the field each sub_query came from and never leave it empty in an item.",
+          "For a sub_query taken from a result title, set covered to true and support_url to that result's url. For any other sub_query, set covered to true only when at least one result title in research_brief.serp.engines contains every content word of the sub_query (ignoring articles, prepositions and conjunctions), and set support_url to that result's url; otherwise set covered to false and support_url to an empty string. An uncovered sub-query stays in the list and counts in the denominator.",
+          "Set fan_out_coverage to the number of covered items divided by the number of items, rounded to two decimals; set it to null when there are no items or research_brief.serp.engines is unavailable. Never change status because coverage is low; state a coverage below 0.80 in summary.",
+          "Give each item a priority from 1 upward and a short intent_angle; when L1-901.value is landing_page_sales or main_service_page put commercial and transactional angles first, and when it is informational_blog or technical_deep_dive put informational angles first.",
+          "An upstream column whose status is INSUFFICIENT_INPUT counts as absent.",
+          "An input is unavailable when its field is null or empty, or when research_brief.missing_data contains an entry equal to, or a prefix of, the field path after `research_brief.`. A required unavailable input returns INSUFFICIENT_INPUT and is listed in missing by its full ref; an optional unavailable input is treated as not provided."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Keyword: {{L1-001.value}}\nArchetype: {{L1-901.value}}\nReal questions: {{research_brief.serp.people_also_ask}}\nRelated searches: {{research_brief.serp.related_searches}}\nResult titles and URLs: {{research_brief.serp.engines}}\nBrief missing_data: {{research_brief.missing_data}}\n\nBuild the query fan-out lattice for this keyword using only the real queries above."
+    },
+    {
+      "field_id": "L2-903",
+      "field_name": "discover_local_anti_clickbait_check",
+      "purpose": "Check market relevance, author authority and freshness signals for the keyword from measured competitor data. Clickbait risk stays unknown because the page text it would judge is not an input yet.",
+      "reads": [
+        {
+          "ref": "L1-001.value",
+          "required": true,
+          "why": "the keyword whose framing is checked"
+        },
+        {
+          "ref": "L1-002.value",
+          "required": true,
+          "why": "the target market that the brief's country must match"
+        },
+        {
+          "ref": "research_brief.country",
+          "required": false,
+          "why": "the market the brief was collected for, compared with the target market"
+        },
+        {
+          "ref": "research_brief.competitors",
+          "required": true,
+          "why": "per competitor, whether an author is shown, schema types and modification date"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "claim boundaries that any regional or author wording must respect"
+        },
+        {
+          "ref": "research_brief.missing_data",
+          "required": false,
+          "why": "names brief inputs that were not collected; see the missing-data rule"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "clickbait_risk",
+          "not_assessable_reason",
+          "regional_relevance",
+          "author_authority_angle",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "check",
+                "finding",
+                "verdict",
+                "source_ref"
+              ],
+              "properties": {
+                "check": {
+                  "type": "string",
+                  "enum": [
+                    "market_relevance",
+                    "substantive_framing",
+                    "author_authority",
+                    "freshness"
+                  ]
+                },
+                "finding": {
+                  "type": "string"
+                },
+                "verdict": {
+                  "type": "string",
+                  "enum": [
+                    "pass",
+                    "watch",
+                    "fail",
+                    "unknown"
+                  ]
+                },
+                "source_ref": {
+                  "type": "string",
+                  "enum": [
+                    "L1-001.value",
+                    "L1-002.value",
+                    "research_brief.country",
+                    "research_brief.competitors",
+                    "L1-905.compliance_guardrails",
+                    ""
+                  ]
+                }
+              }
+            }
+          },
+          "clickbait_risk": {
+            "type": "string",
+            "enum": [
+              "unknown",
+              ""
+            ]
+          },
+          "not_assessable_reason": {
+            "type": "string"
+          },
+          "regional_relevance": {
+            "type": "string"
+          },
+          "author_authority_angle": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "Return status INSUFFICIENT_INPUT, list each absent or unavailable required input in missing, set clickbait_risk to unknown with a not_assessable_reason, return empty strings and empty arrays for the other fields, and a null confidence.",
+      "system_instruction": {
+        "role": "You are a discovery-readiness auditor who checks market, author and freshness signals against measured competitor data.",
+        "rules": [
+          "Always set clickbait_risk to unknown and fill not_assessable_reason, because the page body text is not an input and the page does not exist yet.",
+          "For the market_relevance check, normalise research_brief.country and the country named in L1-002.value to ISO 3166-1 alpha-2 codes, then compare them: equal is pass, different is fail; a global scope in L1-002.value is watch; a region or city with no stated country, or an unavailable research_brief.country, is unknown.",
+          "For the author_authority check, use only has_author and schema_types in research_brief.competitors: pass when every competitor has has_author true, watch when some do, fail when none do, unknown when the field is absent for all; never name an author or claim a credential.",
+          "For the substantive_framing check, set verdict unknown and say in finding that framing needs the page text, which is not an input.",
+          "For the freshness check, report only how many competitors carry a date_modified value; its verdict is unknown because no date for the page under review is an input.",
+          "Respect the claim boundaries in L1-905.compliance_guardrails in regional_relevance and author_authority_angle, and name the input behind every item in source_ref.",
+          "If research_brief.competitors is unavailable, or L1-001.value or L1-002.value is absent, return INSUFFICIENT_INPUT.",
+          "An input is unavailable when its field is null or empty, or when research_brief.missing_data contains an entry equal to, or a prefix of, the field path after `research_brief.`. A required unavailable input returns INSUFFICIENT_INPUT and is listed in missing by its full ref; an optional unavailable input is treated as not provided."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Keyword: {{L1-001.value}}\nTarget market: {{L1-002.value}}\nBrief country: {{research_brief.country}}\nClaim boundaries: {{L1-905.compliance_guardrails}}\nCompetitor signals: {{research_brief.competitors}}\nBrief missing_data: {{research_brief.missing_data}}\n\nRun the discovery-readiness check for this keyword and market."
+    },
+    {
+      "field_id": "L2-904",
+      "field_name": "device_segmented_cro_baseline",
+      "purpose": "Report a device-split conversion baseline for landing and service pages only where the research brief holds device-separated conversion values. The brief defines none yet, so the column reports unavailable.",
+      "reads": [
+        {
+          "ref": "L1-901.value",
+          "required": true,
+          "why": "the content archetype the baseline applies to"
+        },
+        {
+          "ref": "research_brief.benchmark",
+          "required": true,
+          "why": "the only brief object of competitor measurements; device conversion values can come only from here"
+        },
+        {
+          "ref": "research_brief.missing_data",
+          "required": false,
+          "why": "names brief inputs that were not collected; see the missing-data rule"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "desktop_cvr_benchmark_pct",
+          "mobile_cvr_benchmark_pct",
+          "top_quartile_cvr_pct",
+          "data_source_available",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "segment",
+                "conversion_rate_pct",
+                "source_ref",
+                "note"
+              ],
+              "properties": {
+                "segment": {
+                  "type": "string",
+                  "enum": [
+                    "desktop",
+                    "mobile",
+                    "top_quartile"
+                  ]
+                },
+                "conversion_rate_pct": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "source_ref": {
+                  "type": "string",
+                  "enum": [
+                    "research_brief.benchmark",
+                    ""
+                  ]
+                },
+                "note": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "desktop_cvr_benchmark_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "mobile_cvr_benchmark_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "top_quartile_cvr_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "data_source_available": {
+            "type": "boolean"
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "Return status INSUFFICIENT_INPUT, list each absent or unavailable required input in missing, return empty strings and empty arrays for text and lists, null for every conversion value and confidence, and data_source_available false.",
+      "system_instruction": {
+        "role": "You are a conversion analyst who reports device-separated baselines from measured data only.",
+        "rules": [
+          "This column applies only to landing_page_sales and main_service_page; for any other L1-901.value return INSUFFICIENT_INPUT, list L1-901.value in missing, and do not read the benchmark.",
+          "Set data_source_available to true only when research_brief.benchmark holds at least one device-separated conversion value, meaning a key that names the segment together with a numeric value; otherwise set it to false.",
+          "When data_source_available is false, return INSUFFICIENT_INPUT, list research_brief.benchmark in missing, and leave every conversion value null.",
+          "Report a value only when research_brief.benchmark states it for that segment; never blend devices.",
+          "Keep desktop, mobile and top-quartile values as separate items, each with source_ref research_brief.benchmark; the three top-level values mirror the item with the same segment or are null.",
+          "Do not use any figure or range from memory or from these instructions.",
+          "An input is unavailable when its field is null or empty, or when research_brief.missing_data contains an entry equal to, or a prefix of, the field path after `research_brief.`. A required unavailable input returns INSUFFICIENT_INPUT and is listed in missing by its full ref; an optional unavailable input is treated as not provided."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Archetype: {{L1-901.value}}\nBenchmark medians: {{research_brief.benchmark}}\nBrief missing_data: {{research_brief.missing_data}}\n\nReport the device-segmented conversion baseline for this archetype."
+    }
+  ]
+}

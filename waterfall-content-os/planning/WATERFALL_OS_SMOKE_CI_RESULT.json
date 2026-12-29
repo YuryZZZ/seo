@@ -1,0 +1,90 @@
+{
+  "generated_at": "2026-06-28T08:26:05.531Z",
+  "health": {
+    "status": "ok"
+  },
+  "integrity": {
+    "overall_ok": true,
+    "template_checks": {
+      "local_service": true,
+      "local_service_city_page": true,
+      "local_service_faq_hub": true,
+      "local_service_comparison_page": true,
+      "local_service_review_page": true
+    },
+    "global_missing_dependency_count": 0
+  },
+  "compile_templates": [
+    {
+      "template_key": "local_service",
+      "artifact_hash": "4212484d78c62e07cff45f9e5fa27541873ecd790eb77336de9d6b91dadb0f7d",
+      "field_count": 192,
+      "order_count": 192,
+      "execution_group_count": 17
+    },
+    {
+      "template_key": "local_service_city_page",
+      "artifact_hash": "4ee7a3a4d4940ae1b47c0da7aa25c381675740159c9654b0de250ce94cb05e7b",
+      "field_count": 168,
+      "order_count": 168,
+      "execution_group_count": 16
+    },
+    {
+      "template_key": "local_service_faq_hub",
+      "artifact_hash": "f9af1d0c23527025afdc775f1bc7f7e8026c6d1690387b226d476e4e4a6d586e",
+      "field_count": 160,
+      "order_count": 160,
+      "execution_group_count": 17
+    },
+    {
+      "template_key": "local_service_comparison_page",
+      "artifact_hash": "661fa88d3882c91f10059d95bab6d9e3c569ab9053073ac07bebb548e653dda1",
+      "field_count": 168,
+      "order_count": 168,
+      "execution_group_count": 17
+    },
+    {
+      "template_key": "local_service_review_page",
+      "artifact_hash": "9438f84617efccf510a3b35e610a1e6a234408bdae0ff7979062efe474305e26",
+      "field_count": 167,
+      "order_count": 167,
+      "execution_group_count": 17
+    }
+  ],
+  "jobs": [
+    {
+      "template_key": "local_service",
+      "job_id": "060c1c76-b08a-4eb2-87d3-ddb523381991",
+      "status": "completed",
+      "field_value_count": 176,
+      "runtime_context_count": 384
+    },
+    {
+      "template_key": "local_service_city_page",
+      "job_id": "221bcab9-1809-447e-97e5-cf9e4cbfd792",
+      "status": "completed",
+      "field_value_count": 152,
+      "runtime_context_count": 336
+    }
+  ],
+  "experiments": [
+    {
+      "experiment_id": "cc3aa2c6-a8c6-4c82-9a99-0e111dd32eb8",
+      "variant_id": "f5235bbb-f7ba-4983-9ede-120781c2b887",
+      "base_field_id": "L2-101",
+      "queued_runs": 1,
+      "run_count": 1,
+      "status": "completed"
+    },
+    {
+      "experiment_id": "fbde8cbf-8cbe-41ec-bed9-e1c072011faf",
+      "variant_id": "10144a2b-704b-438f-91ab-128389e30e30",
+      "base_field_id": "L4-301",
+      "queued_runs": 2,
+      "run_count": 2,
+      "status": "completed"
+    }
+  ],
+  "compiled_artifact_count": 10,
+  "logs_dir": "C:\\Users\\yuryz\\Documents\\GitHub\\Websites\\seo\\waterfall-content-os\\planning\\smoke_logs_ci"
+}

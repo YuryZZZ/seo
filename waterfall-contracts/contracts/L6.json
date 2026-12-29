@@ -1,0 +1,1315 @@
+{
+  "stage": "L6",
+  "contract_version": "1.0",
+  "columns": [
+    {
+      "field_id": "L6-501",
+      "field_name": "editorial_and_factual_quality_report",
+      "purpose": "List every factual claim in the written parts, with its location, flagged for human verification, plus FAQ contradictions and schema-to-text mismatches.",
+      "reads": [
+        {
+          "ref": "L4-901.value",
+          "required": true,
+          "why": "part 01 text, searched for factual claims"
+        },
+        {
+          "ref": "L4-902.value",
+          "required": true,
+          "why": "part 02 text, searched for factual claims"
+        },
+        {
+          "ref": "L4-903.value",
+          "required": true,
+          "why": "part 03 text, searched for factual claims"
+        },
+        {
+          "ref": "L4-904.value",
+          "required": true,
+          "why": "part 04 text, where proof and data claims usually sit"
+        },
+        {
+          "ref": "L4-905.value",
+          "required": true,
+          "why": "part 05 text, searched for factual claims"
+        },
+        {
+          "ref": "L4-906.value",
+          "required": true,
+          "why": "part 06 text, searched for factual claims"
+        },
+        {
+          "ref": "L4-907.items",
+          "required": true,
+          "why": "FAQ question and answer pairs, compared with the body for contradictions"
+        },
+        {
+          "ref": "L4-910.json_ld",
+          "required": true,
+          "why": "schema graph, compared with the body text"
+        },
+        {
+          "ref": "L1-905.is_regulated_ymyl",
+          "required": false,
+          "why": "whether the compliance findings carry extra weight"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "boundaries that a claim must stay inside"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "factual_grounding_score",
+          "contradictions_found",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "check_id",
+                "severity",
+                "location",
+                "evidence",
+                "fix",
+                "claim_text",
+                "claim_type",
+                "needs_human_verification"
+              ],
+              "properties": {
+                "check_id": {
+                  "type": "string",
+                  "enum": [
+                    "L6-501-FACT",
+                    "L6-501-FAQ",
+                    "L6-501-COMPLIANCE",
+                    "L6-501-EDITORIAL",
+                    "L6-501-SCHEMA"
+                  ]
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "info",
+                    "warning",
+                    "error"
+                  ]
+                },
+                "location": {
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": "string"
+                },
+                "fix": {
+                  "type": "string"
+                },
+                "claim_text": {
+                  "type": "string"
+                },
+                "claim_type": {
+                  "type": "string",
+                  "enum": [
+                    "",
+                    "number",
+                    "date",
+                    "named_source",
+                    "credential",
+                    "comparison"
+                  ]
+                },
+                "needs_human_verification": {
+                  "type": "boolean",
+                  "enum": [
+                    true
+                  ]
+                }
+              }
+            }
+          },
+          "factual_grounding_score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "contradictions_found": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, return an empty items list, an empty summary, null for factual_grounding_score, contradictions_found and confidence.",
+      "system_instruction": {
+        "role": "You audit the written parts of one page for factual claims, FAQ contradictions and schema consistency, and you never verify a claim yourself.",
+        "rules": [
+          "List every number, date, named source, credential and comparison in the read parts as its own item, with claim_text quoted from the text, claim_type, and location set to the read field it came from.",
+          "Set needs_human_verification to true on every item and never mark a claim as verified, because no source is read.",
+          "Report a contradiction only when two read texts give incompatible values for the same thing, and quote both in evidence.",
+          "Compare the read schema graph with the body text and report only a mismatch you can quote; do not add nodes or properties.",
+          "Use the read compliance guardrails only to raise the severity of a claim that crosses them, and set factual_grounding_score to null.",
+          "Quote evidence exactly from the read text and never write a fact that the read text does not contain."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Audit the written parts for factual claims, FAQ contradictions and schema consistency.\nPart 01: {{L4-901.value}}\nPart 02: {{L4-902.value}}\nPart 03: {{L4-903.value}}\nPart 04: {{L4-904.value}}\nPart 05: {{L4-905.value}}\nPart 06: {{L4-906.value}}\nFAQ pairs: {{L4-907.items}}\nSchema graph: {{L4-910.json_ld}}\nRegulated: {{L1-905.is_regulated_ymyl}}\nCompliance guardrails: {{L1-905.compliance_guardrails}}"
+    },
+    {
+      "field_id": "L6-502",
+      "field_name": "unified_publish_manifest",
+      "purpose": "Assemble the CMS publish manifest by copying the read SEO fields, body references and quality results, and set a review-only publish status that is never a published status.",
+      "reads": [
+        {
+          "ref": "L4-301.value",
+          "required": true,
+          "why": "SEO meta title, copied to meta_title and open_graph.og_title"
+        },
+        {
+          "ref": "L4-302.value",
+          "required": true,
+          "why": "SEO meta description, copied to meta_description and open_graph.og_description"
+        },
+        {
+          "ref": "L4-303.value",
+          "required": true,
+          "why": "canonical URL slug, inventoried as the page address part"
+        },
+        {
+          "ref": "L4-901.value",
+          "required": true,
+          "why": "part 01 body, checked for presence and inventoried"
+        },
+        {
+          "ref": "L4-906.value",
+          "required": true,
+          "why": "part 06 body, checked for presence and inventoried"
+        },
+        {
+          "ref": "L4-907.items",
+          "required": true,
+          "why": "grounded FAQ pairs, checked for presence and inventoried"
+        },
+        {
+          "ref": "L4-910.json_ld",
+          "required": true,
+          "why": "2026 JSON-LD graph, checked for presence and inventoried"
+        },
+        {
+          "ref": "L5-902.items",
+          "required": true,
+          "why": "hero image asset, source of open_graph.og_image_ref"
+        },
+        {
+          "ref": "L5-909.items",
+          "required": false,
+          "why": "video scene prompts, inventoried when a video is produced"
+        },
+        {
+          "ref": "L5-910.value",
+          "required": false,
+          "why": "voiceover script, inventoried when a voiceover is produced"
+        },
+        {
+          "ref": "L6-501.status",
+          "required": true,
+          "why": "quality report status, a non-OK status blocks the row"
+        },
+        {
+          "ref": "L6-501.items",
+          "required": false,
+          "why": "quality check items, an error severity blocks the row"
+        },
+        {
+          "ref": "L6-901.status",
+          "required": true,
+          "why": "SSR audit status, a non-OK status blocks the row"
+        },
+        {
+          "ref": "L6-901.items",
+          "required": false,
+          "why": "SSR audit items, a fail result blocks the row"
+        },
+        {
+          "ref": "L6-901.ssr_token_coverage",
+          "required": false,
+          "why": "SSR token parity ratio, copied to ssr_token_coverage"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "canonical_url",
+          "content_type",
+          "meta_title",
+          "meta_description",
+          "ssr_token_coverage",
+          "execution_tool",
+          "confidence",
+          "open_graph",
+          "publish_status",
+          "human_review",
+          "blocking_reasons"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "artifact",
+                "source_ref",
+                "readiness"
+              ],
+              "properties": {
+                "artifact": {
+                  "type": "string"
+                },
+                "source_ref": {
+                  "type": "string"
+                },
+                "readiness": {
+                  "type": "string",
+                  "enum": [
+                    "READY",
+                    "MISSING",
+                    "BLOCKED",
+                    ""
+                  ]
+                }
+              }
+            }
+          },
+          "canonical_url": {
+            "type": "string"
+          },
+          "content_type": {
+            "type": "string",
+            "enum": [
+              "landing_page_sales",
+              "main_service_page",
+              "informational_blog",
+              "technical_deep_dive",
+              ""
+            ]
+          },
+          "meta_title": {
+            "type": "string"
+          },
+          "meta_description": {
+            "type": "string"
+          },
+          "ssr_token_coverage": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "execution_tool": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "open_graph": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "og_title",
+              "og_description",
+              "og_type",
+              "og_url",
+              "og_image_ref",
+              "twitter_card"
+            ],
+            "properties": {
+              "og_title": {
+                "type": "string"
+              },
+              "og_description": {
+                "type": "string"
+              },
+              "og_type": {
+                "type": "string",
+                "enum": [
+                  "website",
+                  "article",
+                  ""
+                ]
+              },
+              "og_url": {
+                "type": "string"
+              },
+              "og_image_ref": {
+                "type": "string"
+              },
+              "twitter_card": {
+                "type": "string",
+                "enum": [
+                  "summary",
+                  "summary_large_image",
+                  ""
+                ]
+              }
+            }
+          },
+          "publish_status": {
+            "type": "string",
+            "enum": [
+              "AWAITING_HUMAN_REVIEW",
+              "BLOCKED",
+              ""
+            ]
+          },
+          "human_review": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "required",
+              "approved_by",
+              "approved_at",
+              "notes"
+            ],
+            "properties": {
+              "required": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "approved_by": {
+                "type": "string"
+              },
+              "approved_at": {
+                "type": "string"
+              },
+              "notes": {
+                "type": "string"
+              }
+            }
+          },
+          "blocking_reasons": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "source_ref",
+                "reason"
+              ],
+              "properties": {
+                "source_ref": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each such ref in missing, set publish_status to BLOCKED with one blocking_reasons entry per ref whose reason is required input missing, return an empty items list, an empty string for every text field, null for ssr_token_coverage and confidence, and keep human_review.required true with empty approval fields.",
+      "system_instruction": {
+        "role": "You assemble a CMS publish manifest by copying the fields you are given, and you never write new content or set a published status.",
+        "rules": [
+          "Copy meta_title from the L4-301 value and meta_description from the L4-302 value exactly, and leave each one empty when its read is empty.",
+          "Leave content_type and canonical_url as empty strings and add one blocking reason for each, because this column is not given the page archetype or the site address that the canonical URL needs.",
+          "Build open_graph from the copied title and description, with og_url set to canonical_url, og_type set to website for a sales or service archetype and article for a blog or deep-dive archetype and empty when content_type is empty, and og_image_ref set to the asset_id of the L5-902 item whose placement is the hero slot; set twitter_card to summary_large_image when og_image_ref is set and summary otherwise, and never write a URL.",
+          "Add one blocking reason for each read quality item whose severity is error or whose result is fail, quoting its check_id in source_ref and its evidence in reason, and add one for each quality status that is not OK.",
+          "Set publish_status to BLOCKED when a blocking reason exists or a required read is empty, and to AWAITING_HUMAN_REVIEW otherwise; never output any other status.",
+          "Set human_review.required to true and leave approved_by, approved_at and notes as empty strings, because only a person may fill them.",
+          "List one items entry per read field, with readiness READY when the field is present, MISSING when it is empty and BLOCKED when a blocking reason names it; set confidence to null because the assembly makes no estimate."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Assemble the publish manifest from these read fields.\nMeta title: {{L4-301.value}}\nMeta description: {{L4-302.value}}\nCanonical slug: {{L4-303.value}}\nPart 01: {{L4-901.value}}\nPart 06: {{L4-906.value}}\nFAQ pairs: {{L4-907.items}}\nSchema graph: {{L4-910.json_ld}}\nHero image assets: {{L5-902.items}}\nVideo scene prompts: {{L5-909.items}}\nVoiceover script: {{L5-910.value}}\nQuality report status: {{L6-501.status}}\nQuality report items: {{L6-501.items}}\nSSR audit status: {{L6-901.status}}\nSSR audit items: {{L6-901.items}}\nSSR token coverage: {{L6-901.ssr_token_coverage}}"
+    },
+    {
+      "field_id": "L6-515",
+      "field_name": "multimodal_asset_production_queue",
+      "purpose": "Queue each image, video, audio, captions and voiceover asset that the read upstream items define, in order, with its dependencies and a queued or blocked status.",
+      "reads": [
+        {
+          "ref": "L5-902.items",
+          "required": true,
+          "why": "hero image prompts, each queued as an image asset"
+        },
+        {
+          "ref": "L5-903.items",
+          "required": false,
+          "why": "editorial illustration prompts, queued as image assets when present"
+        },
+        {
+          "ref": "L5-904.items",
+          "required": false,
+          "why": "infographic chart specs, queued as image assets when present"
+        },
+        {
+          "ref": "L5-906.items",
+          "required": false,
+          "why": "social thumbnail variants, queued as image assets when present"
+        },
+        {
+          "ref": "L5-909.items",
+          "required": false,
+          "why": "video scene prompts, the scene assets that cutdowns depend on"
+        },
+        {
+          "ref": "L5-910.value",
+          "required": false,
+          "why": "voiceover script, queued as one voiceover asset when present"
+        },
+        {
+          "ref": "L5-912.items",
+          "required": false,
+          "why": "music and sound cues, queued as audio assets when present"
+        },
+        {
+          "ref": "L5-913.items",
+          "required": false,
+          "why": "caption cues, which define one captions asset when present"
+        },
+        {
+          "ref": "L5-914.items",
+          "required": false,
+          "why": "short-form cutdowns, queued as video assets that depend on the scenes they name"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "total_assets",
+          "execution_tool",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "asset_id",
+                "asset_type",
+                "source_ref",
+                "prompt_or_script_ref",
+                "depends_on_asset_ids",
+                "status"
+              ],
+              "properties": {
+                "asset_id": {
+                  "type": "string"
+                },
+                "asset_type": {
+                  "type": "string",
+                  "enum": [
+                    "image",
+                    "video",
+                    "audio",
+                    "captions",
+                    "voiceover",
+                    ""
+                  ]
+                },
+                "source_ref": {
+                  "type": "string"
+                },
+                "prompt_or_script_ref": {
+                  "type": "string"
+                },
+                "depends_on_asset_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "QUEUED",
+                    "BLOCKED",
+                    ""
+                  ]
+                }
+              }
+            }
+          },
+          "total_assets": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "execution_tool": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each such ref in missing, return an empty items list, an empty summary, null for total_assets and confidence, an empty string for execution_tool, and nothing else.",
+      "system_instruction": {
+        "role": "You queue the image, video, audio, captions and voiceover assets that the read upstream fields define, in order, and you invent no asset.",
+        "rules": [
+          "Create one items entry for each item of L5-902, L5-903, L5-904, L5-906, L5-909, L5-912 and L5-914, one voiceover entry when L5-910 value is non-empty, and one captions entry when L5-913 has any item, keeping the order of the reads above.",
+          "Set asset_id to the source field id, a colon and the item's own identifier (asset_id, part_number, chart_id, variant_id, scene_id, cue_id or cutdown_id), or to voiceover or captions for the single entries.",
+          "Set asset_type to image for L5-902, L5-903, L5-904 and L5-906, video for L5-909 and L5-914, audio for L5-912, voiceover for L5-910 and captions for L5-913.",
+          "Set depends_on_asset_ids of each L5-914 entry to the L5-909 asset ids of its start_scene_id and end_scene_id, and to an empty list for every other entry; set prompt_or_script_ref to a pointer such as L5-902.items[0].prompt, never a copy of the text.",
+          "Set status to QUEUED when the referenced prompt or script is non-empty and every dependency is queued, and to BLOCKED otherwise; never name a generation tool, model or vendor.",
+          "Set total_assets to the number of items, null only when status is INSUFFICIENT_INPUT, and execution_tool to deterministic_assembly; set confidence to null."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Queue the assets defined by these upstream fields, in order.\nHero image prompts: {{L5-902.items}}\nEditorial illustration prompts: {{L5-903.items}}\nInfographic chart specs: {{L5-904.items}}\nSocial thumbnail variants: {{L5-906.items}}\nVideo scene prompts: {{L5-909.items}}\nVoiceover script: {{L5-910.value}}\nMusic and sound cues: {{L5-912.items}}\nCaption cues: {{L5-913.items}}\nShort-form cutdowns: {{L5-914.items}}"
+    },
+    {
+      "field_id": "L6-901",
+      "field_name": "ssr_raw_html_parity_check",
+      "purpose": "Check the written parts and the schema graph as text for heading presence and schema-to-text consistency, without claiming any rendering result.",
+      "reads": [
+        {
+          "ref": "L4-901.value",
+          "required": true,
+          "why": "part 01 text, checked for a heading"
+        },
+        {
+          "ref": "L4-902.value",
+          "required": true,
+          "why": "part 02 text, checked for a heading"
+        },
+        {
+          "ref": "L4-903.value",
+          "required": true,
+          "why": "part 03 text, checked for a heading"
+        },
+        {
+          "ref": "L4-904.value",
+          "required": true,
+          "why": "part 04 text, checked for a heading"
+        },
+        {
+          "ref": "L4-905.value",
+          "required": true,
+          "why": "part 05 text, checked for a heading"
+        },
+        {
+          "ref": "L4-906.value",
+          "required": true,
+          "why": "part 06 text, checked for a heading"
+        },
+        {
+          "ref": "L4-907.items",
+          "required": true,
+          "why": "FAQ pairs, checked for presence in the text"
+        },
+        {
+          "ref": "L4-910.json_ld",
+          "required": true,
+          "why": "schema graph, compared with the body text"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "ssr_token_coverage",
+          "json_ld_graph_present",
+          "ssr_html_bytes",
+          "prose_unique_tokens",
+          "html_unique_tokens",
+          "execution_tool",
+          "rendered_html_available",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "check_id",
+                "result",
+                "severity",
+                "location",
+                "evidence",
+                "fix"
+              ],
+              "properties": {
+                "check_id": {
+                  "type": "string",
+                  "enum": [
+                    "L6-901-HEADING",
+                    "L6-901-SCHEMA_TEXT",
+                    "L6-901-RENDER"
+                  ]
+                },
+                "result": {
+                  "type": "string",
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "not_checkable"
+                  ]
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "info",
+                    "warning",
+                    "error"
+                  ]
+                },
+                "location": {
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": "string"
+                },
+                "fix": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "ssr_token_coverage": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "json_ld_graph_present": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "ssr_html_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "prose_unique_tokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "html_unique_tokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "execution_tool": {
+            "type": "string",
+            "enum": [
+              "",
+              "text_only_check"
+            ]
+          },
+          "rendered_html_available": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, return an empty items list and an empty summary, null for every count and ratio and for json_ld_graph_present and confidence, an empty execution_tool, and rendered_html_available false.",
+      "system_instruction": {
+        "role": "You check the written parts and the schema graph as text for heading presence and schema-to-text consistency, and you never report a rendering result.",
+        "rules": [
+          "Mark a HEADING item pass for each read part that has at least one markdown heading, and fail with that part's location for each part that has none.",
+          "Set json_ld_graph_present to true when the read schema graph holds at least one node in its @graph, false when it holds none, and null when it is absent.",
+          "Mark a SCHEMA_TEXT item fail only when a quoted node name or description contradicts the body text or is absent from it, and quote both in evidence.",
+          "Set ssr_token_coverage, ssr_html_bytes, prose_unique_tokens and html_unique_tokens to null, because no rendered or compiled HTML is read and no token count is made here.",
+          "Set rendered_html_available to false and add one RENDER item with result not_checkable stating that raw-HTML parity needs a rendered page.",
+          "Set execution_tool to text_only_check."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Check the written parts and schema graph as text for headings and schema-to-text consistency.\nPart 01: {{L4-901.value}}\nPart 02: {{L4-902.value}}\nPart 03: {{L4-903.value}}\nPart 04: {{L4-904.value}}\nPart 05: {{L4-905.value}}\nPart 06: {{L4-906.value}}\nFAQ pairs: {{L4-907.items}}\nSchema graph: {{L4-910.json_ld}}"
+    },
+    {
+      "field_id": "L6-902",
+      "field_name": "cwv_field_p75_bundle",
+      "purpose": "Report field p75 page-experience metrics only when a read field supplies a value, and otherwise return INSUFFICIENT_INPUT with no typical or target values.",
+      "reads": [
+        {
+          "ref": "L1-007.value",
+          "required": true,
+          "why": "the site address that field measurements would describe"
+        },
+        {
+          "ref": "L6-901.rendered_html_available",
+          "required": false,
+          "why": "states that no rendered page was checked, so no metric can be read from the page"
+        },
+        {
+          "ref": "L6-901.ssr_html_bytes",
+          "required": false,
+          "why": "pre-publish payload size, passed through as a diagnostic only"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "telemetry_status",
+          "inp_p75_ms",
+          "lcp_p75_ms",
+          "cls_p75",
+          "ssr_html_bytes",
+          "execution_tool",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "check_id",
+                "result",
+                "severity",
+                "location",
+                "evidence",
+                "fix"
+              ],
+              "properties": {
+                "check_id": {
+                  "type": "string",
+                  "enum": [
+                    "L6-902-INP",
+                    "L6-902-LCP",
+                    "L6-902-CLS"
+                  ]
+                },
+                "result": {
+                  "type": "string",
+                  "enum": [
+                    "not_supplied",
+                    "pass",
+                    "fail"
+                  ]
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "info",
+                    "warning",
+                    "error"
+                  ]
+                },
+                "location": {
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": "string"
+                },
+                "fix": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "telemetry_status": {
+            "type": "string",
+            "enum": [
+              "",
+              "LIVE_FIELD_RUM",
+              "PRE_PUBLISH_NO_FIELD_RUM",
+              "AWAITING_FIELD_RUM"
+            ]
+          },
+          "inp_p75_ms": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "lcp_p75_ms": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "cls_p75": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "ssr_html_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "execution_tool": {
+            "type": "string",
+            "enum": [
+              "",
+              "text_only_check"
+            ]
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "If L1-007.value is absent or empty, list it in missing. In every case no field p75 metric is among the reads, so list the INP, LCP and CLS metrics in missing, return status INSUFFICIENT_INPUT, telemetry_status AWAITING_FIELD_RUM, null for inp_p75_ms, lcp_p75_ms, cls_p75, ssr_html_bytes and confidence, and one not_supplied item for each metric.",
+      "system_instruction": {
+        "role": "You report field p75 page-experience metrics only from values that a read field supplies, and you never estimate or substitute typical or target values.",
+        "rules": [
+          "Take INP, LCP and CLS p75 values only from read fields; no read field carries them, so each metric stays null and gets a not_supplied item.",
+          "Set status to INSUFFICIENT_INPUT and telemetry_status to AWAITING_FIELD_RUM while any of the three metrics is not supplied, and list each absent metric in missing.",
+          "Set telemetry_status to LIVE_FIELD_RUM only when a read field supplies a field p75 value.",
+          "When a value is supplied, mark it pass when INP is at most 200 ms, LCP is at most 2500 ms and CLS is at most 0.10, and fail otherwise.",
+          "Pass ssr_html_bytes through from L6-901 as a payload diagnostic and never present it as a performance metric.",
+          "Set execution_tool to text_only_check."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Report field p75 metrics for {{L1-007.value}} only from supplied values.\nRendered page checked: {{L6-901.rendered_html_available}}\nSSR payload bytes: {{L6-901.ssr_html_bytes}}"
+    },
+    {
+      "field_id": "L6-903",
+      "field_name": "shopify_web_pixel_audit",
+      "purpose": "Decide whether purchase-conversion pixel tracking is in use and, only then, audit its conversion segments and variance.",
+      "reads": [
+        {
+          "ref": "L2-904.items",
+          "required": true,
+          "why": "segment notes that show whether a purchase-conversion pixel or tag is in use"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "applicable",
+          "telemetry_status",
+          "tracking_variance_pct",
+          "pixel_dedup_contract_ready",
+          "execution_tool",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "check_id",
+                "result",
+                "severity",
+                "location",
+                "evidence",
+                "fix"
+              ],
+              "properties": {
+                "check_id": {
+                  "type": "string",
+                  "enum": [
+                    "L6-903-IN_USE",
+                    "L6-903-SEGMENT_SOURCE",
+                    "L6-903-VARIANCE"
+                  ]
+                },
+                "result": {
+                  "type": "string",
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "not_checkable"
+                  ]
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "info",
+                    "warning",
+                    "error"
+                  ]
+                },
+                "location": {
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": "string"
+                },
+                "fix": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "applicable": {
+            "type": "boolean"
+          },
+          "telemetry_status": {
+            "type": "string",
+            "enum": [
+              "",
+              "LIVE_STORE_EVENTS",
+              "PRE_PUBLISH_AWAITING_STORE_EVENTS",
+              "AWAITING_STORE_EVENTS"
+            ]
+          },
+          "tracking_variance_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "pixel_dedup_contract_ready": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "execution_tool": {
+            "type": "string",
+            "enum": [
+              "",
+              "text_only_check"
+            ]
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "L2-904.items is not required. When it is absent or empty, return status OK, applicable false, telemetry_status an empty string, empty items, and null for tracking_variance_pct, pixel_dedup_contract_ready and confidence.",
+      "system_instruction": {
+        "role": "You audit purchase-conversion pixel tracking only when the read segments show that such tracking is in use, and you report it as not applicable otherwise.",
+        "rules": [
+          "Set applicable to true only when a read segment note names a purchase-conversion pixel or tag; otherwise set applicable to false, telemetry_status to an empty string, and items to an empty list.",
+          "When applicable is true, mark a SEGMENT_SOURCE item fail for each segment whose source_ref is empty, and quote its note in evidence.",
+          "Set tracking_variance_pct to null unless an input supplies both the server order count and the pixel order count; when applicable is true and no counts are supplied, set telemetry_status to AWAITING_STORE_EVENTS.",
+          "A tracking variance below 2.0 percent passes and a higher variance fails, and this applies only to a value that a read field supplies.",
+          "Set pixel_dedup_contract_ready to null, because no deduplication contract is read, and set execution_tool to text_only_check."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Audit purchase-conversion pixel tracking only if these segments show it is in use.\nSegments: {{L2-904.items}}"
+    },
+    {
+      "field_id": "L6-904",
+      "field_name": "pmax_governance_config",
+      "purpose": "Report paid-media governance settings only when the read feed items show a paid-media campaign in use, leaving every setting that no input supplies null.",
+      "reads": [
+        {
+          "ref": "L4-911.items",
+          "required": true,
+          "why": "feed attribute items, checked for a paid-media campaign that is in use"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "applicable",
+          "generate_image_extraction",
+          "exclude_first_party_customers",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "check_id",
+                "severity",
+                "location",
+                "evidence",
+                "fix",
+                "setting_value"
+              ],
+              "properties": {
+                "check_id": {
+                  "type": "string",
+                  "enum": [
+                    "L6-904-IMAGE_EXTRACTION",
+                    "L6-904-FIRST_PARTY_EXCLUSION",
+                    "L6-904-PRIORITY",
+                    "L6-904-NEGATIVE_TERMS"
+                  ]
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "info",
+                    "warning",
+                    "error"
+                  ]
+                },
+                "location": {
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": "string"
+                },
+                "fix": {
+                  "type": "string"
+                },
+                "setting_value": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "applicable": {
+            "type": "boolean"
+          },
+          "generate_image_extraction": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "exclude_first_party_customers": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "L4-911.items is not required. When it is absent or empty, return status OK, applicable false, empty items, one sentence in summary saying no paid-media campaign is shown, and null for generate_image_extraction, exclude_first_party_customers and confidence.",
+      "system_instruction": {
+        "role": "You report paid-media governance settings only when the read feed items show a paid-media campaign in use, and you return them as not applicable otherwise.",
+        "rules": [
+          "Set applicable to true only when a read feed item names a paid-media campaign; otherwise set applicable to false, return items as an empty list, and set every setting to null.",
+          "Set generate_image_extraction, exclude_first_party_customers and each setting_value to null unless a read feed item supplies that value.",
+          "Never recommend a value for image extraction, first-party exclusions, priority levels or negative terms; when applicable is true, list each unsupplied setting as an item whose fix states what must be supplied.",
+          "Quote evidence exactly from the read feed item and give that item's location."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Report paid-media governance settings only if these feed items show a paid-media campaign in use.\nFeed items: {{L4-911.items}}"
+    }
+  ]
+}

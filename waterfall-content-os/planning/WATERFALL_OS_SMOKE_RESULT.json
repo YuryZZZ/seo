@@ -1,0 +1,31 @@
+{
+    "health":  {
+                   "status":  "ok"
+               },
+    "compile":  {
+                    "order_count":  192,
+                    "artifact_hash":  "5614826d4625997667e96ea484eb7aa37d20b89132dbb78a227f53e75b811a30",
+                    "field_count":  192
+                },
+    "logs_dir":  "C:\\Users\\yuryz\\Documents\\GitHub\\Portals\\seo\\readme\\waterfall-content-os\\planning\\smoke_logs",
+    "experiment":  {
+                       "status":  "completed",
+                       "variant_id":  "a42db072-ba61-41c9-8698-b651fae01c59",
+                       "experiment_id":  "d7dc704a-8399-4170-a542-c5f901aa0d0a",
+                       "queued_runs":  1,
+                       "run_count":  1
+                   },
+    "job":  {
+                "status":  "completed",
+                "job_id":  "88d2dea0-7c1e-4ab0-b74d-f37405f44f58",
+                "runtime_context_count":  384,
+                "field_value_count":  176
+            },
+    "generated_at":  "2026-03-23T19:30:27.9483595Z",
+    "compiled_artifact_count":  1,
+    "integrity":  {
+                      "global_missing_dependency_count":  0,
+                      "overall_ok":  true,
+                      "local_service_ok":  true
+                  }
+}

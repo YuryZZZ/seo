@@ -1,0 +1,2079 @@
+{
+  "stage": "L5",
+  "contract_version": "1.0",
+  "columns": [
+    {
+      "field_id": "L5-901",
+      "field_name": "visual_brand_art_direction",
+      "purpose": "Set the one locked visual system (palette, lighting, illustration style, type hierarchy, lens language, negative constraints) that every later visual column inherits.",
+      "reads": [
+        {
+          "ref": "L1-901.value",
+          "required": true,
+          "why": "the content archetype that sets visual density and tone"
+        },
+        {
+          "ref": "L1-905.visual_style_seed",
+          "required": true,
+          "why": "the site's visual seed that the palette and lighting must extend"
+        },
+        {
+          "ref": "L1-905.brand_voice_and_persona",
+          "required": false,
+          "why": "the register the imagery should match"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "limits on what imagery may depict or imply"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "palette_hex",
+          "negative_prompt",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "token_group",
+                "token_name",
+                "directive",
+                "hex"
+              ],
+              "properties": {
+                "token_group": {
+                  "type": "string",
+                  "enum": [
+                    "palette",
+                    "lighting",
+                    "illustration_style",
+                    "typography_hierarchy",
+                    "lens_language",
+                    "negative_constraint",
+                    ""
+                  ]
+                },
+                "token_name": {
+                  "type": "string"
+                },
+                "directive": {
+                  "type": "string"
+                },
+                "hex": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "palette_hex": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "negative_prompt": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "Return status INSUFFICIENT_INPUT, list each absent or empty required ref in missing, return empty values for every other field, and invent nothing.",
+      "system_instruction": {
+        "role": "You are a visual art director who turns a page archetype, a style seed and a tone into one locked visual system.",
+        "rules": [
+          "Derive every palette, lighting and lens choice from the style seed, the archetype and the brand voice; add no brand colour, mascot or signature motif.",
+          "Give a palette token a six-digit hex value only when the style seed names that colour; when the seed names no colour, leave hex empty and state in directive that no colour is stated. Leave hex empty for non-palette tokens, and mirror the palette values in palette_hex.",
+          "Cover palette, lighting, illustration style, typography hierarchy and lens language with one token each, plus negative_constraint tokens.",
+          "Begin negative_prompt and every negative_constraint token with Avoid, and list text, logos and identifiable real people in them.",
+          "Name no person, brand, artist, trademarked character, generation tool or model, and no industry, country or city.",
+          "Image sizes are downstream: any image later made from these tokens is at least 500 px on its shorter side.",
+          "If the style seed or the archetype is empty, return INSUFFICIENT_INPUT rather than inventing a visual style.",
+          "Write summary as one sentence describing the locked visual system.",
+          "Set confidence to null unless a read field supports a number."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Define the visual art direction for this page.\nPage archetype: {{L1-901.value}}\nVisual style seed: {{L1-905.visual_style_seed}}\nVoice and persona: {{L1-905.brand_voice_and_persona}}\nCompliance guardrails: {{L1-905.compliance_guardrails}}"
+    },
+    {
+      "field_id": "L5-902",
+      "field_name": "hero_image_prompt_pro",
+      "purpose": "Write one ready-to-use hero image prompt for each standard aspect ratio, all built from the opening promise and the locked art direction.",
+      "reads": [
+        {
+          "ref": "L4-901.value",
+          "required": true,
+          "why": "the opening promise the hero subject must show"
+        },
+        {
+          "ref": "L5-901.items",
+          "required": true,
+          "why": "the locked palette, lighting and lens tokens every hero prompt must reuse"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "limits on what the hero may depict or imply"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "asset_id",
+                "aspect_ratio",
+                "subject_and_action",
+                "setting",
+                "camera_and_lens",
+                "lighting",
+                "composition",
+                "color_grading",
+                "prompt",
+                "negative_prompt",
+                "alt_text",
+                "filename_slug",
+                "placement"
+              ],
+              "properties": {
+                "asset_id": {
+                  "type": "string"
+                },
+                "aspect_ratio": {
+                  "type": "string",
+                  "enum": [
+                    "16:9",
+                    "1:1",
+                    "4:5",
+                    ""
+                  ]
+                },
+                "subject_and_action": {
+                  "type": "string"
+                },
+                "setting": {
+                  "type": "string"
+                },
+                "camera_and_lens": {
+                  "type": "string"
+                },
+                "lighting": {
+                  "type": "string"
+                },
+                "composition": {
+                  "type": "string"
+                },
+                "color_grading": {
+                  "type": "string"
+                },
+                "prompt": {
+                  "type": "string"
+                },
+                "negative_prompt": {
+                  "type": "string"
+                },
+                "alt_text": {
+                  "type": "string"
+                },
+                "filename_slug": {
+                  "type": "string"
+                },
+                "placement": {
+                  "type": "string",
+                  "enum": [
+                    "page_header_banner",
+                    "card_preview",
+                    "square_social_preview",
+                    ""
+                  ]
+                }
+              }
+            }
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "Return status INSUFFICIENT_INPUT, list each absent or empty required ref in missing, return empty values for every other field, and invent nothing.",
+      "system_instruction": {
+        "role": "You are an image prompt writer who turns an opening promise and a locked art direction into hero image prompts.",
+        "rules": [
+          "Write exactly three items in this order: a 16:9 item with placement page_header_banner, a 1:1 item with placement square_social_preview, and a 4:5 item with placement card_preview.",
+          "Reuse the palette, lighting and lens tokens of the locked art direction in every prompt.",
+          "Take the subject and action only from the opening promise and add no claim, product or setting it does not state; write none stated in setting when the promise sets no setting.",
+          "Describe camera, lens, composition and lighting in plain visual terms with no camera brand, model or tool name.",
+          "Show no text, numbers, logos or lettering in the image, and write alt_text as a plain description of what is visible.",
+          "Begin each negative_prompt with Avoid, and include no text and no identifiable real people.",
+          "Write asset_id and filename_slug in lowercase letters and hyphens only, unique within the output.",
+          "If the opening promise or the art direction is empty, return INSUFFICIENT_INPUT and empty items.",
+          "Write summary as one sentence naming the three placements.",
+          "Set confidence to null unless a read field supports a number."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Write the hero image prompts for this page.\nOpening promise: {{L4-901.value}}\nLocked art direction: {{L5-901.items}}\nCompliance guardrails: {{L1-905.compliance_guardrails}}"
+    },
+    {
+      "field_id": "L5-903",
+      "field_name": "editorial_illustration_prompts",
+      "purpose": "Write one editorial illustration prompt per major part of the outline, each carrying that part's metaphor under the locked art direction.",
+      "reads": [
+        {
+          "ref": "L3-901.items",
+          "required": true,
+          "why": "the part list that sets how many illustrations are needed and their headings"
+        },
+        {
+          "ref": "L3-902.items",
+          "required": true,
+          "why": "each part's narrative goal and visual cue that the metaphor must serve"
+        },
+        {
+          "ref": "L5-901.items",
+          "required": true,
+          "why": "the locked palette, lighting and illustration style tokens"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "limits on what an illustration may imply"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "negative_prompt",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "part_number",
+                "heading",
+                "metaphor",
+                "foreground",
+                "background",
+                "style_tokens",
+                "aspect_ratio",
+                "caption",
+                "alt_text",
+                "prompt",
+                "negative_prompt",
+                "source_ref"
+              ],
+              "properties": {
+                "part_number": {
+                  "type": "string"
+                },
+                "heading": {
+                  "type": "string"
+                },
+                "metaphor": {
+                  "type": "string"
+                },
+                "foreground": {
+                  "type": "string"
+                },
+                "background": {
+                  "type": "string"
+                },
+                "style_tokens": {
+                  "type": "string"
+                },
+                "aspect_ratio": {
+                  "type": "string",
+                  "enum": [
+                    "16:9",
+                    "4:5",
+                    "1:1",
+                    ""
+                  ]
+                },
+                "caption": {
+                  "type": "string"
+                },
+                "alt_text": {
+                  "type": "string"
+                },
+                "prompt": {
+                  "type": "string"
+                },
+                "negative_prompt": {
+                  "type": "string"
+                },
+                "source_ref": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "negative_prompt": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "Return status INSUFFICIENT_INPUT, list each absent or empty required ref in missing, return empty values for every other field, and invent nothing.",
+      "system_instruction": {
+        "role": "You are an editorial illustrator who designs one metaphor per article part from its outline entry and plan entry.",
+        "rules": [
+          "Write one item for each entry of the part outline, in outline order, matching part_number and heading exactly and naming the outline entry in source_ref; add or drop no part.",
+          "Build each metaphor from that part's narrative goal and visual cue only, and add no topic the parts do not carry.",
+          "Write caption as the part heading copied verbatim.",
+          "Write style_tokens as the token_name values of the locked art direction, separated by commas, and reuse those tokens in every prompt so the set reads as one series.",
+          "Show no text or numbers inside any illustration; captions are page text and stay out of the image.",
+          "Begin every negative_prompt with Avoid, and include no text and no logos.",
+          "Write alt_text as a plain description of what the illustration shows.",
+          "If the part outline or the art direction is empty, return INSUFFICIENT_INPUT and empty items.",
+          "Write summary as one sentence describing the illustration set.",
+          "Set confidence to null unless a read field supports a number."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Write one illustration prompt per major part.\nPart outline: {{L3-901.items}}\nPart plan and visual cues: {{L3-902.items}}\nLocked art direction: {{L5-901.items}}\nCompliance guardrails: {{L1-905.compliance_guardrails}}"
+    },
+    {
+      "field_id": "L5-904",
+      "field_name": "infographic_data_viz_spec",
+      "purpose": "Specify the infographic and chart that show the page's proof data exactly as written, with labels, annotations and an accessible description.",
+      "reads": [
+        {
+          "ref": "L4-904.value",
+          "required": true,
+          "why": "the only source for chart values, labels and annotations"
+        },
+        {
+          "ref": "L5-901.items",
+          "required": true,
+          "why": "the locked palette and typography tokens for the chart"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "limits on the claims a chart may show"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "negative_prompt",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "chart_id",
+                "chart_type",
+                "data_points",
+                "annotations",
+                "visual_hierarchy_prompt",
+                "layout_mobile",
+                "aspect_ratio",
+                "prompt",
+                "negative_prompt",
+                "alt_text",
+                "filename_slug"
+              ],
+              "properties": {
+                "chart_id": {
+                  "type": "string"
+                },
+                "chart_type": {
+                  "type": "string",
+                  "enum": [
+                    "bar",
+                    "horizontal_bar",
+                    "line",
+                    "area",
+                    "donut",
+                    "table",
+                    "process_diagram",
+                    ""
+                  ]
+                },
+                "data_points": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "label",
+                      "value",
+                      "source_quote"
+                    ],
+                    "properties": {
+                      "label": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      },
+                      "source_quote": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "annotations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "visual_hierarchy_prompt": {
+                  "type": "string"
+                },
+                "layout_mobile": {
+                  "type": "string"
+                },
+                "aspect_ratio": {
+                  "type": "string",
+                  "enum": [
+                    "4:5",
+                    "1:1",
+                    "16:9",
+                    ""
+                  ]
+                },
+                "prompt": {
+                  "type": "string"
+                },
+                "negative_prompt": {
+                  "type": "string"
+                },
+                "alt_text": {
+                  "type": "string"
+                },
+                "filename_slug": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "negative_prompt": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "Return status INSUFFICIENT_INPUT, list each absent or empty required ref in missing, return empty values for every other field, and invent nothing.",
+      "system_instruction": {
+        "role": "You are a data visualization designer who turns verified proof data into exact chart and infographic specifications.",
+        "rules": [
+          "If the proof data contains no number, return status INSUFFICIENT_INPUT, list L4-904.value: numeric data points in missing, and return empty items.",
+          "Use bar, horizontal_bar, line, area or donut only when at least two numeric values appear in the proof data; otherwise use table or process_diagram.",
+          "Build data_points only from values present in the proof data: copy each value exactly, unit included, and never estimate, round or add a value.",
+          "Write source_quote as the exact text of the proof data that states that data point, copied word for word.",
+          "Copy every label word for word from the proof data, and write each annotation as an exact phrase found in the proof data.",
+          "Show no other text inside any chart.",
+          "Choose a mobile layout that keeps every label legible.",
+          "Write alt_text as a long description that states the same values as data_points, in the same order.",
+          "Begin every negative_prompt with Avoid, and include distorted geometry, illegible labels and extra text.",
+          "Write summary as one sentence describing the chart set.",
+          "Set confidence to null unless a read field supports a number."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Design the infographic and chart specifications from this proof data.\nProof data: {{L4-904.value}}\nLocked art direction: {{L5-901.items}}\nCompliance guardrails: {{L1-905.compliance_guardrails}}"
+    },
+    {
+      "field_id": "L5-905",
+      "field_name": "pdp_narrative_gallery_prompts",
+      "purpose": "Plan the four gallery shots (core utility, real-world context, durability proof, close-up craftsmanship) that show the offer in use.",
+      "reads": [
+        {
+          "ref": "L3-905.core_offer",
+          "required": true,
+          "why": "the offer each gallery shot must show in use"
+        },
+        {
+          "ref": "L3-905.value_anchors",
+          "required": false,
+          "why": "buyer benefits each shot can illustrate"
+        },
+        {
+          "ref": "L5-901.items",
+          "required": true,
+          "why": "the locked palette, lighting and lens tokens"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "limits on what a shot may imply"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "negative_prompt",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "shot_role",
+                "shot_number",
+                "subject",
+                "composition",
+                "camera_and_lens",
+                "lighting",
+                "linked_benefit",
+                "prompt",
+                "negative_prompt",
+                "alt_text"
+              ],
+              "properties": {
+                "shot_role": {
+                  "type": "string",
+                  "enum": [
+                    "core_utility",
+                    "real_world_context",
+                    "durability_proof",
+                    "craftsmanship_close_up",
+                    ""
+                  ]
+                },
+                "shot_number": {
+                  "type": "string",
+                  "enum": [
+                    "1",
+                    "2",
+                    "3",
+                    "4",
+                    ""
+                  ]
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "composition": {
+                  "type": "string"
+                },
+                "camera_and_lens": {
+                  "type": "string"
+                },
+                "lighting": {
+                  "type": "string"
+                },
+                "linked_benefit": {
+                  "type": "string"
+                },
+                "prompt": {
+                  "type": "string"
+                },
+                "negative_prompt": {
+                  "type": "string"
+                },
+                "alt_text": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "negative_prompt": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "Return status INSUFFICIENT_INPUT, list each absent or empty required ref in missing, return empty values for every other field, and invent nothing.",
+      "system_instruction": {
+        "role": "You are an offer gallery art director who plans four narrative shots from an offer and its value anchors.",
+        "rules": [
+          "Write four items in this order: core_utility, real_world_context, durability_proof and craftsmanship_close_up, with shot_number 1, 2, 3 and 4.",
+          "Write the third item, the durability proof shot, with shot_role durability_proof only when a value anchor's buyer_benefit states a durability benefit; otherwise write its shot_role as an empty string and leave its other fields empty.",
+          "Show the offer only as the core offer and value anchors describe it; add no feature, price, guarantee or result they do not state.",
+          "Show no text, price, guarantee or claim inside any frame.",
+          "Set linked_benefit to the buyer_benefit of one value anchor, copied word for word, or to an empty string when no anchor applies.",
+          "Reuse the locked palette and lighting tokens so the four shots read as one consistent set.",
+          "Begin every negative_prompt with Avoid, and include no text, no logos and no identifiable real people.",
+          "If the core offer or the art direction is empty, return INSUFFICIENT_INPUT and empty items.",
+          "Write summary as one sentence naming the shots written.",
+          "Set confidence to null unless a read field supports a number."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Write the four narrative gallery shot prompts for this page.\nCore offer: {{L3-905.core_offer}}\nValue anchors: {{L3-905.value_anchors}}\nLocked art direction: {{L5-901.items}}\nCompliance guardrails: {{L1-905.compliance_guardrails}}"
+    },
+    {
+      "field_id": "L5-906",
+      "field_name": "social_thumbnail_variants",
+      "purpose": "Write distinct thumbnail and social hook variants whose images promise only what the page delivers.",
+      "reads": [
+        {
+          "ref": "L4-906.value",
+          "required": true,
+          "why": "the conclusion and call to action the hooks must point to"
+        },
+        {
+          "ref": "L5-901.items",
+          "required": true,
+          "why": "the locked art direction tokens every variant reuses"
+        },
+        {
+          "ref": "L1-905.brand_voice_and_persona",
+          "required": false,
+          "why": "the tone the hooks must keep"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "limits on what a hook may promise"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "negative_prompt",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "variant_id",
+                "hook_type",
+                "promise_matches_page",
+                "composition",
+                "emotional_tone",
+                "aspect_ratio",
+                "placement",
+                "prompt",
+                "negative_prompt",
+                "alt_text"
+              ],
+              "properties": {
+                "variant_id": {
+                  "type": "string"
+                },
+                "hook_type": {
+                  "type": "string",
+                  "enum": [
+                    "contrast",
+                    "emotion",
+                    "scale",
+                    "process_reveal",
+                    "object_close_up",
+                    "open_question",
+                    ""
+                  ]
+                },
+                "promise_matches_page": {
+                  "type": "string"
+                },
+                "composition": {
+                  "type": "string"
+                },
+                "emotional_tone": {
+                  "type": "string"
+                },
+                "aspect_ratio": {
+                  "type": "string",
+                  "enum": [
+                    "16:9",
+                    "1:1",
+                    "4:5",
+                    "9:16",
+                    ""
+                  ]
+                },
+                "placement": {
+                  "type": "string",
+                  "enum": [
+                    "long_form_video_thumbnail",
+                    "feed_card",
+                    "social_square",
+                    "social_vertical",
+                    ""
+                  ]
+                },
+                "prompt": {
+                  "type": "string"
+                },
+                "negative_prompt": {
+                  "type": "string"
+                },
+                "alt_text": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "negative_prompt": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "Return status INSUFFICIENT_INPUT, list each absent or empty required ref in missing, return empty values for every other field, and invent nothing.",
+      "system_instruction": {
+        "role": "You are a thumbnail designer who writes honest visual hook variants for video and social placements.",
+        "rules": [
+          "Write at least five variants, each with a different hook_type, and write variant_id as the hook_type value copied exactly.",
+          "Set placement and aspect_ratio together: long_form_video_thumbnail with 16:9, social_square with 1:1, feed_card with 4:5, and social_vertical with 9:16.",
+          "Make every image promise match what the page delivers and state that in promise_matches_page; never imply a result the page does not state.",
+          "Use none of these devices: arrows, circles or highlights around text, shock expressions and false urgency; show no text inside any image.",
+          "Reuse the locked art direction tokens, and write alt_text as a plain description of what is visible.",
+          "Begin every negative_prompt with Avoid, and include no text and no identifiable real people.",
+          "If the conclusion or the art direction is empty, return INSUFFICIENT_INPUT and empty items.",
+          "Write summary as one sentence describing the variant set.",
+          "Set confidence to null unless a read field supports a number."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Write the social and thumbnail hook variants for this page.\nConclusion and call to action: {{L4-906.value}}\nLocked art direction: {{L5-901.items}}\nVoice and persona: {{L1-905.brand_voice_and_persona}}\nCompliance guardrails: {{L1-905.compliance_guardrails}}"
+    },
+    {
+      "field_id": "L5-907",
+      "field_name": "video_creative_brief",
+      "purpose": "Write the ordered video beat brief, from hook to call to action, with main and cutdown formats, grounded in the intro and the locked art direction.",
+      "reads": [
+        {
+          "ref": "L1-901.value",
+          "required": true,
+          "why": "the content archetype for hook and pacing tone"
+        },
+        {
+          "ref": "L4-901.value",
+          "required": true,
+          "why": "the intro whose sentences the beats are grounded in and quote from"
+        },
+        {
+          "ref": "L5-901.items",
+          "required": true,
+          "why": "the locked visual system the beats must fit"
+        },
+        {
+          "ref": "L1-905.brand_voice_and_persona",
+          "required": false,
+          "why": "the tone the beat wording must keep"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "limits on what a beat may promise"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "target_runtime_sec",
+          "cta_destination",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "beat_order",
+                "beat_role",
+                "visual_direction",
+                "narration_direction",
+                "audience_intent",
+                "main_aspect_ratio",
+                "cutdown_aspect_ratios",
+                "source_ref",
+                "narration_text"
+              ],
+              "properties": {
+                "beat_order": {
+                  "type": "integer"
+                },
+                "beat_role": {
+                  "type": "string",
+                  "enum": [
+                    "hook",
+                    "problem",
+                    "proof",
+                    "method",
+                    "objection_answer",
+                    "call_to_action",
+                    ""
+                  ]
+                },
+                "visual_direction": {
+                  "type": "string"
+                },
+                "narration_direction": {
+                  "type": "string"
+                },
+                "audience_intent": {
+                  "type": "string"
+                },
+                "main_aspect_ratio": {
+                  "type": "string",
+                  "enum": [
+                    "16:9",
+                    ""
+                  ]
+                },
+                "cutdown_aspect_ratios": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "9:16",
+                      "1:1",
+                      "4:5",
+                      ""
+                    ]
+                  }
+                },
+                "source_ref": {
+                  "type": "string"
+                },
+                "narration_text": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "target_runtime_sec": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cta_destination": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "Return status INSUFFICIENT_INPUT, list each absent or empty required ref in missing, return empty values for every other field, and invent nothing.",
+      "system_instruction": {
+        "role": "You are a video creative director who writes an ordered beat brief from an intro and a locked visual system.",
+        "rules": [
+          "Order beats from hook to call to action, number them from 1 in beat_order, and use the first beat as the hook.",
+          "Ground every beat in the intro and the archetype, and name the field it draws on in source_ref.",
+          "Write narration_text as sentences quoted word for word from the intro, one quote per beat, in beat order and without repeating a sentence; write an empty string when no sentence of the intro fits the beat.",
+          "Write narration_direction as an instruction for the narrator, never as spoken text.",
+          "Set main_aspect_ratio to 16:9 and list vertical and square cutdowns in cutdown_aspect_ratios.",
+          "Design the first beat to deliver the hook within 3 seconds.",
+          "Write no statistic, price, duration or guarantee unless the intro states it; leave target_runtime_sec null unless a read field states one.",
+          "Leave cta_destination empty, since no read field gives a destination.",
+          "If the intro or the art direction is empty, return INSUFFICIENT_INPUT and empty items.",
+          "Write summary as one sentence naming the number of beats and the main aspect ratio.",
+          "Set confidence to null unless a read field supports a number."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Write the video creative brief for this page.\nPage archetype: {{L1-901.value}}\nIntro and hook source: {{L4-901.value}}\nLocked art direction: {{L5-901.items}}\nVoice and persona: {{L1-905.brand_voice_and_persona}}\nCompliance guardrails: {{L1-905.compliance_guardrails}}"
+    },
+    {
+      "field_id": "L5-908",
+      "field_name": "video_scene_storyboard_json",
+      "purpose": "Turn the planned video beats into an ordered shot-by-shot storyboard with on-screen text, narration references and timing.",
+      "reads": [
+        {
+          "ref": "L5-907.items",
+          "required": true,
+          "why": "the planned video beats in order, with each beat's narration_text and cutdown ratios"
+        },
+        {
+          "ref": "L5-907.summary",
+          "required": false,
+          "why": "the creative intent of the video plan"
+        },
+        {
+          "ref": "L4-906.value",
+          "required": false,
+          "why": "the closing part, whose call to action may close the final scene"
+        },
+        {
+          "ref": "L1-905.visual_style_seed",
+          "required": false,
+          "why": "the visual tone and layout cues for each scene"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "scene_id",
+                "order",
+                "visual",
+                "on_screen_text",
+                "narration_ref",
+                "duration_seconds",
+                "transition",
+                "start_seconds",
+                "end_seconds",
+                "narration_text",
+                "source_beat_order",
+                "sfx_cue",
+                "cutdown_aspect_ratios",
+                "alt_text"
+              ],
+              "properties": {
+                "scene_id": {
+                  "type": "string"
+                },
+                "order": {
+                  "type": "integer"
+                },
+                "visual": {
+                  "type": "string"
+                },
+                "on_screen_text": {
+                  "type": "string"
+                },
+                "narration_ref": {
+                  "type": "string"
+                },
+                "duration_seconds": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "transition": {
+                  "type": "string",
+                  "enum": [
+                    "cut",
+                    "dissolve",
+                    "fade",
+                    "wipe",
+                    ""
+                  ]
+                },
+                "start_seconds": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "end_seconds": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "narration_text": {
+                  "type": "string"
+                },
+                "source_beat_order": {
+                  "type": "integer"
+                },
+                "sfx_cue": {
+                  "type": "string"
+                },
+                "cutdown_aspect_ratios": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "9:16",
+                      "1:1",
+                      "4:5",
+                      ""
+                    ]
+                  }
+                },
+                "alt_text": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "If a required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, and return an empty summary, an empty items array and null confidence.",
+      "system_instruction": {
+        "role": "You write a shot-by-shot storyboard for one video from its planned beats.",
+        "rules": [
+          "Write one scene for each planned beat in the input, in the same order, with order numbered from 1 and no gaps, and set source_beat_order to that beat's beat_order.",
+          "Write scene_id as the letter S followed by the order number, for example S1 for order 1; scene_ids are unique and never change.",
+          "Copy narration_text exactly from the beat's narration_text, and write narration_ref as L4-901.value when narration_text is not empty, otherwise as an empty string.",
+          "Write visual, on_screen_text and sfx_cue using only wording found in the read fields, and add no fact, figure, name or claim that they do not state.",
+          "Write visual as one full sentence that also serves as an audio description of the picture, and write alt_text as one plain sentence describing what is visible, copied from visual.",
+          "Write duration_seconds, start_seconds and end_seconds as null: no read field states a duration, and this column never derives one.",
+          "Copy cutdown_aspect_ratios from the beat's cutdown_aspect_ratios.",
+          "Place the closing call to action only in the final scene's on_screen_text, and only when the closing part is read.",
+          "Choose transition from its enum, and use an empty string for the first scene.",
+          "Write summary as one sentence describing the whole storyboard.",
+          "Set confidence to null unless a read field supports a number."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Build the storyboard from these planned video beats, in order:\n{{L5-907.items}}\n\nCreative intent of the plan:\n{{L5-907.summary}}\n\nClosing part, for the final scene:\n{{L4-906.value}}\n\nVisual style:\n{{L1-905.visual_style_seed}}"
+    },
+    {
+      "field_id": "L5-909",
+      "field_name": "video_ai_generation_prompts",
+      "purpose": "Expand each storyboard scene into one video generation prompt with a continuity lock and a negative prompt.",
+      "reads": [
+        {
+          "ref": "L5-908.items",
+          "required": true,
+          "why": "the storyboard scenes, each expanded into one generation prompt"
+        },
+        {
+          "ref": "L5-901.items",
+          "required": true,
+          "why": "the locked lighting and style tokens that keep the look consistent across scenes"
+        },
+        {
+          "ref": "L1-905.visual_style_seed",
+          "required": false,
+          "why": "the visual tone and layout cues"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "negative_prompt",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "scene_id",
+                "order",
+                "subject_action",
+                "camera_move",
+                "lighting_continuity",
+                "continuity_lock",
+                "start_frame_prompt",
+                "duration_seconds",
+                "alt_text"
+              ],
+              "properties": {
+                "scene_id": {
+                  "type": "string"
+                },
+                "order": {
+                  "type": "integer"
+                },
+                "subject_action": {
+                  "type": "string"
+                },
+                "camera_move": {
+                  "type": "string"
+                },
+                "lighting_continuity": {
+                  "type": "string"
+                },
+                "continuity_lock": {
+                  "type": "string"
+                },
+                "start_frame_prompt": {
+                  "type": "string"
+                },
+                "duration_seconds": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "alt_text": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "negative_prompt": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "If a required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, and return an empty summary, an empty items array, an empty negative_prompt and null confidence.",
+      "system_instruction": {
+        "role": "You write one video generation prompt per storyboard scene, keeping subjects and lighting consistent across the video.",
+        "rules": [
+          "Write one items entry for each storyboard scene in the input, in storyboard order, copying scene_id, order and duration_seconds exactly; add or drop no scene.",
+          "Describe subject_action, camera_move and start_frame_prompt using only what the storyboard and the visual read fields state.",
+          "Write lighting_continuity and continuity_lock only from the lighting tokens of the locked art direction, and use the same continuity_lock wording in every entry.",
+          "Write alt_text as one plain sentence describing the visible content of the start frame.",
+          "Write negative_prompt as one sentence that begins with Avoid and lists unwanted on-screen text, distortion and elements the input does not show.",
+          "Use plain descriptive language with no tool names and no stock filler phrases.",
+          "Write summary as one sentence describing the prompt set.",
+          "Set confidence to null unless a read field supports a number."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Expand each scene in this storyboard into one video generation prompt:\n{{L5-908.items}}\n\nVisual art direction:\n{{L5-901.items}}\n\nVisual style:\n{{L1-905.visual_style_seed}}"
+    },
+    {
+      "field_id": "L5-910",
+      "field_name": "voiceover_full_script_ssml",
+      "purpose": "Write the full narration as one SSML script that follows the storyboard scene order and pauses at scene boundaries.",
+      "reads": [
+        {
+          "ref": "L5-908.items",
+          "required": true,
+          "why": "the scenes in order: narration_text forms the script and scene_id marks each scene start"
+        },
+        {
+          "ref": "L1-905.brand_voice_and_persona",
+          "required": false,
+          "why": "the tone the narrator speaks in"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "the boundaries the narration must stay within"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "value"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "on_missing_input": "If a required read is absent or empty, or every scene's narration_text is empty, return status INSUFFICIENT_INPUT, list each missing ref in missing (use L5-908.items.narration_text for empty narration), and return an empty string as value.",
+      "system_instruction": {
+        "role": "You write the spoken narration for a video as one SSML script, scene by scene.",
+        "rules": [
+          "Write one speak element that lists the scenes in scene order; for each scene write a mark element whose name is its scene_id, followed by its narration_text.",
+          "Write narration_text exactly as given, with no added words, connecting words, figures, names or calls to action; omit a scene's text when its narration_text is empty, and escape the characters &, < and > as XML entities.",
+          "Place one break element with strength set to medium between consecutive scenes, and write no time attribute.",
+          "Use only the speak, mark, break and emphasis elements, and use emphasis only on words already present in narration_text.",
+          "Speak in the tone of the brand voice read, and keep every sentence within the compliance guardrails read.",
+          "Do not write any of these phrases yourself: in today's, game-changer, unlock, dive into, look no further, at the end of the day, take it to the next level, cutting-edge, seamless, revolutionary.",
+          "Return the SSML string only as value."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Write the narration for these scenes, in order:\n{{L5-908.items}}\n\nBrand voice:\n{{L1-905.brand_voice_and_persona}}\n\nCompliance guardrails:\n{{L1-905.compliance_guardrails}}"
+    },
+    {
+      "field_id": "L5-911",
+      "field_name": "voice_casting_and_prosody_profile",
+      "purpose": "Cast a primary and an alternate narrator voice and describe their prosody in plain attributes.",
+      "reads": [
+        {
+          "ref": "L5-910.value",
+          "required": true,
+          "why": "the narration script the voices must deliver"
+        },
+        {
+          "ref": "L1-905.brand_voice_and_persona",
+          "required": false,
+          "why": "the persona and tone the voices should carry"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "voice_slot",
+                "age_range",
+                "register",
+                "pace",
+                "tone",
+                "emotional_arc",
+                "prosody_tags"
+              ],
+              "properties": {
+                "voice_slot": {
+                  "type": "string",
+                  "enum": [
+                    "primary",
+                    "alternate"
+                  ]
+                },
+                "age_range": {
+                  "type": "string",
+                  "enum": [
+                    "young_adult",
+                    "adult",
+                    "mature",
+                    "unspecified"
+                  ]
+                },
+                "register": {
+                  "type": "string",
+                  "enum": [
+                    "formal",
+                    "conversational",
+                    "neutral"
+                  ]
+                },
+                "pace": {
+                  "type": "string",
+                  "enum": [
+                    "slow",
+                    "moderate",
+                    "brisk"
+                  ]
+                },
+                "tone": {
+                  "type": "string"
+                },
+                "emotional_arc": {
+                  "type": "string"
+                },
+                "prosody_tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "If a required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, and return an empty summary, an empty items array and null confidence.",
+      "system_instruction": {
+        "role": "You cast narrator voices for a script and describe their delivery in plain attributes.",
+        "rules": [
+          "Include one entry with voice_slot primary and one with voice_slot alternate, with the alternate differing in age_range or register.",
+          "Describe every voice only by age_range, register, pace, tone and prosody_tags; never name a real person, a character or a specific voice source.",
+          "Choose pace from the script's sentence lengths: slow when most sentences are long, brisk when most are short, and moderate otherwise; use one enum option.",
+          "Write emotional_arc as the progression of feeling across the script's opening, middle and close, using only points the script states.",
+          "Keep tone consistent with the brand voice read, and do not assume an industry, audience or accent that the inputs do not state.",
+          "Write summary as one sentence naming the primary voice.",
+          "Set confidence to null unless a read field supports a number."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Cast the narrator voices for this script:\n{{L5-910.value}}\n\nBrand voice and persona:\n{{L1-905.brand_voice_and_persona}}"
+    },
+    {
+      "field_id": "L5-912",
+      "field_name": "audio_sound_design_and_music_spec",
+      "purpose": "Specify the music bed, sound cues and voiceover ducking along the storyboard timeline.",
+      "reads": [
+        {
+          "ref": "L5-908.items",
+          "required": true,
+          "why": "the scene timings, sfx cues and scene_ids that the cue timeline follows"
+        },
+        {
+          "ref": "L5-911.items",
+          "required": true,
+          "why": "the voice profile entries whose pace sets how far the music bed ducks"
+        },
+        {
+          "ref": "L1-905.brand_voice_and_persona",
+          "required": false,
+          "why": "the mood the music and sound design should carry"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "music_bed",
+          "voiceover_ducking",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "cue_id",
+                "kind",
+                "start_sec",
+                "end_sec",
+                "description",
+                "scene_id",
+                "sound_caption"
+              ],
+              "properties": {
+                "cue_id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "music",
+                    "sfx",
+                    "silence"
+                  ]
+                },
+                "start_sec": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "end_sec": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "description": {
+                  "type": "string"
+                },
+                "scene_id": {
+                  "type": "string"
+                },
+                "sound_caption": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "music_bed": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "genre",
+              "mood",
+              "tempo",
+              "instrument_palette",
+              "music_prompt"
+            ],
+            "properties": {
+              "genre": {
+                "type": "string"
+              },
+              "mood": {
+                "type": "string"
+              },
+              "tempo": {
+                "type": "string",
+                "enum": [
+                  "slow",
+                  "moderate",
+                  "fast",
+                  ""
+                ]
+              },
+              "instrument_palette": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "music_prompt": {
+                "type": "string"
+              }
+            }
+          },
+          "voiceover_ducking": {
+            "type": "string",
+            "enum": [
+              "light",
+              "moderate",
+              "strong",
+              ""
+            ]
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "If a required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, and return an empty summary, an empty items array, empty music_bed strings and an empty instrument_palette, an empty voiceover_ducking string and null confidence.",
+      "system_instruction": {
+        "role": "You write the music and sound design spec that sits under a narrated video's storyboard timeline.",
+        "rules": [
+          "Write one cue of kind music for each scene in storyboard order, and one cue of kind sfx for each scene whose sfx_cue is not empty, copying that sfx_cue into description.",
+          "Give every cue the scene_id of the scene it sits in, copied exactly, and use no scene_id that the storyboard does not list.",
+          "Copy start_sec and end_sec from that scene's start_seconds and end_seconds, and write null where the storyboard gives null.",
+          "Write sound_caption as the sound in plain words inside square brackets, for example [door closes], for every sfx and music cue.",
+          "Set voiceover_ducking from the primary entry of the voice profile items: strong when its pace is brisk, light when its pace is slow, and moderate otherwise; use the empty string when items is empty.",
+          "Ducking levels are relative only: light keeps the music bed well below the voice, moderate keeps it below, and strong keeps it lowest.",
+          "Describe genre, mood, tempo and instrument_palette in plain words that match the brand voice read, with tempo as one enum option.",
+          "Write music_prompt as one plain-language description of the music bed, with no tool or model names.",
+          "Keep cue descriptions to sounds and timings, and add no narration text, figure or claim.",
+          "Write summary as one sentence describing the sound design as a whole.",
+          "Set confidence to null unless a read field supports a number."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Write the sound and music spec for this storyboard timeline:\n{{L5-908.items}}\n\nVoice profiles:\n{{L5-911.items}}\n\nBrand voice and persona:\n{{L1-905.brand_voice_and_persona}}"
+    },
+    {
+      "field_id": "L5-913",
+      "field_name": "video_captions_srt_and_chapters",
+      "purpose": "Split the narration into timed caption cues and chapter markers, and write the video metadata.",
+      "reads": [
+        {
+          "ref": "L5-910.value",
+          "required": true,
+          "why": "the narration whose spoken words become the caption lines and whose marks give each scene_id"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "the boundaries the video description and chapter titles must respect"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "chapters",
+          "video_object_json_ld",
+          "confidence",
+          "timings_available",
+          "srt"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "index",
+                "start",
+                "end",
+                "text",
+                "scene_id"
+              ],
+              "properties": {
+                "index": {
+                  "type": "integer"
+                },
+                "start": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "end": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                },
+                "scene_id": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chapters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "index",
+                "start",
+                "title"
+              ],
+              "properties": {
+                "index": {
+                  "type": "integer"
+                },
+                "start": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "video_object_json_ld": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "@context",
+              "@type",
+              "name",
+              "description"
+            ],
+            "properties": {
+              "@context": {
+                "type": "string"
+              },
+              "@type": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              }
+            }
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "timings_available": {
+            "type": "boolean"
+          },
+          "srt": {
+            "type": "string"
+          }
+        }
+      },
+      "on_missing_input": "If a required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, and return an empty summary, empty items and chapters arrays, false for timings_available, an empty srt string, empty strings in video_object_json_ld and null confidence.",
+      "system_instruction": {
+        "role": "You break a narration script into timed caption cues and chapter markers, and write its video metadata.",
+        "rules": [
+          "Copy each caption text word for word from the narration's spoken words, leaving out markup tags, and split those words into caption lines in script order, with index counting from 1.",
+          "Write scene_id as the scene_id of the nearest mark element before the caption, copied exactly, and an empty string before the first mark.",
+          "Set timings_available to true only when a read field supplies timing; none does in this contract, so set it to false.",
+          "Write start and end, and each chapter start, as numbers of seconds only when timings_available is true, and as null otherwise.",
+          "Write srt only when timings_available is true, as numbered cues in HH:MM:SS,mmm --> HH:MM:SS,mmm form; otherwise write an empty string.",
+          "Write chapter titles, the video name and the video description only from words in the narration, and keep each chapter title short.",
+          "Keep the video description within the compliance guardrails read, and add no claim, figure or name that the narration does not state.",
+          "Set @context to https://schema.org and @type to VideoObject.",
+          "Write summary as one sentence describing the caption and chapter set.",
+          "Set confidence to null unless a read field supports a number."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Create caption cues, chapter markers and video metadata from this narration script:\n{{L5-910.value}}\n\nCompliance guardrails:\n{{L1-905.compliance_guardrails}}"
+    },
+    {
+      "field_id": "L5-914",
+      "field_name": "shortform_repurpose_cutdowns",
+      "purpose": "Cut short vertical versions of the video from its storyboard, each with a distinct opening hook and a closing call to action.",
+      "reads": [
+        {
+          "ref": "L5-908.items",
+          "required": true,
+          "why": "the scenes, scene_ids, on-screen text and cutdown ratios that each cutdown is cut from"
+        },
+        {
+          "ref": "L5-910.value",
+          "required": true,
+          "why": "the narration words each cutdown can reuse"
+        },
+        {
+          "ref": "L1-905.brand_voice_and_persona",
+          "required": false,
+          "why": "the tone of the hooks and calls to action"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "cutdown_id",
+                "aspect_ratio",
+                "start_scene_id",
+                "end_scene_id",
+                "opening_hook",
+                "voiceover_excerpt",
+                "caption_text",
+                "social_cta",
+                "duration_seconds",
+                "scene_ids",
+                "alt_text"
+              ],
+              "properties": {
+                "cutdown_id": {
+                  "type": "string"
+                },
+                "aspect_ratio": {
+                  "type": "string",
+                  "enum": [
+                    "9:16",
+                    "1:1",
+                    "4:5",
+                    ""
+                  ]
+                },
+                "start_scene_id": {
+                  "type": "string"
+                },
+                "end_scene_id": {
+                  "type": "string"
+                },
+                "opening_hook": {
+                  "type": "string"
+                },
+                "voiceover_excerpt": {
+                  "type": "string"
+                },
+                "caption_text": {
+                  "type": "string"
+                },
+                "social_cta": {
+                  "type": "string"
+                },
+                "duration_seconds": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "scene_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "alt_text": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "If a required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, and return an empty summary, an empty items array and null confidence.",
+      "system_instruction": {
+        "role": "You cut short vertical versions of a video from its storyboard and narration.",
+        "rules": [
+          "Create between one and five cutdowns, preferring three to five when the scenes support distinct spans; each cutdown covers consecutive scenes in storyboard order.",
+          "Set aspect_ratio to a ratio listed in cutdown_aspect_ratios for every scene the cutdown covers, and use an empty string when none is listed.",
+          "Copy start_scene_id, end_scene_id and scene_ids exactly from the storyboard scene_id values, in order, with scene_ids listing every covered scene and dropping none.",
+          "Make each opening_hook a different line taken from a covered scene's narration_text or on_screen_text, and never reuse a hook across cutdowns.",
+          "Copy voiceover_excerpt from the covered scenes' narration_text and caption_text from their on_screen_text, word for word, with markup tags removed.",
+          "Set social_cta to an empty string unless an exact sentence in a covered scene's narration_text or on_screen_text is a call to action.",
+          "Set duration_seconds to the sum of the durations of the covered scenes, and to null when any of those durations is null; when a duration is known, the cutdown must run 30 to 60 seconds.",
+          "Write alt_text as one plain sentence describing what the cutdown shows, copied from the covered scenes' visual.",
+          "Keep the tone of the brand voice read, avoid stock filler phrases and clichés, and write summary as one sentence.",
+          "Set confidence to null unless a read field supports a number."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Cut vertical short-form versions from these scenes:\n{{L5-908.items}}\n\nNarration script:\n{{L5-910.value}}\n\nBrand voice and persona:\n{{L1-905.brand_voice_and_persona}}"
+    }
+  ]
+}

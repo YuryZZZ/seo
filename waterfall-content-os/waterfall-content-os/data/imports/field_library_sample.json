@@ -1,0 +1,40 @@
+[
+  {
+    "field_id": "L1-001",
+    "field_name": "keyword",
+    "section": "Core",
+    "field_mode": "input",
+    "waterfall_level": 1,
+    "depends_on": [],
+    "execution_policy": "manual_override_allowed",
+    "si_objective": "Define primary target keyword.",
+    "dp_template": "{{ keyword }}",
+    "provider_id": null,
+    "model_id": null,
+    "modality": "text",
+    "temperature": 0,
+    "max_tokens": 50,
+    "validation_rule_ids": ["val_non_empty"],
+    "output_type": "string",
+    "is_active": true
+  },
+  {
+    "field_id": "L2-101",
+    "field_name": "search_intent",
+    "section": "Strategy",
+    "field_mode": "derived",
+    "waterfall_level": 2,
+    "depends_on": ["L1-001","L1-002"],
+    "execution_policy": "rerun_on_dependency_change",
+    "si_objective": "Classify search intent.",
+    "dp_template": "Analyze search intent for '{{ keyword }}' in '{{ location }}'. Return JSON with intent and why.",
+    "provider_id": "openai",
+    "model_id": "gpt-4o",
+    "modality": "text",
+    "temperature": 0.1,
+    "max_tokens": 400,
+    "validation_rule_ids": ["val_json","val_intent_enum"],
+    "output_type": "json",
+    "is_active": true
+  }
+]

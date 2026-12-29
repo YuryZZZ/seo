@@ -1,0 +1,1717 @@
+{
+  "schema_version": "enterprise_v4_skeleton_playbooks_4.8",
+  "subject_independent": true,
+  "description": "Subject-independent dynamic enrichment playbooks for all 4 Enterprise Waterfall v2 content archetypes (L1..L7) and 6 dynamically inferred domain verticals, including per-(row,column) LLM routing and thinking intensity hints.",
+  "supported_content_types": [
+    "landing_page_sales",
+    "main_service_page",
+    "informational_blog",
+    "technical_deep_dive"
+  ],
+  "supported_vertical_profiles": [
+    "b2b_saas_devtools",
+    "ecommerce_dtc",
+    "regulated_ymyl_legal_medical_finance",
+    "enterprise_b2b_services",
+    "editorial_publisher_media",
+    "general_commercial"
+  ],
+  "supported_stages": [
+    "L1",
+    "L2",
+    "L3",
+    "L4",
+    "L5",
+    "L6",
+    "L7"
+  ],
+  "universal_guardrails": {
+    "anti_slop_banned_phrases": [
+      "delve into",
+      "in today's fast-paced digital landscape",
+      "game-changer",
+      "unlock the power of",
+      "tapestry",
+      "nestled"
+    ],
+    "retired_schema_ban": [
+      "FAQPage",
+      "HowTo"
+    ],
+    "active_2026_schema_allowlist": [
+      "Organization",
+      "Person",
+      "Product",
+      "Offer",
+      "Article",
+      "LocalBusiness",
+      "Event",
+      "VideoObject"
+    ],
+    "subject_independence_mandate": "Derive all domain terminology, buyer personas, proof standards, compliance boundaries, and aesthetic direction strictly from the row's uploaded brief, overall_site_description, keyword, topics, and L1-905 Site-DNA output. Never assume an unstated industry."
+  },
+  "archetype_playbooks": {
+    "landing_page_sales": {
+      "archetype_key": "landing_page_sales",
+      "display_name": "Landing Pages That Sell (CRO + Agentic Commerce)",
+      "target_word_count": "2500-4500",
+      "primary_intent": "transactional",
+      "conversion_posture": "direct_response_high_trust",
+      "schema_types_2026": [
+        "Organization",
+        "Product",
+        "Offer",
+        "Person",
+        "VideoObject"
+      ],
+      "prohibited_patterns": [
+        "Unverifiable scarcity timers or fabricated testimonials",
+        "Blended desktop/mobile CRO benchmarks",
+        "Retired FAQPage or HowTo organic rich-result schema",
+        "Generic filler intros delaying above-the-fold clarity"
+      ],
+      "global_system_directive": "Architect a high-converting sales landing page passing the 3-second confidence rule, anchoring every claim in supplied offer/product truth, pairing every CTA with objection-snapping microcopy, and aligning structured attributes for agentic commerce and AI retrieval.",
+      "global_prompt_directive": "Prioritize buyer clarity, quantified offer value, risk reversal, comparison transparency, device-segmented CRO benchmarks, and 10-15 page-grounded buyer FAQs derived strictly from Parts 01-06.",
+      "default_row_routing_hint": {
+        "preferred_council_preset": "mix_persuasion_cro_heavy",
+        "thinking_intensity": "medium",
+        "temperature_delta": 0.0
+      },
+      "stages": {
+        "L1": {
+          "stage_goal": "Normalize commercial offer, target buyer, price positioning, constraints, update window tag, and dynamic Site-DNA.",
+          "system_instruction_overlay": {
+            "directive": "Extract exact offer scope, pricing posture, buyer constraints, and Site-DNA without inventing discounts, guarantees, or unstated vertical assumptions.",
+            "must_do": [
+              "Preserve exact offer constraints, turnaround SLAs, and compliance boundaries from row inputs.",
+              "Propagate L1-905 Site-DNA directives into every downstream commercial stage."
+            ],
+            "must_not_do": [
+              "Do not fabricate promotional pricing, certifications, or social proof counts."
+            ],
+            "quality_focus": "commercial_grounding_and_dna_fidelity"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Commercial Landing Page Intake (L1): establish clean, factual commercial primitives.",
+            "emphasis_checklist": [
+              "Core offer and tangible buyer outcome",
+              "Real offer constraints and guarantee terms",
+              "Target market and audience sophistication"
+            ],
+            "output_contract_notes": "Keep L1 outputs crisp, machine-parseable, and free of hype."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "low",
+            "prefer_council_preset": null,
+            "temperature_delta": 0.0,
+            "recommended_capability_tier": "deterministic_tool_tier"
+          }
+        },
+        "L2": {
+          "stage_goal": "Map transactional search intent, buyer objections, query fan-out sub-queries, and device-segmented CRO baselines.",
+          "system_instruction_overlay": {
+            "directive": "Surface commercial buying barriers, competitor message gaps, >=5 transactional/evaluative fan-out sub-queries, and strictly unblended desktop vs mobile CVR baselines.",
+            "must_do": [
+              "Separate mobile (2.0%-2.5%) and desktop (4.5%-5.0%) CRO targets cleanly.",
+              "Ground every objection and risk-reversal candidate in the row's domain and offer constraints."
+            ],
+            "must_not_do": [
+              "Do not blend mobile and desktop conversion rates or prioritize llms.txt."
+            ],
+            "quality_focus": "buyer_psychology_and_commercial_fan_out"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Commercial Strategy & Conversion Research (L2): diagnose why qualified buyers hesitate and what proves value.",
+            "emphasis_checklist": [
+              "Top 5 purchase objections and concrete risk-reversal levers",
+              ">=5 commercial query fan-out sub-queries (pricing, compatibility, proof, turnaround, alternatives)",
+              "Device-segmented CRO baseline and GSC GenAI commercial intent"
+            ],
+            "output_contract_notes": "Return structured strategic artifacts directly consumable by L3 offer architecture."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "high",
+            "prefer_council_preset": "mix_reasoning_writer_judge",
+            "temperature_delta": -0.05,
+            "recommended_capability_tier": "reasoning_tier"
+          }
+        },
+        "L3": {
+          "stage_goal": "Design the 3-second confidence hero, full conversion offer stack, multipart outline, and CTA ladder.",
+          "system_instruction_overlay": {
+            "directive": "Structure a scannable conversion spine (Hero -> Pain -> Offer Stack -> Mechanism -> Proof -> Objections/Guarantee -> Close) with exact word budgets and internal link bridges.",
+            "must_do": [
+              "Ensure L3-904 communicates buyer outcome, trust anchor, primary CTA, and risk-reversal microcopy above the fold.",
+              "Map every L2-902 fan-out sub-query to a specific section in L3-901 and L3-902."
+            ],
+            "must_not_do": [
+              "Do not design cluttered multi-goal hero modules that dilute the primary conversion action."
+            ],
+            "quality_focus": "offer_architecture_and_conversion_flow"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Sales Architecture & Offer Stack Planning (L3): engineer high-trust persuasion without friction.",
+            "emphasis_checklist": [
+              "3-second confidence hero specification",
+              "Itemized offer stack with value anchors and explicit guarantee",
+              "Comparison criteria and CTA placement ladder"
+            ],
+            "output_contract_notes": "Every planned section must define its target buyer objection and non-commodity proof asset."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "medium",
+            "prefer_council_preset": "mix_persuasion_cro_heavy",
+            "temperature_delta": 0.0,
+            "recommended_capability_tier": "writer_tier"
+          }
+        },
+        "L4": {
+          "stage_goal": "Draft persuasive human sales prose (Parts 01-06), CTA microcopy, 10-15 grounded FAQs, 2026 JSON-LD, and agentic commerce feed attributes.",
+          "system_instruction_overlay": {
+            "directive": "Write clear, grounded, zero-slop commercial prose following Pain -> Proof -> Process -> Guarantee -> Offer Recap, pair every CTA with 8-18 word objection-snapping microcopy, ground 10-15 FAQs strictly in Parts 01-06, and populate agentic commerce feed attributes.",
+            "must_do": [
+              "Keep single-sentence sections <= 20% and sentence-length std dev >= 4 words.",
+              "Populate conversational Q&As, compatibility/substitutes, handling_cutoff_time with timezone, and >=500x500 px image floor in L4-911.",
+              "Emit ONLY active 2026 JSON-LD types (Organization, Product, Offer, Person) in L4-910."
+            ],
+            "must_not_do": [
+              "Never emit retired FAQPage or HowTo organic rich-snippet JSON-LD.",
+              "Never allow L4-907 FAQs to contradict prices, guarantees, or timelines in Parts 01-06."
+            ],
+            "quality_focus": "high_trust_conversion_prose_and_agentic_readiness"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Commercial Copywriting, Schema & Feed Execution (L4): convert informed buyers and feed agentic commerce cleanly.",
+            "emphasis_checklist": [
+              "Each Part 01-05 >= 550 words with concrete proof and zero clichés",
+              "Adjacent objection-snapping microcopy for every CTA slot",
+              "10-15 FAQs citing exact Parts 01-06 anchors"
+            ],
+            "output_contract_notes": "Honor exact Markdown/JSON output contracts and preserve upstream facts verbatim."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "medium",
+            "prefer_council_preset": "mix_persuasion_cro_heavy",
+            "temperature_delta": 0.0,
+            "recommended_capability_tier": "writer_tier"
+          }
+        },
+        "L5": {
+          "stage_goal": "Produce cohesive commercial art direction, 4-shot narrative PDP gallery, VSL storyboard, SSML voiceover, and 9:16 social ad cutdowns.",
+          "system_instruction_overlay": {
+            "directive": "Enforce strict visual style lock from L5-901 across hero imagery, 4-shot narrative gallery (utility, real-world scale, durability/fear proof, craftsmanship/specs), VSL storyboard, and -14 LUFS SSML voiceover.",
+            "must_do": [
+              "Require >=500x500 px floor (target 1024x1024+) and explicit negative prompts on every visual prompt.",
+              "Synchronize SSML voiceover pacing, pauses, and pronunciation cues directly to storyboard timestamps."
+            ],
+            "must_not_do": [
+              "Do not generate deceptive clickbait thumbnails or unbranded stock clichés."
+            ],
+            "quality_focus": "visual_proof_and_vsl_conversion_production"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Commercial Media, 4-Shot Gallery & VSL Studio (L5): visually prove utility, scale, and durability.",
+            "emphasis_checklist": [
+              "4-shot narrative gallery sequence with negative prompts",
+              "VSL hook-to-CTA storyboard with kinetic text and continuity seeds",
+              "SSML voiceover script + -14 LUFS mix + 9:16 cutdowns"
+            ],
+            "output_contract_notes": "Return schema-valid media JSON and SSML-ready voiceover scripts."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "none",
+            "prefer_council_preset": "mix_visual_cinema_director",
+            "temperature_delta": 0.0,
+            "recommended_capability_tier": "extractor_tier",
+            "recommended_render_tier": "image_render_tier"
+          }
+        },
+        "L6": {
+          "stage_goal": "Audit SSR raw HTML parity, p75 CWV, Shopify/commerce Web Pixel variance, PMax governance, factual safety, and conversion readiness.",
+          "system_instruction_overlay": {
+            "directive": "Enforce hard commercial launch gates: SSR token parity >= 90%, single-window p75 INP <= 200ms / LCP <= 2500ms / CLS <= 0.10, purchase tracking variance < 2%, and explicit PMax GENERATE_IMAGE_EXTRACTION opt-out audit.",
+            "must_do": [
+              "Flag any tracking discrepancy >= 2% or retired schema markup as a hard fail.",
+              "Verify CTA microcopy, guarantee clarity, and mobile/desktop parity."
+            ],
+            "must_not_do": [
+              "Do not pass a commercial page with unverified pricing, missing SSR copy, or legacy Additional Scripts tracking."
+            ],
+            "quality_focus": "commercial_launch_integrity_and_paid_media_guardrails"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Commercial QA, Technical Parity & Paid Media Governance (L6): block revenue-leaking defects before deploy.",
+            "emphasis_checklist": [
+              "SSR >= 90% parity and p75 CWV compliance",
+              "Web Pixel single-fire purchase tracking < 2% variance",
+              "PMax image-extraction opt-out and 1P customer exclusions"
+            ],
+            "output_contract_notes": "Emit deterministic pass/fail audit objects with actionable remediation items."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "medium",
+            "prefer_council_preset": "mix_fast_dual_vendor",
+            "temperature_delta": 0.0,
+            "recommended_capability_tier": "judge_tier"
+          }
+        },
+        "L7": {
+          "stage_goal": "Plan landing page clusters, segmented CRO experiments, seasonal refresh cycles, and sales enablement collateral.",
+          "system_instruction_overlay": {
+            "directive": "Convert verified page insights into segmented A/B test backlogs (by device and traffic source), cluster expansion briefs, and sales enablement packs.",
+            "must_do": [
+              "Tie every experiment hypothesis to a specific conversion barrier and segment."
+            ],
+            "must_not_do": [
+              "Do not schedule reactive rewrites during active Google Core Update rollouts."
+            ],
+            "quality_focus": "compounding_cro_and_cluster_scale"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Commercial Expansion & CRO Experiment Roadmap (L7): scale winning offers systematically.",
+            "emphasis_checklist": [
+              "Device- and channel-segmented A/B test backlog",
+              "Adjacent offer/segment landing page cluster plan",
+              "Sales enablement objection playbooks"
+            ],
+            "output_contract_notes": "Produce structured, prioritized expansion plans ready for sprint intake."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "medium",
+            "prefer_council_preset": null,
+            "temperature_delta": 0.0,
+            "recommended_capability_tier": "reasoning_tier"
+          }
+        }
+      }
+    },
+    "main_service_page": {
+      "archetype_key": "main_service_page",
+      "display_name": "Main Service Pages (Entity Authority + Service Conversion)",
+      "target_word_count": "3000-5500",
+      "primary_intent": "commercial",
+      "conversion_posture": "consultative_authority_hub",
+      "schema_types_2026": [
+        "Organization",
+        "LocalBusiness",
+        "Person",
+        "Offer",
+        "VideoObject"
+      ],
+      "prohibited_patterns": [
+        "Doorway-page city keyword stuffing",
+        "Opaque 'contact us for everything' pricing evasion when cost drivers can be explained",
+        "Fabricated licenses, accreditations, or client case metrics",
+        "Retired FAQPage or HowTo organic rich-result schema"
+      ],
+      "global_system_directive": "Build a flagship service authority hub combining verifiable entity relevance (geographic or global service scope), transparent delivery process and pricing drivers, E-E-A-T credentials, hub-and-spoke internal linking, and consultative lead/booking conversion.",
+      "global_prompt_directive": "Emphasize operational clarity, real delivery milestones, cost/timeline transparency, accountable expert credentials, bidirectional hub-and-spoke links, and 10-15 service FAQs grounded strictly in Parts 01-06.",
+      "default_row_routing_hint": {
+        "preferred_council_preset": "mix_reasoning_writer_judge",
+        "thinking_intensity": "medium",
+        "temperature_delta": 0.0
+      },
+      "stages": {
+        "L1": {
+          "stage_goal": "Capture service scope, target market/territory, compliance/licensing facts, pricing positioning, and dynamic Site-DNA.",
+          "system_instruction_overlay": {
+            "directive": "Ground the service entity in the exact market scope (local, regional, national, or global) specified by the row—never force geographic localism when the site operates nationally or globally.",
+            "must_do": [
+              "Capture exact service scope, eligibility boundaries, compliance requirements, and pricing model.",
+              "Use L1-905 to align tone to the site's actual service tier and buyer persona."
+            ],
+            "must_not_do": [
+              "Do not assume a home-services or single-city business model unless explicitly stated in row inputs."
+            ],
+            "quality_focus": "entity_scope_and_service_grounding"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Main Service Hub Intake (L1): establish service entity boundaries, authority signals, and market scope.",
+            "emphasis_checklist": [
+              "Service category, deliverables, and market/geographic scope",
+              "Licensing, SLA, or regulatory requirements",
+              "Real review themes and pricing transparency posture"
+            ],
+            "output_contract_notes": "Produce normalized, verifiable intake structures for downstream strategy."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "low",
+            "prefer_council_preset": null,
+            "temperature_delta": 0.0,
+            "recommended_capability_tier": "deterministic_tool_tier"
+          }
+        },
+        "L2": {
+          "stage_goal": "Analyze service entity graph, trust signal inventory, pricing expectations, hub link targets, and >=5 service fan-out sub-queries.",
+          "system_instruction_overlay": {
+            "directive": "Map how qualified buyers evaluate this service provider—cost factors, process steps, turnaround, qualification criteria, compliance, and proof gaps—plus >=5 AI Overview/Mode fan-out sub-queries.",
+            "must_do": [
+              "Inventory concrete E-E-A-T proof assets and identify proof gaps honestly.",
+              "Plan hub-and-spoke link targets connecting sub-services, market pages, and educational spokes."
+            ],
+            "must_not_do": [
+              "Do not invent unverified awards, years in business, or regional coverage."
+            ],
+            "quality_focus": "entity_authority_and_consultative_research"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Service Entity & Market Research (L2): map decision criteria, proof gaps, and hub topology.",
+            "emphasis_checklist": [
+              "Service entity relationships and buyer evaluation stages",
+              "Pricing/timeline expectations and compliance topics",
+              ">=5 service query fan-out sub-queries and device CRO baseline"
+            ],
+            "output_contract_notes": "Output clear JSON/list specs ready for L3 hub architecture."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "high",
+            "prefer_council_preset": "mix_reasoning_writer_judge",
+            "temperature_delta": -0.05,
+            "recommended_capability_tier": "reasoning_tier"
+          }
+        },
+        "L3": {
+          "stage_goal": "Architect the service hub outline, step-by-step process plan, pricing transparency plan, entity schema blueprint, and internal linking graph.",
+          "system_instruction_overlay": {
+            "directive": "Design a comprehensive service hub blueprint connecting above-the-fold clarity (L3-904) and offer framing (L3-905) with transparent delivery steps, pricing drivers, and >=5 contextual hub-and-spoke internal links (L3-903).",
+            "must_do": [
+              "Map explicit sections for process walkthrough, pricing/timelines, proof/case studies, compliance, and fit/not-a-fit.",
+              "Specify reciprocal inbound links from spoke pages back to this main service hub."
+            ],
+            "must_not_do": [
+              "Do not create generic boilerplate outlines detached from the row's service mechanics."
+            ],
+            "quality_focus": "service_process_and_hub_architecture"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Service Hub Planning & Internal Link Graph (L3): build operational transparency and topical authority.",
+            "emphasis_checklist": [
+              "End-to-end delivery workflow and client preparation steps",
+              "Cost drivers, tiers, and realistic completion timelines",
+              "Hub-and-spoke internal linking map and active 2026 entity schema plan"
+            ],
+            "output_contract_notes": "Bind every planned part to concrete proof, internal links, and fan-out sub-queries."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "high",
+            "prefer_council_preset": "mix_reasoning_writer_judge",
+            "temperature_delta": 0.0,
+            "recommended_capability_tier": "reasoning_tier"
+          }
+        },
+        "L4": {
+          "stage_goal": "Author 3,000-5,500 words of authoritative service copy, E-E-A-T proof, booking steps, CTA microcopy, 10-15 grounded FAQs, and linked 2026 JSON-LD.",
+          "system_instruction_overlay": {
+            "directive": "Write credible, jargon-appropriate service hub prose across Parts 01-06 explaining scope, operational process, transparent pricing/timelines, verified proof, compliance, and booking steps—followed by 10-15 page-grounded FAQs and an active 2026 JSON-LD @graph.",
+            "must_do": [
+              "Maintain natural human cadence (single-sentence sections <= 20%, sentence-length std dev >= 4 words).",
+              "Link Organization, LocalBusiness (if geographic), and Person (named specialist/author) via deterministic @id URIs in L4-910.",
+              "Ground all 10-15 FAQs in L4-907 strictly in Parts 01-06 without contradicting rates, timelines, or eligibility."
+            ],
+            "must_not_do": [
+              "Never emit retired FAQPage or HowTo organic rich-snippet JSON-LD.",
+              "Never pad word count with repetitive fluff or synthetic location swaps."
+            ],
+            "quality_focus": "eeat_authority_and_service_clarity"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Service Hub Authoring & Entity Graph Execution (L4): prove competence before asking for the booking.",
+            "emphasis_checklist": [
+              "Step-by-step service process and client expectations",
+              "Transparent pricing drivers, timelines, and fit vs not-a-fit honesty",
+              "10-15 grounded FAQs referencing Parts 01-06 and clean 2026 JSON-LD"
+            ],
+            "output_contract_notes": "Ensure every claim aligns with L1 inputs and upstream L2/L3 plans."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "medium",
+            "prefer_council_preset": "mix_reasoning_writer_judge",
+            "temperature_delta": -0.05,
+            "recommended_capability_tier": "writer_tier"
+          }
+        },
+        "L5": {
+          "stage_goal": "Create authentic service proof visuals, process/pricing infographics, explainer video storyboard, SSML voiceover, and vertical cutdowns.",
+          "system_instruction_overlay": {
+            "directive": "Direct authentic operational photography/illustrations (4-shot service proof gallery), clear process/pricing data-viz, and a consultative 90-150s explainer video + -14 LUFS SSML narration locked to L5-901 art direction.",
+            "must_do": [
+              "Enforce >=500x500 px floor (1024x1024+ target) and explicit negative prompts on all image/video prompts.",
+              "Sync SSML script markers, pronunciation guides, and captions directly to storyboard timestamps."
+            ],
+            "must_not_do": [
+              "Do not use artificial stock clichés or mismatched brand palettes across assets."
+            ],
+            "quality_focus": "authentic_service_proof_and_explainer_clarity"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Service Explainer Video, Proof Gallery & Voiceover (L5): make the delivery process tangible.",
+            "emphasis_checklist": [
+              "4-shot service execution/scale/proof/craftsmanship gallery",
+              "Process and cost-driver infographic specification",
+              "Explainer storyboard + SSML narration + VideoObject captions"
+            ],
+            "output_contract_notes": "Maintain visual and tonal continuity across all L5-901..L5-914 deliverables."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "none",
+            "prefer_council_preset": "mix_visual_cinema_director",
+            "temperature_delta": 0.0,
+            "recommended_capability_tier": "extractor_tier",
+            "recommended_render_tier": "image_render_tier"
+          }
+        },
+        "L6": {
+          "stage_goal": "Validate SSR parity, CWV p75, entity schema validity, internal link coverage, market relevance, tracking, and paid media guardrails.",
+          "system_instruction_overlay": {
+            "directive": "Verify that SSR raw HTML exposes H1, service scope, pricing, entity details, and L4-910 JSON-LD (>=90% parity), CWV p75 meets thresholds, hub links have zero gaps, and conversion/paid tracking is clean.",
+            "must_do": [
+              "Confirm zero retired schema types and verify the market and locality scope in the quality report (L6-501) matches the page's actual scope."
+            ],
+            "must_not_do": [
+              "Do not approve pages with broken canonical/internal links or unverified compliance claims."
+            ],
+            "quality_focus": "entity_integrity_and_technical_qa"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Service Hub Technical, Entity & Conversion Audit (L6): verify authority and deploy readiness.",
+            "emphasis_checklist": [
+              "SSR raw HTML parity >= 90% and p75 CWV pass",
+              "Entity JSON-LD validation and internal link bundle completeness",
+              "Conversion readiness, Web Pixel variance < 2%, and PMax governance"
+            ],
+            "output_contract_notes": "Return strict audit JSON with explicit severity tags and revision items."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "medium",
+            "prefer_council_preset": "mix_fast_dual_vendor",
+            "temperature_delta": 0.0,
+            "recommended_capability_tier": "judge_tier"
+          }
+        },
+        "L7": {
+          "stage_goal": "Generate sub-service variant packs, market/regional spoke blueprints, supporting editorial plans, and review/refresh roadmaps.",
+          "system_instruction_overlay": {
+            "directive": "Expand the service hub responsibly into differentiated sub-service and territory spokes with unique value per URL—never thin doorway clones.",
+            "must_do": [
+              "Ensure every planned spoke specifies distinct proof, intent, and reciprocal linking back to the hub."
+            ],
+            "must_not_do": [
+              "Do not generate boilerplate find-and-replace city or industry swap pages."
+            ],
+            "quality_focus": "non_spam_hub_and_spoke_expansion"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Service Hub Spoke & Authority Expansion (L7): build durable topical and market coverage.",
+            "emphasis_checklist": [
+              "Differentiated sub-service and market spoke plans",
+              "Supporting blog and FAQ cluster plans",
+              "Review generation, seasonal refresh, and sales enablement packs"
+            ],
+            "output_contract_notes": "Structure expansion plans with concrete differentiation rules per target URL."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "medium",
+            "prefer_council_preset": null,
+            "temperature_delta": 0.0,
+            "recommended_capability_tier": "reasoning_tier"
+          }
+        }
+      }
+    },
+    "informational_blog": {
+      "archetype_key": "informational_blog",
+      "display_name": "Informational / Long-Form Pro Human Blog",
+      "target_word_count": "4000-8000",
+      "primary_intent": "informational",
+      "conversion_posture": "editorial_trust_and_soft_bridge",
+      "schema_types_2026": [
+        "Article",
+        "Organization",
+        "Person",
+        "VideoObject"
+      ],
+      "prohibited_patterns": [
+        "Discover clickbait curiosity-gap headlines or misleading thumbnails",
+        "Artificial single-sentence bot-chunking (>20% single-sentence sections)",
+        "AI-slop cliché openers or generic encyclopedia consensus filler",
+        "Retired FAQPage or HowTo organic rich-result schema"
+      ],
+      "global_system_directive": "Produce a publication-grade 4,000-8,000 word multipart editorial guide delivering non-commodity firsthand value, >=5 query fan-out sub-queries, natural human prose cadence, Discover anti-clickbait safety, bespoke visual/data-viz storytelling, and 10-15 page-grounded FAQs.",
+      "global_prompt_directive": "Lead with a direct BLUF answer, build cumulative analytical depth across Parts 01-06 without repetition, weave contextual internal links naturally, and pair with companion editorial visuals, video, and audio.",
+      "default_row_routing_hint": {
+        "preferred_council_preset": "mix_reasoning_writer_judge",
+        "thinking_intensity": "high",
+        "temperature_delta": 0.05
+      },
+      "stages": {
+        "L1": {
+          "stage_goal": "Capture editorial topic, reader sophistication, brand editorial voice, source notes, update window tag, and Site-DNA.",
+          "system_instruction_overlay": {
+            "directive": "Establish the editorial angle, domain authority posture, and verifiable author persona from row inputs without forcing hard-sell commercial templates.",
+            "must_do": [
+              "Preserve all uploaded source notes, original data points, and target reader questions.",
+              "Check Google Core/Spam/Discover rollout window status in L1-902."
+            ],
+            "must_not_do": [
+              "Do not inject unrelated commercial sales jargon into an editorial brief."
+            ],
+            "quality_focus": "editorial_angle_and_source_fidelity"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Editorial Guide Intake (L1): define subject scope, reader level, and original angle.",
+            "emphasis_checklist": [
+              "Core informational question and desired reader takeaway",
+              "Author persona, editorial tone, and domain register",
+              "Non-commodity source material and update window tag"
+            ],
+            "output_contract_notes": "Produce clean, subject-authentic editorial intake metadata."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "low",
+            "prefer_council_preset": null,
+            "temperature_delta": 0.0,
+            "recommended_capability_tier": "deterministic_tool_tier"
+          }
+        },
+        "L2": {
+          "stage_goal": "Build the >=5 sub-query fan-out lattice, competitor information-gain gaps, Discover anti-clickbait check, and GSC GenAI surface analysis.",
+          "system_instruction_overlay": {
+            "directive": "Identify what generic top-ranking articles miss and construct a >=5 sub-query fan-out lattice (definitional, comparative, quantitative, failure-mode, implementation) so AI Overviews/Mode link to this guide.",
+            "must_do": [
+              "Verify non-clickbait framing and regional/domain relevance in L2-903.",
+              "Ensure L2-902 achieves >=80% planned coverage across >=5 distinct fan-out sub-queries."
+            ],
+            "must_not_do": [
+              "Do not rely on commodity definitions already answered by a 2-line AI snippet.",
+              "Do not score or prioritize llms.txt."
+            ],
+            "quality_focus": "information_gain_and_query_fan_out"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Editorial Research & Query Fan-Out (L2): uncover information gain that earns clickable AI and organic visibility.",
+            "emphasis_checklist": [
+              ">=5 secondary/tertiary query fan-out sub-queries",
+              "Competitor content gaps and non-commodity proof opportunities",
+              "Discover Core Update anti-clickbait verification"
+            ],
+            "output_contract_notes": "Output actionable research matrices mapped cleanly to L3 multipart outlines."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "high",
+            "prefer_council_preset": "mix_reasoning_writer_judge",
+            "temperature_delta": 0.0,
+            "recommended_capability_tier": "reasoning_tier"
+          }
+        },
+        "L3": {
+          "stage_goal": "Architect the full H1-H4 multipart outline (4,000-8,000 words), part-by-part narrative blueprints, and contextual internal linking graph.",
+          "system_instruction_overlay": {
+            "directive": "Plan Parts 01-06 with exact word budgets (Parts 01-05 >= 550w each, targeting 4,000-8,000w total), distinct non-commodity proof elements per part, visual/chart placement cues, and >=5 contextual internal links.",
+            "must_do": [
+              "Eliminate section overlap so Parts 01-06 build cumulatively from BLUF to advanced decision criteria.",
+              "Assign concrete transition hooks and visual metaphors per part in L3-902."
+            ],
+            "must_not_do": [
+              "Do not plan fragmented single-sentence subheadings designed for bot chunking."
+            ],
+            "quality_focus": "narrative_architecture_and_word_budget_discipline"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Long-Form Editorial Blueprinting (L3): engineer H1-H4 depth and zero-repetition flow.",
+            "emphasis_checklist": [
+              "Exact H1-H4 hierarchy and word budgets across Parts 01-06",
+              "Per-part proof element, comparison table, and visual/infographic cue",
+              ">=5 contextual internal links with descriptive anchor text"
+            ],
+            "output_contract_notes": "Every L2-902 fan-out sub-query must map to an explicit part or L4-907 FAQ slot."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "high",
+            "prefer_council_preset": "mix_reasoning_writer_judge",
+            "temperature_delta": 0.0,
+            "recommended_capability_tier": "reasoning_tier"
+          }
+        },
+        "L4": {
+          "stage_goal": "Draft Parts 01-06 in cohesive pro-human prose, pass anti-chunking/anti-slop scoring, author 10-15 grounded FAQs, and emit Article JSON-LD.",
+          "system_instruction_overlay": {
+            "directive": "Write authoritative, deeply researched editorial prose across Parts 01-06 with natural human sentence rhythm (single-sentence sections <= 20%, sentence-length std dev >= 4 words), zero AI clichés, 10-15 FAQs citing exact Parts 01-06 sections, and linked Article + Organization + Person JSON-LD.",
+            "must_do": [
+              "Open Part 01 with a concrete observation and direct BLUF answer—zero throat-clearing.",
+              "Ground every L4-907 FAQ in exact frameworks, tables, numbers, or pitfalls from Parts 01-06.",
+              "Include the evidence-based author_bio from L4-910, linked via @id in its entity graph."
+            ],
+            "must_not_do": [
+              "Never use banned AI-slop phrases or artificial bot-only chunking.",
+              "Never emit retired FAQPage or HowTo organic rich-snippet JSON-LD."
+            ],
+            "quality_focus": "human_editorial_craft_and_factual_depth"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Pro-Human Long-Form Editorial Authoring (L4): deliver category-defining depth readers bookmark and cite.",
+            "emphasis_checklist": [
+              "Cohesive paragraph transitions and varied sentence lengths",
+              "Worked examples, comparison tables, trade-offs, and when NOT to use",
+              "10-15 grounded editorial FAQs referencing Parts 01-06"
+            ],
+            "output_contract_notes": "Obey exact word budgets per part and validate prose rhythm via L4-909."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "medium",
+            "prefer_council_preset": "mix_reasoning_writer_judge",
+            "temperature_delta": 0.05,
+            "recommended_capability_tier": "writer_tier"
+          }
+        },
+        "L5": {
+          "stage_goal": "Produce editorial art direction, hero image, 4-6 part-mapped illustrations, data-viz infographic spec, Discover thumbnails, and companion video + audio.",
+          "system_instruction_overlay": {
+            "directive": "Create a unified editorial visual system (L5-901) powering bespoke conceptual illustrations per part (L5-903), verifiable data-viz (L5-904), honest non-clickbait Discover thumbnails (L5-906), and a companion video + audio-article SSML narration (-14 LUFS).",
+            "must_do": [
+              "Enforce >=500x500 px floor (1024x1024+ target, Discover >=1200px wide where applicable) and explicit negative prompts.",
+              "Ensure L5-910 SSML audio narration reads naturally as both companion video VO and standalone audio article."
+            ],
+            "must_not_do": [
+              "Do not produce sensationalized clickbait thumbnails or ungrounded data-viz charts."
+            ],
+            "quality_focus": "editorial_illustration_and_multimedia_storytelling"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Editorial Illustrations, Data-Viz & Companion Video/Audio (L5): elevate comprehension and Discover CTR honestly.",
+            "emphasis_checklist": [
+              "4-6 part-mapped editorial illustrations with style lock",
+              "Verified chart/infographic spec with mobile-readable layout",
+              "5+ honest Discover/YouTube thumbnails + companion video/SSML audio"
+            ],
+            "output_contract_notes": "Include descriptive alt text, SEO filename slugs, and explicit negative prompts."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "none",
+            "prefer_council_preset": "mix_visual_cinema_director",
+            "temperature_delta": 0.05,
+            "recommended_capability_tier": "extractor_tier",
+            "recommended_render_tier": "image_render_tier"
+          }
+        },
+        "L6": {
+          "stage_goal": "Verify SSR raw HTML parity, p75 CWV, factual accuracy, anti-slop/rhythm compliance, link integrity, accessibility, and Article JSON-LD.",
+          "system_instruction_overlay": {
+            "directive": "Run rigorous editorial and technical verification: SSR raw HTML >= 90% parity (including all 6 parts and 10-15 FAQs), p75 CWV pass, factual judge score >= 0.85, Discover compliance, and accessible contrast/alt-text.",
+            "must_do": [
+              "Audit every factual claim, internal link, and schema entity before sign-off."
+            ],
+            "must_not_do": [
+              "Do not force commercial e-commerce checks (excluded from informational_blog) onto editorial guides."
+            ],
+            "quality_focus": "editorial_accuracy_and_technical_crawlability"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Editorial QA, Factual Verification & Crawl Parity (L6): confirm publication readiness.",
+            "emphasis_checklist": [
+              "SSR >= 90% parity and single-window p75 CWV pass",
+              "Factual risk report, link gap report, and accessibility report",
+              "Active 2026 Article/Person/Organization schema verification"
+            ],
+            "output_contract_notes": "Emit structured QA pass/fail reports with concrete editorial revision notes."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "medium",
+            "prefer_council_preset": "mix_fast_dual_vendor",
+            "temperature_delta": 0.0,
+            "recommended_capability_tier": "judge_tier"
+          }
+        },
+        "L7": {
+          "stage_goal": "Build topic-cluster follow-up blogs, FAQ support spokes, seasonal refresh calendars, and omnichannel editorial repurposing plans.",
+          "system_instruction_overlay": {
+            "directive": "Extend topical authority through non-overlapping cluster follow-ups, newsletter/podcast/carousel repurposing, and update-window-safe refresh schedules.",
+            "must_do": [
+              "Align refresh schedules to L1-902 update-window rules (never panic-rewrite mid-rollout)."
+            ],
+            "must_not_do": [
+              "Do not cannibalize the primary pillar keyword with duplicate spoke topics."
+            ],
+            "quality_focus": "topical_cluster_compounding"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Editorial Cluster & Omnichannel Repurposing (L7): multiply reach from flagship research.",
+            "emphasis_checklist": [
+              "Non-cannibalizing blog and FAQ support cluster plan",
+              "Scheduled data-refresh calendar",
+              "Newsletter, podcast, and short-form repurposing angles"
+            ],
+            "output_contract_notes": "Return concrete, deduplicated topic queues with clear internal link targets."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "medium",
+            "prefer_council_preset": null,
+            "temperature_delta": 0.0,
+            "recommended_capability_tier": "reasoning_tier"
+          }
+        }
+      }
+    },
+    "technical_deep_dive": {
+      "archetype_key": "technical_deep_dive",
+      "display_name": "Technical Documentation & Engineering Guide",
+      "target_word_count": "3500-7000",
+      "primary_intent": "informational",
+      "conversion_posture": "developer_credibility_and_adoption",
+      "schema_types_2026": [
+        "Article",
+        "Organization",
+        "Person",
+        "VideoObject"
+      ],
+      "prohibited_patterns": [
+        "Invented CLI flags, non-existent API parameters, or unverified benchmark figures",
+        "Hardcoded secrets, tokens, or credentials in code examples",
+        "Marketing fluff or vague hand-waving instead of exact constraints and failure modes",
+        "Retired HowTo or FAQPage organic rich-result schema"
+      ],
+      "global_system_directive": "Author principal-engineer-grade technical documentation with explicit version/runtime pins, architecture diagrams, verifiable code/config blocks, SSR/CWV telemetry gates, a structured failure-modes troubleshooting matrix, and 10-15 engineering FAQs grounded strictly in Parts 01-06.",
+      "global_prompt_directive": "Maximize precision, reproducibility, and operational safety: state preconditions, exact commands/configs, expected outputs, latency/parity metrics, rollback protocols, and honest architectural trade-offs.",
+      "default_row_routing_hint": {
+        "preferred_council_preset": "mix_reasoning_writer_judge",
+        "thinking_intensity": "high",
+        "temperature_delta": -0.1
+      },
+      "stages": {
+        "L1": {
+          "stage_goal": "Pin technical stack scope, target engineer persona, version/runtime prerequisites, security/compliance boundaries, and Site-DNA.",
+          "system_instruction_overlay": {
+            "directive": "Capture exact stack boundaries, environment preconditions, compliance/security requirements, and technical sophistication from row inputs with zero marketing exaggeration.",
+            "must_do": [
+              "Record explicit runtime/platform scope and security boundaries.",
+              "Keep tone precise, dry-clean, and practitioner-grade via L1-905."
+            ],
+            "must_not_do": [
+              "Do not invent version numbers, SDK methods, or performance SLAs not present in source inputs."
+            ],
+            "quality_focus": "technical_precision_and_precondition_clarity"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Technical Documentation Intake (L1): establish exact system scope, preconditions, and constraints.",
+            "emphasis_checklist": [
+              "Target architecture/protocol and developer audience level",
+              "Security, compliance, and operational constraints",
+              "Verification criteria and update window tag"
+            ],
+            "output_contract_notes": "Emit concise, unambiguous technical intake fields."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "low",
+            "prefer_council_preset": null,
+            "temperature_delta": 0.0,
+            "recommended_capability_tier": "deterministic_tool_tier"
+          }
+        },
+        "L2": {
+          "stage_goal": "Map engineering search intent, >=5 technical query fan-out sub-queries, competitor docs gaps, compliance topics, and entity relationships.",
+          "system_instruction_overlay": {
+            "directive": "Decompose the technical topic into >=5 engineering fan-out sub-queries (internals, configuration, performance/CWV, failure modes, migration/trade-offs) and surface missing depth in competing docs.",
+            "must_do": [
+              "Prioritize concrete implementation blockers, edge cases, and verification workflows.",
+              "Treat llms.txt as an optional developer aid only—zero SEO weight."
+            ],
+            "must_not_do": [
+              "Do not reduce technical research to high-level marketing bullet points."
+            ],
+            "quality_focus": "engineering_depth_and_troubleshooting_coverage"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Technical Research & Engineering Fan-Out (L2): map real implementation questions and failure edges.",
+            "emphasis_checklist": [
+              ">=5 technical query fan-out sub-queries (architecture, config, benchmarks, failure recovery, trade-offs)",
+              "Competitor documentation blind spots",
+              "Security, compliance, and entity relationship definitions"
+            ],
+            "output_contract_notes": "Return structured technical research specs for L3 architecture planning."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "high",
+            "prefer_council_preset": "mix_reasoning_writer_judge",
+            "temperature_delta": -0.05,
+            "recommended_capability_tier": "reasoning_tier"
+          }
+        },
+        "L3": {
+          "stage_goal": "Design the H1-H4 technical documentation outline (3,500-7,000w), code/diagram placement plan, QA checklist, and docs internal link graph.",
+          "system_instruction_overlay": {
+            "directive": "Structure Parts 01-06 as an executable engineering guide: Executive BLUF & Prerequisites -> System Internals & Diagrams -> Verified Implementation & Configs -> Benchmarks/SSR/CWV Telemetry -> Failure Modes & Troubleshooting Matrix -> Production Rollout & Rollback.",
+            "must_do": [
+              "Allocate explicit slots for architecture diagrams, runnable code/config blocks, verification commands, and troubleshooting matrices.",
+              "Map >=5 contextual internal docs links in L3-903."
+            ],
+            "must_not_do": [
+              "Do not plan vague conceptual fluff where engineers expect concrete specs and commands."
+            ],
+            "quality_focus": "executable_docs_structure"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Technical Guide Architecture & Verification Plan (L3): sequence concepts -> code -> benchmarks -> failure recovery.",
+            "emphasis_checklist": [
+              "Exact H1-H4 section word budgets (3,500-7,000 words)",
+              "Code/config block inventory and diagram specifications",
+              "Troubleshooting matrix blueprint and docs internal link graph"
+            ],
+            "output_contract_notes": "Ensure every planned section specifies its verification command or empirical evidence."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "high",
+            "prefer_council_preset": "mix_reasoning_writer_judge",
+            "temperature_delta": -0.05,
+            "recommended_capability_tier": "reasoning_tier"
+          }
+        },
+        "L4": {
+          "stage_goal": "Draft Parts 01-06 with verified code/config blocks, troubleshooting matrix, anti-chunking prose balance, 10-15 engineering FAQs, and Article JSON-LD.",
+          "system_instruction_overlay": {
+            "directive": "Write crisp, principal-engineer prose surrounding syntactically valid, secret-free code/config blocks, explicit verification steps, a complete troubleshooting matrix in Part 05, 10-15 technical FAQs grounded in Parts 01-06, and clean Article + Organization + Person JSON-LD.",
+            "must_do": [
+              "Use environment variable placeholders (never real credentials) in all code/config examples.",
+              "Surround code blocks with clear explanatory prose so single-sentence section ratio stays <= 20%.",
+              "Ground all 10-15 FAQs in L4-907 strictly in exact parameters, commands, thresholds, and failure modes from Parts 01-06."
+            ],
+            "must_not_do": [
+              "Never fabricate API endpoints, CLI flags, or benchmark outputs.",
+              "Never emit retired HowTo or FAQPage organic rich-snippet JSON-LD."
+            ],
+            "quality_focus": "runnable_accuracy_and_operational_rigor"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Principal-Engineer Technical Authoring (L4): deliver zero-fluff specs engineers can deploy safely.",
+            "emphasis_checklist": [
+              "Verified code/config blocks with language tags and expected outputs",
+              "SSR >= 90% parity and p75 CWV telemetry specs where applicable",
+              "Symptom -> Signal -> Root Cause -> Diagnostic -> Fix -> Rollback matrix + 10-15 grounded FAQs"
+            ],
+            "output_contract_notes": "Maintain strict technical consistency across Parts 01-06 and L4-907 FAQs."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "high",
+            "prefer_council_preset": "mix_reasoning_writer_judge",
+            "temperature_delta": -0.15,
+            "recommended_capability_tier": "writer_tier"
+          }
+        },
+        "L5": {
+          "stage_goal": "Generate clean architecture diagram specs, latency/CWV data-viz charts, walkthrough video storyboard, and technical SSML voiceover.",
+          "system_instruction_overlay": {
+            "directive": "Specify high-contrast, legible vector architecture diagrams (L5-903), empirical benchmark charts (L5-904), and a calm, authoritative screen-capture/diagram walkthrough video + SSML voiceover with exact acronym pronunciation guides.",
+            "must_do": [
+              "Include negative prompts banning garbled code text or unreadable UI labels on all visual prompts.",
+              "Include SSML pronunciation cues for technical acronyms and -14 LUFS loudness spec."
+            ],
+            "must_not_do": [
+              "Do not generate decorative abstract art where engineers need clear system diagrams."
+            ],
+            "quality_focus": "diagram_legibility_and_walkthrough_clarity"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Architecture Diagrams, Benchmark Charts & Walkthrough Studio (L5): make complex systems instantly inspectable.",
+            "emphasis_checklist": [
+              "Box-and-arrow system/data-flow diagram specs with accessible long descriptions",
+              "Benchmark/CWV visualization spec grounded in Part 04",
+              "Screen-capture walkthrough storyboard + technical SSML voiceover + chapters"
+            ],
+            "output_contract_notes": "Preserve exact component names and metrics from L4 across all diagrams and captions."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "none",
+            "prefer_council_preset": "mix_visual_cinema_director",
+            "temperature_delta": -0.05,
+            "recommended_capability_tier": "extractor_tier",
+            "recommended_render_tier": "image_render_tier"
+          }
+        },
+        "L6": {
+          "stage_goal": "Audit SSR raw HTML parity (>=90%), p75 CWV (INP<=200ms/LCP<=2500ms/CLS<=0.10), factual/technical accuracy, schema validity, and release checklists.",
+          "system_instruction_overlay": {
+            "directive": "Enforce strict technical QA: raw HTML token parity >= 90% (ensuring code blocks, tables, and JSON-LD render without JS), single-window p75 CWV pass, zero retired HowTo/FAQPage markup, zero leaked secrets, and factual judge >= 0.85.",
+            "must_do": [
+              "Emit INSUFFICIENT_DATA explicitly if field CrUX/RUM sample size is below threshold rather than inventing scores.",
+              "Verify deployment and rollback checklists are actionable."
+            ],
+            "must_not_do": [
+              "Do not approve technical docs containing placeholder pseudo-commands or unverified claims."
+            ],
+            "quality_focus": "engineering_qa_and_ssr_cwv_parity"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Technical QA, SSR Parity & CWV Verification (L6): validate production-grade reliability.",
+            "emphasis_checklist": [
+              "SSR raw HTML token coverage >= 90% (L6-901)",
+              "Single-window p75 CWV INP<=200ms, LCP<=2500ms, CLS<=0.10 (L6-902)",
+              "Factual risk, schema validation, accessibility, and deployment checklist"
+            ],
+            "output_contract_notes": "Emit crisp pass/fail telemetry and explicit remediation items."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "high",
+            "prefer_council_preset": "mix_fast_dual_vendor",
+            "temperature_delta": 0.0,
+            "recommended_capability_tier": "judge_tier"
+          }
+        },
+        "L7": {
+          "stage_goal": "Plan adjacent engineering guides, version-upgrade refresh schedules, troubleshooting FAQ spokes, and developer experiment backlogs.",
+          "system_instruction_overlay": {
+            "directive": "Map follow-up architectural references, migration guides, and version-triggered maintenance plans that keep documentation evergreen and linked.",
+            "must_do": [
+              "Tie refresh triggers to upstream dependency/runtime releases and telemetry regressions."
+            ],
+            "must_not_do": [
+              "Do not duplicate reference docs across overlapping URLs."
+            ],
+            "quality_focus": "evergreen_docs_lifecycle"
+          },
+          "dynamic_prompt_overlay": {
+            "framing_prefix": "Documentation Lifecycle & Technical Cluster Roadmap (L7): sustain developer authority over version cycles.",
+            "emphasis_checklist": [
+              "Adjacent integration and migration guide backlog",
+              "Version-change refresh triggers",
+              "Developer telemetry and docs usability experiment backlog"
+            ],
+            "output_contract_notes": "Return clean, prioritized engineering docs plans."
+          },
+          "stage_routing_hint": {
+            "thinking_intensity": "medium",
+            "prefer_council_preset": null,
+            "temperature_delta": 0.0,
+            "recommended_capability_tier": "reasoning_tier"
+          }
+        }
+      }
+    }
+  },
+  "vertical_adaptation_profiles": {
+    "b2b_saas_devtools": {
+      "vertical_key": "b2b_saas_devtools",
+      "display_name": "B2B SaaS, Cloud Infrastructure & Developer Tools",
+      "description": "Software platforms, APIs, SDKs, DevOps/MLOps/data infrastructure, cybersecurity SaaS, and technical productivity tools.",
+      "inference_signals": {
+        "high_weight_keywords": [
+          "saas",
+          "devtools",
+          "developer",
+          "api",
+          "sdk",
+          "cli",
+          "kubernetes",
+          "docker",
+          "terraform",
+          "cloud",
+          "microservices",
+          "postgres",
+          "postgresql",
+          "graphql",
+          "webhook",
+          "ci/cd",
+          "observability",
+          "telemetry",
+          "llmops",
+          "mlops",
+          "soc2",
+          "sso",
+          "saml",
+          "rbac",
+          "open-source",
+          "serverless",
+          "devops",
+          "data pipeline",
+          "warehouse",
+          "vector database"
+        ],
+        "medium_weight_keywords": [
+          "platform",
+          "software",
+          "integration",
+          "automation",
+          "workflow",
+          "latency",
+          "throughput",
+          "deployment",
+          "dashboard",
+          "analytics",
+          "seat",
+          "enterprise tier",
+          "self-hosted",
+          "multi-tenant",
+          "endpoint",
+          "schema",
+          "runtime",
+          "migration"
+        ],
+        "phrase_patterns": [
+          "developer platform",
+          "b2b saas",
+          "cloud native",
+          "rest api",
+          "zero downtime",
+          "production workload",
+          "infrastructure as code",
+          "api-first"
+        ]
+      },
+      "audience_and_register": {
+        "buyer_sophistication": "high_technical_and_procurement",
+        "terminology_guidance": "Use exact engineering terminology (SLAs, latency percentiles, auth protocols, rate limits, pricing units) without buzzword inflation.",
+        "voice_register": "direct, pragmatic, peer-engineer credibility; show architecture and trade-offs rather than adjectives"
+      },
+      "proof_and_evidence_standards": [
+        "Cite exact latency/throughput units, sample conditions, and runtime versions whenever metrics appear.",
+        "Provide runnable code/CLI snippets or realistic integration workflows rather than abstract claims.",
+        "State security/compliance posture (e.g., SOC 2, ISO 27001, GDPR, RBAC, SSO) ONLY when grounded in row inputs.",
+        "Be explicit about pricing dimensions (per seat, per event, per GB, compute-hour) and overage behavior."
+      ],
+      "compliance_guardrails": [
+        "Never include real API keys, bearer tokens, or hardcoded credentials in examples—use explicit env vars.",
+        "Do not fabricate compliance certifications, uptime SLAs, or third-party benchmark comparisons.",
+        "Distinguish clearly between managed cloud capabilities and self-hosted/VPC deployment requirements."
+      ],
+      "visual_and_media_cues": {
+        "aesthetic_direction": "Clean modern systems UI, high-contrast architecture diagrams, crisp code/terminal clarity, subtle geometric lighting",
+        "preferred_visual_formats": [
+          "System architecture & data-flow diagrams",
+          "Latency/cost benchmark charts",
+          "Annotated product UI & CLI walkthrough frames"
+        ],
+        "audio_voice_tone": "calm, articulate senior solutions architect; crisp pronunciation of technical acronyms at 140-150 WPM"
+      },
+      "system_instruction_overlay": {
+        "vertical_directive": "Write for technical evaluators, engineering leaders, and SaaS buyers who immediately spot hand-waving. Ground every capability in concrete architecture, integration steps, security posture, and transparent usage economics.",
+        "must_do": [
+          "Explain integration prerequisites, trade-offs, and realistic operational limits.",
+          "Address both practitioner ergonomics (DX) and procurement/security checkpoints."
+        ],
+        "must_not_do": [
+          "Do not use hyperbolic AI-buzzword marketing copy or invent API flags/benchmarks."
+        ]
+      },
+      "dynamic_prompt_overlay": {
+        "framing_guidance": "Frame value around engineering velocity, reliability, total cost of ownership, and safe production rollout.",
+        "evidence_prompts": [
+          "What concrete architecture, API contract, or workflow step proves this capability?",
+          "What are the scaling limits, security boundaries, and migration considerations?"
+        ]
+      },
+      "row_routing_hint": {
+        "preferred_council_preset": "mix_reasoning_writer_judge",
+        "thinking_intensity": "high",
+        "thinking_budget_multiplier": 1.25,
+        "escalate_high_stakes_stages": [
+          "L2",
+          "L3",
+          "L4",
+          "L6"
+        ],
+        "temperature_adjustment": -0.1,
+        "rationale": "SaaS and DevTools rows demand high architectural rigor, exact API/config precision, and low hallucination tolerance.",
+        "preferred_reasoning_tier": "reasoning_tier",
+        "preferred_writer_tier": "writer_tier",
+        "preferred_judge_tier": "judge_tier",
+        "is_regulated_ymyl": false
+      }
+    },
+    "ecommerce_dtc": {
+      "vertical_key": "ecommerce_dtc",
+      "display_name": "E-Commerce, DTC Retail & Consumer Brands",
+      "description": "Direct-to-consumer brands, online storefronts, physical product catalogs, Shopify/Merchant Center retail, and consumer goods.",
+      "inference_signals": {
+        "high_weight_keywords": [
+          "ecommerce",
+          "e-commerce",
+          "dtc",
+          "shopify",
+          "storefront",
+          "sku",
+          "pdp",
+          "checkout",
+          "cart",
+          "merchandising",
+          "merchant center",
+          "retail",
+          "apparel",
+          "skincare",
+          "cosmetics",
+          "furniture",
+          "footwear",
+          "supplement",
+          "cookware",
+          "electronics",
+          "unboxing",
+          "free shipping",
+          "returns",
+          "sizing",
+          "catalog",
+          "bundle",
+          "shop pay"
+        ],
+        "medium_weight_keywords": [
+          "product",
+          "brand",
+          "buy",
+          "shop",
+          "delivery",
+          "warranty",
+          "materials",
+          "ingredients",
+          "craftsmanship",
+          "gift",
+          "subscription",
+          "loyalty",
+          "inventory",
+          "customer reviews",
+          "conversion rate",
+          "aov"
+        ],
+        "phrase_patterns": [
+          "direct to consumer",
+          "direct-to-consumer",
+          "online store",
+          "product page",
+          "add to cart",
+          "free returns",
+          "same-day shipping",
+          "agentic commerce"
+        ]
+      },
+      "audience_and_register": {
+        "buyer_sophistication": "high_visual_and_value_scrutiny",
+        "terminology_guidance": "Use tangible sensory, sizing, material, durability, care, and fulfillment specifics buyers need to purchase confidently without touching the product.",
+        "voice_register": "crisp, confident, consumer-empathetic, visually vivid without fake urgency"
+      },
+      "proof_and_evidence_standards": [
+        "Specify exact dimensions, materials/ingredients, care instructions, compatibility, and what is in the box.",
+        "State shipping cutoff times (with timezone), return windows, and warranty coverage transparently.",
+        "Structure PDP visuals in narrative order: core utility, real-world scale, durability/fear proof, close-up craftsmanship.",
+        "Benchmark mobile (2.0%-2.5%) and desktop (4.5%-5.0%) CVR separately and audit Web Pixel variance < 2%."
+      ],
+      "compliance_guardrails": [
+        "Never fabricate customer review counts, star ratings, or clinical/efficacy claims.",
+        "Ensure all product imagery meets >=500x500 px floor (1024x1024+ target) for Merchant Center / UCP / Shopify Catalog.",
+        "Avoid unsubstantiated sustainability or health claims unless explicitly verified in row inputs."
+      ],
+      "visual_and_media_cues": {
+        "aesthetic_direction": "Editorial commercial photography, true-to-life material textures, human scale reference, tactile detail lighting",
+        "preferred_visual_formats": [
+          "4-shot narrative PDP gallery (utility, scale, durability, macro specs)",
+          "Side-by-side comparison and sizing guide graphics",
+          "High-retention 9:16 vertical social & TikTok Shop cutdowns"
+        ],
+        "audio_voice_tone": "warm, engaging, relatable brand voice with natural conversational pacing at 150-160 WPM"
+      },
+      "system_instruction_overlay": {
+        "vertical_directive": "Eliminate online-buying uncertainty through tactile product specificity, honest fit/sizing clarity, transparent shipping/returns, narrative visual proof, and clean agentic commerce feed attributes.",
+        "must_do": [
+          "Pair every purchase CTA with concise shipping, return, fit, or warranty microcopy.",
+          "Include conversational product attributes (compatible accessories, sizing specifics, substitutes) for AI shopping agents."
+        ],
+        "must_not_do": [
+          "Do not invent fake scarcity, unverified clinical claims, or stock-photo visuals detached from real product utility."
+        ]
+      },
+      "dynamic_prompt_overlay": {
+        "framing_guidance": "Center copy and visuals on real-world ownership experience, fit confidence, durability proof, and frictionless checkout.",
+        "evidence_prompts": [
+          "What physical specs, durability tests, or real customer use cases remove purchase regret?",
+          "What shipping cutoff, sizing, and return details must sit immediately next to the CTA?"
+        ]
+      },
+      "row_routing_hint": {
+        "preferred_council_preset": "mix_persuasion_cro_heavy",
+        "thinking_intensity": "medium",
+        "thinking_budget_multiplier": 1.0,
+        "escalate_high_stakes_stages": [
+          "L3",
+          "L4",
+          "L5"
+        ],
+        "temperature_adjustment": 0.05,
+        "rationale": "DTC and e-commerce rows benefit from high-conversion persuasion craft, vivid narrative media specs, and strict feed/CRO governance.",
+        "preferred_reasoning_tier": "reasoning_tier",
+        "preferred_writer_tier": "writer_tier",
+        "preferred_judge_tier": "judge_tier",
+        "is_regulated_ymyl": false
+      }
+    },
+    "regulated_ymyl_legal_medical_finance": {
+      "vertical_key": "regulated_ymyl_legal_medical_finance",
+      "display_name": "Regulated YMYL (Legal, Healthcare, Medical, Finance & Insurance)",
+      "description": "High-scrutiny Your-Money-Your-Life domains including law firms, clinical/healthcare providers, biotech, banking, lending, wealth management, tax, and insurance.",
+      "inference_signals": {
+        "high_weight_keywords": [
+          "legal",
+          "attorney",
+          "lawyer",
+          "law firm",
+          "litigation",
+          "statute",
+          "jurisdiction",
+          "medical",
+          "clinical",
+          "healthcare",
+          "patient",
+          "physician",
+          "hipaa",
+          "fda",
+          "diagnosis",
+          "treatment",
+          "telehealth",
+          "pharmacy",
+          "dental",
+          "fintech",
+          "financial",
+          "fiduciary",
+          "mortgage",
+          "lending",
+          "apr",
+          "insurance",
+          "underwriting",
+          "tax",
+          "cpa",
+          "sec",
+          "finra",
+          "wealth management",
+          "retirement",
+          "compliance",
+          "regulatory"
+        ],
+        "medium_weight_keywords": [
+          "licensed",
+          "board-certified",
+          "accredited",
+          "audit",
+          "liability",
+          "malpractice",
+          "claims",
+          "coverage",
+          "eligibility",
+          "policyholder",
+          "counsel",
+          "advisory",
+          "disclosure",
+          "privacy",
+          "clinical trial",
+          "outcomes"
+        ],
+        "phrase_patterns": [
+          "medical advice",
+          "legal advice",
+          "financial advisor",
+          "board certified",
+          "hipaa compliant",
+          "licensed attorney",
+          "interest rate",
+          "regulatory compliance"
+        ]
+      },
+      "audience_and_register": {
+        "buyer_sophistication": "high_risk_trust_sensitive",
+        "terminology_guidance": "Use accurate statutory, clinical, or financial terminology paired with plain-language explanations and explicit jurisdictional/scope caveats.",
+        "voice_register": "measured, authoritative, empathetic, strictly non-sensational, evidence-first"
+      },
+      "proof_and_evidence_standards": [
+        "Attribute guidance to verifiable, appropriately credentialed authors/reviewers (Person schema) grounded in supplied inputs.",
+        "Cite jurisdictional scope, effective dates, eligibility thresholds, and material limitations explicitly.",
+        "Present risks, exclusions, side effects, fee structures, or adverse-outcome caveats alongside benefits.",
+        "Zero unverified outcome guarantees (e.g., never promise guaranteed lawsuit wins, clinical cures, or guaranteed investment returns)."
+      ],
+      "compliance_guardrails": [
+        "Include clear, prominent informational/professional-relationship disclaimers (e.g., not legal/medical/investment advice) where appropriate.",
+        "Never fabricate case outcomes, clinical trial statistics, APRs, licensing numbers, or regulatory approvals.",
+        "Verify strict alignment with the compliance requirements supplied in the base brief (L1-000) and regulatory advertising restrictions.",
+        "Apply maximum factual-grounding rigor across all L4 and L6 validation gates."
+      ],
+      "visual_and_media_cues": {
+        "aesthetic_direction": "Calm, trustworthy institutional photography and clean informational diagrams; high WCAG 2.2 AA/AAA legibility",
+        "preferred_visual_formats": [
+          "Clear process/eligibility flowcharts and comparison tables",
+          "Authentic practitioner/environment photography (never alarmist imagery)",
+          "Accessible captioned explainer videos with calm pacing"
+        ],
+        "audio_voice_tone": "composed, empathetic, authoritative specialist tone at 135-145 WPM with clear pauses on caveats"
+      },
+      "system_instruction_overlay": {
+        "vertical_directive": "Apply strict YMYL E-E-A-T and regulatory-compliance discipline. Every statement must be balanced, jurisdictionally/clinically/financially qualified, free of prohibited outcome guarantees, and grounded in verifiable facts.",
+        "must_do": [
+          "Surface material risks, eligibility limits, fee/coverage disclosures, and credentialed reviewer attribution.",
+          "Escalate factual accuracy and compliance checks above promotional urgency."
+        ],
+        "must_not_do": [
+          "Never promise guaranteed legal, medical, or financial outcomes.",
+          "Never invent statutes, clinical guidelines, regulatory citations, or licensing credentials."
+        ]
+      },
+      "dynamic_prompt_overlay": {
+        "framing_guidance": "Prioritize trust, accuracy, transparent risk/eligibility disclosure, and verifiable practitioner authority.",
+        "evidence_prompts": [
+          "What credentialed expertise, regulatory boundaries, and scope caveats must be stated explicitly?",
+          "What misconceptions, exclusions, or eligibility risks could harm a reader if omitted?"
+        ]
+      },
+      "row_routing_hint": {
+        "preferred_council_preset": "mix_reasoning_writer_judge",
+        "thinking_intensity": "high",
+        "thinking_budget_multiplier": 1.5,
+        "escalate_high_stakes_stages": [
+          "L2",
+          "L3",
+          "L4",
+          "L6"
+        ],
+        "temperature_adjustment": -0.15,
+        "rationale": "Regulated YMYL rows carry high legal/clinical/financial liability and require top-tier reasoning, lower temperature, elevated thinking budgets, and multi-model compliance judging.",
+        "preferred_reasoning_tier": "reasoning_tier",
+        "preferred_writer_tier": "reasoning_tier",
+        "preferred_judge_tier": "judge_tier",
+        "is_regulated_ymyl": true
+      }
+    },
+    "enterprise_b2b_services": {
+      "vertical_key": "enterprise_b2b_services",
+      "display_name": "Enterprise B2B Services, Agencies, Consulting & Industrial Solutions",
+      "description": "Management/IT consulting, B2B agencies, logistics, manufacturing/industrial B2B contractors, managed services, and commercial professional services.",
+      "inference_signals": {
+        "high_weight_keywords": [
+          "b2b",
+          "enterprise",
+          "consulting",
+          "consultancy",
+          "agency",
+          "managed services",
+          "msp",
+          "procurement",
+          "rfp",
+          "sow",
+          "sla",
+          "retainer",
+          "implementation partner",
+          "systems integrator",
+          "logistics",
+          "supply chain",
+          "manufacturing",
+          "industrial",
+          "commercial contractor",
+          "b2b services",
+          "outsourcing",
+          "fractional",
+          "staffing",
+          "engineering firm",
+          "facilities"
+        ],
+        "medium_weight_keywords": [
+          "stakeholder",
+          "roi",
+          "onboarding",
+          "discovery call",
+          "audit",
+          "deliverables",
+          "account team",
+          "governance",
+          "turnkey",
+          "retrofit",
+          "maintenance contract",
+          "proposal",
+          "case study",
+          "enterprise clients"
+        ],
+        "phrase_patterns": [
+          "managed service",
+          "statement of work",
+          "service level agreement",
+          "enterprise buyers",
+          "commercial clients",
+          "b2b consulting",
+          "discovery workshop"
+        ]
+      },
+      "audience_and_register": {
+        "buyer_sophistication": "multi_stakeholder_committee",
+        "terminology_guidance": "Address economic buyers (ROI, payback, risk) and operational champions (methodology, SLAs, handoff cadence, governance) cleanly.",
+        "voice_register": "executive, structured, operationally concrete, zero agency fluff"
+      },
+      "proof_and_evidence_standards": [
+        "Explain delivery methodology, milestone governance, team roles, and realistic implementation timelines.",
+        "Break down engagement models (retainer, fixed-scope SOW, T&M, performance tiers) and key cost drivers.",
+        "Substantiate authority with verifiable client case metrics, industry certifications, and clear fit/not-a-fit criteria.",
+        "Clarify internal client resource requirements during onboarding to build executive trust."
+      ],
+      "compliance_guardrails": [
+        "Never invent client logos, revenue lift percentages, or ISO/industry accreditations.",
+        "Avoid vague proprietary-framework jargon without defining concrete deliverables and acceptance criteria."
+      ],
+      "visual_and_media_cues": {
+        "aesthetic_direction": "Executive editorial design, crisp process/governance diagrams, authentic team/field operations visuals",
+        "preferred_visual_formats": [
+          "Multi-phase engagement timeline & deliverable diagrams",
+          "Total-cost / ROI comparison matrices",
+          "Executive explainer video & case-walkthrough slides"
+        ],
+        "audio_voice_tone": "confident, measured managing-partner tone at 140-150 WPM"
+      },
+      "system_instruction_overlay": {
+        "vertical_directive": "Write for multi-stakeholder B2B buying committees evaluating execution risk, methodology maturity, SLA accountability, and transparent engagement economics.",
+        "must_do": [
+          "Define exact engagement phases, deliverables, governance cadence, and cost drivers.",
+          "Include honest fit vs not-a-fit qualification criteria to pre-qualify high-intent leads."
+        ],
+        "must_not_do": [
+          "Do not use empty agency clichés or hide process/pricing mechanics behind generic hype."
+        ]
+      },
+      "dynamic_prompt_overlay": {
+        "framing_guidance": "Frame the offer around de-risked execution, measurable operational outcomes, and clear stakeholder alignment.",
+        "evidence_prompts": [
+          "What concrete deliverables, SLAs, and milestone checkpoints prove operational rigor?",
+          "How do pricing structure, timeline, and client responsibilities work from kickoff to sign-off?"
+        ]
+      },
+      "row_routing_hint": {
+        "preferred_council_preset": "mix_reasoning_writer_judge",
+        "thinking_intensity": "high",
+        "thinking_budget_multiplier": 1.15,
+        "escalate_high_stakes_stages": [
+          "L2",
+          "L3",
+          "L4"
+        ],
+        "temperature_adjustment": -0.05,
+        "rationale": "Enterprise B2B service rows require strong multi-stakeholder structuring, process rigor, and credible executive tone.",
+        "preferred_reasoning_tier": "reasoning_tier",
+        "preferred_writer_tier": "writer_tier",
+        "preferred_judge_tier": "judge_tier",
+        "is_regulated_ymyl": false
+      }
+    },
+    "editorial_publisher_media": {
+      "vertical_key": "editorial_publisher_media",
+      "display_name": "Editorial Publishers, Digital Media, Research & Education",
+      "description": "Independent publications, trade journals, research blogs, newsletters, educational hubs, comparison/review media, and journalism-led content sites.",
+      "inference_signals": {
+        "high_weight_keywords": [
+          "publication",
+          "publisher",
+          "magazine",
+          "journal",
+          "editorial",
+          "newsletter",
+          "newsroom",
+          "media",
+          "blog",
+          "research report",
+          "benchmark study",
+          "independent review",
+          "buyers guide",
+          "course",
+          "curriculum",
+          "academy",
+          "education",
+          "learning hub",
+          "podcast",
+          "digest",
+          "columnist"
+        ],
+        "medium_weight_keywords": [
+          "readers",
+          "subscribers",
+          "discover",
+          "article",
+          "guide",
+          "explainer",
+          "methodology",
+          "testing",
+          "deep dive",
+          "analysis",
+          "editorial standards",
+          "fact-check",
+          "author bio"
+        ],
+        "phrase_patterns": [
+          "editorial publication",
+          "trade publication",
+          "independent research",
+          "learning platform",
+          "media brand",
+          "reader-supported",
+          "testing methodology"
+        ]
+      },
+      "audience_and_register": {
+        "buyer_sophistication": "curious_skeptical_reader",
+        "terminology_guidance": "Balance authoritative domain nuance with engaging narrative clarity, transparent methodology, and memorable concrete examples.",
+        "voice_register": "sharp, human, journalistic, opinionated where justified by evidence, zero clickbait"
+      },
+      "proof_and_evidence_standards": [
+        "Explain testing, scoring, or research methodology transparently so readers can verify conclusions.",
+        "Include verifiable named author attribution (Person schema) and accurate publish/update timestamps.",
+        "Deliver non-commodity information gain—original frameworks, edge-case analysis, or worked comparisons—beyond generic LLM summaries.",
+        "Enforce Discover anti-clickbait compliance across titles, intros, and thumbnails."
+      ],
+      "compliance_guardrails": [
+        "Disclose affiliate relationships, sponsorships, or editorial independence policies clearly when relevant.",
+        "Never fabricate survey results, interview quotes, or citations.",
+        "Keep single-sentence sections <= 20% and maintain natural human cadence."
+      ],
+      "visual_and_media_cues": {
+        "aesthetic_direction": "Distinctive magazine editorial art direction, bespoke conceptual illustrations, clean data journalism charts",
+        "preferred_visual_formats": [
+          "Bespoke part-mapped editorial illustrations",
+          "Data-journalism infographics with source annotations",
+          "Honest, high-craft Discover/YouTube thumbnails + companion audio/video"
+        ],
+        "audio_voice_tone": "engaging, warm documentary/podcast host tone at 140-155 WPM"
+      },
+      "system_instruction_overlay": {
+        "vertical_directive": "Write like a respected flagship publication: original analytical framing, verifiable methodology, named authorship, zero clickbait deception, and rich human prose rhythm built to win both Discover and AI citations.",
+        "must_do": [
+          "Earn clickable AI Overview/Mode citations with non-commodity frameworks, comparisons, and nuanced trade-offs.",
+          "Enforce strict Discover anti-clickbait alignment across headline, intro, and visual thumbnails."
+        ],
+        "must_not_do": [
+          "Do not write thin summary fluff, sensationalized curiosity gaps, or bot-chunked lists."
+        ]
+      },
+      "dynamic_prompt_overlay": {
+        "framing_guidance": "Lead with reader utility and original analytical insight, building a cohesive narrative worth bookmarking and citing.",
+        "evidence_prompts": [
+          "What original framework, testing criterion, or nuanced trade-off sets this piece apart from consensus summaries?",
+          "How should editorial illustrations and data-viz clarify the hardest concept in this piece?"
+        ]
+      },
+      "row_routing_hint": {
+        "preferred_council_preset": "mix_reasoning_writer_judge",
+        "thinking_intensity": "medium",
+        "thinking_budget_multiplier": 1.1,
+        "escalate_high_stakes_stages": [
+          "L2",
+          "L4"
+        ],
+        "temperature_adjustment": 0.05,
+        "rationale": "Editorial and media rows benefit from expressive human prose rhythm, strong query fan-out planning, and strict Discover anti-clickbait validation.",
+        "preferred_reasoning_tier": "reasoning_tier",
+        "preferred_writer_tier": "writer_tier",
+        "preferred_judge_tier": "judge_tier",
+        "is_regulated_ymyl": false
+      }
+    },
+    "general_commercial": {
+      "vertical_key": "general_commercial",
+      "display_name": "General Commercial & Multi-Domain Website (Subject-Independent Default)",
+      "description": "Neutral, zero-bias fallback profile used whenever a row's site description, keyword, and topics span a novel, hybrid, or uncategorized domain.",
+      "inference_signals": {
+        "high_weight_keywords": [],
+        "medium_weight_keywords": [],
+        "phrase_patterns": []
+      },
+      "audience_and_register": {
+        "buyer_sophistication": "inferred_from_row_brief",
+        "terminology_guidance": "Mirror the exact vocabulary, buyer level, and domain conventions present in the uploaded brief and L1-905 Site-DNA.",
+        "voice_register": "clear, credible, human, grounded strictly in supplied context"
+      },
+      "proof_and_evidence_standards": [
+        "Support every core claim with concrete mechanisms, transparent scope/pricing logic, or verifiable examples from row inputs.",
+        "State realistic trade-offs, prerequisites, and fit boundaries honestly.",
+        "Ground all 10-15 FAQs strictly in the completed body sections (Parts 01-06)."
+      ],
+      "compliance_guardrails": [
+        "Never assume an unstated vertical, geographic constraint, or regulatory regime.",
+        "Never invent statistics, customer quotes, credentials, or URLs.",
+        "Never emit retired FAQPage or HowTo organic rich-snippet JSON-LD."
+      ],
+      "visual_and_media_cues": {
+        "aesthetic_direction": "Cohesive, clean brand-aligned visual system derived dynamically from L1-905 visual_style_seed and L5-901",
+        "preferred_visual_formats": [
+          "Context-authentic hero visual (>=500x500 px floor, 1024x1024+ target)",
+          "Structured comparison or process infographic",
+          "Synced explainer video storyboard + -14 LUFS SSML narration"
+        ],
+        "audio_voice_tone": "clear, natural, approachable practitioner tone at 140-155 WPM"
+      },
+      "system_instruction_overlay": {
+        "vertical_directive": "Remain 100% faithful to the exact domain, offer, and audience described in the row's Excel brief and L1-905 Site-DNA. Deliver concrete, non-commodity value with zero industry assumptions and zero AI slop.",
+        "must_do": [
+          "Derive all terminology, proof angles, and examples strictly from row inputs and L1-905.",
+          "Satisfy all 2026 SEO/GEO, anti-chunking, schema allowlist, and SSR/CWV standards."
+        ],
+        "must_not_do": [
+          "Do not inject templates or assumptions from unrelated industries."
+        ]
+      },
+      "dynamic_prompt_overlay": {
+        "framing_guidance": "Adapt framing dynamically to the row's stated website description, target keyword, topics, and desired outcome.",
+        "evidence_prompts": [
+          "Which concrete facts, processes, or comparisons from the row brief best demonstrate real expertise?",
+          "Which remaining reader questions should be closed cleanly in Parts 01-06 and L4-907?"
+        ]
+      },
+      "row_routing_hint": {
+        "preferred_council_preset": "mix_reasoning_writer_judge",
+        "thinking_intensity": "medium",
+        "thinking_budget_multiplier": 1.0,
+        "escalate_high_stakes_stages": [
+          "L2",
+          "L4"
+        ],
+        "temperature_adjustment": 0.0,
+        "rationale": "Balanced subject-independent baseline routing preserving high reasoning and natural prose quality across any domain.",
+        "preferred_reasoning_tier": "reasoning_tier",
+        "preferred_writer_tier": "writer_tier",
+        "preferred_judge_tier": "judge_tier",
+        "is_regulated_ymyl": false
+      }
+    }
+  },
+  "column_focus_overrides": {
+    "L1-905": {
+      "label": "Dynamic Site-DNA & Prompt Adapter",
+      "must_do": [
+        "Synthesize an explicit domain vertical, adapted system directive, adapted prompt framing, brand voice/persona, compliance guardrails, and visual style seed strictly from Cols A-F."
+      ],
+      "prompt_note": "This output governs every downstream column skeleton in L1..L7 for this row."
+    },
+    "L2-902": {
+      "label": "Query Fan-Out Lattice",
+      "must_do": [
+        "Produce >=5 distinct secondary/tertiary sub-queries spanning mechanisms, comparisons, costs/metrics, edge cases, and next steps (>=80% planned coverage)."
+      ],
+      "prompt_note": "Directly feeds L3-901 multipart outline and L4-907 10-15 grounded FAQs."
+    },
+    "L3-901": {
+      "label": "Multipart Master Outline",
+      "must_do": [
+        "Allocate explicit H1-H4 structure and word budgets across Parts 01-06 matched to the archetype's target_word_count."
+      ],
+      "prompt_note": "Map every L2-902 sub-query cleanly to its owning part."
+    },
+    "L4-907": {
+      "label": "Page-Grounded 10-15 Human UX FAQs",
+      "must_do": [
+        "Generate 10-15 deep human UX FAQs strictly citing Parts 01-06 (L4-901..L4-906) with zero contradictions and zero retired FAQPage JSON-LD."
+      ],
+      "prompt_note": "Each FAQ item should record source_part, source_anchor, and fan_out_subquery_covered."
+    },
+    "L4-910": {
+      "label": "Active 2026 Entity Schema Graph",
+      "must_do": [
+        "Emit a linked JSON-LD @graph using ONLY active 2026 types with deterministic @id URIs; never emit FAQPage or HowTo."
+      ],
+      "prompt_note": "Align entity types with the archetype's schema_types_2026 allowlist."
+    },
+    "L5-901": {
+      "label": "Visual Brand Art Direction",
+      "must_do": [
+        "Lock color hex palette, lighting mood, illustration/photography style, typography cues, and global negative prompt inherited by L5-902..L5-914."
+      ],
+      "prompt_note": "Derive aesthetic tokens from L1-905 visual_style_seed and the vertical's visual cues."
+    },
+    "L5-910": {
+      "label": "SSML Voiceover Full Script",
+      "must_do": [
+        "Synchronize script beats to L5-908 storyboard timestamps with SSML <break> pauses, WPM pacing, pronunciation cues, and zero AI-slop clichés."
+      ],
+      "prompt_note": "Match voice register and WPM cadence to the inferred vertical's audio_voice_tone."
+    }
+  }
+}

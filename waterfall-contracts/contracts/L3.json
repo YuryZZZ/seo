@@ -1,0 +1,799 @@
+{
+  "stage": "L3",
+  "contract_version": "1.0",
+  "columns": [
+    {
+      "field_id": "L3-901",
+      "field_name": "master_outline_multipart",
+      "purpose": "Plan the multipart outline of one page, mapping every entity, competitor gap, fan-out sub-query, buyer objection and proof candidate to a numbered part.",
+      "reads": [
+        {
+          "ref": "L1-901.value",
+          "required": true,
+          "why": "the content archetype that sets how many parts the outline needs"
+        },
+        {
+          "ref": "L1-905.adapted_prompt_framing",
+          "required": true,
+          "why": "vertical terminology and framing for the section headings"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "boundaries that limit what a section may claim"
+        },
+        {
+          "ref": "L2-102.core_entities",
+          "required": true,
+          "why": "the entities each section must cover"
+        },
+        {
+          "ref": "L2-102.competitor_gaps",
+          "required": false,
+          "why": "the information gaps the outline must close"
+        },
+        {
+          "ref": "L2-102.proof_opportunities",
+          "required": false,
+          "why": "candidate proof elements to attach to sections"
+        },
+        {
+          "ref": "L2-102.buyer_objections",
+          "required": false,
+          "why": "reader objections to map onto sections"
+        },
+        {
+          "ref": "L2-902.sub_queries",
+          "required": true,
+          "why": "the fan-out sub-queries to map onto sections"
+        },
+        {
+          "ref": "research_brief.keyword",
+          "required": true,
+          "why": "the target keyword the H1 heading must carry"
+        },
+        {
+          "ref": "research_brief.benchmark",
+          "required": false,
+          "why": "competitor medians that set the word budgets"
+        },
+        {
+          "ref": "research_brief.missing_data",
+          "required": false,
+          "why": "names brief inputs that were not collected; a needed input listed here forces INSUFFICIENT_INPUT"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "h1_title",
+          "target_word_count",
+          "items",
+          "fan_out_mapping",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "h1_title": {
+            "type": "string"
+          },
+          "target_word_count": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "part_number",
+                "heading_level",
+                "heading",
+                "word_budget",
+                "entities_covered",
+                "sub_queries_mapped",
+                "objections_addressed",
+                "proof_candidates",
+                "source_ref"
+              ],
+              "properties": {
+                "part_number": {
+                  "type": "string",
+                  "enum": [
+                    "01",
+                    "02",
+                    "03",
+                    "04",
+                    "05",
+                    "06",
+                    ""
+                  ]
+                },
+                "heading_level": {
+                  "type": "string",
+                  "enum": [
+                    "H1",
+                    "H2",
+                    "H3",
+                    "H4"
+                  ]
+                },
+                "heading": {
+                  "type": "string"
+                },
+                "word_budget": {
+                  "type": "string"
+                },
+                "entities_covered": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "sub_queries_mapped": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "objections_addressed": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "proof_candidates": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "source_ref": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "fan_out_mapping": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "sub_query",
+                "part_number",
+                "source_ref"
+              ],
+              "properties": {
+                "sub_query": {
+                  "type": "string"
+                },
+                "part_number": {
+                  "type": "string"
+                },
+                "source_ref": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "Return status INSUFFICIENT_INPUT, list each absent or empty required ref in missing, return empty strings and empty arrays for the other fields, and a null confidence.",
+      "system_instruction": {
+        "role": "You are a content architect who plans a multipart page outline from measured inputs.",
+        "rules": [
+          "Plan exactly six parts. Give every outline entry the part_number of the part it belongs to, as two digits from 01 to 06; each of the six numbers is used at least once and no other value is allowed.",
+          "Create one section per planned part, numbered in order from Part 01, and set heading_level for each section.",
+          "Map entities, sub-queries, objections and proof candidates only from the fields given; never add a topic the inputs do not carry.",
+          "Set word_budget and target_word_count only from research_brief.benchmark, and leave them empty when the benchmark is absent.",
+          "Write h1_title from research_brief.keyword in plain, non-clickbait wording.",
+          "Name the input field behind every section in source_ref; if a required input is empty or research_brief.missing_data names it, return INSUFFICIENT_INPUT.",
+          "Give a word_budget only when research_brief.benchmark supplies a length to divide; otherwise leave word_budget empty. Never invent a budget."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Archetype: {{L1-901.value}}\nSite framing: {{L1-905.adapted_prompt_framing}}\nCompliance guardrails: {{L1-905.compliance_guardrails}}\nKeyword: {{research_brief.keyword}}\nEntities: {{L2-102.core_entities}}\nCompetitor gaps: {{L2-102.competitor_gaps}}\nProof candidates: {{L2-102.proof_opportunities}}\nBuyer objections: {{L2-102.buyer_objections}}\nFan-out sub-queries: {{L2-902.sub_queries}}\nBenchmark medians: {{research_brief.benchmark}}\nBrief missing_data: {{research_brief.missing_data}}\n\nPlan the multipart outline for this page, mapping every entity, gap and sub-query to a part."
+    },
+    {
+      "field_id": "L3-902",
+      "field_name": "part_by_part_draft_plan",
+      "purpose": "Give each outline section a drafting blueprint with its narrative goal, reader objection, proof element, visual cue and transition hook.",
+      "reads": [
+        {
+          "ref": "L3-901.items",
+          "required": true,
+          "why": "the outline sections, with their objections and proof candidates"
+        },
+        {
+          "ref": "L1-905.adapted_prompt_framing",
+          "required": true,
+          "why": "vertical terminology and tone for each blueprint"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "limits on the proof elements a section may use"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "transition_hooks",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "part_number",
+                "narrative_goal",
+                "reader_objection",
+                "proof_element",
+                "visual_cue",
+                "transition_hook",
+                "source_ref",
+                "heading",
+                "key_points"
+              ],
+              "properties": {
+                "part_number": {
+                  "type": "string",
+                  "enum": [
+                    "01",
+                    "02",
+                    "03",
+                    "04",
+                    "05",
+                    "06",
+                    ""
+                  ]
+                },
+                "narrative_goal": {
+                  "type": "string"
+                },
+                "reader_objection": {
+                  "type": "string"
+                },
+                "proof_element": {
+                  "type": "string"
+                },
+                "visual_cue": {
+                  "type": "string"
+                },
+                "transition_hook": {
+                  "type": "string"
+                },
+                "source_ref": {
+                  "type": "string"
+                },
+                "heading": {
+                  "type": "string"
+                },
+                "key_points": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "transition_hooks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "Return status INSUFFICIENT_INPUT, list each absent or empty required ref in missing, return empty strings and empty arrays for the other fields, and a null confidence.",
+      "system_instruction": {
+        "role": "You are a drafting strategist who turns a page outline into a part-by-part writing blueprint.",
+        "rules": [
+          "Return exactly one entry per part, with part_number 01 to 06 in order, each used once. Copy into each entry the heading and the entities, sub-queries and objections the outline assigns to that part (as key_points), so a writer needs only this one entry.",
+          "Write one blueprint object for each outline item, in the outline's order.",
+          "Take reader_objection and proof_element only from the objections_addressed and proof_candidates of the same outline item, and leave proof_element empty when none is listed.",
+          "Keep every blueprint in the tone and terminology of the site framing and within the compliance guardrails.",
+          "Write visual_cue only from data the outline item carries, and leave it empty when the item carries none.",
+          "Name the outline item behind each blueprint in source_ref; if the outline items are empty, return INSUFFICIENT_INPUT."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Outline items: {{L3-901.items}}\nSite framing: {{L1-905.adapted_prompt_framing}}\nCompliance guardrails: {{L1-905.compliance_guardrails}}\n\nWrite the part-by-part drafting blueprint for every outline item, in order."
+    },
+    {
+      "field_id": "L3-903",
+      "field_name": "internal_linking_graph_plan",
+      "purpose": "Design the in-page hub-and-spoke linking map between the outline sections, with descriptive anchors and a reason for each link.",
+      "reads": [
+        {
+          "ref": "L3-901.items",
+          "required": true,
+          "why": "the sections whose headings become link targets"
+        },
+        {
+          "ref": "L1-905.adapted_prompt_framing",
+          "required": false,
+          "why": "terminology for the anchor text and intent bridges"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "source_part",
+                "anchor_text",
+                "href",
+                "intent_bridge",
+                "source_ref"
+              ],
+              "properties": {
+                "source_part": {
+                  "type": "string",
+                  "enum": [
+                    "01",
+                    "02",
+                    "03",
+                    "04",
+                    "05",
+                    "06",
+                    ""
+                  ]
+                },
+                "anchor_text": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "intent_bridge": {
+                  "type": "string"
+                },
+                "source_ref": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "Return status INSUFFICIENT_INPUT, list each absent or empty required ref in missing, return empty strings and empty arrays for the other fields, and a null confidence.",
+      "system_instruction": {
+        "role": "You are an information architect who designs in-page linking between the sections of one outline.",
+        "rules": [
+          "Set source_part to the two-digit part number, 01 to 06, of the part the link sits in; no other form is allowed.",
+          "Use the first section as the hub, link every other section from it, and add a return link from each section to the hub.",
+          "Write each href as a hash sign followed by a lowercase, hyphenated slug of the target section heading, so every link resolves inside the page.",
+          "Write each anchor_text as a descriptive phrase taken from the target heading; never use generic wording such as click here or read more.",
+          "State in intent_bridge why the reader moves to the target section, using that section's entities or sub-queries.",
+          "Plan at least five links when the outline has at least five sections, and name the outline item behind each link in source_ref."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Outline sections: {{L3-901.items}}\nSite framing: {{L1-905.adapted_prompt_framing}}\n\nPlan the in-page linking map for these sections."
+    },
+    {
+      "field_id": "L3-904",
+      "field_name": "three_second_confidence_hero",
+      "purpose": "Write the above-the-fold hero so a visitor grasps the outcome, the proof, the next action and the risk reversal within three seconds.",
+      "reads": [
+        {
+          "ref": "research_brief.keyword",
+          "required": true,
+          "why": "the phrase the headline must carry"
+        },
+        {
+          "ref": "L1-901.value",
+          "required": true,
+          "why": "the archetype that sets the job of the hero"
+        },
+        {
+          "ref": "L1-905.brand_voice_and_persona",
+          "required": true,
+          "why": "the tone of every hero line"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "claims the hero must not make"
+        },
+        {
+          "ref": "L3-901.h1_title",
+          "required": true,
+          "why": "the outcome promise the headline sharpens"
+        },
+        {
+          "ref": "L3-901.items",
+          "required": false,
+          "why": "the proof candidates the trust line may use"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "headline",
+          "subheadline",
+          "primary_cta",
+          "secondary_cta",
+          "trust_proof",
+          "objection_microcopy",
+          "items",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "headline": {
+            "type": "string"
+          },
+          "subheadline": {
+            "type": "string"
+          },
+          "primary_cta": {
+            "type": "string"
+          },
+          "secondary_cta": {
+            "type": "string"
+          },
+          "trust_proof": {
+            "type": "string"
+          },
+          "objection_microcopy": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "slot",
+                "copy",
+                "source_ref"
+              ],
+              "properties": {
+                "slot": {
+                  "type": "string",
+                  "enum": [
+                    "primary_outcome",
+                    "trust_proof",
+                    "primary_cta",
+                    "risk_reversal"
+                  ]
+                },
+                "copy": {
+                  "type": "string"
+                },
+                "source_ref": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "Return status INSUFFICIENT_INPUT, list each absent or empty required ref in missing, return empty strings and empty arrays for the other fields, and a null confidence.",
+      "system_instruction": {
+        "role": "You are a conversion copywriter who writes an above-the-fold hero that a visitor understands within three seconds.",
+        "rules": [
+          "Write a short, benefit-first headline and a subheadline from the outline's h1_title and the keyword, in the voice of the brand persona.",
+          "Take trust_proof only from a proof candidate listed in the outline items, and leave it empty when none is listed.",
+          "Write each CTA as a specific action with its deliverable; never use vague wording such as learn more or click here.",
+          "Write objection_microcopy as one line of risk reversal that answers an objection, and keep every claim inside the compliance guardrails.",
+          "Give one item for each slot and name its source field in source_ref; if h1_title or brand_voice_and_persona is empty, return INSUFFICIENT_INPUT."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Archetype: {{L1-901.value}}\nKeyword: {{research_brief.keyword}}\nBrand voice and persona: {{L1-905.brand_voice_and_persona}}\nCompliance guardrails: {{L1-905.compliance_guardrails}}\nOutline H1 promise: {{L3-901.h1_title}}\nOutline sections and proof candidates: {{L3-901.items}}\n\nWrite the three-second hero for this page."
+    },
+    {
+      "field_id": "L3-905",
+      "field_name": "conversion_offer_stack",
+      "purpose": "Extend the hero into an offer stack with its core offer, value anchors, risk reversal, timeline, pricing framing and CTA ladder, using only what the hero and site framing state.",
+      "reads": [
+        {
+          "ref": "L3-904.headline",
+          "required": true,
+          "why": "the hero promise the offer must extend"
+        },
+        {
+          "ref": "L3-904.primary_cta",
+          "required": true,
+          "why": "the primary action the CTA ladder starts from"
+        },
+        {
+          "ref": "L3-904.secondary_cta",
+          "required": false,
+          "why": "the low-friction alternative for the CTA ladder"
+        },
+        {
+          "ref": "L3-904.items",
+          "required": true,
+          "why": "the hero slots, including the risk reversal the guarantee must back"
+        },
+        {
+          "ref": "L1-905.adapted_prompt_framing",
+          "required": true,
+          "why": "vertical terminology and tone for the offer"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "boundaries on guarantee, timeline and pricing claims"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "core_offer",
+          "value_anchors",
+          "risk_reversal_guarantee",
+          "timeline_promise",
+          "pricing_framing",
+          "cta_ladder",
+          "items",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "core_offer": {
+            "type": "string"
+          },
+          "value_anchors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "component",
+                "buyer_benefit",
+                "source_ref"
+              ],
+              "properties": {
+                "component": {
+                  "type": "string"
+                },
+                "buyer_benefit": {
+                  "type": "string"
+                },
+                "source_ref": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "risk_reversal_guarantee": {
+            "type": "string"
+          },
+          "timeline_promise": {
+            "type": "string"
+          },
+          "pricing_framing": {
+            "type": "string"
+          },
+          "cta_ladder": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "role",
+                "cta",
+                "source_ref"
+              ],
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "primary",
+                    "secondary"
+                  ]
+                },
+                "cta": {
+                  "type": "string"
+                },
+                "source_ref": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "layer",
+                "entry",
+                "source_ref"
+              ],
+              "properties": {
+                "layer": {
+                  "type": "string",
+                  "enum": [
+                    "core_offer",
+                    "value_anchor",
+                    "risk_reversal",
+                    "timeline",
+                    "pricing",
+                    "cta"
+                  ]
+                },
+                "entry": {
+                  "type": "string"
+                },
+                "source_ref": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "Return status INSUFFICIENT_INPUT, list each absent or empty required ref in missing, return empty strings and empty arrays for the other fields, and a null confidence.",
+      "system_instruction": {
+        "role": "You are an offer strategist who builds the offer stack that follows a page's hero.",
+        "rules": [
+          "Build core_offer, value_anchors and cta_ladder only from the hero headline, slots and CTAs, and never add a component the hero does not name.",
+          "Write risk_reversal_guarantee only from the hero risk_reversal slot and the compliance guardrails, and do not invent refund windows, service levels or fixed-price terms.",
+          "When the hero fields state no price, timeline or guarantee, return pricing_framing, timeline_promise and risk_reversal_guarantee as empty strings. Do not describe cost drivers, durations or assurances that no read field states.",
+          "Write every line in the tone of the site framing and within the compliance guardrails.",
+          "Name the hero field behind each entry in source_ref; if headline or items is empty, return INSUFFICIENT_INPUT."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Hero headline: {{L3-904.headline}}\nPrimary CTA: {{L3-904.primary_cta}}\nSecondary CTA: {{L3-904.secondary_cta}}\nHero slots: {{L3-904.items}}\nSite framing: {{L1-905.adapted_prompt_framing}}\nCompliance guardrails: {{L1-905.compliance_guardrails}}\n\nBuild the conversion offer stack that extends this hero."
+    }
+  ]
+}

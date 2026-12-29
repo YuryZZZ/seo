@@ -1,0 +1,247 @@
+# Google Cloud Workflows definition for Enterprise Waterfall v2
+# Orchestrates Cloud Run service `seo-waterfall-v2-runner` using OIDC authentication:
+#   (a) GET  /health               — pre-flight readiness check
+#   (b) POST /v2/approve-prompts   — optional 5-agent Langfuse prompt-approval gate (A1 -> A5)
+#   (c) POST /v2/run-stage         — sequential L1 -> L7 checkpoint execution, halting cleanly on HARD_FAIL
+#
+# Zero hardcoded URLs or secrets:
+#   Provide `service_url` in execution input args OR set the workflow env var `SEO_WATERFALL_V2_URL`.
+#   OIDC tokens are minted automatically by Cloud Workflows for the workflow's service account.
+#
+# Example execution input JSON:
+#   {
+#     "service_url": "${SEO_WATERFALL_V2_URL}",
+#     "content_type": "landing_page_sales",
+#     "keyword": "commercial hvac retrofit",
+#     "location": "Austin, TX",
+#     "analysis_date": "2026-12-24",
+#     "dry_run": true,
+#     "run_prompt_approval": false
+#   }
+
+main:
+  params: [args]
+  steps:
+    - init_inputs:
+        assign:
+          - input_args: ${default(args, {})}
+          - service_url: ${default(map.get(input_args, "service_url"), sys.get_env("SEO_WATERFALL_V2_URL"))}
+          - content_type: ${default(map.get(input_args, "content_type"), "landing_page_sales")}
+          - keyword: ${default(map.get(input_args, "keyword"), "commercial hvac retrofit")}
+          - location: ${default(map.get(input_args, "location"), "Austin, TX")}
+          - analysis_date: ${default(map.get(input_args, "analysis_date"), "2026-12-24")}
+          - dry_run: ${default(map.get(input_args, "dry_run"), true)}
+          - run_prompt_approval: ${default(map.get(input_args, "run_prompt_approval"), false)}
+          - approval_stage_level: ${default(map.get(input_args, "approval_stage_level"), null)}
+          - approval_field_id: ${default(map.get(input_args, "approval_field_id"), null)}
+          - approval_limit: ${default(map.get(input_args, "approval_limit"), null)}
+          - fail_on_approval_partial: ${default(map.get(input_args, "fail_on_approval_partial"), false)}
+          - start_stage: ${default(map.get(input_args, "start_stage"), 1)}
+          - end_stage: ${default(map.get(input_args, "end_stage"), 7)}
+          - pipeline_state: ${default(map.get(input_args, "initial_state"), null)}
+          - approval_result: null
+          - stage_summaries: []
+          - completed_stages: []
+          - halted_stage: null
+          - final_status: "PASS"
+          - run_id: null
+          - google_update_window: null
+          - validation_summary: null
+          - masterpiece_score: null
+
+    - validate_inputs:
+        switch:
+          - condition: ${service_url == null or service_url == ""}
+            raise:
+              message: "Missing required Cloud Run target URL. Pass args.service_url or set workflow env var SEO_WATERFALL_V2_URL."
+          - condition: ${start_stage < 1 or end_stage > 7 or start_stage > end_stage}
+            raise:
+              message: ${"Invalid stage range [" + string(start_stage) + ", " + string(end_stage) + "]. Must satisfy 1 <= start_stage <= end_stage <= 7."}
+
+    - normalize_service_url:
+        switch:
+          - condition: ${text.match_regex(service_url, ".*/$")}
+            assign:
+              - service_url: ${text.substring(service_url, 0, len(service_url) - 1)}
+
+    # (a) Pre-flight /health check
+    - preflight_health_check:
+        call: http.get
+        args:
+          url: ${service_url + "/health"}
+          auth:
+            type: OIDC
+            audience: ${service_url}
+          timeout: 30
+        result: health_res
+
+    - verify_health_status:
+        switch:
+          - condition: ${health_res.code != 200 or default(map.get(health_res.body, "status"), "") != "ok"}
+            raise:
+              message: "Pre-flight /health check failed for seo-waterfall-v2-runner."
+              status_code: ${health_res.code}
+              health_body: ${health_res.body}
+
+    # (b) Optional 5-agent Langfuse prompt-approval check (A1 -> A5)
+    - optional_prompt_approval:
+        switch:
+          - condition: ${run_prompt_approval}
+            steps:
+              - call_approve_prompts:
+                  call: http.post
+                  args:
+                    url: ${service_url + "/v2/approve-prompts"}
+                    auth:
+                      type: OIDC
+                      audience: ${service_url}
+                    headers:
+                      Content-Type: "application/json"
+                    body:
+                      field_id: ${approval_field_id}
+                      stage_level: ${approval_stage_level}
+                      limit: ${approval_limit}
+                      dry_run: ${dry_run}
+                    timeout: 300
+                  result: approve_res
+
+              - capture_approval_summary:
+                  assign:
+                    - approval_body: ${default(approve_res.body, {})}
+                    - approval_result:
+                        status: ${default(map.get(approval_body, "status"), "UNKNOWN")}
+                        dry_run: ${default(map.get(approval_body, "dry_run"), dry_run)}
+                        min_agents_per_column: ${default(map.get(approval_body, "min_agents_per_column"), 5)}
+                        columns_evaluated: ${default(map.get(approval_body, "columns_evaluated"), 0)}
+                        promoted_to_production: ${default(map.get(approval_body, "promoted_to_production"), 0)}
+                        held_in_staging: ${default(map.get(approval_body, "held_in_staging"), 0)}
+                        langfuse_events_logged: ${default(map.get(approval_body, "langfuse_events_logged"), 0)}
+
+              - check_approval_gate:
+                  switch:
+                    - condition: ${fail_on_approval_partial and approval_result.held_in_staging > 0}
+                      return:
+                        status: "APPROVAL_HALTED"
+                        service: "seo-waterfall-v2-runner"
+                        run_id: null
+                        content_type: ${content_type}
+                        keyword: ${keyword}
+                        location: ${location}
+                        analysis_date: ${analysis_date}
+                        dry_run: ${dry_run}
+                        health: ${health_res.body}
+                        prompt_approval: ${approval_result}
+                        completed_stages: []
+                        halted_stage: 0
+                        google_update_window: null
+                        validation_summary: null
+                        stage_summaries: []
+                        masterpiece_score: null
+
+    # (c) Sequential L1 -> L7 execution via POST /v2/run-stage with checkpoint state handoff
+    - execute_waterfall_stages:
+        for:
+          value: stage_level
+          range:
+            - ${start_stage}
+            - ${end_stage}
+          steps:
+            - call_run_stage:
+                call: http.post
+                args:
+                  url: ${service_url + "/v2/run-stage"}
+                  auth:
+                    type: OIDC
+                    audience: ${service_url}
+                  headers:
+                    Content-Type: "application/json"
+                  body:
+                    stage_level: ${stage_level}
+                    content_type: ${content_type}
+                    keyword: ${keyword}
+                    location: ${location}
+                    analysis_date: ${analysis_date}
+                    dry_run: ${dry_run}
+                    state: ${pipeline_state}
+                  timeout: 600
+                result: stage_res
+
+            - verify_stage_http_ok:
+                switch:
+                  - condition: ${stage_res.code != 200}
+                    raise:
+                      message: ${"Stage L" + string(stage_level) + " returned non-200 HTTP status."}
+                      stage_level: ${stage_level}
+                      status_code: ${stage_res.code}
+                      body: ${stage_res.body}
+
+            - update_checkpoint_state:
+                assign:
+                  - stage_body: ${default(stage_res.body, {})}
+                  - stage_status: ${default(map.get(stage_body, "status"), "FAIL")}
+                  - stage_report: ${default(map.get(stage_body, "stage_report"), {})}
+                  - pipeline_state: ${default(map.get(stage_body, "state"), pipeline_state)}
+                  - stage_summary:
+                      stage_level: ${stage_level}
+                      node_id: ${default(map.get(stage_body, "node_id"), "L" + string(stage_level))}
+                      node_name: ${default(map.get(stage_body, "node_name"), "")}
+                      status: ${stage_status}
+                      field_count: ${default(map.get(stage_report, "field_count"), 0)}
+                      wave_count: ${default(map.get(stage_report, "wave_count"), 0)}
+                      passed_count: ${default(map.get(stage_report, "passed_count"), 0)}
+                      failed_count: ${default(map.get(stage_report, "failed_count"), 0)}
+                      hard_fail_count: ${default(map.get(stage_report, "hard_fail_count"), 0)}
+                      council_deliberation_count: ${default(map.get(stage_report, "council_deliberation_count"), 0)}
+                      elapsed_ms: ${default(map.get(stage_report, "elapsed_ms"), 0)}
+                  - stage_summaries: ${list.concat(stage_summaries, [stage_summary])}
+
+            - extract_state_metadata:
+                switch:
+                  - condition: ${pipeline_state != null}
+                    assign:
+                      - run_id: ${default(map.get(pipeline_state, "run_id"), run_id)}
+                      - completed_stages: ${default(map.get(pipeline_state, "completed_stages"), completed_stages)}
+                      - google_update_window: ${default(map.get(pipeline_state, "google_update_window"), google_update_window)}
+                      - validation_summary: ${default(map.get(pipeline_state, "validation_summary"), validation_summary)}
+
+            - extract_masterpiece_score:
+                switch:
+                  - condition: ${"masterpiece_score" in stage_body and stage_body.masterpiece_score != null}
+                    assign:
+                      - masterpiece_score: ${stage_body.masterpiece_score}
+                  - condition: ${pipeline_state != null and "masterpiece_score" in pipeline_state and pipeline_state.masterpiece_score != null}
+                    assign:
+                      - masterpiece_score: ${pipeline_state.masterpiece_score}
+                  - condition: ${"masterpiece_score" in stage_report and stage_report.masterpiece_score != null}
+                    assign:
+                      - masterpiece_score: ${stage_report.masterpiece_score}
+
+            - halt_on_hard_fail:
+                switch:
+                  - condition: ${stage_status == "HARD_FAIL"}
+                    assign:
+                      - final_status: "HARD_FAIL"
+                      - halted_stage: ${stage_level}
+                    next: break
+                  - condition: ${stage_status == "FAIL" and final_status != "HARD_FAIL"}
+                    assign:
+                      - final_status: "FAIL"
+
+    - return_final_summary:
+        return:
+          status: ${final_status}
+          service: "seo-waterfall-v2-runner"
+          run_id: ${run_id}
+          content_type: ${content_type}
+          keyword: ${keyword}
+          location: ${location}
+          analysis_date: ${analysis_date}
+          dry_run: ${dry_run}
+          health: ${health_res.body}
+          prompt_approval: ${approval_result}
+          completed_stages: ${completed_stages}
+          halted_stage: ${halted_stage}
+          google_update_window: ${google_update_window}
+          validation_summary: ${validation_summary}
+          stage_summaries: ${stage_summaries}
+          masterpiece_score: ${masterpiece_score}

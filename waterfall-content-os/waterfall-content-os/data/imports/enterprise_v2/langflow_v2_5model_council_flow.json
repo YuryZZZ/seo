@@ -113,9 +113,10 @@
         "weight": 1.0,
         "env_model_key": "COUNCIL_MODEL_GEMINI",
         "fallback_env_keys": [
-          "COUNCIL_MODEL_GEMINI_FALLBACK_1"
+          "COUNCIL_MODEL_GEMINI_FALLBACK_1",
+          "COUNCIL_MODEL_GEMINI_FALLBACK_2"
         ],
-        "fallback_count": 1,
+        "fallback_count": 2,
         "supports_prompt_caching": true,
         "role": "subject_independence_and_multi_stage_architecture_researcher",
         "temperature": 0.2,

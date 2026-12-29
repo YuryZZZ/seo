@@ -1107,16 +1107,6 @@ def _call_llm_for_evolution(
     proxy_url = os.environ.get("LLM_PROXY_URL", "").strip()
     if not proxy_url:
         return None
-    lower = proxy_url.rstrip("/").lower()
-    if not (lower.endswith("/chat/completions") or lower.endswith("/completions") or lower.endswith("/invoke")):
-        proxy_url = proxy_url.rstrip("/") + ("/chat/completions" if lower.endswith("/v1") else "/v1/chat/completions")
-
-    api_key = os.environ.get("LLM_PROXY_API_KEY", "").split(",")[0].strip()
-    caller_svc = (os.environ.get("LLM_PROXY_CALLER_SERVICE") or os.environ.get("K_SERVICE") or "seo-waterfall-v2-runner").strip()
-    headers = {"Content-Type": "application/json", "X-Caller-Service": caller_svc}
-    if api_key:
-        headers["Authorization"] = f"Bearer {api_key}"
-
     model_id = _resolve_evolver_model_from_routing_config("writer_tier")
     if not model_id:
         return None
@@ -1134,6 +1124,47 @@ def _call_llm_for_evolution(
         "sanitized_failure_reasons": sanitized_reasons,
         "defect_categories": defect_categories,
     }
+    sr_mod = _load_sibling("wf2_stage_runner_for_evolver", "run_enterprise_waterfall_7stage.py")
+    if sr_mod is not None and proxy_url.lower().startswith("direct"):
+        cands = [model_id, *sr_mod._get_emergency_fallback_models("writer_tier")]
+        active_cands = [m for m in cands if m and not sr_mod.is_model_depleted(m)]
+        for cand_m in (active_cands or [model_id]):
+            try:
+                content_direct = str(
+                    sr_mod._invoke_proxy_model(
+                        proxy_url,
+                        None,
+                        {
+                            "model": cand_m,
+                            "temperature": 0.2,
+                            "messages": [
+                                {"role": "system", "content": sys_prompt},
+                                {"role": "user", "content": json.dumps(user_payload, ensure_ascii=False)},
+                            ],
+                        },
+                        timeout_s=timeout_s,
+                        context_label=f"evolver:{cand_m}",
+                    )
+                    or ""
+                )
+                cleaned_d = content_direct.strip()
+                if cleaned_d.startswith("```"):
+                    lines_d = [ln for ln in cleaned_d.splitlines() if not ln.strip().startswith("```")]
+                    cleaned_d = "\n".join(lines_d).strip()
+                parsed_d = json.loads(cleaned_d)
+                return parsed_d if isinstance(parsed_d, dict) else None
+            except Exception:
+                continue
+        return None
+    lower = proxy_url.rstrip("/").lower()
+    if not (lower.endswith("/chat/completions") or lower.endswith("/completions") or lower.endswith("/invoke")):
+        proxy_url = proxy_url.rstrip("/") + ("/chat/completions" if lower.endswith("/v1") else "/v1/chat/completions")
+
+    api_key = os.environ.get("LLM_PROXY_API_KEY", "").split(",")[0].strip()
+    caller_svc = (os.environ.get("LLM_PROXY_CALLER_SERVICE") or os.environ.get("K_SERVICE") or "seo-waterfall-v2-runner").strip()
+    headers = {"Content-Type": "application/json", "X-Caller-Service": caller_svc}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
     body = {
         "model": model_id,
         "temperature": 0.2,
@@ -1720,7 +1751,11 @@ def run_skeleton_evolution_cycle(
 
 WATERFALL_SCHEDULED_TRACE_USER_ID = "seo-waterfall-v3"
 SCHEDULED_SELF_IMPROVE_TRACE_NAME = "waterfall_v3.scheduled_self_improve"
-DEFAULT_STATE_GCS_BUCKET = "legalai-480809-seo-waterfall-v2-assets"
+DEFAULT_STATE_GCS_BUCKET = (
+    f"{os.environ.get('GCP_PROJECT') or os.environ.get('GOOGLE_CLOUD_PROJECT')}-seo-waterfall-v2-assets"
+    if (os.environ.get("GCP_PROJECT") or os.environ.get("GOOGLE_CLOUD_PROJECT"))
+    else "seo-waterfall-v2-assets"
+)
 DEFAULT_STATE_GCS_PREFIX = "v3-state"
 EVOLUTION_LEDGER_OBJECT_NAME = "skeleton_evolution_ledger.json"
 ROUTING_OVERRIDE_OBJECT_NAME = "live_routing_override.json"

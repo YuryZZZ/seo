@@ -49,7 +49,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from datetime import datetime, timezone
+from contextlib import nullcontext
+from datetime import date, datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -571,9 +572,101 @@ def _audit_column_wiring(
         resp["columns"] = columns_out
     return resp
 
-GCS_ASSETS_BUCKET_DEFAULT = "legalai-480809-seo-waterfall-v2-assets"
+def _default_assets_bucket() -> str:
+    proj = (
+        os.getenv("GCP_PROJECT")
+        or os.getenv("GOOGLE_CLOUD_PROJECT")
+        or os.getenv("VERTEX_PROJECT")
+        or ""
+    ).strip()
+    return f"{proj}-seo-waterfall-v2-assets" if proj else "seo-waterfall-v2-assets"
+
+
+GCS_ASSETS_BUCKET_DEFAULT = _default_assets_bucket()
+
+
 _JOBS_LOCK = threading.Lock()
 _JOBS_STORE: dict[str, dict[str, Any]] = {}
+_CHECKPOINT_LOCKS_GUARD = threading.Lock()
+_CHECKPOINT_LOCKS: dict[str, threading.Lock] = {}
+_APPROVALS_LOCK = threading.Lock()
+_HUMAN_REVIEW_APPROVALS: list[dict[str, Any]] = []
+_GCS_READ_LOCAL = threading.local()
+MAX_REQUEST_BODY_BYTES = int(
+    os.getenv("WATERFALL_MAX_REQUEST_BODY_BYTES")
+    or os.getenv("MAX_REQUEST_BODY_BYTES")
+    or os.getenv("WATERFALL_MAX_REQUEST_BYTES")
+    or str(10 * 1024 * 1024)
+)
+GCSStateError = ASSEMBLE_MOD.GCSStateError
+GCSReadError = ASSEMBLE_MOD.GCSReadError
+GCSCheckpointError = ASSEMBLE_MOD.GCSCheckpointError
+_DISALLOWED_APPROVAL_PRINCIPALS: frozenset[str] = frozenset(
+    {"anonymous", "anon", "unknown", "none", "null", "system", "bot", "auto", "self"}
+)
+
+
+def _extract_caller_principal(
+    headers: dict[str, str] | None,
+    payload: dict[str, Any],
+) -> tuple[str, str, str]:
+    """Return `(header_principal, auth_source, body_principal)` from request headers and body."""
+    hdrs = {str(k).lower(): str(v).strip() for k, v in (headers or {}).items() if v is not None}
+    header_principal = ""
+    auth_source = "none"
+    iap_email = hdrs.get("x-goog-authenticated-user-email", "")
+    if iap_email:
+        header_principal = iap_email.split(":", 1)[-1].strip() if ":" in iap_email else iap_email
+        auth_source = "iap_header"
+    elif hdrs.get("x-forwarded-user"):
+        header_principal = hdrs["x-forwarded-user"]
+        auth_source = "forwarded_user_header"
+    elif hdrs.get("x-auth-request-email"):
+        header_principal = hdrs["x-auth-request-email"]
+        auth_source = "auth_request_email_header"
+    elif hdrs.get("x-caller-service"):
+        header_principal = hdrs["x-caller-service"]
+        auth_source = "caller_service_header"
+    body_principal = str(payload.get("principal") or payload.get("actor") or "").strip()
+    if not header_principal and body_principal:
+        auth_source = "payload_principal"
+    return header_principal, auth_source, body_principal
+
+
+def _is_automation_principal(value: str) -> bool:
+    low = str(value or "").strip().lower()
+    if not low:
+        return False
+    if low in _DISALLOWED_APPROVAL_PRINCIPALS:
+        return True
+    if low.endswith(".gserviceaccount.com") or low.startswith(
+        ("serviceaccount:", "svc:", "bot:", "automation:", "ci:", "rolewf-", "cloud-workflows")
+    ):
+        return True
+    self_sa = os.getenv("WATERFALL_SERVICE_ACCOUNT_EMAIL", "").strip().lower()
+    return bool(self_sa and low == self_sa)
+
+
+def _effective_max_request_body_bytes() -> int:
+    for env_key in ("WATERFALL_MAX_REQUEST_BODY_BYTES", "MAX_REQUEST_BODY_BYTES", "WATERFALL_MAX_REQUEST_BYTES"):
+        raw = os.getenv(env_key, "").strip()
+        if raw:
+            try:
+                val = int(raw)
+                if val > 0:
+                    return val
+            except ValueError:
+                pass
+    return int(MAX_REQUEST_BODY_BYTES)
+
+
+def _get_checkpoint_lock(checkpoint_uri: str) -> threading.Lock:
+    with _CHECKPOINT_LOCKS_GUARD:
+        lock = _CHECKPOINT_LOCKS.get(checkpoint_uri)
+        if lock is None:
+            lock = threading.Lock()
+            _CHECKPOINT_LOCKS[checkpoint_uri] = lock
+        return lock
 
 
 def _utc_now_iso() -> str:
@@ -586,7 +679,7 @@ def _gcs_bucket(payload: dict[str, Any] | None = None) -> str:
         p.get("gcs_bucket")
         or os.getenv("SEO_WATERFALL_STATE_GCS_BUCKET")
         or os.getenv("GCS_ASSETS_BUCKET")
-        or GCS_ASSETS_BUCKET_DEFAULT
+        or _default_assets_bucket()
     )
 
 
@@ -603,30 +696,76 @@ def _parse_gs_uri(gs_uri: str) -> tuple[str, str] | None:
     return bucket, obj
 
 
-def _write_json_to_gcs(bucket: str, obj_name: str, data: dict[str, Any]) -> dict[str, Any]:
+def _call_upload_bytes_to_gcs(
+    items: list[tuple[str, bytes, str]],
+    *,
+    bucket_name: str,
+    prefix: str,
+    if_generation_match: int | str | None = None,
+) -> dict[str, Any]:
+    upload_fn = ASSEMBLE_MOD.upload_bytes_to_gcs
+    if if_generation_match is not None:
+        try:
+            return upload_fn(
+                items,
+                bucket_name=bucket_name,
+                prefix=prefix,
+                if_generation_match=if_generation_match,
+            )
+        except TypeError as exc:
+            if "if_generation_match" not in str(exc):
+                raise
+    return upload_fn(items, bucket_name=bucket_name, prefix=prefix)
+
+
+def _write_json_to_gcs(
+    bucket: str,
+    obj_name: str,
+    data: dict[str, Any] | list[Any],
+    *,
+    if_generation_match: int | str | None = None,
+) -> dict[str, Any]:
     raw = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
-    return ASSEMBLE_MOD.upload_bytes_to_gcs(
+    return _call_upload_bytes_to_gcs(
         [(obj_name, raw, "application/json; charset=utf-8")],
         bucket_name=bucket,
         prefix="",
+        if_generation_match=if_generation_match,
     )
 
 
-def _read_json_from_gcs(bucket: str, obj_name: str, timeout: float = 5.0) -> dict[str, Any] | None:
+def _read_json_from_gcs(bucket: str, obj_name: str, timeout: float = 5.0) -> Any | None:
+    meta: dict[str, Any] = {}
     try:
-        token = ASSEMBLE_MOD._fetch_metadata_token(timeout=2.0)
-    except Exception:
-        return None
-    url = (
-        f"https://storage.googleapis.com/storage/v1/b/"
-        f"{urllib.parse.quote(bucket, safe='')}/o/{urllib.parse.quote(obj_name, safe='')}?alt=media"
-    )
-    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
+        parsed = ASSEMBLE_MOD.read_json_from_gcs(bucket, obj_name, timeout=timeout, meta_out=meta)
+    finally:
+        _GCS_READ_LOCAL.last_meta = meta
+    return parsed
+
+
+def _read_json_from_gcs_with_generation(
+    bucket: str, obj_name: str, timeout: float = 5.0
+) -> tuple[Any | None, int | None]:
+    meta: dict[str, Any] = {}
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
-            return json.loads(resp.read().decode("utf-8"))
-    except Exception:
-        return None
+        parsed = ASSEMBLE_MOD.read_json_from_gcs(bucket, obj_name, timeout=timeout, meta_out=meta)
+    finally:
+        _GCS_READ_LOCAL.last_meta = meta
+    gen = meta.get("generation")
+    if parsed is None and gen is None:
+        gen = 0
+    return parsed, gen
+
+
+def _has_optional_optimizer_gcs_token() -> str | None:
+    token_fn = getattr(OPTIMIZER_MOD, "_fetch_gcs_access_token", None)
+    if callable(token_fn):
+        try:
+            tok = token_fn(timeout_s=2.0)
+            return str(tok).strip() if tok else None
+        except Exception:
+            return None
+    return None
 
 
 def _persist_job_record(record: dict[str, Any], persist_gcs: bool = False) -> None:
@@ -717,7 +856,12 @@ def _load_job_record(job_id: str, bucket_override: str | None = None) -> dict[st
         if job_id in _JOBS_STORE:
             return dict(_JOBS_STORE[job_id])
     bucket = bucket_override or _gcs_bucket()
-    loaded = _read_json_from_gcs(bucket, f"v3-jobs/{job_id}.json")
+    try:
+        loaded = _read_json_from_gcs(bucket, f"v3-jobs/{job_id}.json")
+    except GCSReadError as exc:
+        if not os.getenv("K_SERVICE") and not os.getenv("GCP_ACCESS_TOKEN") and "auth/token" in str(exc).lower():
+            return None
+        raise
     if isinstance(loaded, dict) and loaded.get("job_id"):
         with _JOBS_LOCK:
             _JOBS_STORE[job_id] = dict(loaded)
@@ -795,7 +939,7 @@ def _execute_async_job(job_id: str, payload: dict[str, Any]) -> dict[str, Any]:
             content_type=content_type,
             keyword=intake["keyword"],
             location=intake["location"],
-            analysis_date=str(payload.get("analysis_date") or "2026-12-27"),
+            analysis_date=str(payload.get("analysis_date") or date.today().isoformat()),
             topic=intake["topic"],
             desired_outcome=intake["desired_outcome"],
             source_text=intake["source_text"],
@@ -976,7 +1120,12 @@ def _intake(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def dispatch_request(method: str, path: str, body: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]:
+def dispatch_request(
+    method: str,
+    path: str,
+    body: dict[str, Any] | None = None,
+    headers: dict[str, str] | None = None,
+) -> tuple[int, dict[str, Any]]:
     """Pure request dispatcher (directly unit-testable without opening sockets)."""
     payload = body or {}
     split = urllib.parse.urlsplit(path)
@@ -1019,7 +1168,15 @@ def dispatch_request(method: str, path: str, body: dict[str, Any] | None = None)
         job_id = str(query.get("job_id") or payload.get("job_id") or "").strip()
         if not job_id:
             return 400, {"error": "Missing required query parameter `job_id`."}
-        rec = _load_job_record(job_id, query.get("gcs_bucket"))
+        try:
+            rec = _load_job_record(job_id, query.get("gcs_bucket"))
+        except GCSStateError as exc:
+            return 503, {
+                "status": "error",
+                "error": "GCS_JOB_READ_FAILED",
+                "message": str(exc),
+                "job_id": job_id,
+            }
         if rec is None:
             return 404, {"error": f"Job not found: {job_id}"}
         return 200, {"status": "ok", "job": rec}
@@ -1081,6 +1238,11 @@ def dispatch_request(method: str, path: str, body: dict[str, Any] | None = None)
         }
 
     if method == "GET" and clean_path == "/v2/provider-circuit-status":
+        if str(query.get("probe") or "").strip().lower() in ("1", "true", "yes"):
+            return 405, {
+                "status": "error",
+                "error": "Active provider probes are not permitted on GET; use POST /v2/provider-circuit-status.",
+            }
         now_mono = time.monotonic()
         depleted_map = getattr(STAGE_RUNNER, "_DEPLETED_MODELS_UNTIL", {}) or {}
         depleted_entries: list[dict[str, Any]] = []
@@ -1093,11 +1255,53 @@ def dispatch_request(method: str, path: str, body: dict[str, Any] | None = None)
         ttl_seconds = float(getattr(STAGE_RUNNER, "BILLING_DEPLETION_TTL_S", 900.0))
         return 200, {
             "status": "ok",
+            "read_only": True,
             "depleted_models": depleted_entries,
             "active_count": len(depleted_entries),
             "ttl_seconds": ttl_seconds,
             "emergency_fallback_models": emergency_models,
         }
+
+    if method == "POST" and clean_path in ("/v2/provider-circuit-status", "/v2/provider-circuit-status/probe"):
+        selfcheck_report: dict[str, Any] | None = None
+        if clean_path == "/v2/provider-circuit-status/probe":
+            run_probes_opt_in = payload.get("confirm_paid_probe", True) is not False
+        else:
+            run_probes_opt_in = (
+                payload.get("confirm_paid_probe") is True
+                or payload.get("run_live_probes") is True
+                or payload.get("run_live_probe") is True
+                or payload.get("run_probes") is True
+            )
+            if not run_probes_opt_in:
+                return 400, {
+                    "status": "error",
+                    "error": "Explicit opt-in (`confirm_paid_probe=True`) is required to run paid provider probes.",
+                }
+        if run_probes_opt_in:
+            probe_fn = getattr(STAGE_RUNNER, "run_provider_selfcheck", None)
+            if callable(probe_fn):
+                selfcheck_report = probe_fn()
+        now_mono = time.monotonic()
+        depleted_map = getattr(STAGE_RUNNER, "_DEPLETED_MODELS_UNTIL", {}) or {}
+        depleted_entries = []
+        for model_id, until_ts in sorted(depleted_map.items()):
+            remaining = max(0.0, float(until_ts) - now_mono)
+            if remaining > 0.0:
+                depleted_entries.append({"model_id": str(model_id), "remaining_seconds": round(remaining, 2)})
+        emergency_fn = getattr(STAGE_RUNNER, "_get_emergency_fallback_models", None)
+        emergency_models = list(emergency_fn()) if callable(emergency_fn) else []
+        ttl_seconds = float(getattr(STAGE_RUNNER, "BILLING_DEPLETION_TTL_S", 900.0))
+        resp_circuit: dict[str, Any] = {
+            "status": "ok",
+            "depleted_models": depleted_entries,
+            "active_count": len(depleted_entries),
+            "ttl_seconds": ttl_seconds,
+            "emergency_fallback_models": emergency_models,
+        }
+        if selfcheck_report is not None:
+            resp_circuit["selfcheck"] = selfcheck_report
+        return 200, resp_circuit
 
     if method == "GET" and clean_path == "/v2/system-readiness":
         bundle = STAGE_RUNNER.load_enterprise_bundle()
@@ -1234,6 +1438,19 @@ def dispatch_request(method: str, path: str, body: dict[str, Any] | None = None)
     if method == "POST" and clean_path == "/v2/optimize-routing":
         dry_run = bool(payload.get("dry_run", False))
         persist = bool(payload.get("persist", not dry_run))
+        selfcheck_opt: dict[str, Any] | None = None
+        if bool(
+            payload.get("run_live_probes") is True
+            or payload.get("run_live_probe") is True
+            or payload.get("run_selfcheck", False)
+            or payload.get("run_probes", False)
+        ):
+            probe_fn = getattr(STAGE_RUNNER, "run_provider_selfcheck", None)
+            if callable(probe_fn):
+                try:
+                    selfcheck_opt = probe_fn()
+                except Exception as exc:
+                    selfcheck_opt = {"status": "error", "error": str(exc)}
         policy = STAGE_RUNNER.refresh_adaptive_routing_policy(
             dry_run=dry_run,
             persist_to_langfuse=persist,
@@ -1249,6 +1466,7 @@ def dispatch_request(method: str, path: str, body: dict[str, Any] | None = None)
             "model_leaderboard": policy.get("model_leaderboard"),
             "media_and_video_routing": policy.get("media_and_video_routing"),
             "langfuse_policy_persisted": policy.get("langfuse_policy_persisted"),
+            "provider_selfcheck": selfcheck_opt,
             "sample_field_overrides": dict(list((policy.get("field_overrides") or {}).items())[:15]),
         }
 
@@ -1261,7 +1479,7 @@ def dispatch_request(method: str, path: str, body: dict[str, Any] | None = None)
             content_type=content_type,
             keyword=intake["keyword"],
             location=intake["location"],
-            analysis_date=str(payload.get("analysis_date", "2026-12-24")),
+            analysis_date=str(payload.get("analysis_date") or date.today().isoformat()),
             topic=intake["topic"],
             desired_outcome=intake["desired_outcome"],
             source_text=intake["source_text"],
@@ -1576,100 +1794,168 @@ def dispatch_request(method: str, path: str, body: dict[str, Any] | None = None)
         if not 1 <= stage_level <= 7:
             return 400, {"error": f"stage_level must be between 1 and 7, got {stage_level}"}
         checkpoint_uri = str(payload.get("checkpoint_uri") or "").strip()
-        row_ctx = payload.get("row_context") or payload.get("state")
-        if not isinstance(row_ctx, dict) and checkpoint_uri:
-            parsed_gs = _parse_gs_uri(checkpoint_uri)
-            if parsed_gs:
-                row_ctx = _read_json_from_gcs(parsed_gs[0], parsed_gs[1])
-        intake = _intake(payload)
-        content_type = str(
-            (row_ctx.get("content_type") if isinstance(row_ctx, dict) else None) or intake["content_type"]
-        )
-        if not isinstance(row_ctx, dict):
-            row_ctx = STAGE_RUNNER.init_pipeline_state(
-                content_type=content_type,
-                keyword=intake["keyword"],
-                location=intake["location"],
-                analysis_date=str(payload.get("analysis_date") or "2026-12-27"),
-                topic=intake["topic"],
-                desired_outcome=intake["desired_outcome"],
-                source_text=intake["source_text"],
-                site_description=intake["site_description"],
-                excel_base_brief=intake.get("excel_base_brief"),
-                initial_inputs=intake.get("initial_inputs"),
-            )
-        defer_media_wave = bool(payload.get("defer_media", (row_ctx.get("defer_media") if isinstance(row_ctx, dict) else False)))
-        media_only_wave = bool(payload.get("media_only", (row_ctx.get("media_only") if isinstance(row_ctx, dict) else False)))
-        row_ctx["defer_media"] = defer_media_wave
-        row_ctx["media_only"] = media_only_wave
-        if defer_media_wave:
-            row_ctx["media_status"] = "DEFERRED_TO_LATER_STAGE"
-        elif media_only_wave:
-            row_ctx["media_status"] = "MEDIA_ONLY_RENDER_PASS"
-        stage_res = STAGE_RUNNER.run_stage(
-            stage_level,
-            row_ctx,
-            content_type=content_type,
-            dry_run=bool(payload.get("dry_run", True)),
-            use_batching=intake["use_batching"],
-            batch_size=intake["batch_size"],
-            use_council_deliberation=intake["use_council_deliberation"],
-            use_adaptive_routing=intake["use_adaptive_routing"],
-            strict_hard_fail=intake["strict_hard_fail"],
-            max_workers=payload.get("max_workers"),
-            max_repair_attempts=int(payload.get("max_repair_attempts", 2)),
-            field_ids=payload.get("field_ids"),
-            skip_completed=bool(payload.get("skip_completed", True)),
-        )
-        updated_ctx = stage_res["state"]
-        updated_ctx["defer_media"] = defer_media_wave
-        updated_ctx["media_only"] = media_only_wave
-        if defer_media_wave:
-            updated_ctx["media_status"] = "DEFERRED_TO_LATER_STAGE"
-        elif media_only_wave:
-            updated_ctx["media_status"] = "MEDIA_ONLY_RENDER_PASS"
-        checkpoint_saved = False
+        parsed_gs: tuple[str, str] | None = None
         if checkpoint_uri:
             parsed_gs = _parse_gs_uri(checkpoint_uri)
-            if parsed_gs:
-                wr = _write_json_to_gcs(parsed_gs[0], parsed_gs[1], updated_ctx)
-                checkpoint_saved = wr.get("status") in ("uploaded", "dry_run")
-        is_complete = bool(payload.get("final_wave")) or (stage_level >= 7 and not payload.get("field_ids"))
-        next_stage = None if stage_level >= 7 else (
-            "L6" if (defer_media_wave and stage_level == 4) else f"L{stage_level + 1}"
-        )
-        resp_wave: dict[str, Any] = {
-            "status": "ok",
-            "stage_level": stage_level,
-            "stage": f"L{stage_level}",
-            "next_stage": next_stage,
-            "is_complete": is_complete,
-            "stage_status": stage_res.get("status"),
-            "completed_columns": len(updated_ctx.get("fields") or {}),
-            "checkpoint_uri": checkpoint_uri or None,
-            "checkpoint_saved": checkpoint_saved,
-            "row_context": updated_ctx,
-        }
-        if is_complete:
-            score_payload = {
-                "content_type": content_type,
-                "keyword": updated_ctx.get("keyword", ""),
-                "location": updated_ctx.get("location", ""),
-                "defer_media": defer_media_wave,
-                "media_only": media_only_wave,
-                "media_status": updated_ctx.get("media_status"),
-                "fields": updated_ctx.get("fields", {}),
-                "stage_reports": list((updated_ctx.get("stage_reports") or {}).values())
-                if isinstance(updated_ctx.get("stage_reports"), dict)
-                else (updated_ctx.get("stage_reports") or []),
+            if parsed_gs is None:
+                return 400, {"error": f"Invalid checkpoint_uri: {checkpoint_uri!r}"}
+        lock_ctx = _get_checkpoint_lock(checkpoint_uri) if checkpoint_uri else nullcontext()
+        with lock_ctx:
+            row_ctx = payload.get("row_context") or payload.get("state")
+            expected_gen: int | str | None = None
+            if not isinstance(row_ctx, dict) and parsed_gs is not None:
+                _GCS_READ_LOCAL.last_meta = None
+                try:
+                    row_ctx = _read_json_from_gcs(parsed_gs[0], parsed_gs[1])
+                except GCSReadError as exc:
+                    return 503, {
+                        "status": "error",
+                        "error": "GCS_CHECKPOINT_READ_FAILED",
+                        "message": str(exc),
+                        "checkpoint_uri": checkpoint_uri,
+                        "stage_level": stage_level,
+                    }
+                if row_ctx is not None and not isinstance(row_ctx, dict):
+                    return 503, {
+                        "status": "error",
+                        "error": "GCS_CHECKPOINT_INVALID",
+                        "message": "Checkpoint payload in GCS is not a JSON object.",
+                        "checkpoint_uri": checkpoint_uri,
+                        "stage_level": stage_level,
+                    }
+                meta = getattr(_GCS_READ_LOCAL, "last_meta", None) or {}
+                if row_ctx is None:
+                    expected_gen = meta.get("generation") if meta.get("generation") is not None else 0
+                else:
+                    expected_gen = meta.get("generation")
+            intake = _intake(payload)
+            content_type = str(
+                (row_ctx.get("content_type") if isinstance(row_ctx, dict) else None) or intake["content_type"]
+            )
+            if not isinstance(row_ctx, dict):
+                row_ctx = STAGE_RUNNER.init_pipeline_state(
+                    content_type=content_type,
+                    keyword=intake["keyword"],
+                    location=intake["location"],
+                    analysis_date=str(payload.get("analysis_date") or date.today().isoformat()),
+                    topic=intake["topic"],
+                    desired_outcome=intake["desired_outcome"],
+                    source_text=intake["source_text"],
+                    site_description=intake["site_description"],
+                    excel_base_brief=intake.get("excel_base_brief"),
+                    initial_inputs=intake.get("initial_inputs"),
+                )
+            defer_media_wave = bool(payload.get("defer_media", (row_ctx.get("defer_media") if isinstance(row_ctx, dict) else False)))
+            media_only_wave = bool(payload.get("media_only", (row_ctx.get("media_only") if isinstance(row_ctx, dict) else False)))
+            row_ctx["defer_media"] = defer_media_wave
+            row_ctx["media_only"] = media_only_wave
+            if defer_media_wave:
+                row_ctx["media_status"] = "DEFERRED_TO_LATER_STAGE"
+            elif media_only_wave:
+                row_ctx["media_status"] = "MEDIA_ONLY_RENDER_PASS"
+            prior_fields = dict(row_ctx.get("fields") or {}) if isinstance(row_ctx, dict) else {}
+            prior_meta = dict(row_ctx.get("field_metadata") or {}) if isinstance(row_ctx, dict) else {}
+            stage_res = STAGE_RUNNER.run_stage(
+                stage_level,
+                row_ctx,
+                content_type=content_type,
+                dry_run=bool(payload.get("dry_run", True)),
+                use_batching=intake["use_batching"],
+                batch_size=intake["batch_size"],
+                use_council_deliberation=intake["use_council_deliberation"],
+                use_adaptive_routing=intake["use_adaptive_routing"],
+                strict_hard_fail=intake["strict_hard_fail"],
+                max_workers=payload.get("max_workers"),
+                max_repair_attempts=int(payload.get("max_repair_attempts", 2)),
+                field_ids=payload.get("field_ids"),
+                skip_completed=bool(payload.get("skip_completed", True)),
+            )
+            updated_ctx = stage_res["state"]
+            # Enforce strict monotonic union merge so a sub-wave never drops prior fields/metadata.
+            merged_fields = dict(prior_fields)
+            merged_fields.update(updated_ctx.get("fields") or {})
+            updated_ctx["fields"] = merged_fields
+            merged_meta = dict(prior_meta)
+            merged_meta.update(updated_ctx.get("field_metadata") or {})
+            updated_ctx["field_metadata"] = merged_meta
+            updated_ctx["defer_media"] = defer_media_wave
+            updated_ctx["media_only"] = media_only_wave
+            if defer_media_wave:
+                updated_ctx["media_status"] = "DEFERRED_TO_LATER_STAGE"
+            elif media_only_wave:
+                updated_ctx["media_status"] = "MEDIA_ONLY_RENDER_PASS"
+            is_complete = bool(payload.get("final_wave")) or (stage_level >= 7 and not payload.get("field_ids"))
+            next_stage = None if stage_level >= 7 else (
+                "L6" if (defer_media_wave and stage_level == 4) else f"L{stage_level + 1}"
+            )
+            ms_wave: dict[str, Any] | None = None
+            if is_complete:
+                score_payload = {
+                    "content_type": content_type,
+                    "keyword": updated_ctx.get("keyword", ""),
+                    "location": updated_ctx.get("location", ""),
+                    "defer_media": defer_media_wave,
+                    "media_only": media_only_wave,
+                    "media_status": updated_ctx.get("media_status"),
+                    "fields": updated_ctx.get("fields", {}),
+                    "field_metadata": updated_ctx.get("field_metadata", {}),
+                    "stage_reports": list((updated_ctx.get("stage_reports") or {}).values())
+                    if isinstance(updated_ctx.get("stage_reports"), dict)
+                    else (updated_ctx.get("stage_reports") or []),
+                }
+                ms_wave = MASTERPIECE_MOD.score_pipeline_output(score_payload)
+                updated_ctx["masterpiece_score"] = ms_wave
+
+            checkpoint_saved = False
+            checkpoint_write_status: str | None = None
+            if parsed_gs is not None:
+                wr = _write_json_to_gcs(
+                    parsed_gs[0],
+                    parsed_gs[1],
+                    updated_ctx,
+                    if_generation_match=expected_gen,
+                )
+                checkpoint_write_status = str(wr.get("status") or "") if isinstance(wr, dict) else ""
+                if isinstance(wr, dict) and (
+                    wr.get("precondition_failed")
+                    or any(isinstance(o, dict) and o.get("http_status") == 412 for o in (wr.get("objects") or []))
+                ):
+                    return 409, {
+                        "status": "error",
+                        "error": "GCS_CHECKPOINT_CONFLICT",
+                        "message": "Concurrent checkpoint write rejected by GCS generation precondition (HTTP 412).",
+                        "checkpoint_uri": checkpoint_uri,
+                        "checkpoint_saved": False,
+                        "gcs_write": wr,
+                    }
+                if isinstance(wr, dict) and wr.get("status") in ("partial_failure", "error"):
+                    return 503, {
+                        "status": "error",
+                        "error": "GCS_CHECKPOINT_WRITE_FAILED",
+                        "message": "Failed to persist wave checkpoint to GCS.",
+                        "checkpoint_uri": checkpoint_uri,
+                        "checkpoint_saved": False,
+                        "gcs_write": wr,
+                    }
+                checkpoint_saved = isinstance(wr, dict) and wr.get("status") == "uploaded"
+
+            resp_wave: dict[str, Any] = {
+                "status": "ok",
+                "stage_level": stage_level,
+                "stage": f"L{stage_level}",
+                "next_stage": next_stage,
+                "is_complete": is_complete,
+                "stage_status": stage_res.get("status"),
+                "completed_columns": len(updated_ctx.get("fields") or {}),
+                "checkpoint_uri": checkpoint_uri or None,
+                "checkpoint_saved": checkpoint_saved,
+                "row_context": updated_ctx,
             }
-            resp_wave["masterpiece_score"] = MASTERPIECE_MOD.score_pipeline_output(score_payload)
-            updated_ctx["masterpiece_score"] = resp_wave["masterpiece_score"]
-            if checkpoint_uri and _parse_gs_uri(checkpoint_uri):
-                p_gs = _parse_gs_uri(checkpoint_uri)
-                if p_gs:
-                    _write_json_to_gcs(p_gs[0], p_gs[1], updated_ctx)
-        return 200, resp_wave
+            if checkpoint_write_status is not None:
+                resp_wave["checkpoint_write_status"] = checkpoint_write_status
+            if ms_wave is not None:
+                resp_wave["masterpiece_score"] = ms_wave
+            return 200, resp_wave
 
     if method == "POST" and clean_path == "/v2/compile-cms-pack":
         row_ctx = payload.get("row_context") or payload.get("pipeline_result") or payload.get("state")
@@ -1890,43 +2176,95 @@ def dispatch_request(method: str, path: str, body: dict[str, Any] | None = None)
         human_review: dict[str, Any] = dict(raw_hr)
         top_approval_id = str(payload.get("approval_id") or "").strip()
         top_target_ref = str(payload.get("target_ref") or "").strip()
+        top_content_hash = str(payload.get("content_sha256") or payload.get("content_hash") or "").strip().lower()
         if top_approval_id and not human_review.get("approval_id"):
             human_review["approval_id"] = top_approval_id
         if top_target_ref and not human_review.get("target_ref"):
             human_review["target_ref"] = top_target_ref
+        if top_content_hash and not (human_review.get("content_sha256") or human_review.get("content_hash")):
+            human_review["content_sha256"] = top_content_hash
+
         approval_id = str(human_review.get("approval_id") or "").strip()
-        if approval_id and (not human_review.get("approved_by") or not human_review.get("approved_at")):
-            store = globals().setdefault("_HUMAN_REVIEW_APPROVALS", [])
-            if not store:
-                gcs_bucket = str(payload.get("gcs_bucket") or os.getenv("GCS_ASSETS_BUCKET") or GCS_ASSETS_BUCKET_DEFAULT).strip()
-                try:
-                    token_fn = getattr(OPTIMIZER_MOD, "_fetch_gcs_access_token", None)
-                    token = token_fn(timeout_s=5.0) if callable(token_fn) else None
-                    if token and gcs_bucket:
-                        obj_q = urllib.parse.quote("v3-state/human_review_approvals.json".lstrip("/"), safe="")
-                        url = f"https://storage.googleapis.com/storage/v1/b/{urllib.parse.quote(gcs_bucket, safe='')}/o/{obj_q}?alt=media"
-                        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"}, method="GET")
-                        with urllib.request.urlopen(req, timeout=8.0) as resp:
-                            parsed = json.loads(resp.read().decode("utf-8"))
-                        if isinstance(parsed, list):
-                            store.extend(parsed)
-                except Exception:
-                    pass
-            matched = next(
-                (rec for rec in store if isinstance(rec, dict) and rec.get("approval_id") == approval_id),
-                None,
-            )
-            if isinstance(matched, dict):
-                nested_hr = matched.get("human_review") if isinstance(matched.get("human_review"), dict) else {}
-                for k in ("approved_by", "approved_at", "notes"):
-                    if not human_review.get(k) and nested_hr.get(k):
-                        human_review[k] = nested_hr[k]
-                if "checklist_verified" not in human_review and "checklist_verified" in matched:
-                    human_review["checklist_verified"] = bool(matched.get("checklist_verified"))
-                if not human_review.get("target_ref") and matched.get("target_ref"):
-                    human_review["target_ref"] = matched.get("target_ref")
-        human_review_arg = human_review if human_review else None
-        gate = ASSEMBLE_MOD.run_pre_publish_gate(html_text, markdown_text, primary_keyword, media_pack, human_review_arg)
+        target_ref = str(human_review.get("target_ref") or "").strip()
+        content_hash = str(human_review.get("content_sha256") or human_review.get("content_hash") or "").strip().lower()
+        ledger_env = os.getenv("WATERFALL_REQUIRE_LEDGER_APPROVAL", "").strip().lower() in ("1", "true", "yes")
+        durable_env = os.getenv("WATERFALL_REQUIRE_DURABLE_LEDGER", "").strip().lower() in ("1", "true", "yes")
+        strict_env = os.getenv("WATERFALL_STRICT_HUMAN_REVIEW", "").strip().lower() in ("1", "true", "yes")
+
+        ledger: list[dict[str, Any]] = []
+        hydrated_from_gcs = False
+        gcs_bucket = _gcs_bucket(payload)
+        ledger_obj = "v3-state/human_review_approvals.json"
+        with _APPROVALS_LOCK:
+            _GCS_READ_LOCAL.last_meta = None
+            try:
+                parsed_ledger = _read_json_from_gcs(gcs_bucket, ledger_obj, timeout=8.0)
+            except GCSStateError as exc:
+                allow_offline = (
+                    bool(getattr(exc, "is_offline_metadata", False))
+                    and not os.getenv("K_SERVICE")
+                    and not os.getenv("GCP_ACCESS_TOKEN")
+                    and not durable_env
+                    and not ledger_env
+                    and not payload.get("gcs_bucket")
+                    and payload.get("require_ledger_approval") is not True
+                    and payload.get("verify_ledger") is not True
+                )
+                if not allow_offline:
+                    return 503, {
+                        "status": "error",
+                        "error": "GCS_LEDGER_READ_FAILED",
+                        "message": str(exc),
+                        "bucket": gcs_bucket,
+                        "object": ledger_obj,
+                    }
+                ledger = [
+                    rec
+                    for rec in globals().setdefault("_HUMAN_REVIEW_APPROVALS", [])
+                    if isinstance(rec, dict)
+                ]
+            else:
+                hydrated_from_gcs = True
+                if parsed_ledger is None:
+                    ledger = []
+                elif isinstance(parsed_ledger, list):
+                    ledger = [rec for rec in parsed_ledger if isinstance(rec, dict)]
+                    store = globals().setdefault("_HUMAN_REVIEW_APPROVALS", [])
+                    store[:] = list(ledger)
+                else:
+                    return 503, {
+                        "status": "error",
+                        "error": "GCS_LEDGER_CORRUPT",
+                        "message": "Human review approval ledger in GCS is not a JSON array.",
+                        "bucket": gcs_bucket,
+                        "object": ledger_obj,
+                    }
+
+        human_review_arg = dict(human_review) if human_review else None
+        submitted_by = str(
+            payload.get("submitted_by")
+            or payload.get("requested_by")
+            or payload.get("author")
+            or payload.get("created_by")
+            or human_review.get("submitted_by")
+            or human_review.get("requested_by")
+            or human_review.get("author")
+            or ""
+        ).strip()
+        legacy_compat = bool(payload.get("legacy_compat", False))
+        gate = ASSEMBLE_MOD.run_pre_publish_gate(
+            html_text,
+            markdown_text,
+            primary_keyword,
+            media_pack,
+            human_review_arg,
+            approval_ledger=list(ledger),
+            target_ref=target_ref,
+            content_sha256=content_hash,
+            submitted_by=submitted_by,
+            legacy_compat=legacy_compat,
+            require_verified_approval=True,
+        )
         return 200, {
             "status": "ok",
             "gate": gate,
@@ -1946,7 +2284,7 @@ def dispatch_request(method: str, path: str, body: dict[str, Any] | None = None)
 
     if method == "GET" and clean_path == "/v2/published-artifacts":
         qs = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
-        bucket = (qs.get("bucket", [""])[0] or os.getenv("GCS_ASSETS_BUCKET") or GCS_ASSETS_BUCKET_DEFAULT).strip()
+        bucket = (qs.get("bucket", [""])[0] or os.getenv("GCS_ASSETS_BUCKET") or _default_assets_bucket()).strip()
         prefix = (qs.get("prefix", [""])[0] or "").strip()
         try:
             max_results = max(1, min(1000, int(qs.get("max_results", ["200"])[0])))
@@ -2126,68 +2464,270 @@ a:hover{{text-decoration:underline}}
             "html": html_doc,
         }
 
-    if method == "POST" and clean_path == "/v2/approve-human-review":
+    if method == "POST" and clean_path in ("/v2/approve-human-review", "/v2/human-review/approve"):
         approved_by = str(payload.get("approved_by") or "").strip()
         if not approved_by:
             return 400, {"error": "Missing or blank required field: approved_by"}
+        header_principal, auth_source, body_principal = _extract_caller_principal(headers, payload)
+        principal = header_principal or body_principal or approved_by
+        actor = body_principal or header_principal or approved_by
+        require_distinct_human = bool(
+            payload.get(
+                "require_distinct_human",
+                os.getenv("WATERFALL_REQUIRE_DISTINCT_HUMAN", "").strip().lower() in ("1", "true", "yes"),
+            )
+        )
+        low_by = approved_by.lower()
+        low_princ = principal.lower()
+        if low_by in _DISALLOWED_APPROVAL_PRINCIPALS or low_princ in _DISALLOWED_APPROVAL_PRINCIPALS:
+            return 400, {"error": "Anonymous or automated approver principals are not allowed"}
+        if (
+            _is_automation_principal(approved_by)
+            or _is_automation_principal(principal)
+            or _is_automation_principal(actor)
+            or _is_automation_principal(header_principal)
+        ):
+            return 403, {"error": "Service accounts or automation principals cannot self-approve human review"}
+        if require_distinct_human and (
+            not header_principal or auth_source == "caller_service_header"
+        ):
+            return 403, {
+                "error": "Distinct authenticated human caller principal is required when require_distinct_human=True",
+                "auth_source": auth_source,
+            }
+        allowed_approvers_raw = os.getenv("WATERFALL_ALLOWED_APPROVERS", "").strip()
+        if allowed_approvers_raw:
+            allowed_set = {a.strip().lower() for a in allowed_approvers_raw.split(",") if a.strip()}
+            if allowed_set and low_by not in allowed_set:
+                return 403, {"error": f"Approver {approved_by!r} is not in WATERFALL_ALLOWED_APPROVERS"}
+        submitted_by = str(
+            payload.get("submitted_by")
+            or payload.get("requested_by")
+            or payload.get("author")
+            or payload.get("created_by")
+            or ""
+        ).strip()
+        if submitted_by and (submitted_by.lower() == low_by or submitted_by.lower() == low_princ):
+            return 403, {"error": "SELF_APPROVAL_FORBIDDEN: approver cannot be the same principal as submitter/author"}
+
         target_ref = str(payload.get("target_ref") or "").strip()
         notes = str(payload.get("notes") or "").strip()
         checklist_verified = bool(payload.get("checklist_verified", False))
+        content_hash = str(payload.get("content_sha256") or payload.get("content_hash") or "").strip().lower()
+        if "html_text" in payload or "markdown_text" in payload:
+            computed_hash = ASSEMBLE_MOD.compute_content_sha256(
+                str(payload.get("html_text") or ""),
+                str(payload.get("markdown_text") or ""),
+            )
+            if content_hash and content_hash != computed_hash:
+                return 400, {"error": "Supplied content_sha256 does not match html_text/markdown_text"}
+            content_hash = computed_hash
+        if content_hash and not re.fullmatch(r"[0-9a-f]{64}", content_hash):
+            return 400, {"error": "content_sha256 must be a 64-character lowercase hex SHA-256 digest"}
+        strict_env = os.getenv("WATERFALL_STRICT_HUMAN_REVIEW", "").strip().lower() in ("1", "true", "yes")
+        if not content_hash and (
+            os.getenv("K_SERVICE") or strict_env or bool(payload.get("require_content_sha256"))
+        ):
+            return 400, {"error": "Missing content_sha256 (or html_text/markdown_text) to bind approval"}
+
         approval_id = f"hr-{uuid.uuid4().hex[:12]}"
         approved_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        principal_meta = {
+            "principal": principal,
+            "caller_principal": principal,
+            "header_principal": header_principal or None,
+            "actor": actor,
+            "approved_by": approved_by,
+            "auth_source": auth_source,
+            "require_distinct_human": require_distinct_human,
+            "auth_mode": "cloud_run_iam" if os.getenv("K_SERVICE") else "local",
+        }
         human_review = {
+            "approval_id": approval_id,
             "approved_by": approved_by,
             "approved_at": approved_at,
+            "principal": principal,
+            "actor": actor,
+            "target_ref": target_ref,
+            "content_sha256": content_hash or None,
             "notes": notes,
         }
         record = {
             "approval_id": approval_id,
             "target_ref": target_ref,
+            "content_sha256": content_hash or None,
+            "content_hash": content_hash or None,
             "checklist_verified": checklist_verified,
+            "submitted_by": submitted_by or None,
+            "principal": principal,
+            "caller_principal": principal,
+            "actor": actor,
+            "principal_metadata": principal_meta,
             "human_review": human_review,
         }
-        # Cold-start durable: hydrate existing approvals from GCS before appending
-        # so Cloud Run cold starts never overwrite prior approvals.
-        store = globals().setdefault("_HUMAN_REVIEW_APPROVALS", [])
-        gcs_bucket = str(payload.get("gcs_bucket") or os.getenv("GCS_ASSETS_BUCKET") or GCS_ASSETS_BUCKET_DEFAULT).strip()
-        hydration_source = "memory_only"
-        if not store:
-            try:
-                token_fn = getattr(OPTIMIZER_MOD, "_fetch_gcs_access_token", None)
-                token = token_fn(timeout_s=5.0) if callable(token_fn) else None
-                if token and gcs_bucket:
-                    obj_q = urllib.parse.quote("v3-state/human_review_approvals.json".lstrip("/"), safe="")
-                    url = f"https://storage.googleapis.com/storage/v1/b/{urllib.parse.quote(gcs_bucket, safe='')}/o/{obj_q}?alt=media"
-                    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"}, method="GET")
-                    with urllib.request.urlopen(req, timeout=8.0) as resp:
-                        parsed = json.loads(resp.read().decode("utf-8"))
-                    if isinstance(parsed, list):
-                        store.extend(parsed)
-                        hydration_source = "gcs_hydrated"
-            except Exception:
-                hydration_source = "offline_hydration_failed"
-        store.append(record)
-        gcs_sync: dict[str, Any] = {"uploaded": False, "source": "offline_no_token", "object": "v3-state/human_review_approvals.json", "hydration_source": hydration_source}
-        if hasattr(ASSEMBLE_MOD, "upload_bytes_to_gcs"):
-            try:
-                raw_store = json.dumps(store, ensure_ascii=False, indent=2).encode("utf-8")
-                up_res = ASSEMBLE_MOD.upload_bytes_to_gcs(
-                    [("human_review_approvals.json", raw_store, "application/json; charset=utf-8")],
-                    bucket_name=gcs_bucket,
-                    prefix="v3-state",
+        gcs_bucket = _gcs_bucket(payload)
+        ledger_obj = "v3-state/human_review_approvals.json"
+        max_attempts = 4
+
+        with _APPROVALS_LOCK:
+            store = globals().setdefault("_HUMAN_REVIEW_APPROVALS", [])
+            last_up_res: dict[str, Any] = {}
+            hydration_source = "gcs_hydrated"
+            updated_ledger: list[dict[str, Any]] = []
+            for attempt in range(max_attempts):
+                _GCS_READ_LOCAL.last_meta = None
+                try:
+                    parsed = _read_json_from_gcs(gcs_bucket, ledger_obj, timeout=8.0)
+                except GCSStateError as exc:
+                    allow_offline = (
+                        bool(getattr(exc, "is_offline_metadata", False))
+                        and not os.getenv("K_SERVICE")
+                        and not os.getenv("GCP_ACCESS_TOKEN")
+                        and not os.getenv("WATERFALL_REQUIRE_DURABLE_LEDGER")
+                        and not os.getenv("WATERFALL_REQUIRE_LEDGER_APPROVAL")
+                        and not payload.get("gcs_bucket")
+                        and not _has_optional_optimizer_gcs_token()
+                    )
+                    if not allow_offline:
+                        return 503, {
+                            "status": "error",
+                            "error": "GCS_LEDGER_HYDRATION_FAILED",
+                            "message": str(exc),
+                            "bucket": gcs_bucket,
+                            "object": ledger_obj,
+                        }
+                    hydration_source = "memory_only"
+                    updated_ledger = list(store) + [record]
+                    raw_store = json.dumps(updated_ledger, ensure_ascii=False, indent=2).encode("utf-8")
+                    gcs_sync: dict[str, Any] = {
+                        "uploaded": False,
+                        "source": "offline_no_token",
+                        "object": ledger_obj,
+                        "hydration_source": hydration_source,
+                    }
+                    if hasattr(ASSEMBLE_MOD, "upload_bytes_to_gcs"):
+                        try:
+                            up_res = _call_upload_bytes_to_gcs(
+                                [("human_review_approvals.json", raw_store, "application/json; charset=utf-8")],
+                                bucket_name=gcs_bucket,
+                                prefix="v3-state",
+                            )
+                            if isinstance(up_res, dict):
+                                gcs_sync = {
+                                    **up_res,
+                                    "uploaded": up_res.get("status") == "uploaded",
+                                    "object": ledger_obj,
+                                    "hydration_source": hydration_source,
+                                }
+                        except Exception as up_exc:
+                            gcs_sync = {
+                                "uploaded": False,
+                                "source": "offline_no_token",
+                                "error": f"{type(up_exc).__name__}: {up_exc}",
+                                "object": ledger_obj,
+                                "hydration_source": hydration_source,
+                            }
+                    store[:] = updated_ledger
+                    return 200, {
+                        "status": "ok",
+                        "approval_id": approval_id,
+                        "target_ref": target_ref,
+                        "content_sha256": content_hash or None,
+                        "principal": principal,
+                        "caller_principal": principal,
+                        "actor": actor,
+                        "principal_metadata": principal_meta,
+                        "gcs_sync": gcs_sync,
+                        "human_review": human_review,
+                    }
+
+                meta = getattr(_GCS_READ_LOCAL, "last_meta", None) or {}
+                if parsed is None:
+                    ledger_list = []
+                    expected_gen: int | str | None = meta.get("generation") if meta.get("generation") is not None else 0
+                    hydration_source = "gcs_404_new_ledger"
+                elif isinstance(parsed, list):
+                    ledger_list = [rec for rec in parsed if isinstance(rec, dict)]
+                    expected_gen = meta.get("generation")
+                    hydration_source = "gcs_hydrated"
+                else:
+                    return 503, {
+                        "status": "error",
+                        "error": "GCS_LEDGER_CORRUPT",
+                        "message": "Human review approval ledger in GCS is not a JSON array.",
+                        "bucket": gcs_bucket,
+                        "object": ledger_obj,
+                    }
+
+                updated_ledger = ledger_list + [record]
+                raw_store = json.dumps(updated_ledger, ensure_ascii=False, indent=2).encode("utf-8")
+                try:
+                    up_res = _call_upload_bytes_to_gcs(
+                        [("human_review_approvals.json", raw_store, "application/json; charset=utf-8")],
+                        bucket_name=gcs_bucket,
+                        prefix="v3-state",
+                        if_generation_match=expected_gen,
+                    )
+                except Exception as exc:
+                    return 503, {
+                        "status": "error",
+                        "error": "GCS_LEDGER_WRITE_FAILED",
+                        "message": f"{type(exc).__name__}: {exc}",
+                        "bucket": gcs_bucket,
+                        "object": ledger_obj,
+                        "hydration_source": hydration_source,
+                    }
+
+                last_up_res = up_res if isinstance(up_res, dict) else {}
+                is_412 = bool(last_up_res.get("precondition_failed")) or any(
+                    isinstance(o, dict) and o.get("http_status") == 412
+                    for o in (last_up_res.get("objects") or [])
                 )
-                if isinstance(up_res, dict):
-                    gcs_sync = up_res
-                    gcs_sync["hydration_source"] = hydration_source
-            except Exception as exc:
-                gcs_sync = {"uploaded": False, "source": "offline_no_token", "error": f"{type(exc).__name__}: {exc}", "hydration_source": hydration_source}
-        return 200, {
-            "status": "ok",
-            "approval_id": approval_id,
-            "target_ref": target_ref,
-            "gcs_sync": gcs_sync,
-            "human_review": human_review,
-        }
+                if is_412:
+                    if attempt < max_attempts - 1:
+                        continue
+                    return 409, {
+                        "status": "error",
+                        "error": "GCS_LEDGER_WRITE_CONFLICT",
+                        "message": "Concurrent approval ledger update failed after bounded retries (HTTP 412).",
+                        "bucket": gcs_bucket,
+                        "object": ledger_obj,
+                        "attempts": attempt + 1,
+                        "gcs_sync": {**last_up_res, "hydration_source": hydration_source},
+                    }
+
+                if last_up_res.get("status") != "uploaded":
+                    return 503, {
+                        "status": "error",
+                        "error": "GCS_LEDGER_WRITE_FAILED",
+                        "message": f"Approval ledger was not durably persisted to GCS (status={last_up_res.get('status')!r}).",
+                        "bucket": gcs_bucket,
+                        "object": ledger_obj,
+                        "gcs_sync": {**last_up_res, "hydration_source": hydration_source, "uploaded": False},
+                    }
+
+                store[:] = list(updated_ledger)
+                gcs_sync = {
+                    **last_up_res,
+                    "uploaded": True,
+                    "object": ledger_obj,
+                    "hydration_source": hydration_source,
+                    "attempts": attempt + 1,
+                }
+                return 200, {
+                    "status": "ok",
+                    "approval_id": approval_id,
+                    "target_ref": target_ref,
+                    "content_sha256": content_hash or None,
+                    "principal": principal,
+                    "caller_principal": principal,
+                    "actor": actor,
+                    "principal_metadata": principal_meta,
+                    "gcs_sync": gcs_sync,
+                    "human_review": human_review,
+                }
+
+        return 503, {"status": "error", "error": "GCS_LEDGER_WRITE_FAILED"}
 
     return 404, {"error": f"Route not found: {method} {clean_path}"}
 
@@ -2203,7 +2743,7 @@ class WaterfallV2Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802
         try:
-            code, resp = dispatch_request("GET", self.path)
+            code, resp = dispatch_request("GET", self.path, headers=dict(self.headers))
             sp = urllib.parse.urlsplit(self.path)
             qs = urllib.parse.parse_qs(sp.query)
             if (
@@ -2225,10 +2765,40 @@ class WaterfallV2Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         try:
-            length = int(self.headers.get("Content-Length", "0"))
-            raw = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
+            raw_len = self.headers.get("Content-Length", "0")
+            try:
+                length = int(raw_len)
+            except (TypeError, ValueError):
+                self._send(400, {"error": f"Invalid Content-Length header: {raw_len!r}"})
+                return
+            if length < 0:
+                self._send(400, {"error": "Negative Content-Length header is not allowed"})
+                return
+            max_body_bytes = _effective_max_request_body_bytes()
+            if length > max_body_bytes:
+                self._send(
+                    413,
+                    {
+                        "error": "Payload Too Large",
+                        "max_bytes": max_body_bytes,
+                        "content_length": length,
+                    },
+                )
+                return
+            raw_bytes = self.rfile.read(length) if length > 0 else b"{}"
+            if len(raw_bytes) > max_body_bytes:
+                self._send(
+                    413,
+                    {
+                        "error": "Payload Too Large",
+                        "max_bytes": max_body_bytes,
+                        "content_length": len(raw_bytes),
+                    },
+                )
+                return
+            raw = raw_bytes.decode("utf-8")
             body = json.loads(raw) if raw.strip() else {}
-            code, resp = dispatch_request("POST", self.path, body)
+            code, resp = dispatch_request("POST", self.path, body, headers=dict(self.headers))
             self._send(code, resp)
         except Exception as exc:
             self._send(400, {"error": str(exc)})

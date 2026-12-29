@@ -1,0 +1,12 @@
+# Dedicated dockerignore for Dockerfile.waterfall-v2 (overrides root .dockerignore which excludes /docs/ and /waterfall-content-os/).
+*
+!docs/industry_updates_2025_2026/**
+!waterfall-content-os/waterfall-content-os/data/imports/enterprise_v2/**
+!waterfall-content-os/waterfall-content-os/packages/db/schema.sql
+!waterfall-content-os/waterfall-content-os/packages/db/migrations/**
+!waterfall-content-os/waterfall-content-os/scripts/**
+**/__pycache__/**
+**/*.pyc
+**/.env*
+**/.git/**
+**/node_modules/**

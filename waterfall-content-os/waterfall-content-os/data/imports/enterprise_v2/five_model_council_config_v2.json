@@ -57,9 +57,10 @@
       "display_name": "Vertex AI Gemini",
       "weight": 1.0,
       "env_model_key": "COUNCIL_MODEL_GEMINI",
-      "primary_model": "gemini-3.1-pro-preview",
+      "primary_model": "gemini-4-argon",
       "fallback_models": [
-        "gemini-3.8-flash"
+        "gemini-4-neon",
+        "gemini-4-hydrogen"
       ],
       "temperature": 0.2,
       "max_tokens": 4096,

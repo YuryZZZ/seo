@@ -1,0 +1,23 @@
+{
+  "name": "@waterfall/engine",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "dev": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "@langchain/core": "^0.3.68",
+    "@langchain/langgraph": "^0.2.74",
+    "@langchain/langgraph-checkpoint-postgres": "^1.0.1",
+    "@waterfall/db": "workspace:*",
+    "@waterfall/field-compiler": "workspace:*",
+    "@waterfall/prompt-renderer": "workspace:*",
+    "@waterfall/shared-types": "workspace:*",
+    "@waterfall/validators": "workspace:*",
+    "dotenv": "^16.4.5",
+    "openai": "^4.104.0",
+    "pg": "^8.13.0"
+  }
+}

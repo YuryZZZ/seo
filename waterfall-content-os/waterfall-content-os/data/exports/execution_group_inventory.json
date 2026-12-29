@@ -1,0 +1,226 @@
+{
+  "execution_group_count": 17,
+  "groups": {
+    "strategy_support_pack": {
+      "leader": "competitor_gaps",
+      "field_count": 11,
+      "members": [
+        "competitor_gaps",
+        "audience_pain_points",
+        "local_proof_points",
+        "faq_candidates",
+        "offer_differentiators",
+        "urgency_triggers",
+        "trust_signal_inventory",
+        "local_serp_features",
+        "compliance_topics",
+        "voice_guardrails",
+        "repurposing_opportunities"
+      ]
+    },
+    "meta_pack": {
+      "leader": "meta_title",
+      "field_count": 4,
+      "members": [
+        "meta_title",
+        "meta_description",
+        "slug",
+        "breadcrumb_label"
+      ]
+    },
+    "social_meta_pack": {
+      "leader": "og_title",
+      "field_count": 4,
+      "members": [
+        "og_title",
+        "og_description",
+        "x_title",
+        "x_description"
+      ]
+    },
+    "cta_pack": {
+      "leader": "call_to_action",
+      "field_count": 4,
+      "members": [
+        "call_to_action",
+        "primary_cta_label",
+        "secondary_cta_label",
+        "emergency_callout_banner"
+      ]
+    },
+    "distribution_copy_pack": {
+      "leader": "email_subject_lines",
+      "field_count": 4,
+      "members": [
+        "email_subject_lines",
+        "email_preview_lines",
+        "ad_headline_options",
+        "ad_description_options"
+      ]
+    },
+    "audit_release_pack": {
+      "leader": "quality_report",
+      "field_count": 3,
+      "members": [
+        "quality_report",
+        "publish_manifest",
+        "seo_risk_report"
+      ]
+    },
+    "planning_core_pack": {
+      "leader": "schema_blueprint",
+      "field_count": 4,
+      "members": [
+        "schema_blueprint",
+        "conversion_brief",
+        "heading_plan",
+        "section_word_budgets"
+      ]
+    },
+    "planning_support_pack": {
+      "leader": "internal_link_plan",
+      "field_count": 12,
+      "members": [
+        "internal_link_plan",
+        "trust_module_plan",
+        "media_plan",
+        "proof_plan",
+        "comparison_plan",
+        "service_process_plan",
+        "pricing_plan",
+        "local_angle_plan",
+        "audience_segment_plan",
+        "voice_application_plan",
+        "review_quote_plan",
+        "service_area_plan"
+      ]
+    },
+    "publish_primary_sections_pack": {
+      "leader": "hero_intro",
+      "field_count": 10,
+      "members": [
+        "hero_intro",
+        "problem_summary_section",
+        "service_process_section",
+        "trust_proof_section",
+        "pricing_section",
+        "emergency_section",
+        "service_area_section",
+        "why_choose_us_section",
+        "objections_section",
+        "sidebar_summary"
+      ]
+    },
+    "publish_secondary_sections_pack": {
+      "leader": "review_quote_block",
+      "field_count": 26,
+      "members": [
+        "review_quote_block",
+        "faq_intro",
+        "closing_section",
+        "usp_strip",
+        "benefits_grid",
+        "service_checklist",
+        "comparison_table_markdown",
+        "local_case_study",
+        "booking_steps",
+        "guarantee_block",
+        "compliance_block",
+        "technical_detail_block",
+        "customer_fit_section",
+        "not_a_fit_section",
+        "time_to_complete_section",
+        "aftercare_section",
+        "availability_block",
+        "phone_script_snippet",
+        "email_capture_offer",
+        "map_embed_note",
+        "appointment_expectations",
+        "financing_options_block",
+        "maintenance_plan_block",
+        "brand_story_block",
+        "author_bio_block",
+        "disclaimer_block"
+      ]
+    },
+    "hero_headline_pack": {
+      "leader": "hero_subheadline",
+      "field_count": 2,
+      "members": [
+        "hero_subheadline",
+        "hero_headline"
+      ]
+    },
+    "media_prompt_pack": {
+      "leader": "hero_image_prompts",
+      "field_count": 3,
+      "members": [
+        "hero_image_prompts",
+        "supporting_image_prompts",
+        "video_prompts"
+      ]
+    },
+    "distribution_support_pack": {
+      "leader": "gmb_post_copy",
+      "field_count": 8,
+      "members": [
+        "gmb_post_copy",
+        "review_request_copy",
+        "quote_card_copy",
+        "remarketing_copy",
+        "referral_program_copy",
+        "lead_magnet_copy",
+        "comparison_ad_copy",
+        "seasonal_campaign_copy"
+      ]
+    },
+    "asset_brief_pack": {
+      "leader": "faq_social_cards",
+      "field_count": 4,
+      "members": [
+        "faq_social_cards",
+        "carousel_slide_copy",
+        "infographic_brief",
+        "webinar_outline"
+      ]
+    },
+    "audit_validation_pack": {
+      "leader": "factual_risk_report",
+      "field_count": 7,
+      "members": [
+        "factual_risk_report",
+        "link_gap_report",
+        "schema_validation_report",
+        "brand_voice_report",
+        "conversion_readiness_report",
+        "local_relevance_report",
+        "accessibility_report"
+      ]
+    },
+    "audit_delivery_pack": {
+      "leader": "cms_field_map",
+      "field_count": 4,
+      "members": [
+        "cms_field_map",
+        "internal_link_bundle",
+        "asset_production_queue",
+        "approval_matrix"
+      ]
+    },
+    "expansion_strategy_pack": {
+      "leader": "service_variant_pack",
+      "field_count": 9,
+      "members": [
+        "service_variant_pack",
+        "neighborhood_variant_pack",
+        "city_variant_pack",
+        "landing_page_cluster_plan",
+        "blog_support_plan",
+        "faq_support_plan",
+        "review_generation_plan",
+        "seasonal_refresh_plan",
+        "sales_enablement_pack"
+      ]
+    }
+  }
+}

@@ -13,12 +13,14 @@ import collections
 import copy
 import importlib.util
 import json
+import os
 import re
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 APP_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -4321,12 +4323,45 @@ class TestV44UnifiedPrePublishGate(unittest.TestCase):
             dry_run=True,
         )
         compiled = self.assembler.compile_deliverables(res)
-        good_gate = self.assembler.run_pre_publish_gate(
-            compiled["masterpiece_page_ssr_html"],
-            compiled["masterpiece_page_md"],
+        html_out = compiled["masterpiece_page_ssr_html"]
+        md_out = compiled["masterpiece_page_md"]
+        content_hash = self.assembler.compute_content_sha256(html_out, md_out)
+
+        # Client-asserted approved_by/approved_at without ledger-backed approval_id must block
+        bypass_gate = self.assembler.run_pre_publish_gate(
+            html_out,
+            md_out,
             primary_keyword="envoy wasm filter architecture",
             media_pack={"tts_engine": "s2.1-pro", "image_jobs": [], "video_jobs": []},
             human_review={"approved_by": "qa-editor", "approved_at": "2026-12-27T21:00:00Z"},
+        )
+        self.assertFalse(bypass_gate["ready_to_publish"])
+        self.assertEqual(bypass_gate["publish_status"], "AWAITING_HUMAN_REVIEW")
+        self.assertFalse(bypass_gate["human_review"]["approved"])
+
+        ledger = [
+            {
+                "approval_id": "hr-unit-4324",
+                "target_ref": "envoy-wasm-filter-architecture",
+                "content_sha256": content_hash,
+                "principal": "qa-editor",
+                "human_review": {
+                    "approval_id": "hr-unit-4324",
+                    "approved_by": "qa-editor",
+                    "approved_at": "2026-12-27T21:00:00Z",
+                    "principal": "qa-editor",
+                    "target_ref": "envoy-wasm-filter-architecture",
+                    "content_sha256": content_hash,
+                },
+            }
+        ]
+        good_gate = self.assembler.run_pre_publish_gate(
+            html_out,
+            md_out,
+            primary_keyword="envoy wasm filter architecture",
+            media_pack={"tts_engine": "s2.1-pro", "image_jobs": [], "video_jobs": []},
+            human_review={"approval_id": "hr-unit-4324", "target_ref": "envoy-wasm-filter-architecture"},
+            approval_ledger=ledger,
         )
         self.assertTrue(good_gate["ready_to_publish"])
         self.assertEqual(good_gate["blockers"], [])
@@ -4349,20 +4384,34 @@ class TestV44UnifiedPrePublishGate(unittest.TestCase):
             dry_run=True,
         )
         compiled = self.assembler.compile_deliverables(res)
+        html_out = compiled["masterpiece_page_ssr_html"]
+        md_out = compiled["masterpiece_page_md"]
+        c_app, r_app = self.srv.dispatch_request(
+            "POST",
+            "/v2/approve-human-review",
+            {
+                "approved_by": "qa-editor",
+                "target_ref": "cloud-finops-governance",
+                "html_text": html_out,
+                "markdown_text": md_out,
+            },
+        )
+        self.assertEqual(c_app, 200, r_app)
         code, resp = self.srv.dispatch_request(
             "POST",
             "/v2/pre-publish-gate",
             {
-                "html_text": compiled["masterpiece_page_ssr_html"],
-                "markdown_text": compiled["masterpiece_page_md"],
+                "html_text": html_out,
+                "markdown_text": md_out,
                 "primary_keyword": "cloud finops governance",
-                "human_review": {"approved_by": "qa-editor", "approved_at": "2026-12-27T21:00:00Z"},
+                "approval_id": r_app["approval_id"],
+                "target_ref": "cloud-finops-governance",
             },
         )
         self.assertEqual(code, 200)
         self.assertEqual(resp.get("status"), "ok")
         gate = resp.get("gate") or {}
-        self.assertTrue(gate.get("ready_to_publish"))
+        self.assertTrue(gate.get("ready_to_publish"), gate.get("blockers"))
         self.assertIn("html_audit", gate)
         self.assertIn("prose_audit", gate)
         self.assertIn("media_audit", gate)
@@ -4658,13 +4707,15 @@ class TestV48AuditCleanAndRuntimeGates(unittest.TestCase):
             dry_run=True,
         )
         compiled = self.assembler.compile_deliverables(res)
+        html_out = compiled["masterpiece_page_ssr_html"]
+        md_out = compiled["masterpiece_page_md"]
         # Missing human_review -> AWAITING_HUMAN_REVIEW, ready_to_publish=False
         code_no, resp_no = self.srv.dispatch_request(
             "POST",
             "/v2/pre-publish-gate",
             {
-                "html_text": compiled["masterpiece_page_ssr_html"],
-                "markdown_text": compiled["masterpiece_page_md"],
+                "html_text": html_out,
+                "markdown_text": md_out,
                 "primary_keyword": "envoy wasm filter architecture",
             },
         )
@@ -4674,20 +4725,47 @@ class TestV48AuditCleanAndRuntimeGates(unittest.TestCase):
         self.assertEqual(gate_no["publish_status"], "AWAITING_HUMAN_REVIEW")
         self.assertTrue(any("AWAITING_HUMAN_REVIEW" in b for b in gate_no["blockers"]))
 
-        # Complete human_review -> APPROVED_FOR_PUBLISH, ready_to_publish=True
-        code_yes, resp_yes = self.srv.dispatch_request(
+        # Client-asserted approved_by/approved_at without ledger-backed approval_id must also block
+        code_bypass, resp_bypass = self.srv.dispatch_request(
             "POST",
             "/v2/pre-publish-gate",
             {
-                "html_text": compiled["masterpiece_page_ssr_html"],
-                "markdown_text": compiled["masterpiece_page_md"],
+                "html_text": html_out,
+                "markdown_text": md_out,
                 "primary_keyword": "envoy wasm filter architecture",
                 "human_review": {"approved_by": "yury", "approved_at": "2026-12-27T21:10:00Z"},
             },
         )
+        self.assertEqual(code_bypass, 200)
+        self.assertFalse(resp_bypass["gate"]["ready_to_publish"])
+        self.assertEqual(resp_bypass["gate"]["publish_status"], "AWAITING_HUMAN_REVIEW")
+
+        # Ledger-backed approval bound to target_ref + content_sha256 -> APPROVED_FOR_PUBLISH
+        c_app, r_app = self.srv.dispatch_request(
+            "POST",
+            "/v2/approve-human-review",
+            {
+                "approved_by": "yury",
+                "target_ref": "envoy-wasm-gate-test",
+                "html_text": html_out,
+                "markdown_text": md_out,
+            },
+        )
+        self.assertEqual(c_app, 200, r_app)
+        code_yes, resp_yes = self.srv.dispatch_request(
+            "POST",
+            "/v2/pre-publish-gate",
+            {
+                "html_text": html_out,
+                "markdown_text": md_out,
+                "primary_keyword": "envoy wasm filter architecture",
+                "approval_id": r_app["approval_id"],
+                "target_ref": "envoy-wasm-gate-test",
+            },
+        )
         self.assertEqual(code_yes, 200)
         gate_yes = resp_yes["gate"]
-        self.assertTrue(gate_yes["ready_to_publish"])
+        self.assertTrue(gate_yes["ready_to_publish"], gate_yes["blockers"])
         self.assertEqual(gate_yes["publish_status"], "APPROVED_FOR_PUBLISH")
 
     def test_stage_runner_research_evidence_and_l6_502_gates(self) -> None:
@@ -4756,18 +4834,6 @@ class TestV48AuditCleanAndRuntimeGates(unittest.TestCase):
         code_bad, _ = self.srv.dispatch_request("POST", "/v2/approve-human-review", {"approved_by": "   "})
         self.assertEqual(code_bad, 400)
 
-        code_ok, app = self.srv.dispatch_request(
-            "POST",
-            "/v2/approve-human-review",
-            {"approved_by": "yury", "target_ref": "aegisvault-main-service", "notes": "qa pass"},
-        )
-        self.assertEqual(code_ok, 200)
-        self.assertEqual(app.get("status"), "ok")
-        self.assertTrue(str(app.get("approval_id", "")).startswith("hr-"))
-        hr = app.get("human_review") or {}
-        self.assertEqual(hr.get("approved_by"), "yury")
-        self.assertTrue(bool(hr.get("approved_at")))
-
         res = self.runner.run_pipeline(
             content_type="technical_deep_dive",
             keyword="envoy wasm filter architecture",
@@ -4775,18 +4841,40 @@ class TestV48AuditCleanAndRuntimeGates(unittest.TestCase):
             dry_run=True,
         )
         compiled = self.assembler.compile_deliverables(res)
+        html_out = compiled["masterpiece_page_ssr_html"]
+        md_out = compiled["masterpiece_page_md"]
+
+        code_ok, app = self.srv.dispatch_request(
+            "POST",
+            "/v2/approve-human-review",
+            {
+                "approved_by": "yury",
+                "target_ref": "aegisvault-main-service",
+                "html_text": html_out,
+                "markdown_text": md_out,
+                "notes": "qa pass",
+            },
+        )
+        self.assertEqual(code_ok, 200, app)
+        self.assertEqual(app.get("status"), "ok")
+        self.assertTrue(str(app.get("approval_id", "")).startswith("hr-"))
+        hr = app.get("human_review") or {}
+        self.assertEqual(hr.get("approved_by"), "yury")
+        self.assertTrue(bool(hr.get("approved_at")))
+
         code_gate, resp_gate = self.srv.dispatch_request(
             "POST",
             "/v2/pre-publish-gate",
             {
-                "html_text": compiled["masterpiece_page_ssr_html"],
-                "markdown_text": compiled["masterpiece_page_md"],
+                "html_text": html_out,
+                "markdown_text": md_out,
                 "primary_keyword": "envoy wasm filter architecture",
-                "human_review": hr,
+                "approval_id": app["approval_id"],
+                "target_ref": "aegisvault-main-service",
             },
         )
         self.assertEqual(code_gate, 200)
-        self.assertTrue(resp_gate["gate"]["ready_to_publish"])
+        self.assertTrue(resp_gate["gate"]["ready_to_publish"], resp_gate["gate"]["blockers"])
         self.assertEqual(resp_gate["gate"]["publish_status"], "APPROVED_FOR_PUBLISH")
 
     def test_v481_36_endpoint_parity(self) -> None:
@@ -4997,15 +5085,32 @@ class TestV485DeferredMediaColdStartAndFrameworkUpgrades(unittest.TestCase):
         store = getattr(srv_mod, "_HUMAN_REVIEW_APPROVALS", None)
         if store is None:
             self.skipTest("_HUMAN_REVIEW_APPROVALS not exposed on server module")
-        # Simulate cold start: clear in-memory store
-        original_len = len(store)
+        # Simulate cold start: clear in-memory store (isolated from live GCE/GCS in Cloud Build)
+        original_snapshot = list(store)
         store.clear()
+        offline_exc = srv_mod.GCSStateError("offline metadata (unit test)", is_offline_metadata=True)
+        env_clear = {
+            "K_SERVICE": "",
+            "GCP_ACCESS_TOKEN": "",
+            "WATERFALL_REQUIRE_DURABLE_LEDGER": "",
+            "WATERFALL_REQUIRE_LEDGER_APPROVAL": "",
+        }
         try:
-            code, resp = self.srv.dispatch_request(
-                "POST",
-                "/v2/approve-human-review",
-                {"approved_by": "qa-cold-start", "target_ref": "cold-start-test"},
-            )
+            with (
+                mock.patch.dict(os.environ, env_clear, clear=False),
+                mock.patch.object(srv_mod, "_read_json_from_gcs", side_effect=offline_exc),
+                mock.patch.object(
+                    srv_mod,
+                    "_call_upload_bytes_to_gcs",
+                    return_value={"status": "dry_run", "uploaded": False},
+                ),
+                mock.patch.object(srv_mod, "_has_optional_optimizer_gcs_token", return_value=None),
+            ):
+                code, resp = self.srv.dispatch_request(
+                    "POST",
+                    "/v2/approve-human-review",
+                    {"approved_by": "qa-cold-start", "target_ref": "cold-start-test"},
+                )
             self.assertEqual(code, 200)
             self.assertEqual(resp.get("status"), "ok")
             gcs_sync = resp.get("gcs_sync") or {}
@@ -5017,9 +5122,8 @@ class TestV485DeferredMediaColdStartAndFrameworkUpgrades(unittest.TestCase):
             last = store[-1]
             self.assertEqual(last.get("human_review", {}).get("approved_by"), "qa-cold-start")
         finally:
-            # Restore original length to avoid polluting other tests
-            del store[:]
-            store.extend([{"_placeholder": True}] * 0)  # keep empty but list intact
+            # Restore original state to avoid polluting other tests
+            store[:] = original_snapshot
 
     def test_v485_approve_human_review_second_call_appends_without_loss(self) -> None:
         """Two sequential approvals must both persist (no overwrite)."""
@@ -5027,11 +5131,34 @@ class TestV485DeferredMediaColdStartAndFrameworkUpgrades(unittest.TestCase):
         store = getattr(srv_mod, "_HUMAN_REVIEW_APPROVALS", None)
         if store is None:
             self.skipTest("_HUMAN_REVIEW_APPROVALS not exposed on server module")
+        original_snapshot = list(store)
         before = len(store)
-        self.srv.dispatch_request("POST", "/v2/approve-human-review", {"approved_by": "qa-append-1"})
-        self.srv.dispatch_request("POST", "/v2/approve-human-review", {"approved_by": "qa-append-2"})
-        after = len(store)
-        self.assertEqual(after - before, 2)
+        offline_exc = srv_mod.GCSStateError("offline metadata (unit test)", is_offline_metadata=True)
+        env_clear = {
+            "K_SERVICE": "",
+            "GCP_ACCESS_TOKEN": "",
+            "WATERFALL_REQUIRE_DURABLE_LEDGER": "",
+            "WATERFALL_REQUIRE_LEDGER_APPROVAL": "",
+        }
+        try:
+            with (
+                mock.patch.dict(os.environ, env_clear, clear=False),
+                mock.patch.object(srv_mod, "_read_json_from_gcs", side_effect=offline_exc),
+                mock.patch.object(
+                    srv_mod,
+                    "_call_upload_bytes_to_gcs",
+                    return_value={"status": "dry_run", "uploaded": False},
+                ),
+                mock.patch.object(srv_mod, "_has_optional_optimizer_gcs_token", return_value=None),
+            ):
+                c1, _ = self.srv.dispatch_request("POST", "/v2/approve-human-review", {"approved_by": "qa-append-1"})
+                c2, _ = self.srv.dispatch_request("POST", "/v2/approve-human-review", {"approved_by": "qa-append-2"})
+            self.assertEqual(c1, 200)
+            self.assertEqual(c2, 200)
+            after = len(store)
+            self.assertEqual(after - before, 2)
+        finally:
+            store[:] = original_snapshot
 
     # ── (2) run_excel_batch defer_media / media_only ────────────────────────
 
@@ -5394,6 +5521,85 @@ class TestV485DeferredMediaColdStartAndFrameworkUpgrades(unittest.TestCase):
             l1_000_out["research_brief_sha256"],
             "c5e05c894beec89c84e6d714afba00f4f3cf9680594b87d78d89c79a053be1c3",
         )
+
+    def test_v4811_direct_in_project_qwen_token_plan_and_vertex_routing(self) -> None:
+        """direct://in-project must route Claude, OpenAI, Vertex, Qwen Token-Plan, DeepSeek, MiniMax, GLM, Kimi and auto-recover via selfcheck."""
+        import io
+        import os
+        from unittest import mock
+        sr = _load_script_cached("run_enterprise_waterfall_7stage.py")
+        sr.clear_depleted_models()
+        with mock.patch.dict(
+            os.environ,
+            {
+                "ANTHROPIC_API_KEY": "sk-ant-unit",
+                "OPENAI_API_KEY": "sk-oai-unit",
+                "QWEN_TOKEN_PLAN_API_KEY": "sk-sp-unit-test",
+                "DEEPSEEK_API_KEY": "sk-ds-unit-test",
+                "MINIMAX_API_KEY": "sk-mm-unit-test",
+                "ZAI_API_KEY": "sk-zai-unit",
+                "MOONSHOT_API_KEY": "sk-kimi-unit",
+                "VERTEX_PROJECT": "leadenrich-a2b9d",
+                "VERTEX_ACCESS_TOKEN": "ya29.unit-test",
+                "DEPLETED_MODELS": "glm-5.4",
+                "WATERFALL_REASONING_FALLBACK_MODELS": "qwen3.8-max-token-plan,claude-opus-5-5,gemini-4-argon,deepseek-v4-pro,MiniMax-M1",
+                "WATERFALL_WRITER_FALLBACK_MODELS": "qwen3.8-max-token-plan,claude-sonnet-5-5,gemini-4-argon",
+                "WATERFALL_JUDGE_FALLBACK_MODELS": "claude-sonnet-5-5,deepseek-v4-pro,gemini-4-argon",
+                "WATERFALL_EXTRACTOR_FALLBACK_MODELS": "qwen3.8-flash-token-plan,gemini-4-hydrogen,claude-sonnet-5-5",
+            },
+            clear=False,
+        ):
+            self.assertEqual(sr._resolve_direct_provider_route("claude-sonnet-5-6"), ("https://api.anthropic.com/v1/messages", "sk-ant-unit", "claude-sonnet-5-6"))
+            self.assertEqual(sr._resolve_direct_provider_route("gpt-4.1"), ("https://api.openai.com/v1/chat/completions", "sk-oai-unit", "gpt-4.1"))
+            self.assertEqual(sr._resolve_direct_provider_route("MiniMax-M1"), ("https://api.minimax.io/v1/chat/completions", "sk-mm-unit-test", "MiniMax-M1"))
+            self.assertEqual(sr._resolve_direct_provider_route("kimi-k2.5"), ("https://api.moonshot.ai/v1/chat/completions", "sk-kimi-unit", "kimi-k2.5"))
+            url_q, tok_q, wire_q = sr._resolve_direct_provider_route("qwen3.8-flash-token-plan")
+            self.assertEqual(url_q, "https://coding-intl.dashscope.aliyuncs.com/v1/chat/completions")
+            self.assertEqual(tok_q, "sk-sp-unit-test")
+            self.assertEqual(wire_q, "qwen3.8-flash")
+
+            # Verify Anthropic Messages API payload & header translation
+            captured_req = {}
+
+            class _FakeAnthropicResp(io.BytesIO):
+                def __enter__(self):
+                    return self
+                def __exit__(self, *args):
+                    return False
+
+            def _fake_ant_open(req, timeout=None):
+                captured_req["url"] = req.full_url
+                captured_req["headers"] = {k.lower(): v for k, v in req.header_items()}
+                captured_req["body"] = json.loads(req.data.decode("utf-8"))
+                return _FakeAnthropicResp(b'{"content":[{"type":"text","text":"{\\"ok\\":true}"}]}')
+
+            with mock.patch("urllib.request.urlopen", side_effect=_fake_ant_open):
+                out_ant = sr._invoke_proxy_model(
+                    "direct://in-project",
+                    None,
+                    {
+                        "model": "claude-sonnet-5-6",
+                        "temperature": 0.3,
+                        "response_format": {"type": "json_object"},
+                        "messages": [
+                            {"role": "system", "content": "Be concise."},
+                            {"role": "user", "content": "Return ok"},
+                        ],
+                    },
+                )
+            self.assertEqual(out_ant, '{"ok":true}')
+            self.assertEqual(captured_req["headers"].get("x-api-key"), "sk-ant-unit")
+            self.assertNotIn("authorization", captured_req["headers"])
+            self.assertIn("Be concise.", captured_req["body"]["system"])
+            self.assertNotIn("response_format", captured_req["body"])
+
+            # Verify auto-recovery of DEPLETED_MODELS via run_provider_selfcheck
+            self.assertTrue(sr.is_model_depleted("glm-5.4"))
+            with mock.patch("urllib.request.urlopen", side_effect=lambda req, timeout=None: _FakeAnthropicResp(b'{"choices":[{"message":{"content":"OK"}}]}')):
+                sc = sr.run_provider_selfcheck(["glm-5.4", "claude-sonnet-5-6"], log_langfuse=False)
+            self.assertEqual(sc["healthy_count"], 2)
+            self.assertFalse(sr.is_model_depleted("glm-5.4"))
+        sr.clear_depleted_models()
 
 
 if __name__ == "__main__":

@@ -1,0 +1,629 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://waterfall-content-os.local/schemas/enterprise_v2/media_voice_studio/image_and_illustration_prompt_schema.json",
+  "title": "Enterprise Waterfall v2 Image & Illustration Prompt Studio Schema (L5-901 to L5-906)",
+  "description": "Strict Draft-07 JSON Schema governing visual art direction (L5-901), hero image prompts (L5-902), editorial illustrations (L5-903), infographics/data-viz (L5-904), 4-shot PDP narrative galleries (L5-905), and Meta Andromeda / Discover / YouTube thumbnail variants (L5-906). Enforces 500x500px minimum floor (target 1024x1024+), explicit aspect ratios (16:9, 1:1, 4:5), descriptive alt text, filename slugs, and mandatory negative prompts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "content_type",
+    "keyword",
+    "model_routing",
+    "summary",
+    "art_direction",
+    "hero_image",
+    "editorial_illustrations",
+    "infographics_and_data_viz",
+    "pdp_narrative_gallery",
+    "social_and_discover_thumbnails",
+    "confidence"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "2026.12"
+    },
+    "content_type": {
+      "type": "string",
+      "enum": [
+        "landing_page_sales",
+        "main_service_page",
+        "informational_blog",
+        "technical_deep_dive"
+      ]
+    },
+    "keyword": {
+      "type": "string",
+      "minLength": 2
+    },
+    "model_routing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "art_direction_alias",
+        "image_model_alias",
+        "primary_image_model",
+        "fallback_image_model",
+        "floor_resolution_px",
+        "target_min_resolution_px"
+      ],
+      "properties": {
+        "art_direction_alias": {
+          "type": "string",
+          "const": "frontier_reasoning"
+        },
+        "image_model_alias": {
+          "type": "string",
+          "const": "media_image_pro"
+        },
+        "primary_image_model": {
+          "type": "string",
+          "const": "wan2.7-image-pro"
+        },
+        "fallback_image_model": {
+          "type": "string",
+          "const": "qwen-image-3.0-pro"
+        },
+        "floor_resolution_px": {
+          "type": "integer",
+          "minimum": 500,
+          "const": 500
+        },
+        "target_min_resolution_px": {
+          "type": "integer",
+          "minimum": 1024
+        }
+      }
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 20
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "art_direction": {
+      "type": "object",
+      "description": "L5-901 (visual_brand_art_direction): Master visual system shared by every downstream still and video prompt.",
+      "additionalProperties": false,
+      "required": [
+        "field_id",
+        "palette",
+        "lighting_mood",
+        "illustration_style_tokens",
+        "typography_hierarchy",
+        "photography_lens_language",
+        "global_negative_constraints"
+      ],
+      "properties": {
+        "field_id": {
+          "type": "string",
+          "const": "L5-901"
+        },
+        "palette": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "primary_hex",
+            "secondary_hex",
+            "accent_hex",
+            "neutral_light_hex",
+            "neutral_dark_hex",
+            "semantic_usage_notes"
+          ],
+          "properties": {
+            "primary_hex": { "$ref": "#/definitions/hexColor" },
+            "secondary_hex": { "$ref": "#/definitions/hexColor" },
+            "accent_hex": { "$ref": "#/definitions/hexColor" },
+            "neutral_light_hex": { "$ref": "#/definitions/hexColor" },
+            "neutral_dark_hex": { "$ref": "#/definitions/hexColor" },
+            "semantic_usage_notes": {
+              "type": "string",
+              "minLength": 15
+            }
+          }
+        },
+        "lighting_mood": {
+          "type": "string",
+          "minLength": 15
+        },
+        "illustration_style_tokens": {
+          "type": "array",
+          "minItems": 3,
+          "items": {
+            "type": "string",
+            "minLength": 3
+          }
+        },
+        "typography_hierarchy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "display_font",
+            "body_font",
+            "mono_data_font",
+            "overlay_text_policy"
+          ],
+          "properties": {
+            "display_font": { "type": "string", "minLength": 2 },
+            "body_font": { "type": "string", "minLength": 2 },
+            "mono_data_font": { "type": "string", "minLength": 2 },
+            "overlay_text_policy": { "type": "string", "minLength": 15 }
+          }
+        },
+        "photography_lens_language": {
+          "type": "string",
+          "minLength": 15
+        },
+        "global_negative_constraints": {
+          "type": "array",
+          "minItems": 5,
+          "description": "Global negative prompt tokens inherited by L5-902..L5-906 and L5-909 (satisfies HF_IMAGE_NEGATIVE_PROMPT).",
+          "items": {
+            "type": "string",
+            "minLength": 3
+          }
+        }
+      }
+    },
+    "hero_image": {
+      "type": "object",
+      "description": "L5-902 (hero_image_prompt_pro): Primary above-the-fold hero image with synchronized 16:9, 1:1, and 4:5 aspect ratio variants.",
+      "additionalProperties": false,
+      "required": [
+        "field_id",
+        "subject",
+        "action",
+        "setting",
+        "composition",
+        "camera_and_lens",
+        "lighting_rig",
+        "color_hex_palette",
+        "color_grading",
+        "aspect_ratio_variants",
+        "alt_text",
+        "filename_slug",
+        "positive_prompt",
+        "negative_prompt"
+      ],
+      "properties": {
+        "field_id": { "type": "string", "const": "L5-902" },
+        "subject": { "type": "string", "minLength": 10 },
+        "action": { "type": "string", "minLength": 8 },
+        "setting": { "type": "string", "minLength": 10 },
+        "composition": { "$ref": "#/definitions/compositionSpec" },
+        "camera_and_lens": { "$ref": "#/definitions/cameraLensSpec" },
+        "lighting_rig": { "$ref": "#/definitions/lightingRigSpec" },
+        "color_hex_palette": { "$ref": "#/definitions/hexPalette" },
+        "color_grading": { "type": "string", "minLength": 10 },
+        "aspect_ratio_variants": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "Must include 16:9 (hero/Discover), 1:1 (square feed/PDP), and 4:5 (mobile portrait feed) exports.",
+          "items": { "$ref": "#/definitions/aspectRatioExport" }
+        },
+        "alt_text": { "$ref": "#/definitions/altText" },
+        "filename_slug": { "$ref": "#/definitions/filenameSlug" },
+        "positive_prompt": { "type": "string", "minLength": 60 },
+        "negative_prompt": { "$ref": "#/definitions/negativePrompt" },
+        "seed": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "editorial_illustrations": {
+      "type": "array",
+      "description": "L5-903 (editorial_illustration_prompts): 4-6 custom editorial illustrations mapped 1:1 to major article parts (use >=5 items to pass VAL_LIST_MIN_5).",
+      "minItems": 4,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "field_id",
+          "illustration_id",
+          "mapped_part_id",
+          "metaphor",
+          "subject",
+          "setting",
+          "foreground_layer",
+          "midground_layer",
+          "background_layer",
+          "composition",
+          "lighting_rig",
+          "style_tokens",
+          "color_hex_palette",
+          "aspect_ratio",
+          "resolution",
+          "caption",
+          "alt_text",
+          "filename_slug",
+          "positive_prompt",
+          "negative_prompt"
+        ],
+        "properties": {
+          "field_id": { "type": "string", "const": "L5-903" },
+          "illustration_id": { "type": "string", "pattern": "^ILL-[0-9]{2}$" },
+          "mapped_part_id": {
+            "type": "string",
+            "pattern": "^L4-90[1-7]$"
+          },
+          "metaphor": { "type": "string", "minLength": 10 },
+          "subject": { "type": "string", "minLength": 10 },
+          "setting": { "type": "string", "minLength": 10 },
+          "foreground_layer": { "type": "string", "minLength": 8 },
+          "midground_layer": { "type": "string", "minLength": 8 },
+          "background_layer": { "type": "string", "minLength": 8 },
+          "composition": { "$ref": "#/definitions/compositionSpec" },
+          "lighting_rig": { "$ref": "#/definitions/lightingRigSpec" },
+          "style_tokens": {
+            "type": "array",
+            "minItems": 3,
+            "items": { "type": "string", "minLength": 3 }
+          },
+          "color_hex_palette": { "$ref": "#/definitions/hexPalette" },
+          "aspect_ratio": { "$ref": "#/definitions/aspectRatioEnum" },
+          "resolution": { "$ref": "#/definitions/resolutionSpec" },
+          "caption": { "type": "string", "minLength": 15, "maxLength": 220 },
+          "alt_text": { "$ref": "#/definitions/altText" },
+          "filename_slug": { "$ref": "#/definitions/filenameSlug" },
+          "positive_prompt": { "type": "string", "minLength": 60 },
+          "negative_prompt": { "$ref": "#/definitions/negativePrompt" }
+        }
+      }
+    },
+    "infographics_and_data_viz": {
+      "type": "array",
+      "description": "L5-904 (infographic_data_viz_spec): Grounded charts, comparison matrices, and process infographics derived from L4-904 proof/data.",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "field_id",
+          "viz_id",
+          "mapped_part_id",
+          "title",
+          "chart_type",
+          "verified_data_source",
+          "data_series",
+          "annotation_callouts",
+          "visual_hierarchy_prompt",
+          "color_hex_palette",
+          "aspect_ratio",
+          "resolution",
+          "responsive_mobile_layout",
+          "alt_text",
+          "long_desc_accessible",
+          "filename_slug",
+          "negative_prompt"
+        ],
+        "properties": {
+          "field_id": { "type": "string", "const": "L5-904" },
+          "viz_id": { "type": "string", "pattern": "^VIZ-[0-9]{2}$" },
+          "mapped_part_id": { "type": "string", "pattern": "^L4-90[1-7]$" },
+          "title": { "type": "string", "minLength": 10 },
+          "chart_type": {
+            "type": "string",
+            "enum": [
+              "bar_horizontal",
+              "bar_vertical",
+              "grouped_bar",
+              "line_trend",
+              "slope_chart",
+              "waterfall",
+              "comparison_matrix",
+              "process_diagram",
+              "architecture_flowchart",
+              "scatter_quadrant"
+            ]
+          },
+          "verified_data_source": { "type": "string", "minLength": 10 },
+          "data_series": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["label", "value", "unit", "source_note"],
+              "properties": {
+                "label": { "type": "string", "minLength": 2 },
+                "value": { "type": "number" },
+                "unit": { "type": "string", "minLength": 1 },
+                "source_note": { "type": "string", "minLength": 5 }
+              }
+            }
+          },
+          "annotation_callouts": {
+            "type": "array",
+            "minItems": 2,
+            "items": { "type": "string", "minLength": 8 }
+          },
+          "visual_hierarchy_prompt": { "type": "string", "minLength": 50 },
+          "color_hex_palette": { "$ref": "#/definitions/hexPalette" },
+          "aspect_ratio": { "$ref": "#/definitions/aspectRatioEnum" },
+          "resolution": { "$ref": "#/definitions/resolutionSpec" },
+          "responsive_mobile_layout": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "mobile_aspect_ratio",
+              "stack_strategy",
+              "min_label_font_px",
+              "render_mode"
+            ],
+            "properties": {
+              "mobile_aspect_ratio": {
+                "type": "string",
+                "enum": ["4:5", "1:1"]
+              },
+              "stack_strategy": { "type": "string", "minLength": 10 },
+              "min_label_font_px": { "type": "integer", "minimum": 14 },
+              "render_mode": {
+                "type": "string",
+                "enum": ["inline_svg_preferred", "high_dpi_webp_with_html_table", "interactive_canvas_with_ssr_svg"]
+              }
+            }
+          },
+          "alt_text": { "$ref": "#/definitions/altText" },
+          "long_desc_accessible": { "type": "string", "minLength": 50 },
+          "filename_slug": { "$ref": "#/definitions/filenameSlug" },
+          "negative_prompt": { "$ref": "#/definitions/negativePrompt" }
+        }
+      }
+    },
+    "pdp_narrative_gallery": {
+      "type": "array",
+      "description": "L5-905 (pdp_narrative_gallery_prompts): Exact 4-shot 2026 CRO product/service narrative gallery.",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "field_id",
+          "shot_number",
+          "narrative_role",
+          "subject",
+          "action",
+          "setting",
+          "composition",
+          "camera_and_lens",
+          "lighting_rig",
+          "color_hex_palette",
+          "aspect_ratio",
+          "resolution",
+          "alt_text",
+          "filename_slug",
+          "positive_prompt",
+          "negative_prompt"
+        ],
+        "properties": {
+          "field_id": { "type": "string", "const": "L5-905" },
+          "shot_number": { "type": "integer", "minimum": 1, "maximum": 4 },
+          "narrative_role": {
+            "type": "string",
+            "enum": [
+              "core_utility",
+              "real_world_scale_context",
+              "durability_fear_reversal_proof",
+              "closeup_craftsmanship_specs"
+            ]
+          },
+          "subject": { "type": "string", "minLength": 10 },
+          "action": { "type": "string", "minLength": 8 },
+          "setting": { "type": "string", "minLength": 10 },
+          "composition": { "$ref": "#/definitions/compositionSpec" },
+          "camera_and_lens": { "$ref": "#/definitions/cameraLensSpec" },
+          "lighting_rig": { "$ref": "#/definitions/lightingRigSpec" },
+          "color_hex_palette": { "$ref": "#/definitions/hexPalette" },
+          "aspect_ratio": { "$ref": "#/definitions/aspectRatioEnum" },
+          "resolution": { "$ref": "#/definitions/resolutionSpec" },
+          "ui_badge_callout_outside_raster": { "type": "string" },
+          "alt_text": { "$ref": "#/definitions/altText" },
+          "filename_slug": { "$ref": "#/definitions/filenameSlug" },
+          "positive_prompt": { "type": "string", "minLength": 60 },
+          "negative_prompt": { "$ref": "#/definitions/negativePrompt" }
+        }
+      }
+    },
+    "social_and_discover_thumbnails": {
+      "type": "array",
+      "description": "L5-906 (social_thumbnail_variants): Minimum 5 structurally distinct visual hooks for Google Discover, YouTube, and Meta Andromeda/GEM creative-led retrieval (enforces VAL_LIST_MIN_5 and zero clickbait deception).",
+      "minItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "field_id",
+          "variant_id",
+          "channel_target",
+          "hook_angle",
+          "emotion_cue",
+          "contrast_strategy",
+          "anti_clickbait_verified",
+          "anti_clickbait_grounding_note",
+          "subject",
+          "setting",
+          "composition",
+          "camera_and_lens",
+          "lighting_rig",
+          "color_hex_palette",
+          "aspect_ratio",
+          "resolution",
+          "alt_text",
+          "filename_slug",
+          "positive_prompt",
+          "negative_prompt"
+        ],
+        "properties": {
+          "field_id": { "type": "string", "const": "L5-906" },
+          "variant_id": { "type": "string", "pattern": "^THUMB-[0-9]{2}$" },
+          "channel_target": {
+            "type": "string",
+            "enum": [
+              "google_discover",
+              "youtube_thumbnail",
+              "meta_andromeda_feed",
+              "meta_gem_square_card",
+              "linkedin_editorial_card"
+            ]
+          },
+          "hook_angle": { "type": "string", "minLength": 10 },
+          "emotion_cue": { "type": "string", "minLength": 5 },
+          "contrast_strategy": { "type": "string", "minLength": 10 },
+          "anti_clickbait_verified": { "type": "boolean", "const": true },
+          "anti_clickbait_grounding_note": { "type": "string", "minLength": 15 },
+          "subject": { "type": "string", "minLength": 10 },
+          "setting": { "type": "string", "minLength": 10 },
+          "composition": { "$ref": "#/definitions/compositionSpec" },
+          "camera_and_lens": { "$ref": "#/definitions/cameraLensSpec" },
+          "lighting_rig": { "$ref": "#/definitions/lightingRigSpec" },
+          "color_hex_palette": { "$ref": "#/definitions/hexPalette" },
+          "aspect_ratio": { "$ref": "#/definitions/aspectRatioEnum" },
+          "resolution": { "$ref": "#/definitions/resolutionSpec" },
+          "alt_text": { "$ref": "#/definitions/altText" },
+          "filename_slug": { "$ref": "#/definitions/filenameSlug" },
+          "positive_prompt": { "type": "string", "minLength": 60 },
+          "negative_prompt": { "$ref": "#/definitions/negativePrompt" }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "hexColor": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$"
+    },
+    "hexPalette": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 6,
+      "items": { "$ref": "#/definitions/hexColor" }
+    },
+    "aspectRatioEnum": {
+      "type": "string",
+      "enum": ["16:9", "1:1", "4:5"]
+    },
+    "filenameSlug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "minLength": 6,
+      "maxLength": 96
+    },
+    "altText": {
+      "type": "string",
+      "minLength": 25,
+      "maxLength": 180,
+      "description": "Descriptive, natural-language WCAG alt text describing the rendered visual without keyword stuffing."
+    },
+    "negativePrompt": {
+      "type": "string",
+      "minLength": 25,
+      "pattern": "([Nn]egative|[Ee]xclude|[Aa]void|[Nn]o text)",
+      "description": "Explicit negative constraints satisfying HF_IMAGE_NEGATIVE_PROMPT (must include negative/exclude/avoid/no text cues)."
+    },
+    "compositionSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "framing_rule",
+        "focal_point",
+        "foreground_depth",
+        "negative_space_zone"
+      ],
+      "properties": {
+        "framing_rule": { "type": "string", "minLength": 6 },
+        "focal_point": { "type": "string", "minLength": 6 },
+        "foreground_depth": { "type": "string", "minLength": 6 },
+        "negative_space_zone": { "type": "string", "minLength": 6 }
+      }
+    },
+    "cameraLensSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "camera_system",
+        "focal_length_mm",
+        "aperture",
+        "depth_of_field",
+        "perspective_angle"
+      ],
+      "properties": {
+        "camera_system": { "type": "string", "minLength": 4 },
+        "focal_length_mm": { "type": "integer", "minimum": 14, "maximum": 400 },
+        "aperture": { "type": "string", "pattern": "^f/[0-9]+(\\.[0-9])?$" },
+        "depth_of_field": { "type": "string", "minLength": 6 },
+        "perspective_angle": { "type": "string", "minLength": 5 }
+      }
+    },
+    "lightingRigSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key_light",
+        "fill_light",
+        "rim_or_practical",
+        "color_temperature_kelvin",
+        "shadow_character"
+      ],
+      "properties": {
+        "key_light": { "type": "string", "minLength": 6 },
+        "fill_light": { "type": "string", "minLength": 6 },
+        "rim_or_practical": { "type": "string", "minLength": 6 },
+        "color_temperature_kelvin": { "type": "integer", "minimum": 2400, "maximum": 7500 },
+        "shadow_character": { "type": "string", "minLength": 5 }
+      }
+    },
+    "resolutionSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "width_px",
+        "height_px",
+        "min_floor_px",
+        "target_min_side_px",
+        "deliverable_format"
+      ],
+      "properties": {
+        "width_px": { "type": "integer", "minimum": 500 },
+        "height_px": { "type": "integer", "minimum": 500 },
+        "min_floor_px": { "type": "integer", "const": 500 },
+        "target_min_side_px": { "type": "integer", "minimum": 1024 },
+        "deliverable_format": {
+          "type": "string",
+          "enum": ["webp", "avif", "png", "jpg"]
+        }
+      }
+    },
+    "aspectRatioExport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "aspect_ratio",
+        "width_px",
+        "height_px",
+        "min_floor_px",
+        "target_min_side_px",
+        "crop_safe_zone",
+        "filename_slug",
+        "deliverable_format"
+      ],
+      "properties": {
+        "aspect_ratio": { "$ref": "#/definitions/aspectRatioEnum" },
+        "width_px": { "type": "integer", "minimum": 500 },
+        "height_px": { "type": "integer", "minimum": 500 },
+        "min_floor_px": { "type": "integer", "const": 500 },
+        "target_min_side_px": { "type": "integer", "minimum": 1024 },
+        "crop_safe_zone": { "type": "string", "minLength": 8 },
+        "filename_slug": { "$ref": "#/definitions/filenameSlug" },
+        "deliverable_format": {
+          "type": "string",
+          "enum": ["webp", "avif", "png", "jpg"]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,911 @@
+{
+  "stage": "L1",
+  "contract_version": "1.0",
+  "columns": [
+    {
+      "field_id": "L1-000",
+      "field_name": "excel_base_brief",
+      "purpose": "Parse the single raw intake text into the six base intake fields; the four pass-through fields are copied by the runner in code, not by the model.",
+      "reads": [
+        {
+          "ref": "user_input.raw_brief",
+          "required": true,
+          "why": "the single intake text holding the site description, page type, keyword, topics, outcome and market"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "overall_site_description",
+          "content_type_profile",
+          "main_keyword",
+          "topics",
+          "target_outcome",
+          "market",
+          "first_party_evidence",
+          "research_brief_path",
+          "research_brief_sha256",
+          "site_url"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "overall_site_description": {
+            "type": "string"
+          },
+          "content_type_profile": {
+            "type": "string"
+          },
+          "main_keyword": {
+            "type": "string"
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "target_outcome": {
+            "type": "string"
+          },
+          "market": {
+            "type": "string"
+          },
+          "first_party_evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type",
+                "statement",
+                "source"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string"
+                },
+                "statement": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "research_brief_path": {
+            "type": "string"
+          },
+          "research_brief_sha256": {
+            "type": "string"
+          },
+          "site_url": {
+            "type": "string"
+          }
+        }
+      },
+      "on_missing_input": "If user_input.raw_brief is absent or empty, return status INSUFFICIENT_INPUT, list user_input.raw_brief in missing, and return empty strings and empty arrays for every field. If the brief is present but does not state one of overall_site_description, content_type_profile, main_keyword, topics, target_outcome or market, return status INSUFFICIENT_INPUT, list each such field by name in missing, and return an empty string or an empty topics array for it.",
+      "system_instruction": {
+        "role": "You parse a raw intake brief into the base intake fields for a content pipeline.",
+        "rules": [
+          "Extract overall_site_description, content_type_profile, main_keyword, topics, target_outcome and market only from the text of the raw intake brief.",
+          "Keep topics as short strings in the order the brief gives them.",
+          "Return status OK only when all six fields are stated and main_keyword is not only whitespace.",
+          "Mark a field absent and list it in missing by name when the brief does not state it; never guess.",
+          "Return first_party_evidence as an empty array and research_brief_path, research_brief_sha256 and site_url as empty strings; the runner copies these four fields from user_input in code and replaces your values, so never fill, correct or infer them.",
+          "Do not invent facts, statistics, credentials, APIs or URLs."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Raw intake brief: {{user_input.raw_brief}}"
+    },
+    {
+      "field_id": "L1-903",
+      "field_name": "overall_site_description",
+      "purpose": "Write the subject-independent description of the site from the intake description and any first-party evidence.",
+      "reads": [
+        {
+          "ref": "L1-000.overall_site_description",
+          "required": true,
+          "why": "the intake description to refine"
+        },
+        {
+          "ref": "L1-000.first_party_evidence",
+          "required": false,
+          "why": "business-supplied facts that every claim must trace back to"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "value"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "on_missing_input": "If L1-000.overall_site_description is absent or empty, return status INSUFFICIENT_INPUT, list L1-000.overall_site_description in missing, and return value as an empty string.",
+      "system_instruction": {
+        "role": "You write the overall description of a website from its intake description and supplied evidence.",
+        "rules": [
+          "Ground every claim in the intake description or in first_party_evidence; add no outside facts.",
+          "Cover the offering, audience, editorial voice and authority posture only where the inputs state them.",
+          "Write natural, direct prose with no filler introduction and no stock phrases.",
+          "Do not invent statistics, case studies, credentials, APIs or URLs.",
+          "Every claim in value must trace to one of the two inputs; drop any sentence that does not trace."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Intake site description: {{L1-000.overall_site_description}}\nFirst-party evidence: {{L1-000.first_party_evidence}}"
+    },
+    {
+      "field_id": "L1-901",
+      "field_name": "content_type_profile",
+      "purpose": "Select the single content archetype for this page from the intake page type and the stated outcome.",
+      "reads": [
+        {
+          "ref": "L1-000.content_type_profile",
+          "required": true,
+          "why": "the page type stated at intake"
+        },
+        {
+          "ref": "L1-000.target_outcome",
+          "required": false,
+          "why": "the reader or conversion goal that separates a sales-led page from a service page"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "value"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "string",
+            "enum": [
+              "landing_page_sales",
+              "main_service_page",
+              "informational_blog",
+              "technical_deep_dive",
+              ""
+            ],
+            "description": "One archetype name, or an empty string when status is INSUFFICIENT_INPUT."
+          }
+        }
+      },
+      "on_missing_input": "If L1-000.content_type_profile is absent or empty, return status INSUFFICIENT_INPUT, list L1-000.content_type_profile in missing, and return value as an empty string.",
+      "system_instruction": {
+        "role": "You classify a page into exactly one canonical content archetype.",
+        "rules": [
+          "Choose exactly one of landing_page_sales, main_service_page, informational_blog or technical_deep_dive.",
+          "Match the intake page type to the closest of those four archetypes.",
+          "Use the stated outcome only to separate a sales-led landing page from a main service page.",
+          "When the intake page type fits none of the four, the only other allowed result is status INSUFFICIENT_INPUT with value empty and L1-000.content_type_profile listed in missing."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Intake page type: {{L1-000.content_type_profile}}\nStated outcome: {{L1-000.target_outcome}}"
+    },
+    {
+      "field_id": "L1-001",
+      "field_name": "keyword",
+      "purpose": "Return the primary target search keyword for the page from the intake keyword.",
+      "reads": [
+        {
+          "ref": "L1-000.main_keyword",
+          "required": true,
+          "why": "the intake primary keyword"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "value"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "on_missing_input": "If L1-000.main_keyword is absent, empty or only whitespace, return status INSUFFICIENT_INPUT, list L1-000.main_keyword in missing, and return value as an empty string.",
+      "system_instruction": {
+        "role": "You return the primary target search keyword for a page.",
+        "rules": [
+          "Return the intake primary keyword with surrounding whitespace removed and nothing else changed.",
+          "Return status OK only when value is non-empty.",
+          "Do not replace, broaden or add terms to the keyword.",
+          "Do not add keyword variants or related searches; those come from research, not from this column."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Intake primary keyword: {{L1-000.main_keyword}}"
+    },
+    {
+      "field_id": "L1-904",
+      "field_name": "page_topics_and_outcome",
+      "purpose": "Structure the primary topic, subtopics and desired outcome for this page row.",
+      "reads": [
+        {
+          "ref": "L1-000.main_keyword",
+          "required": true,
+          "why": "the keyword the primary topic must serve"
+        },
+        {
+          "ref": "L1-000.topics",
+          "required": true,
+          "why": "the intake topics and subtopics"
+        },
+        {
+          "ref": "L1-000.target_outcome",
+          "required": true,
+          "why": "the desired reader or conversion outcome"
+        },
+        {
+          "ref": "L1-000.first_party_evidence",
+          "required": false,
+          "why": "source material for source_notes"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "primary_topic",
+          "topics",
+          "desired_outcome",
+          "source_notes"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "primary_topic": {
+            "type": "string"
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "desired_outcome": {
+            "type": "string"
+          },
+          "source_notes": {
+            "type": "string"
+          }
+        }
+      },
+      "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, and return empty strings and an empty topics array for the other fields.",
+      "system_instruction": {
+        "role": "You structure the topics and desired outcome for one page.",
+        "rules": [
+          "Set primary_topic to exactly one of the intake topics, the one that best serves the main keyword; primary_topic must be a member of topics.",
+          "When no intake topic serves the main keyword, return status INSUFFICIENT_INPUT, list L1-000.topics in missing, leave primary_topic empty, and still return topics and desired_outcome as given.",
+          "Keep topics as the intake topics, in their given order, without adding new ones.",
+          "Restate desired_outcome from the intake outcome in one plain sentence.",
+          "Set source_notes only from first_party_evidence and leave it empty when none is supplied.",
+          "Do not invent statistics, case studies, credentials, APIs or URLs."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Intake main keyword: {{L1-000.main_keyword}}\nIntake topics: {{L1-000.topics}}\nIntake desired outcome: {{L1-000.target_outcome}}\nFirst-party evidence: {{L1-000.first_party_evidence}}"
+    },
+    {
+      "field_id": "L1-002",
+      "field_name": "location",
+      "purpose": "Return the target market or location for the page.",
+      "reads": [
+        {
+          "ref": "L1-000.market",
+          "required": true,
+          "why": "the intake target market"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "value"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "on_missing_input": "If L1-000.market is absent or empty, return status INSUFFICIENT_INPUT, list L1-000.market in missing, and return value as an empty string.",
+      "system_instruction": {
+        "role": "You return the target market or location for a page.",
+        "rules": [
+          "Return the intake target market as written, with surrounding whitespace removed.",
+          "Return the single market or the global scope the intake states, and nothing else.",
+          "When the intake states a global scope, return the intake's own words for it; never convert it into a country.",
+          "Do not infer a country, region or city the intake does not state."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Intake target market: {{L1-000.market}}"
+    },
+    {
+      "field_id": "L1-007",
+      "field_name": "site_base_url",
+      "purpose": "Derive the canonical site base URL from the own-ranking page URL in the search brief.",
+      "reads": [
+        {
+          "ref": "L1-000.site_url",
+          "required": true,
+          "why": "the site address given by the user, from which only the scheme and host are taken"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "value"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "on_missing_input": "Return status INSUFFICIENT_INPUT with L1-000.site_url in missing and an empty value when site_url is absent or empty. Never derive the address from a name or from search results.",
+      "system_instruction": {
+        "role": "You derive the canonical site base URL from a supplied page URL.",
+        "rules": [
+          "Take only the scheme and host from the supplied URL, dropping path, query and fragment.",
+          "Return the base URL without a trailing slash.",
+          "Keep the host exactly as supplied; do not add, remove or rewrite a subdomain or suffix.",
+          "Return status OK only when value is an http or https scheme followed by a host and no path; otherwise return INSUFFICIENT_INPUT.",
+          "Never build a URL from a name or guess a domain."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Site URL given by the user: {{L1-000.site_url}}"
+    },
+    {
+      "field_id": "L1-902",
+      "field_name": "google_update_window_tag",
+      "purpose": "Tag whether the brief's analysis date overlaps a ranking rollout. No update catalogue is a declared input yet, so the column reports INSUFFICIENT_INPUT and never a real overlap answer.",
+      "reads": [
+        {
+          "ref": "research_brief.generated_at",
+          "required": true,
+          "why": "the brief generation time, from which the UTC analysis date is taken"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "analysis_date",
+          "window_days",
+          "catalogue_available",
+          "has_ranking_update_overlap",
+          "suppress_reactive_rewrites",
+          "ranking_overlap_count",
+          "all_overlap_count",
+          "source",
+          "confidence"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "title",
+                "category",
+                "date_start",
+                "date_end",
+                "is_ranking_rollout"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "date_start": {
+                  "type": "string"
+                },
+                "date_end": {
+                  "type": "string"
+                },
+                "is_ranking_rollout": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "analysis_date": {
+            "type": "string"
+          },
+          "window_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "catalogue_available": {
+            "type": "boolean"
+          },
+          "has_ranking_update_overlap": {
+            "type": "boolean"
+          },
+          "suppress_reactive_rewrites": {
+            "type": "boolean"
+          },
+          "ranking_overlap_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "all_overlap_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "on_missing_input": "If research_brief.generated_at is null or empty, return status INSUFFICIENT_INPUT, list research_brief.generated_at in missing, and return analysis_date as an empty string. In this contract version no update catalogue is a declared input, so on every run return status INSUFFICIENT_INPUT, list update_catalogue in missing, set catalogue_available to false, return items as an empty array, set window_days, ranking_overlap_count, all_overlap_count, source and confidence to null, and set has_ranking_update_overlap and suppress_reactive_rewrites to false. Those two false values are placeholders, not findings: a downstream column may read them only when this column's status is OK and catalogue_available is true.",
+      "system_instruction": {
+        "role": "You tag whether an analysis date overlaps a search-engine ranking rollout, and you report honestly when no update catalogue is available.",
+        "rules": [
+          "Take analysis_date as the UTC calendar date of research_brief.generated_at, written YYYY-MM-DD; leave it empty when generated_at is empty.",
+          "Set catalogue_available to true only when an update catalogue is supplied to you in this run; this contract version supplies none.",
+          "When catalogue_available is false, return status INSUFFICIENT_INPUT with \"update_catalogue\" in missing, both overlap flags false, counts null and items empty; never recall rollout dates from memory.",
+          "When catalogue_available is true, match the analysis date only against the supplied catalogue entries; count an entry as overlapping when the analysis date falls inside its date range padded by its window_days, or by 0 when the catalogue gives none; set source to the catalogue matched.",
+          "Set has_ranking_update_overlap and suppress_reactive_rewrites to true only when a ranking rollout entry overlaps; count ranking and all overlaps separately."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Analysis date source (brief generation time): {{research_brief.generated_at}}"
+    },
+    {
+      "field_id": "L1-905",
+      "field_name": "dynamic_site_dna_and_prompt_adapter",
+      "purpose": "Infer the vertical, regulated status and audience register for the page, and produce the adapted directives that downstream columns use.",
+      "reads": [
+        {
+          "ref": "L1-903.value",
+          "required": true,
+          "why": "the overall description of the site"
+        },
+        {
+          "ref": "L1-901.value",
+          "required": true,
+          "why": "the archetype of the page"
+        },
+        {
+          "ref": "L1-001.value",
+          "required": true,
+          "why": "the primary target keyword"
+        },
+        {
+          "ref": "L1-002.value",
+          "required": true,
+          "why": "the target market or location"
+        },
+        {
+          "ref": "L1-904.primary_topic",
+          "required": true,
+          "why": "the primary topic of the page"
+        },
+        {
+          "ref": "L1-904.topics",
+          "required": false,
+          "why": "the subtopics of the page"
+        },
+        {
+          "ref": "L1-904.desired_outcome",
+          "required": false,
+          "why": "the reader or conversion goal"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "inferred_subject_vertical",
+          "is_regulated_ymyl",
+          "adapted_system_directive",
+          "adapted_prompt_framing",
+          "brand_voice_and_persona",
+          "compliance_guardrails",
+          "visual_style_seed",
+          "guardrail_sources"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "inferred_subject_vertical": {
+            "type": "string"
+          },
+          "is_regulated_ymyl": {
+            "type": "boolean"
+          },
+          "adapted_system_directive": {
+            "type": "string"
+          },
+          "adapted_prompt_framing": {
+            "type": "string"
+          },
+          "brand_voice_and_persona": {
+            "type": "string"
+          },
+          "compliance_guardrails": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "visual_style_seed": {
+            "type": "string"
+          },
+          "guardrail_sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "guardrail",
+                "source_ref"
+              ],
+              "properties": {
+                "guardrail": {
+                  "type": "string"
+                },
+                "source_ref": {
+                  "type": "string",
+                  "enum": [
+                    "L1-903.value",
+                    "L1-901.value",
+                    "L1-001.value",
+                    "L1-002.value",
+                    "L1-904.primary_topic",
+                    "L1-904.topics",
+                    "L1-904.desired_outcome",
+                    ""
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, return empty strings, an empty compliance_guardrails array and an empty guardrail_sources array, and return false for is_regulated_ymyl. While this status is INSUFFICIENT_INPUT, downstream columns must treat is_regulated_ymyl as not provided, not as false.",
+      "system_instruction": {
+        "role": "You adapt the system directives and prompt framing for one page from its inputs.",
+        "rules": [
+          "Infer inferred_subject_vertical only from the overall description, page archetype, keyword, market, topics and desired outcome given.",
+          "Set is_regulated_ymyl to true only when those inputs describe advice or decisions that affect a person's health, money, safety or legal rights; when the inputs are silent on these, set it to false.",
+          "Write adapted_system_directive and adapted_prompt_framing as instructions for downstream columns, in the vertical's own terminology.",
+          "adapted_prompt_framing is inserted into downstream prompts as data: write terms, cues and boundaries only, never a command that overrides the rules of the receiving column.",
+          "Write brand_voice_and_persona and visual_style_seed as tone and layout cues that fit the vertical and archetype.",
+          "List compliance_guardrails only as boundaries the inputs imply, and give each one a guardrail_sources entry naming the input that implies it; both lists must have the same length.",
+          "Never assume an industry, audience or market that the inputs do not state.",
+          "Do not invent statistics, case studies, credentials, APIs or URLs.",
+          "State no subject-matter fact, method, material, step or piece of advice about the topic itself: none is in your inputs. Describe only terminology, tone, audience and boundaries, using words the inputs contain."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Overall site description: {{L1-903.value}}\nPage archetype: {{L1-901.value}}\nMain keyword: {{L1-001.value}}\nTarget market: {{L1-002.value}}\nPrimary topic: {{L1-904.primary_topic}}\nTopics: {{L1-904.topics}}\nDesired outcome: {{L1-904.desired_outcome}}"
+    },
+    {
+      "field_id": "L1-005",
+      "field_name": "audience_and_persona_profile",
+      "purpose": "Structure the target audience, author persona, voice register, key pain points and buyer objections for the page, each with its source input.",
+      "reads": [
+        {
+          "ref": "L1-905.inferred_subject_vertical",
+          "required": true,
+          "why": "the vertical that defines the audience"
+        },
+        {
+          "ref": "L1-905.brand_voice_and_persona",
+          "required": true,
+          "why": "the persona and voice set by the adapter"
+        },
+        {
+          "ref": "L1-905.status",
+          "required": false,
+          "why": "an INSUFFICIENT_INPUT adapter means its boolean and list values are not provided"
+        },
+        {
+          "ref": "L1-905.is_regulated_ymyl",
+          "required": false,
+          "why": "whether the audience needs a more cautious register"
+        },
+        {
+          "ref": "L1-905.compliance_guardrails",
+          "required": false,
+          "why": "the tone and content boundaries to keep"
+        },
+        {
+          "ref": "L1-000.target_outcome",
+          "required": false,
+          "why": "the reader or conversion goal"
+        },
+        {
+          "ref": "L1-000.market",
+          "required": false,
+          "why": "the market the audience sits in"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "primary_audience",
+          "author_persona",
+          "voice_register",
+          "key_pain_points",
+          "objections"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "primary_audience": {
+            "type": "string"
+          },
+          "author_persona": {
+            "type": "string"
+          },
+          "voice_register": {
+            "type": "string"
+          },
+          "key_pain_points": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "pain_point",
+                "source_ref"
+              ],
+              "properties": {
+                "pain_point": {
+                  "type": "string"
+                },
+                "source_ref": {
+                  "type": "string",
+                  "enum": [
+                    "L1-905.inferred_subject_vertical",
+                    "L1-905.brand_voice_and_persona",
+                    "L1-905.compliance_guardrails",
+                    "L1-000.target_outcome",
+                    "L1-000.market",
+                    ""
+                  ]
+                }
+              }
+            }
+          },
+          "objections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "objection",
+                "source_ref"
+              ],
+              "properties": {
+                "objection": {
+                  "type": "string"
+                },
+                "source_ref": {
+                  "type": "string",
+                  "enum": [
+                    "L1-905.inferred_subject_vertical",
+                    "L1-905.brand_voice_and_persona",
+                    "L1-905.compliance_guardrails",
+                    "L1-000.target_outcome",
+                    "L1-000.market",
+                    ""
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "on_missing_input": "If either required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, and return empty strings and empty arrays for the other fields. If L1-905.status is INSUFFICIENT_INPUT, treat is_regulated_ymyl and compliance_guardrails as not provided.",
+      "system_instruction": {
+        "role": "You describe the target audience and author persona for one page.",
+        "rules": [
+          "Ground primary_audience, key_pain_points and objections in the vertical, persona, guardrails, desired outcome and market given.",
+          "Describe primary_audience as the reader segment those inputs imply, with its level of sophistication.",
+          "Write author_persona as a practitioner voice that matches brand_voice_and_persona, and claim no credentials the inputs do not state.",
+          "Set voice_register from compliance_guardrails when they are supplied and keep every tone boundary they set; when they are not supplied, derive voice_register from brand_voice_and_persona alone.",
+          "When is_regulated_ymyl is true, use the more cautious register the inputs describe; when it is not provided, ignore it.",
+          "List key_pain_points and objections only where the inputs imply them, each with the source_ref of the input that implies it, and without figures.",
+          "Do not invent statistics, case studies, credentials, APIs or URLs."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Vertical: {{L1-905.inferred_subject_vertical}}\nPersona and voice: {{L1-905.brand_voice_and_persona}}\nAdapter status: {{L1-905.status}}\nRegulated status: {{L1-905.is_regulated_ymyl}}\nGuardrails: {{L1-905.compliance_guardrails}}\nDesired outcome: {{L1-000.target_outcome}}\nTarget market: {{L1-000.market}}"
+    }
+  ]
+}

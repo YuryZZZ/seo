@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "baseUrl": ".",
+    "paths": {
+      "@waterfall/db": ["packages/db/src/index.ts"],
+      "@waterfall/shared-types": ["packages/shared-types/src/index.ts"],
+      "@waterfall/field-compiler": ["packages/field-compiler/src/index.ts"],
+      "@waterfall/prompt-renderer": ["packages/prompt-renderer/src/index.ts"],
+      "@waterfall/validators": ["packages/validators/src/index.ts"]
+    },
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "declaration": true,
+    "outDir": "dist"
+  }
+}

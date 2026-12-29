@@ -1,0 +1,34 @@
+{
+  "content_type": "local_service",
+  "keyword": "boiler repair",
+  "location": "Kensington, London",
+  "service_data_json": {
+    "service_name": "Boiler Repair",
+    "hours": "24/7",
+    "coverage": [
+      "Kensington",
+      "Chelsea",
+      "Westminster"
+    ],
+    "guarantees": [
+      "Gas Safe engineer",
+      "Clear pricing approval",
+      "Emergency callout support"
+    ],
+    "response_time": "Same day for urgent faults",
+    "contact_number": "0207 123 4567"
+  },
+  "persona_profile": "Senior Gas Safe engineer with 15 years of residential boiler repair experience in central London properties.",
+  "audience_profile": "Affluent homeowners and property managers who want fast resolution, clear communication, and confidence in workmanship.",
+  "brand_voice": "Professional, plainspoken, technically reassuring, and local-first.",
+  "site_base_url": "https://example.com",
+  "primary_offer": "Emergency and scheduled boiler repair",
+  "service_category": "Heating and boiler services",
+  "price_positioning": "Mid-premium with upfront diagnostic approval",
+  "service_radius": "Central London within a 7-mile radius",
+  "compliance_requirements": "- Gas Safe only\n- No unsafe guarantees\n- Keep claims factual",
+  "review_highlights": "- Fast response\n- Clear explanations\n- Respectful engineers",
+  "seasonality_notes": "- Winter demand spikes\n- Frozen mornings increase emergency calls",
+  "offer_constraints": "- No fixed quote before diagnostics\n- Parts availability varies by boiler model",
+  "competitor_examples": "- Large franchise with slow response\n- Low-cost independents with weak guarantees"
+}

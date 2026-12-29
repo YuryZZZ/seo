@@ -14,9 +14,12 @@ Zero external dependencies (Python standard library only).
 from __future__ import annotations
 
 import argparse
+import contextvars
 import csv
+import hashlib
 import http.client
 import importlib.util
+import inspect
 import io
 import json
 import math
@@ -26,9 +29,11 @@ import re
 import socket
 import statistics
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
@@ -68,6 +73,14 @@ RULE_ID_ALIASES: dict[str, str] = {
 ALLOWED_INTENTS = frozenset(
     {"informational", "commercial", "transactional", "navigational", "local"}
 )
+ALLOWED_BRIEF_DIRS: tuple[Path, ...] = (
+    WATERFALL_ROOT,
+    REPO_ROOT,
+    Path(tempfile.gettempdir()),
+)
+DETERMINISTIC_TOOL_IDS: frozenset[str] = frozenset(
+    {"L4-909", "L6-901", "L6-902", "L6-903", "L6-502", "L6-515"}
+)
 LANGFUSE_TRACE_USER_ID = "seo-waterfall-v3"
 SLUG_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 PLACEHOLDER_RE = re.compile(r"\{\{\s*([a-zA-Z0-9_.\-]+)\s*\}\}")
@@ -75,6 +88,7 @@ HTML_TAG_RE = re.compile(r"<[^>]+>")
 SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
 
 _BUNDLE_CACHE: dict[str, Any] | None = None
+_CONTRACT_ENFORCER_CACHE: Any | None = None
 _FRAMEWORK_MODULE_CACHE: Any | None = None
 
 
@@ -117,6 +131,17 @@ def load_enterprise_bundle(force_reload: bool = False) -> dict[str, Any]:
     }
     _BUNDLE_CACHE = bundle
     return bundle
+
+
+def _get_stage_spec(bundle: dict[str, Any], stage_level: int) -> dict[str, Any]:
+    """Return stage spec for `stage_level`, tolerating JSON-stringified int keys."""
+    stages_map = bundle["stages_by_level"]
+    if stage_level in stages_map:
+        return stages_map[stage_level]
+    str_level = str(stage_level)
+    if str_level in stages_map:
+        return stages_map[str_level]
+    raise KeyError(stage_level)
 
 
 def _get_langfuse_client(dry_run: bool) -> Any:
@@ -192,6 +217,30 @@ def _get_masterpiece_scorer() -> Any:
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def _get_contract_enforcer() -> Any:
+    """Lazy-load contract_enforcer from sibling module."""
+    global _CONTRACT_ENFORCER_CACHE
+    if _CONTRACT_ENFORCER_CACHE is not None:
+        return _CONTRACT_ENFORCER_CACHE
+    ce_path = SCRIPT_DIR / "contract_enforcer.py"
+    if not ce_path.exists():
+        return None
+    spec = importlib.util.spec_from_file_location("contract_enforcer", str(ce_path))
+    if spec is None or spec.loader is None:
+        return None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    _CONTRACT_ENFORCER_CACHE = mod
+    return mod
+
+
+def _has_input_contract(field_def: dict[str, Any] | None) -> bool:
+    if not isinstance(field_def, dict):
+        return False
+    ic = field_def.get("input_contract")
+    return isinstance(ic, dict) and isinstance(ic.get("reads"), list)
 
 
 def _load_framework_runner_module() -> Any:
@@ -590,7 +639,7 @@ def get_stage_manifest(
     total_fields = 0
 
     for lvl in levels:
-        stage_spec = bundle["stages_by_level"][lvl]
+        stage_spec = _get_stage_spec(bundle, lvl)
         raw_fields = get_template_stage_fields(content_type, lvl, bundle)
         ordered_fields, waves = topological_sort_stage(raw_fields)
         total_fields += len(ordered_fields)
@@ -889,6 +938,67 @@ def validate_field_output(
     if rules_registry is None:
         rules_registry = load_enterprise_bundle()["rules"]
 
+    fid_cur = str(field_def.get("field_id") or "")
+    out_contract = field_def.get("output_contract")
+    out_contract_schema = (
+        out_contract.get("json_schema")
+        if isinstance(out_contract, dict) and isinstance(out_contract.get("json_schema"), dict)
+        else None
+    )
+    if fid_cur in RESEARCH_GATE_FIELD_IDS or fid_cur == "L4-904":
+        is_abstention = False
+        if isinstance(value, dict) and value.get("gate_status") in ("INSUFFICIENT_DATA", "INSUFFICIENT_EVIDENCE"):
+            is_abstention = True
+        elif isinstance(value, str) and value.strip().startswith(("INSUFFICIENT_DATA:", "INSUFFICIENT_EVIDENCE")):
+            is_abstention = True
+        if is_abstention:
+            return {
+                "field_id": field_def["field_id"],
+                "field_name": field_def["field_name"],
+                "passed": True,
+                "hard_fail": False,
+                "gate_abstention": True,
+                "rules_checked": ["GATE_ABSTENTION"],
+                "errors": [],
+                "hard_failures": [],
+            }
+
+    json_ok, json_obj, json_err = _ensure_json_obj(value)
+    if out_contract_schema is not None and isinstance(json_obj, dict) and json_obj.get("status") == "INSUFFICIENT_INPUT":
+        ce = _get_contract_enforcer()
+        if ce is not None:
+            ok_contract, contract_errs = ce.validate_output_against_contract(field_def, json_obj)
+        else:
+            contract_errs = _validate_against_json_schema(json_obj, out_contract_schema)
+            ok_contract = len(contract_errs) == 0
+        if ok_contract:
+            return {
+                "field_id": field_def["field_id"],
+                "field_name": field_def["field_name"],
+                "passed": True,
+                "hard_fail": False,
+                "contract_abstention": True,
+                "rules_checked": ["CONTRACT_OUTPUT_SCHEMA"],
+                "errors": [],
+                "hard_failures": [],
+            }
+        return {
+            "field_id": field_def["field_id"],
+            "field_name": field_def["field_name"],
+            "passed": False,
+            "hard_fail": True,
+            "rules_checked": ["CONTRACT_OUTPUT_SCHEMA"],
+            "errors": [],
+            "hard_failures": [
+                {
+                    "rule_id": "CONTRACT_OUTPUT_SCHEMA",
+                    "canonical_rule_id": "CONTRACT_OUTPUT_SCHEMA",
+                    "severity": "hard_fail",
+                    "detail": "; ".join(contract_errs),
+                }
+            ],
+        }
+
     val_rule_ids = list(field_def.get("validation_rule_ids", []))
     hf_rule_ids = list(field_def.get("hard_fail_rule_ids", []))
     hard_fail_set = set(hf_rule_ids)
@@ -923,7 +1033,34 @@ def validate_field_output(
 
     serialized = _serialize_for_text_search(value)
     serialized_lower = serialized.lower()
-    json_ok, json_obj, json_err = _ensure_json_obj(value)
+
+    if out_contract_schema is not None:
+        checked.append("CONTRACT_OUTPUT_SCHEMA")
+        if not json_ok:
+            hard_failures.append(
+                {
+                    "rule_id": "CONTRACT_OUTPUT_SCHEMA",
+                    "canonical_rule_id": "CONTRACT_OUTPUT_SCHEMA",
+                    "severity": "hard_fail",
+                    "detail": json_err or "Invalid JSON for output_contract.json_schema",
+                }
+            )
+        else:
+            ce = _get_contract_enforcer()
+            if ce is not None:
+                ok_contract, contract_errs = ce.validate_output_against_contract(field_def, json_obj)
+            else:
+                contract_errs = _validate_against_json_schema(json_obj, out_contract_schema)
+                ok_contract = len(contract_errs) == 0
+            if not ok_contract:
+                hard_failures.append(
+                    {
+                        "rule_id": "CONTRACT_OUTPUT_SCHEMA",
+                        "canonical_rule_id": "CONTRACT_OUTPUT_SCHEMA",
+                        "severity": "hard_fail",
+                        "detail": "; ".join(contract_errs),
+                    }
+                )
 
     for raw_rid in combined_rules:
         rid = RULE_ID_ALIASES.get(raw_rid, raw_rid)
@@ -1350,13 +1487,13 @@ WAVE0_DETERMINISTIC_INTAKE_IDS: frozenset[str] = frozenset(
 )
 
 SOFT_SKELETON_SLOT_DEFAULTS: dict[str, str] = {
-    "overall_site_description": "(infer domain vertical, brand voice, and authority positioning from keyword & topic — subject-independent)",
-    "site_description": "(infer domain vertical, brand voice, and authority positioning from keyword & topic — subject-independent)",
+    "overall_site_description": "(derive domain vertical, brand voice, and authority positioning strictly from verified user inputs and brief — never fabricate research data)",
+    "site_description": "(derive domain vertical, brand voice, and authority positioning strictly from verified user inputs and brief — never fabricate research data)",
     "content_type_profile": "landing_page_sales",
     "location": "Global",
-    "page_topics_and_outcome": "{\"primary_topic\": \"infer from keyword\", \"topics\": [], \"desired_outcome\": \"high-intent engagement & conversion\"}",
+    "page_topics_and_outcome": "{\"primary_topic\": \"derive from verified keyword\", \"topics\": [], \"desired_outcome\": \"high-intent engagement & conversion\"}",
     "excel_base_brief": "{\"intake_mode\": \"dynamic_subject_independent\"}",
-    "dynamic_site_dna_and_prompt_adapter": "(adapt persona, domain terminology, proof standards, and visual tone dynamically to site description, page type, keyword, and topics)",
+    "dynamic_site_dna_and_prompt_adapter": "(adapt persona, domain terminology, proof standards, and visual tone dynamically to verified site description, page type, keyword, and topics)",
 }
 
 
@@ -1757,6 +1894,22 @@ def _lookup_template_token(
     elif key in SOFT_SKELETON_SLOT_DEFAULTS:
         val = SOFT_SKELETON_SLOT_DEFAULTS[key]
         found = True
+    elif "." in key:
+        parts = key.split(".")
+        root = context_by_name.get(parts[0])
+        if root is None:
+            root = context_by_id.get(parts[0])
+        cur: Any = root
+        ok_path = isinstance(cur, dict)
+        for seg in parts[1:]:
+            if isinstance(cur, dict) and seg in cur:
+                cur = cur[seg]
+            else:
+                ok_path = False
+                break
+        if ok_path and cur not in (None, ""):
+            val = cur
+            found = True
 
     if not found:
         return f"[{key}:pending]"
@@ -1772,13 +1925,25 @@ def render_system_instruction(
     context_by_name: dict[str, Any],
     context_by_id: dict[str, Any],
     max_chars_per_ref: int = 1500,
-) -> dict[str, Any]:
+) -> dict[str, Any] | str:
     """
     Dynamically hydrate a column's `system_instruction` skeleton using:
       1. The leftmost Excel base brief (`L1-000`), `overall_site_description` (`L1-903`),
          `content_type_profile` (`L1-901`), `keyword` (`L1-001`), and `page_topics_and_outcome` (`L1-904`).
       2. The LLM AI Site-DNA & Prompt Adapter output (`L1-905`: `dynamic_site_dna_and_prompt_adapter`).
+    When `input_contract.reads` is present, builds the strict contract system message instead.
     """
+    if _has_input_contract(field_def):
+        ce = _get_contract_enforcer()
+        if ce is not None:
+            rb = context_by_name.get("research_brief") if isinstance(context_by_name.get("research_brief"), dict) else {}
+            init_in = (
+                context_by_name.get("__initial_inputs__")
+                if isinstance(context_by_name.get("__initial_inputs__"), dict)
+                else (context_by_name.get("initial_inputs") if isinstance(context_by_name.get("initial_inputs"), dict) else {})
+            )
+            return ce.build_contract_prompt_messages(field_def, context_by_id, rb, init_in)["system"]
+
     raw_si = field_def.get("system_instruction") or {}
     if isinstance(raw_si, str):
         raw_si = {"objective": raw_si}
@@ -1810,10 +1975,43 @@ def render_system_instruction(
 def render_dynamic_prompt(
     field_def: dict[str, Any],
     context_by_name: dict[str, Any],
-    context_by_id: dict[str, Any],
+    context_by_id: dict[str, Any] | None = None,
     max_chars_per_ref: int = 5000,
 ) -> str:
     """Substitute `{{ variable }}` and `{{row.<dep_id>.<dep_name>}}` placeholders using upstream same-row context."""
+    if context_by_id is None:
+        if isinstance(context_by_name, dict) and any(
+            k in context_by_name
+            for k in ("fields", "initial_inputs", "research_brief", "research_brief_path", "excel_base_brief")
+        ):
+            context_by_id, context_by_name = _state_context_maps(context_by_name)
+        else:
+            context_by_id = {}
+    elif isinstance(context_by_name, dict) and "research_brief" not in context_by_name and (
+        "initial_inputs" in context_by_name or "research_brief_path" in context_by_name
+    ):
+        rb_inline = load_research_brief(context_by_name)
+        if rb_inline is not None or "research_brief_status" not in context_by_name:
+            context_by_name = dict(context_by_name)
+            if rb_inline is not None:
+                context_by_name["research_brief"] = rb_inline
+                context_by_name["research_brief_status"] = (
+                    "PARTIAL" if rb_inline.get("missing_data") else "LOADED"
+                )
+            else:
+                context_by_name["research_brief_status"] = "ABSENT"
+
+    if _has_input_contract(field_def):
+        ce = _get_contract_enforcer()
+        if ce is not None:
+            rb = context_by_name.get("research_brief") if isinstance(context_by_name.get("research_brief"), dict) else {}
+            init_in = (
+                context_by_name.get("__initial_inputs__")
+                if isinstance(context_by_name.get("__initial_inputs__"), dict)
+                else (context_by_name.get("initial_inputs") if isinstance(context_by_name.get("initial_inputs"), dict) else {})
+            )
+            return ce.build_contract_prompt_messages(field_def, context_by_id, rb, init_in)["user"]
+
     template = field_def.get("dynamic_prompt", "") or ""
 
     def repl(match: re.Match[str]) -> str:
@@ -1821,10 +2019,10 @@ def render_dynamic_prompt(
 
     rendered = PLACEHOLDER_RE.sub(repl, template)
 
-    # --- Soft guidance, never hard gates -------------------------------------
-    # The user usually supplies only a sparse brief (pasted text, main keyword, page type,
-    # outcome, topic). Column order is a general direction (generic -> detailed), not a
-    # strict dependency chain, so unresolved references are handled by inference.
+    fid_cur = str(field_def.get("field_id") or "")
+    is_research_col = fid_cur in RESEARCH_GATE_FIELD_IDS
+
+    # --- Grounded brief context (never instruct inference of missing research) ---
     extras: list[str] = []
     brief_lines = []
     for label, key in (
@@ -1847,14 +2045,69 @@ def render_dynamic_prompt(
         or context_by_name.get("site_description")
         or source_text
     ):
-        extras.append(
-            "USER BRIEF (authoritative; may be sparse, so infer sensible specifics and expand "
-            "from generic to detailed while staying SEO-compliant and conversion-focused):\n"
-            + "\n".join(brief_lines)
+        if is_research_col:
+            extras.append(
+                "USER BRIEF (authoritative; ground strategy strictly in supplied brief and research_brief "
+                "without guessing or fabricating missing research metrics; emit INSUFFICIENT_DATA / "
+                "INSUFFICIENT_INPUT when required research inputs are absent):\n"
+                + "\n".join(brief_lines)
+            )
+        else:
+            extras.append(
+                "USER BRIEF (authoritative; expand from generic to detailed using supplied context "
+                "while staying SEO-compliant and conversion-focused; never fabricate missing data):\n"
+                + "\n".join(brief_lines)
+            )
+
+    if is_research_col:
+        rb = context_by_name.get("research_brief")
+        rb_meta = context_by_name.get("research_brief_meta")
+        rb_status = str(
+            context_by_name.get("research_brief_status")
+            or ("LOADED" if isinstance(rb, dict) and rb else "ABSENT")
         )
+        if isinstance(rb, dict) and rb:
+            rb_budget = max(max_chars_per_ref, 12000)
+            rb_json = json.dumps(rb, ensure_ascii=False)
+            if len(rb_json) > rb_budget:
+                rb_json = rb_json[:rb_budget] + "..."
+            meta_str = ""
+            if isinstance(rb_meta, dict) and rb_meta:
+                meta_clean = {k: v for k, v in rb_meta.items() if v not in (None, "", [])}
+                if meta_clean:
+                    meta_str = f"; meta={json.dumps(meta_clean, ensure_ascii=False)}"
+            extras.append(
+                f"RESEARCH BRIEF (authoritative Search Silo brief; status={rb_status}{meta_str}):\n"
+                f"{rb_json}\n\n"
+                "RESEARCH GROUNDING RULE: Use ONLY facts, SERP results, GSC metrics, competitor benchmarks, "
+                "and citations present in RESEARCH BRIEF above. Do NOT guess or fabricate missing research items; "
+                "if required data is absent or listed under `missing_data`, emit `INSUFFICIENT_DATA` / `INSUFFICIENT_INPUT`."
+            )
+        else:
+            extras.append(
+                f"RESEARCH BRIEF STATUS: {rb_status} (no research_brief provided for this run).\n"
+                "RESEARCH GROUNDING RULE: Do NOT guess, estimate, or fabricate search volume, SERP rankings, "
+                "GSC metrics, or competitor audit data. Emit `INSUFFICIENT_DATA` / `INSUFFICIENT_INPUT` for "
+                "any missing research requirement."
+            )
+
+    if fid_cur in ("L4-904", "L4-910"):
+        ev_data = context_by_name.get("first_party_evidence")
+        if ev_data in (None, "", [], {}) and isinstance(context_by_name.get("initial_inputs"), dict):
+            ev_data = context_by_name["initial_inputs"].get("first_party_evidence")
+        if ev_data not in (None, "", [], {}):
+            ev_txt = json.dumps(ev_data, ensure_ascii=False) if isinstance(ev_data, (dict, list)) else str(ev_data)
+            extras.append(
+                "FIRST-PARTY EVIDENCE (authoritative; use ONLY these verified facts, cases, numbers, and credentials):\n"
+                f"{ev_txt[:max(max_chars_per_ref, 8000)]}"
+            )
+        elif fid_cur == "L4-904":
+            extras.append(
+                "FIRST-PARTY EVIDENCE STATUS: ABSENT. Output `INSUFFICIENT_EVIDENCE` if no verified "
+                "first-party evidence is supplied; never fabricate case studies or numbers."
+            )
 
     # Consistent Visual & Illustration Style Lock across all L5 visual/video fields
-    fid_cur = str(field_def.get("field_id") or "")
     if fid_cur in ("L5-902", "L5-903", "L5-904", "L5-905", "L5-906", "L5-908", "L5-909", "L5-913", "L5-914"):
         art_dir = context_by_id.get("L5-901") or context_by_name.get("visual_brand_art_direction")
         if art_dir:
@@ -1896,9 +2149,10 @@ def render_dynamic_prompt(
                 "EVERY field drafted so far (upstream or downstream). Keep what is strong, fix what is vague.\n"
                 f"PREVIOUS DRAFT:\n{prior_txt[:max_chars_per_ref]}"
             )
-    if ":pending]" in rendered:
+    if ":pending]" in rendered and not is_research_col:
         extras.append(
-            "Items marked ':pending]' are not drafted yet; infer them from the brief and the fields available."
+            "Items marked ':pending]' are unavailable upstream inputs. Do NOT infer or fabricate missing research items; "
+            "if required upstream inputs or research_brief data are missing, emit `INSUFFICIENT_DATA` / `INSUFFICIENT_INPUT`."
         )
     if extras:
         rendered = rendered.rstrip() + "\n\n" + "\n\n".join(extras)
@@ -2193,8 +2447,15 @@ def is_deterministic_tool_field(field_def: dict[str, Any], state: dict[str, Any]
     """Return True if `field_def` MUST execute deterministically in stdlib Python with 0 LLM calls."""
     fid = str(field_def.get("field_id") or "")
     fmode = str(field_def.get("field_mode") or "")
+    execution_kind = str(field_def.get("execution") or "").strip().lower()
     cap = str((field_def.get("execution_config") or {}).get("capability_tier") or "")
-    if fmode == "deterministic_tool" or cap == "deterministic_tool_tier" or fid in WAVE0_DETERMINISTIC_INTAKE_IDS:
+    if (
+        fmode == "deterministic_tool"
+        or execution_kind == "code"
+        or cap == "deterministic_tool_tier"
+        or fid in WAVE0_DETERMINISTIC_INTAKE_IDS
+        or fid in DETERMINISTIC_TOOL_IDS
+    ):
         return True
     if state is not None and field_def.get("execution_policy") == "manual_override_allowed":
         init_in = state.get("initial_inputs") or {}
@@ -2284,52 +2545,353 @@ def _assemble_ssr_html_from_state(state: dict[str, Any]) -> tuple[str, str, bool
 RESEARCH_GATE_FIELD_IDS: frozenset[str] = frozenset(
     {"L2-101", "L2-102", "L2-901", "L2-902", "L3-901", "L3-902", "L4-910"}
 )
+_GCS_BRIEF_FETCH_FN: Callable[[str, str], bytes] | None = None
 
 
-def load_research_brief(row_inputs: dict[str, Any] | None) -> dict[str, Any] | None:
-    """Load `research_brief` from inline dict or `research_brief_path` JSON file (verifying sha256 if given)."""
-    if not isinstance(row_inputs, dict):
+def _research_brief_allowed_roots(
+    allowed_dir: str | Path | list[str | Path] | tuple[str | Path, ...] | None = None,
+) -> tuple[Path, ...]:
+    """Return resolved allowed base directories for local `research_brief_path` reads."""
+    if allowed_dir is not None:
+        if isinstance(allowed_dir, (list, tuple, set)):
+            roots = [Path(p).expanduser().resolve() for p in allowed_dir if str(p).strip()]
+            return tuple(dict.fromkeys(roots))
+        if not str(allowed_dir).strip():
+            return ()
+        return (Path(allowed_dir).expanduser().resolve(),)
+    for env_key in (
+        "WATERFALL_BRIEF_BASE_DIR",
+        "WATERFALL_RESEARCH_BRIEF_BASE_DIRS",
+        "ALLOWED_BRIEF_DIRS",
+        "RESEARCH_BRIEF_ALLOWED_DIR",
+    ):
+        env_dirs = os.environ.get(env_key, "").strip()
+        if env_dirs:
+            roots = [Path(p.strip()).expanduser().resolve() for p in env_dirs.split(os.pathsep) if p.strip()]
+            if roots:
+                return tuple(dict.fromkeys(roots))
+    defaults = [Path(d).expanduser().resolve() for d in ALLOWED_BRIEF_DIRS]
+    return tuple(dict.fromkeys(defaults))
+
+
+def _validate_local_research_brief_path(
+    rb_path: str,
+    allowed_dir: str | Path | list[str | Path] | tuple[str | Path, ...] | None = None,
+) -> Path:
+    """Reject URI schemes other than gs://, path traversal (`..`, `~`), and paths outside `ALLOWED_BRIEF_DIRS`."""
+    raw_str = str(rb_path or "").strip()
+    if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", raw_str):
+        raise ValueError(f"Unsupported URI scheme in research_brief_path: {rb_path}")
+    if raw_str.startswith("~"):
+        raise ValueError(f"Rejected home-relative research_brief_path: {rb_path}")
+    raw_p = Path(raw_str)
+    if ".." in raw_p.parts:
+        raise ValueError(f"Rejected research_brief_path traversal: {rb_path}")
+    resolved = raw_p.resolve(strict=False)
+    roots = _research_brief_allowed_roots(allowed_dir)
+    if not any(resolved.is_relative_to(root) for root in roots):
+        raise ValueError(
+            f"Rejected research_brief_path outside allowed directory: {rb_path}"
+        )
+    return resolved
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Refuse HTTP redirects so GCS Bearer tokens are never forwarded to another host."""
+
+    def redirect_request(self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> None:
         return None
-    inline = row_inputs.get("research_brief")
-    if isinstance(inline, dict):
+
+
+_GCS_NO_REDIRECT_OPENER = urllib.request.build_opener(_NoRedirectHandler)
+
+
+def _canonical_json_sha256(payload: dict[str, Any]) -> str:
+    """Compute canonical UTF-8 JSON SHA-256 hex digest matching search-silo."""
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest().lower()
+
+
+def _fetch_gcs_brief_bytes(bucket: str, blob_name: str, *, timeout_s: float = 20.0) -> bytes:
+    """Fetch a GCS brief blob via authorized GCS JSON API (no redirects) or `google.cloud.storage` (ADC)."""
+    token = (
+        os.environ.get("GCS_ACCESS_TOKEN", "").strip()
+        or os.environ.get("GOOGLE_OAUTH_ACCESS_TOKEN", "").strip()
+        or os.environ.get("CLOUDSDK_AUTH_ACCESS_TOKEN", "").strip()
+        or _fetch_gcp_access_token(timeout_s=min(5.0, timeout_s))
+        or ""
+    )
+    if token:
+        url = (
+            f"https://storage.googleapis.com/storage/v1/b/{urllib.parse.quote(bucket, safe='')}"
+            f"/o/{urllib.parse.quote(blob_name, safe='')}?alt=media"
+        )
+        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"}, method="GET")
+        try:
+            with _GCS_NO_REDIRECT_OPENER.open(req, timeout=timeout_s) as resp:
+                return resp.read()
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                raise FileNotFoundError(f"gs://{bucket}/{blob_name}") from exc
+            raise
+
+    try:
+        from google.cloud import storage  # type: ignore[import-not-found]
+    except ImportError as exc:
+        raise RuntimeError(f"Unable to fetch gs://{bucket}/{blob_name}: no GCS token or google.cloud.storage") from exc
+
+    client = storage.Client()
+    blob = client.bucket(bucket).blob(blob_name)
+    try:
+        try:
+            data = blob.download_as_bytes(timeout=timeout_s)
+        except TypeError as exc:
+            if "timeout" not in str(exc):
+                raise
+            data = blob.download_as_bytes()
+        return bytes(data)
+    except Exception as exc:
+        if getattr(exc, "code", None) == 404:
+            raise FileNotFoundError(f"gs://{bucket}/{blob_name}") from exc
+        raise
+
+
+def _extract_brief_inputs(row_inputs: dict[str, Any] | None) -> dict[str, Any]:
+    """Normalize either `initial_inputs` or a pipeline `state` dict into brief/evidence lookup fields."""
+    if not isinstance(row_inputs, dict):
+        return {}
+    merged: dict[str, Any] = {}
+    excel_brief = row_inputs.get("excel_base_brief")
+    if isinstance(excel_brief, dict):
+        for k in ("research_brief_path", "research_brief_sha256", "first_party_evidence"):
+            if excel_brief.get(k) not in (None, ""):
+                merged[k] = excel_brief[k]
+    fields_map = row_inputs.get("fields")
+    if isinstance(fields_map, dict) and isinstance(fields_map.get("L1-000"), dict):
+        l1_000 = fields_map["L1-000"]
+        for k in ("research_brief_path", "research_brief_sha256", "first_party_evidence"):
+            if l1_000.get(k) not in (None, ""):
+                merged.setdefault(k, l1_000[k])
+    init_in = row_inputs.get("initial_inputs")
+    if isinstance(init_in, dict):
+        for k, v in init_in.items():
+            if v is not None or k == "first_party_evidence":
+                merged[k] = v
+    for k, v in row_inputs.items():
+        if k not in ("initial_inputs", "fields", "excel_base_brief") and (v is not None or k == "first_party_evidence"):
+            merged[k] = v
+    return merged
+
+
+def _build_insufficient_data_payload(field_def: dict[str, Any], reason: str) -> Any:
+    """Build a structured `INSUFFICIENT_DATA` output matching the field's output_type."""
+    fid = str(field_def.get("field_id") or "")
+    otype = str(field_def.get("output_type") or "json")
+    if otype != "json":
+        return reason
+    payload: dict[str, Any] = {
+        "status": "INSUFFICIENT_DATA",
+        "gate_status": "INSUFFICIENT_DATA",
+        "field_id": fid,
+        "reason": reason,
+        "summary": reason,
+        "missing_data": [reason],
+        "items": [],
+        "execution_tool": "research_brief_gate",
+    }
+    if fid == "L2-101":
+        payload["intent"] = "INSUFFICIENT_DATA"
+        payload["rationale"] = reason
+    elif fid == "L2-902":
+        payload["sub_queries"] = []
+        payload["fan_out_coverage"] = 0.0
+    elif fid == "L4-910":
+        payload["json_ld"] = {}
+    return payload
+
+
+def _invoke_gcs_reader_hook(
+    gcs_reader: Callable[..., Any],
+    bucket: str,
+    blob_name: str,
+) -> Any:
+    """Invoke a `gcs_reader` hook supporting both `(bucket, object_name)` and `(gs_uri,)` signatures."""
+    try:
+        sig = inspect.signature(gcs_reader)
+        pos_params = [
+            p
+            for p in sig.parameters.values()
+            if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+        ]
+        has_varargs = any(p.kind == inspect.Parameter.VAR_POSITIONAL for p in sig.parameters.values())
+        if len(pos_params) == 1 and not has_varargs:
+            return gcs_reader(f"gs://{bucket}/{blob_name}")
+    except (TypeError, ValueError):
+        pass
+    return gcs_reader(bucket, blob_name)
+
+
+def _verify_brief_dict_sha(payload: dict[str, Any], expected_sha: str) -> None:
+    """Verify `research_brief_sha256` against canonical or plain UTF-8 JSON representation."""
+    if not expected_sha:
+        return
+    canon_sha = _canonical_json_sha256(payload)
+    plain_sha = hashlib.sha256(json.dumps(payload, ensure_ascii=False).encode("utf-8")).hexdigest().lower()
+    if expected_sha not in (canon_sha, plain_sha):
+        raise ValueError(f"research_brief_sha256 mismatch: expected={expected_sha} actual={canon_sha}")
+
+
+def load_research_brief(
+    initial_inputs: dict[str, Any] | None,
+    gcs_fetcher: Callable[..., Any] | None = None,
+    allowed_local_dirs: str | Path | list[str | Path] | tuple[str | Path, ...] | None = None,
+    *,
+    gcs_reader: Callable[..., Any] | None = None,
+    gcs_client: Any = None,
+    gcs_fetch_fn: Callable[[str, str], bytes] | None = None,
+    allowed_base_dirs: str | Path | list[str | Path] | tuple[str | Path, ...] | None = None,
+    allowed_dir: str | Path | list[str | Path] | tuple[str | Path, ...] | None = None,
+    allowed_dirs: list[str | Path] | tuple[str | Path, ...] | None = None,
+) -> dict[str, Any] | None:
+    """Load `research_brief` from inline dict, `gs://` URI, or allowed local `research_brief_path` (verifying sha256 if given)."""
+    if not isinstance(initial_inputs, dict):
+        return None
+    eff = _extract_brief_inputs(initial_inputs)
+    expected_sha = str(eff.get("research_brief_sha256") or "").strip().lower()
+    inline = eff.get("research_brief")
+    rb_path = str(eff.get("research_brief_path") or "").strip()
+    if isinstance(inline, dict) and (inline or not rb_path):
+        if expected_sha and not rb_path:
+            _verify_brief_dict_sha(inline, expected_sha)
         return inline
-    rb_path = str(row_inputs.get("research_brief_path") or "").strip()
     if not rb_path:
         return None
-    p = Path(rb_path)
-    if not p.is_file():
-        return {"missing_data": [f"research_brief_path not found: {rb_path}"]}
-    raw_bytes = p.read_bytes()
-    expected_sha = str(row_inputs.get("research_brief_sha256") or "").strip().lower()
-    if expected_sha:
-        import hashlib
 
-        actual_sha = hashlib.sha256(raw_bytes).hexdigest().lower()
-        if actual_sha != expected_sha:
+    eff_allowed = (
+        allowed_local_dirs
+        if allowed_local_dirs is not None
+        else (
+            allowed_base_dirs
+            if allowed_base_dirs is not None
+            else (allowed_dirs if allowed_dirs is not None else allowed_dir)
+        )
+    )
+    if rb_path.lower().startswith("gs://"):
+        rest = rb_path[5:]
+        if "/" not in rest:
+            return {"missing_data": [f"invalid gs:// research_brief_path: {rb_path}"]}
+        bucket, blob_name = rest.split("/", 1)
+        bucket = bucket.strip()
+        blob_name = blob_name.lstrip("/")
+        if not bucket or not blob_name or ".." in blob_name.split("/"):
+            return {"missing_data": [f"invalid gs:// research_brief_path: {rb_path}"]}
+        try:
+            if gcs_reader is not None:
+                hook_res = _invoke_gcs_reader_hook(gcs_reader, bucket, blob_name)
+            elif gcs_client is not None:
+                hook_res = gcs_client.bucket(bucket).blob(blob_name).download_as_bytes()
+            elif gcs_fetcher is not None:
+                hook_res = _invoke_gcs_reader_hook(gcs_fetcher, bucket, blob_name)
+            elif gcs_fetch_fn is not None:
+                hook_res = _invoke_gcs_reader_hook(gcs_fetch_fn, bucket, blob_name)
+            elif _GCS_BRIEF_FETCH_FN is not None:
+                hook_res = _invoke_gcs_reader_hook(_GCS_BRIEF_FETCH_FN, bucket, blob_name)
+            else:
+                hook_res = _fetch_gcs_brief_bytes(bucket, blob_name)
+
+            if hook_res is None:
+                return {"missing_data": [f"research_brief_path not found: {rb_path}"]}
+            if isinstance(hook_res, dict):
+                _verify_brief_dict_sha(hook_res, expected_sha)
+                return hook_res
+            raw_bytes = hook_res.encode("utf-8") if isinstance(hook_res, str) else bytes(hook_res)
+        except ValueError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            return {"missing_data": [f"research_brief_path not found: {rb_path} ({exc})"]}
+    else:
+        resolved = _validate_local_research_brief_path(rb_path, allowed_dir=eff_allowed)
+        if not resolved.is_file():
+            return {"missing_data": [f"research_brief_path not found: {rb_path}"]}
+        raw_bytes = resolved.read_bytes()
+
+    actual_sha = hashlib.sha256(raw_bytes).hexdigest().lower() if expected_sha else ""
+    try:
+        parsed = json.loads(raw_bytes.decode("utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        if expected_sha and actual_sha != expected_sha:
+            raise ValueError(f"research_brief_sha256 mismatch: expected={expected_sha} actual={actual_sha}") from exc
+        return {"missing_data": [f"research_brief_path invalid JSON: {rb_path} ({exc})"]}
+    if expected_sha and actual_sha != expected_sha:
+        if isinstance(parsed, dict):
+            _verify_brief_dict_sha(parsed, expected_sha)
+        else:
             raise ValueError(f"research_brief_sha256 mismatch: expected={expected_sha} actual={actual_sha}")
-    parsed = json.loads(raw_bytes.decode("utf-8"))
-    return parsed if isinstance(parsed, dict) else None
+    return parsed if isinstance(parsed, dict) else {"missing_data": [f"research_brief_path invalid JSON object: {rb_path}"]}
 
 
-def check_research_brief_gate(field_id: str, row_inputs: dict[str, Any] | None) -> str | None:
-    """Return `INSUFFICIENT_DATA: <reason>` if `research_brief` declares missing inputs for `field_id`."""
+def check_research_brief_gate(
+    field_id: str,
+    row_inputs: dict[str, Any] | None,
+    *,
+    require_brief: bool = False,
+    gcs_reader: Callable[..., Any] | None = None,
+    gcs_client: Any = None,
+    gcs_fetch_fn: Callable[[str, str], bytes] | None = None,
+    gcs_fetcher: Callable[..., Any] | None = None,
+    allowed_local_dirs: str | Path | list[str | Path] | tuple[str | Path, ...] | None = None,
+    allowed_base_dirs: str | Path | list[str | Path] | tuple[str | Path, ...] | None = None,
+    allowed_dir: str | Path | list[str | Path] | tuple[str | Path, ...] | None = None,
+    allowed_dirs: list[str | Path] | tuple[str | Path, ...] | None = None,
+) -> str | None:
+    """Return `INSUFFICIENT_DATA: <reason>` if `research_brief` is missing (when required) or declares missing inputs for `field_id`."""
     if field_id not in RESEARCH_GATE_FIELD_IDS:
         return None
-    rb = load_research_brief(row_inputs)
+    rb = load_research_brief(
+        row_inputs,
+        gcs_fetcher=gcs_fetcher,
+        allowed_local_dirs=allowed_local_dirs,
+        gcs_reader=gcs_reader,
+        gcs_client=gcs_client,
+        gcs_fetch_fn=gcs_fetch_fn,
+        allowed_base_dirs=allowed_base_dirs,
+        allowed_dir=allowed_dir,
+        allowed_dirs=allowed_dirs,
+    )
     if not isinstance(rb, dict):
+        if require_brief:
+            return "INSUFFICIENT_DATA: research_brief is missing"
         return None
+    if require_brief and not rb:
+        return "INSUFFICIENT_DATA: research_brief is empty"
     missing_raw = rb.get("missing_data") or []
     if isinstance(missing_raw, list) and missing_raw:
+        for item in missing_raw:
+            s = str(item)
+            if s.startswith(("research_brief_path ", "invalid gs://")):
+                return f"INSUFFICIENT_DATA: {s}"
         if field_id == "L2-901":
             return f"INSUFFICIENT_DATA: missing research_brief inputs ({', '.join(str(x) for x in missing_raw[:5])})"
         for item in missing_raw:
             s = str(item)
             if field_id in s:
                 return f"INSUFFICIENT_DATA: {s}"
+        dc = rb.get("data_completeness") if isinstance(rb.get("data_completeness"), dict) else {}
+        if field_id in ("L2-101", "L2-102", "L2-902", "L3-901", "L3-902"):
+            if dc.get("serp") is False or any("no successful serp snapshot" in str(x).lower() for x in missing_raw):
+                return f"INSUFFICIENT_DATA: SERP research data missing from research_brief for {field_id}"
     if field_id == "L2-901":
         own = rb.get("own") if isinstance(rb.get("own"), dict) else {}
         if not own.get("search_console"):
             return "INSUFFICIENT_DATA: own.search_console missing from research_brief"
+    if require_brief and field_id in ("L2-102", "L2-902", "L3-901", "L3-902"):
+        if (
+            rb.get("serp") is None
+            and rb.get("competitors") is None
+            and rb.get("gaps") is None
+            and rb.get("keyword") is None
+        ):
+            return f"INSUFFICIENT_DATA: research_brief lacks research inputs for {field_id}"
     return None
 
 
@@ -2340,13 +2902,14 @@ def check_evidence_gate(
     *,
     dry_run: bool = False,
     enforce_evidence_gate: bool = False,
+    output: Any = None,
 ) -> str | None:
     """Return `INSUFFICIENT_EVIDENCE` for `L4-904` when `first_party_evidence` is empty on live/enforced runs."""
     if field_id != "L4-904":
         return None
     if dry_run and not enforce_evidence_gate:
         return None
-    ri = row_inputs if isinstance(row_inputs, dict) else {}
+    ri = _extract_brief_inputs(row_inputs)
     ev = ri.get("first_party_evidence")
     if ev is None and isinstance(fields, dict):
         l1_000 = fields.get("L1-000")
@@ -2358,7 +2921,7 @@ def check_evidence_gate(
 
 
 def audit_research_and_evidence_gates(fields: dict[str, Any] | None) -> list[str]:
-    """Return list of gate findings when research columns returned `INSUFFICIENT_DATA` or `L4-904` returned `INSUFFICIENT_EVIDENCE`."""
+    """Return list of gate findings when research columns returned `INSUFFICIENT_DATA` or any `L4-901..906` part failed evidence/minimum-word gates."""
     findings: list[str] = []
     if not isinstance(fields, dict):
         return findings
@@ -2367,10 +2930,22 @@ def audit_research_and_evidence_gates(fields: dict[str, Any] | None) -> list[str
         sval = val if isinstance(val, str) else json.dumps(val, ensure_ascii=False)
         if "INSUFFICIENT_DATA" in str(sval):
             findings.append(f"{fid}: {str(sval)[:160]}")
-    v904 = fields.get("L4-904")
-    s904 = v904 if isinstance(v904, str) else json.dumps(v904, ensure_ascii=False)
-    if "INSUFFICIENT_EVIDENCE" in str(s904):
-        findings.append("L4-904: INSUFFICIENT_EVIDENCE (first_party_evidence missing)")
+    for fid in ("L4-901", "L4-902", "L4-903", "L4-904", "L4-905", "L4-906"):
+        if fid not in fields:
+            continue
+        raw = fields.get(fid)
+        stext = (
+            str(raw.get("value") or "")
+            if isinstance(raw, dict)
+            else str(raw or "")
+        ).strip()
+        upper = stext.upper()
+        if upper.startswith("INSUFFICIENT_EVIDENCE") or (fid == "L4-904" and "INSUFFICIENT_EVIDENCE" in upper):
+            findings.append(f"{fid}: INSUFFICIENT_EVIDENCE (first_party_evidence missing)")
+        elif upper.startswith("INSUFFICIENT_DATA"):
+            findings.append(f"{fid}: INSUFFICIENT_DATA")
+        elif stext and len(stext.split()) < 100:
+            findings.append(f"{fid}: BELOW_MIN_WORDS ({len(stext.split())} < 100)")
     return findings
 
 
@@ -2407,18 +2982,78 @@ def execute_deterministic_tool_node(
             brief.setdefault("content_type_profile", content_type)
             brief.setdefault("main_keyword", keyword)
             brief.setdefault("topics", topics_arr)
-            return brief
-        return {
-            "intake_mode": "dynamic_subject_independent",
-            "overall_site_description": site_desc,
-            "content_type_profile": content_type,
-            "main_keyword": keyword,
-            "topics": topics_arr,
-            "primary_topic": topics_arr[0],
-            "desired_outcome": outcome_str,
-            "target_market": location,
-            "source_notes": source_notes,
-        }
+        else:
+            brief = {
+                "intake_mode": "dynamic_subject_independent",
+                "overall_site_description": site_desc,
+                "content_type_profile": content_type,
+                "main_keyword": keyword,
+                "topics": topics_arr,
+                "primary_topic": topics_arr[0],
+                "desired_outcome": outcome_str,
+                "target_market": location,
+                "source_notes": source_notes,
+            }
+        # Copy first_party_evidence, research_brief_path, research_brief_sha256, and site_url deterministically in code
+        if "first_party_evidence" not in brief or brief["first_party_evidence"] is None:
+            if "first_party_evidence" in initial_inputs and initial_inputs["first_party_evidence"] is not None:
+                brief["first_party_evidence"] = initial_inputs["first_party_evidence"]
+            elif "first_party_evidence" in state and state["first_party_evidence"] is not None:
+                brief["first_party_evidence"] = state["first_party_evidence"]
+        for key_str in ("research_brief_path", "research_brief_sha256"):
+            if not brief.get(key_str):
+                cand = initial_inputs.get(key_str) or state.get(key_str)
+                if cand:
+                    brief[key_str] = str(cand).strip()
+        if not brief.get("research_brief_sha256") and brief.get("research_brief_path") and not str(brief["research_brief_path"]).lower().startswith("gs://"):
+            try:
+                loc_p = _validate_local_research_brief_path(str(brief["research_brief_path"]))
+                if loc_p.is_file():
+                    brief["research_brief_sha256"] = hashlib.sha256(loc_p.read_bytes()).hexdigest().lower()
+            except ValueError:
+                pass
+        if not brief.get("research_brief_sha256") and isinstance(initial_inputs.get("research_brief"), dict):
+            brief["research_brief_sha256"] = _canonical_json_sha256(initial_inputs["research_brief"])
+        elif not brief.get("research_brief_sha256") and isinstance(state.get("_resolved_research_brief"), dict):
+            brief["research_brief_sha256"] = _canonical_json_sha256(state["_resolved_research_brief"])
+        elif not brief.get("research_brief_sha256") and isinstance(state.get("research_brief"), dict):
+            brief["research_brief_sha256"] = _canonical_json_sha256(state["research_brief"])
+        site_url_val = (
+            brief.get("site_url")
+            or initial_inputs.get("site_url")
+            or initial_inputs.get("site_base_url")
+            or initial_inputs.get("L1-007")
+            or brief.get("site_base_url")
+            or state.get("site_url")
+        )
+        if site_url_val not in (None, ""):
+            site_url_clean = str(site_url_val).strip()
+            brief["site_url"] = site_url_clean
+            brief.setdefault("site_base_url", site_url_clean)
+        if _has_input_contract(field_def):
+            ce = _get_contract_enforcer()
+            ev_list = brief.get("first_party_evidence") if isinstance(brief.get("first_party_evidence"), list) else []
+            contracted_l1: dict[str, Any] = {
+                "status": "OK",
+                "missing": [],
+                "overall_site_description": str(brief.get("overall_site_description") or site_desc),
+                "content_type_profile": str(brief.get("content_type_profile") or content_type),
+                "main_keyword": str(brief.get("main_keyword") or keyword),
+                "topics": list(brief.get("topics") or topics_arr),
+                "target_outcome": str(brief.get("target_outcome") or brief.get("desired_outcome") or outcome_str),
+                "market": str(brief.get("market") or brief.get("target_market") or location),
+                "first_party_evidence": ev_list,
+                "research_brief_path": str(brief.get("research_brief_path") or ""),
+                "research_brief_sha256": str(brief.get("research_brief_sha256") or ""),
+                "site_url": str(brief.get("site_url") or ""),
+            }
+            if ce is not None:
+                prov_inputs = _extract_brief_inputs(state)
+                if brief.get("research_brief_sha256") and not prov_inputs.get("research_brief_sha256"):
+                    prov_inputs["research_brief_sha256"] = brief["research_brief_sha256"]
+                contracted_l1 = ce.build_l1_000_provenance(prov_inputs, base_payload=contracted_l1)
+            return contracted_l1
+        return brief
     if fid == "L1-001":
         return keyword
     if fid == "L1-002":
@@ -2440,7 +3075,9 @@ def execute_deterministic_tool_node(
         brief = fields.get("L1-000") if isinstance(fields.get("L1-000"), dict) else (state.get("excel_base_brief") or {})
         url = (
             initial_inputs.get("L1-007")
+            or initial_inputs.get("site_url")
             or initial_inputs.get("site_base_url")
+            or (brief.get("site_url") if isinstance(brief, dict) else None)
             or (brief.get("site_base_url") if isinstance(brief, dict) else None)
             or "https://example.com"
         )
@@ -2454,10 +3091,67 @@ def execute_deterministic_tool_node(
 
     # L4-909: Deterministic prose rhythm & anti-chunking scorer across L4-901..L4-906
     if fid == "L4-909":
-        assembled = "\n\n".join(
-            str(fields.get(k, "")).strip()
+        def _is_gate_sentinel_part(val: Any) -> bool:
+            if isinstance(val, dict):
+                return str(val.get("status") or val.get("gate_status") or "").strip().upper() in (
+                    "INSUFFICIENT_DATA",
+                    "INSUFFICIENT_EVIDENCE",
+                    "INSUFFICIENT_INPUT",
+                )
+            if isinstance(val, str):
+                up = val.strip().upper()
+                return up == "INSUFFICIENT_EVIDENCE" or up.startswith(("INSUFFICIENT_DATA:", "INSUFFICIENT_INPUT:"))
+            return False
+
+        parts_map = {
+            k: fields.get(k)
             for k in ("L4-901", "L4-902", "L4-903", "L4-904", "L4-905", "L4-906")
-            if str(fields.get(k, "")).strip()
+            if fields.get(k) not in (None, "") and not _is_gate_sentinel_part(fields.get(k))
+        }
+        ce = _get_contract_enforcer()
+        if ce is not None and (parts_map or _has_input_contract(field_def)):
+            try:
+                return ce.compute_l4_909_rhythm(parts_map)
+            except FileNotFoundError:
+                pass
+        else:
+            rhythm_path = REPO_ROOT / "waterfall-contracts" / "harness" / "rhythm.py"
+            if parts_map and rhythm_path.is_file():
+                try:
+                    rspec = importlib.util.spec_from_file_location("waterfall_contracts_harness_rhythm", rhythm_path)
+                    if rspec is not None and rspec.loader is not None:
+                        rmod = importlib.util.module_from_spec(rspec)
+                        rspec.loader.exec_module(rmod)
+                        r_parts = {
+                            pk: (pv.get("value") if isinstance(pv, dict) else str(pv))
+                            for pk, pv in parts_map.items()
+                        }
+                        rmeas = rmod.measure(r_parts)
+                        if rmeas.get("status") == "OK":
+                            items_r = list(rmeas.get("items") or [])
+                            tot_w = sum(int(it.get("word_count") or 0) for it in items_r)
+                            return {
+                                "status": "OK",
+                                "missing": [],
+                                "summary": (
+                                    f"Deterministic rhythm audit across {tot_w} words ({len(items_r)} part(s)): "
+                                    f"single_sentence_section_ratio={rmeas['single_sentence_section_ratio']}, "
+                                    f"sentence_len_std_words={rmeas['sentence_len_std_words']}, passed={rmeas['passed']}."
+                                ),
+                                "items": items_r,
+                                "single_sentence_section_ratio": rmeas["single_sentence_section_ratio"],
+                                "sentence_len_std_words": rmeas["sentence_len_std_words"],
+                                "total_words_audited": tot_w,
+                                "passed": bool(rmeas["passed"]),
+                                "execution_tool": str(rmeas.get("execution_tool") or "deterministic_code"),
+                                "confidence": 1.0,
+                            }
+                except Exception:  # noqa: BLE001 - safe stdlib fallback below
+                    pass
+        assembled = "\n\n".join(
+            str(v.get("value") if isinstance(v, dict) else v).strip()
+            for v in parts_map.values()
+            if str(v.get("value") if isinstance(v, dict) else v).strip()
         )
         if assembled:
             ratio, std_w = _compute_prose_rhythm_metrics(assembled)
@@ -2616,15 +3310,21 @@ def execute_deterministic_tool_node(
             "confidence": 1.0,
         }
 
-    # L6-502: Deterministic unified publish manifest
+    # L6-502: Deterministic unified publish manifest (NEVER auto-publishes; human review stays blank)
     if fid == "L6-502":
-        slug = str(fields.get("L4-303") or _slugify(keyword))
-        base_url = str(fields.get("L1-007") or "https://example.com").rstrip("/")
+        def _field_text(val: Any) -> str:
+            if isinstance(val, dict):
+                return str(val.get("value") or "")
+            return str(val or "")
+
+        slug = _field_text(fields.get("L4-303")) or _slugify(keyword)
+        base_url = str(_field_text(fields.get("L1-007")) or "https://example.com").rstrip("/")
         canonical_url = f"{base_url}/{slug}"
-        meta_title = str(fields.get("L4-301") or "")
-        meta_desc = str(fields.get("L4-302") or "")
+        meta_title = _field_text(fields.get("L4-301"))
+        meta_desc = _field_text(fields.get("L4-302"))
         l5_902 = fields.get("L5-902")
         hero_img_url = ""
+        hero_img_ref = ""
         if isinstance(l5_902, dict):
             hero_img_url = str(
                 l5_902.get("image_url")
@@ -2632,14 +3332,67 @@ def execute_deterministic_tool_node(
                 or l5_902.get("asset_url")
                 or ""
             ).strip()
-        init_in = state.get("initial_inputs") if isinstance(state.get("initial_inputs"), dict) else {}
-        hr = init_in.get("human_review") if isinstance(init_in.get("human_review"), dict) else {}
-        if not hr and isinstance(state.get("human_review"), dict):
-            hr = state["human_review"]
-        approved_by = str(hr.get("approved_by") or "").strip()
-        approved_at = str(hr.get("approved_at") or "").strip()
-        publish_status = "APPROVED_FOR_PUBLISH" if (approved_by and approved_at) else "AWAITING_HUMAN_REVIEW"
+            for item in (l5_902.get("items") or []):
+                if isinstance(item, dict) and str(item.get("placement") or "").lower() == "hero":
+                    hero_img_ref = str(item.get("asset_id") or "")
+                    break
         gate_findings = audit_research_and_evidence_gates(fields)
+        publish_status = "BLOCKED" if gate_findings else "AWAITING_HUMAN_REVIEW"
+        l6_901 = fields.get("L6-901") if isinstance(fields.get("L6-901"), dict) else {}
+        l6_501 = fields.get("L6-501") if isinstance(fields.get("L6-501"), dict) else {}
+        if _has_input_contract(field_def):
+            blocking_reasons: list[dict[str, str]] = [
+                {"source_ref": "gate_audit", "reason": g} for g in gate_findings
+            ]
+            if isinstance(l6_501.get("status"), str) and l6_501["status"] not in ("OK", ""):
+                blocking_reasons.append({"source_ref": "L6-501.status", "reason": f"quality status {l6_501['status']}"})
+            if isinstance(l6_901.get("status"), str) and l6_901["status"] not in ("OK", ""):
+                blocking_reasons.append({"source_ref": "L6-901.status", "reason": f"SSR status {l6_901['status']}"})
+            if blocking_reasons:
+                publish_status = "BLOCKED"
+            ce = _get_contract_enforcer()
+            contract_items = [
+                {"artifact": "meta_title", "source_ref": "L4-301.value", "readiness": "READY" if meta_title else "MISSING"},
+                {"artifact": "meta_description", "source_ref": "L4-302.value", "readiness": "READY" if meta_desc else "MISSING"},
+                {"artifact": "canonical_slug", "source_ref": "L4-303.value", "readiness": "READY" if fields.get("L4-303") else "MISSING"},
+                {"artifact": "body_part_01", "source_ref": "L4-901.value", "readiness": "READY" if fields.get("L4-901") else "MISSING"},
+                {"artifact": "body_part_06", "source_ref": "L4-906.value", "readiness": "READY" if fields.get("L4-906") else "MISSING"},
+                {"artifact": "faq_pairs", "source_ref": "L4-907.items", "readiness": "READY" if fields.get("L4-907") else "MISSING"},
+                {"artifact": "schema_graph", "source_ref": "L4-910.json_ld", "readiness": "READY" if fields.get("L4-910") else "MISSING"},
+                {"artifact": "hero_image", "source_ref": "L5-902.items", "readiness": "READY" if fields.get("L5-902") else "MISSING"},
+            ]
+            og_type = "article" if content_type in ("informational_blog", "technical_deep_dive") else "website"
+            raw_manifest: dict[str, Any] = {
+                "status": "OK",
+                "missing": [],
+                "summary": f"Unified publish manifest compiled deterministically for {canonical_url} ({content_type}) — {publish_status}.",
+                "items": contract_items,
+                "canonical_url": canonical_url,
+                "content_type": content_type if content_type in ("landing_page_sales", "main_service_page", "informational_blog", "technical_deep_dive") else "",
+                "meta_title": meta_title,
+                "meta_description": meta_desc,
+                "ssr_token_coverage": l6_901.get("ssr_token_coverage"),
+                "execution_tool": "python_stdlib_tool",
+                "confidence": None,
+                "open_graph": {
+                    "og_title": meta_title,
+                    "og_description": meta_desc,
+                    "og_type": og_type,
+                    "og_url": canonical_url,
+                    "og_image_ref": hero_img_ref,
+                    "twitter_card": "summary_large_image" if hero_img_ref else "summary",
+                },
+                "publish_status": publish_status,
+                "human_review": {
+                    "required": True,
+                    "approved_by": "",
+                    "approved_at": "",
+                    "notes": "",
+                },
+                "blocking_reasons": blocking_reasons,
+            }
+            return ce.enforce_l6_502_no_auto_publish(raw_manifest) if ce is not None else raw_manifest
+
         open_graph = {
             "og:type": "article" if content_type in ("informational_blog", "technical_deep_dive") else "website",
             "og:title": meta_title,
@@ -2653,8 +3406,6 @@ def execute_deterministic_tool_node(
             "twitter:description": meta_desc,
             "twitter:image": hero_img_url,
         }
-        l6_901 = fields.get("L6-901") if isinstance(fields.get("L6-901"), dict) else {}
-        l6_501 = fields.get("L6-501") if isinstance(fields.get("L6-501"), dict) else {}
         media_present_ids = [k for k in ("L5-902", "L5-909", "L5-910") if k in fields]
         media_status = (
             "DEFERRED_TO_LATER_STAGE"
@@ -2669,7 +3420,7 @@ def execute_deterministic_tool_node(
             {"artifact": "media_assets", "present_ids": media_present_ids, "media_status": media_status},
             {"artifact": "ssr_parity", "ssr_token_coverage": l6_901.get("ssr_token_coverage")},
             {"artifact": "editorial_quality", "summary": l6_501.get("summary", "")},
-            {"artifact": "human_review_gate", "publish_status": publish_status, "approved_by": approved_by, "approved_at": approved_at},
+            {"artifact": "human_review_gate", "publish_status": publish_status, "approved_by": "", "approved_at": ""},
         ]
         return {
             "summary": f"Unified publish manifest compiled deterministically for {canonical_url} ({content_type}) — {publish_status}.",
@@ -2683,8 +3434,10 @@ def execute_deterministic_tool_node(
             "publish_status": publish_status,
             "media_status": media_status,
             "human_review": {
-                "approved_by": approved_by,
-                "approved_at": approved_at,
+                "required": True,
+                "approved_by": "",
+                "approved_at": "",
+                "notes": "",
                 "status": publish_status,
             },
             "gate_findings": gate_findings,
@@ -3274,6 +4027,120 @@ def _fetch_gcp_oidc_id_token(audience: str, timeout_s: float = 5.0) -> str | Non
     return token or None
 
 
+GCP_METADATA_TOKEN_URL = (
+    "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token"
+)
+GCP_METADATA_PROJECT_URL = (
+    "http://metadata.google.internal/computeMetadata/v1/project/project-id"
+)
+_GCP_ACCESS_TOKEN_CACHE: dict[str, Any] = {"token": "", "expires_at": 0.0}
+_GCP_ACCESS_TOKEN_LOCK = threading.Lock()
+
+
+def _fetch_gcp_access_token(timeout_s: float = 5.0) -> str | None:
+    """Fetch and cache an OAuth2 access token from GCE/Cloud Run metadata (or VERTEX_ACCESS_TOKEN)."""
+    explicit = os.environ.get("VERTEX_ACCESS_TOKEN", "").strip()
+    if explicit:
+        return explicit
+    now = time.monotonic()
+    with _GCP_ACCESS_TOKEN_LOCK:
+        if _GCP_ACCESS_TOKEN_CACHE["token"] and now < float(_GCP_ACCESS_TOKEN_CACHE["expires_at"]):
+            return str(_GCP_ACCESS_TOKEN_CACHE["token"])
+        req = urllib.request.Request(
+            GCP_METADATA_TOKEN_URL,
+            headers={"Metadata-Flavor": "Google"},
+            method="GET",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                tok = str(data.get("access_token") or "").strip()
+                ttl = max(60.0, float(data.get("expires_in") or 1800.0) - 120.0)
+                if tok:
+                    _GCP_ACCESS_TOKEN_CACHE["token"] = tok
+                    _GCP_ACCESS_TOKEN_CACHE["expires_at"] = now + min(ttl, 1200.0)
+                    return tok
+        except Exception:  # noqa: BLE001
+            return None
+    return None
+
+
+def _resolve_gcp_project_id(timeout_s: float = 3.0) -> str:
+    """Resolve active GCP project strictly from env vars or GCE metadata (zero hardcoded project IDs)."""
+    for env_k in ("VERTEX_PROJECT", "GCP_PROJECT", "GOOGLE_CLOUD_PROJECT", "CLOUDSDK_CORE_PROJECT"):
+        val = os.environ.get(env_k, "").strip()
+        if val:
+            return val
+    req = urllib.request.Request(
+        GCP_METADATA_PROJECT_URL,
+        headers={"Metadata-Flavor": "Google"},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+            return resp.read().decode("utf-8").strip()
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _resolve_direct_provider_route(model_id: str) -> tuple[str, str | None, str]:
+    """
+    Resolve `(target_url, bearer_token, wire_model_id)` for in-project direct provider mode
+    (`LLM_PROXY_URL=direct://in-project`) across Claude, OpenAI, Google Vertex AI, and all
+    Chinese LLM providers (Qwen Token-Plan, Qwen DashScope, DeepSeek, MiniMax, Zhipu/Z.ai,
+    Moonshot/Kimi, ByteDance/Volcengine Seed) with zero cross-project proxy calls.
+    """
+    mid = str(model_id or "").strip()
+    low = mid.lower()
+    if low.startswith("claude-"):
+        return "https://api.anthropic.com/v1/messages", os.environ.get("ANTHROPIC_API_KEY", "").strip() or None, mid
+    if low.startswith(("gpt-", "o3", "o4")):
+        return "https://api.openai.com/v1/chat/completions", os.environ.get("OPENAI_API_KEY", "").strip() or None, mid
+    if low.startswith("google/") or low.startswith("gemini-"):
+        proj = _resolve_gcp_project_id()
+        if not proj:
+            raise RuntimeError("Direct Vertex OpenAI routing requires VERTEX_PROJECT or GCP_PROJECT.")
+        loc = (os.environ.get("VERTEX_LOCATION") or "global").strip() or "global"
+        host = "aiplatform.googleapis.com" if loc == "global" else f"{loc}-aiplatform.googleapis.com"
+        url = f"https://{host}/v1/projects/{proj}/locations/{loc}/endpoints/openapi/chat/completions"
+        wire = mid if low.startswith("google/") else f"google/{mid}"
+        return url, _fetch_gcp_access_token(), wire
+    if low.startswith("deepseek-"):
+        wire = "deepseek-reasoner" if "reasoner" in low else "deepseek-chat"
+        return "https://api.deepseek.com/chat/completions", os.environ.get("DEEPSEEK_API_KEY", "").strip() or None, wire
+    if low.startswith("minimax-"):
+        wire = "MiniMax-Text-01" if "text-01" in low else "MiniMax-M1"
+        return "https://api.minimax.io/v1/chat/completions", os.environ.get("MINIMAX_API_KEY", "").strip() or None, wire
+    if low.startswith(("kimi-", "moonshot-")):
+        return "https://api.moonshot.ai/v1/chat/completions", os.environ.get("MOONSHOT_API_KEY", "").strip() or None, mid
+    if low.startswith("glm-"):
+        return "https://api.z.ai/api/paas/v4/chat/completions", os.environ.get("ZAI_API_KEY", "").strip() or None, mid
+    if low.startswith("qwen") and "token-plan" in low:
+        wire = mid[:-11] if low.endswith("-token-plan") else mid
+        tp_url = (
+            os.environ.get("QWEN_TOKEN_PLAN_BASE_URL")
+            or "https://coding-intl.dashscope.aliyuncs.com/v1/chat/completions"
+        ).strip()
+        return (
+            tp_url,
+            os.environ.get("QWEN_TOKEN_PLAN_API_KEY", "").strip() or None,
+            wire,
+        )
+    if low.startswith("qwen"):
+        key = (os.environ.get("QWEN_API_KEY") or os.environ.get("QWEN_TOKEN_PLAN_API_KEY") or "").strip() or None
+        return "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions", key, mid
+    if low.startswith("dola-seed-") or low.startswith("seed-"):
+        key = (
+            os.environ.get("BYTEPLUS_API_KEY")
+            or os.environ.get("ARK_API_KEY")
+            or os.environ.get("VOLCENGINE_API_KEY")
+            or ""
+        ).strip() or None
+        wire = "seed-2-0-lite-260215" if low == "dola-seed-2.0-lite" else mid
+        return "https://ark.ap-southeast.bytepluses.com/api/v3/chat/completions", key, wire
+    raise RuntimeError(f"Unsupported model '{mid}' for direct://in-project routing.")
+
+
 def _resolve_proxy_bearer(api_key: str | None, endpoint_url: str) -> str | None:
     """
     Resolve the Bearer credential for the LLM proxy.
@@ -3310,7 +4177,7 @@ def _apply_provider_thinking_control(
 
 
 RETRYABLE_HTTP_STATUS_CODES: frozenset[int] = frozenset({429, 502, 503, 504})
-BILLING_DEPLETION_STATUS_CODES: frozenset[int] = frozenset({402, 403, 429})
+BILLING_DEPLETION_STATUS_CODES: frozenset[int] = frozenset({400, 401, 402, 403, 429})
 BILLING_DEPLETION_TTL_S: float = 900.0
 _BILLING_DEPLETION_MARKERS: tuple[str, ...] = (
     "1113",
@@ -3320,13 +4187,22 @@ _BILLING_DEPLETION_MARKERS: tuple[str, ...] = (
     "insufficient_quota",
     "billing",
     "credit balance is too low",
+    "overdue-payment",
+    "account is suspended",
+    "no credits remaining",
+    "invalid_api_key",
+    "invalid access token",
+    "token expired",
+    "authentication_error",
+    "the api key doesn't exist",
 )
 _DEPLETED_MODELS_UNTIL: dict[str, float] = {}
+_RECOVERED_MODELS: set[str] = set()
 _DEPLETED_MODELS_LOCK = threading.Lock()
 
 
 def _is_billing_depletion_error(status_code: int, err_body: str) -> bool:
-    """Return True if an HTTP 402/403/429 error body indicates depleted prepaid balance/quota."""
+    """Return True if an HTTP 400/401/402/403/429 error body indicates depleted prepaid balance/quota or expired key."""
     if status_code not in BILLING_DEPLETION_STATUS_CODES:
         return False
     low = str(err_body or "").lower()
@@ -3338,22 +4214,22 @@ def is_model_depleted(model_id: str) -> bool:
     mid = str(model_id or "").strip()
     if not mid:
         return False
+    now = time.monotonic()
+    with _DEPLETED_MODELS_LOCK:
+        until = _DEPLETED_MODELS_UNTIL.get(mid)
+        if until is not None:
+            if now >= until:
+                _DEPLETED_MODELS_UNTIL.pop(mid, None)
+            else:
+                return True
+        if mid in _RECOVERED_MODELS:
+            return False
     env_depleted = {
         tok.strip()
         for tok in str(os.environ.get("DEPLETED_MODELS") or "").split(",")
         if tok.strip()
     }
-    if mid in env_depleted:
-        return True
-    now = time.monotonic()
-    with _DEPLETED_MODELS_LOCK:
-        until = _DEPLETED_MODELS_UNTIL.get(mid)
-        if until is None:
-            return False
-        if now >= until:
-            _DEPLETED_MODELS_UNTIL.pop(mid, None)
-            return False
-        return True
+    return mid in env_depleted
 
 
 def mark_model_depleted(
@@ -3367,27 +4243,159 @@ def mark_model_depleted(
     if not mid:
         return
     with _DEPLETED_MODELS_LOCK:
+        _RECOVERED_MODELS.discard(mid)
         _DEPLETED_MODELS_UNTIL[mid] = time.monotonic() + max(1.0, float(ttl_s))
     short_reason = str(reason or "").replace("\n", " ")[:120]
     print(f"[wf2-circuit-breaker] depleted model={mid} ttl_s={ttl_s:.0f} reason={short_reason}", flush=True)
+
+
+def mark_model_healthy(model_id: str) -> None:
+    """Un-trip `model_id` when live self-check confirms provider health (auto-recovery)."""
+    mid = str(model_id or "").strip()
+    if not mid:
+        return
+    with _DEPLETED_MODELS_LOCK:
+        _DEPLETED_MODELS_UNTIL.pop(mid, None)
+        _RECOVERED_MODELS.add(mid)
 
 
 def clear_depleted_models() -> None:
     """Clear the in-memory balance-depletion circuit breaker (used by tests and manual recovery)."""
     with _DEPLETED_MODELS_LOCK:
         _DEPLETED_MODELS_UNTIL.clear()
+        _RECOVERED_MODELS.clear()
 
 
-def _get_emergency_fallback_models() -> list[str]:
-    """Return ordered emergency cross-provider fallback models from env or routing config."""
+def _get_emergency_fallback_models(capability_tier: str | None = None) -> list[str]:
+    """Return ordered emergency cross-provider fallback models from env (optionally tier-specialized)."""
     out: list[str] = []
-    env_raw = str(os.environ.get("WATERFALL_EMERGENCY_FALLBACK_MODELS") or "").strip()
-    if env_raw:
-        for tok in env_raw.split(","):
-            mid = tok.strip()
-            if mid and mid not in out:
-                out.append(mid)
+    tier = str(capability_tier or "").strip()
+    env_sources: list[str] = []
+    if tier == "writer_tier":
+        env_sources.append(str(os.environ.get("WATERFALL_WRITER_FALLBACK_MODELS") or "").strip())
+        env_sources.append(str(os.environ.get("WATERFALL_REASONING_FALLBACK_MODELS") or "").strip())
+    elif tier == "judge_tier":
+        env_sources.append(str(os.environ.get("WATERFALL_JUDGE_FALLBACK_MODELS") or "").strip())
+        env_sources.append(str(os.environ.get("WATERFALL_REASONING_FALLBACK_MODELS") or "").strip())
+    elif tier == "reasoning_tier":
+        env_sources.append(str(os.environ.get("WATERFALL_REASONING_FALLBACK_MODELS") or "").strip())
+    elif tier == "extractor_tier":
+        env_sources.append(str(os.environ.get("WATERFALL_EXTRACTOR_FALLBACK_MODELS") or "").strip())
+    env_sources.append(str(os.environ.get("WATERFALL_EMERGENCY_FALLBACK_MODELS") or "").strip())
+    for raw in env_sources:
+        if raw:
+            for tok in raw.split(","):
+                mid = tok.strip()
+                if mid and mid not in out:
+                    out.append(mid)
     return out
+
+
+DEFAULT_SELFCHECK_MODELS: tuple[str, ...] = (
+    "qwen3.8-max-token-plan",
+    "qwen3.8-flash-token-plan",
+    "claude-sonnet-5-6",
+    "claude-opus-5-6",
+    "claude-haiku-5-5",
+    "deepseek-chat",
+    "deepseek-reasoner",
+    "MiniMax-M1",
+    "gpt-4.1-mini",
+    "glm-5.4",
+    "kimi-k2.5",
+    "dola-seed-2.0-lite",
+)
+
+
+def run_provider_selfcheck(
+    models: list[str] | None = None,
+    *,
+    timeout_s: int = 12,
+    log_langfuse: bool = True,
+) -> dict[str, Any]:
+    """
+    Concurrently probe every configured multi-vendor LLM (Claude, OpenAI, Google Vertex AI,
+    Qwen Token-Plan, DeepSeek, MiniMax, Zhipu/Z.ai, Moonshot/Kimi, ByteDance Seed).
+    Automatically trips failing/unfunded models into the circuit breaker and un-trips
+    recovered models, logging availability telemetry to Langfuse.
+    """
+    endpoint_url = (os.environ.get("LLM_PROXY_URL") or "direct://in-project").strip()
+    api_key = os.environ.get("LLM_PROXY_API_KEY")
+    if models is not None:
+        targets = list(models)
+    else:
+        targets = list(DEFAULT_SELFCHECK_MODELS)
+        for tier_name in ("reasoning_tier", "writer_tier", "judge_tier", "extractor_tier"):
+            for em in _get_emergency_fallback_models(tier_name):
+                if em not in targets:
+                    targets.append(em)
+
+    def _probe_one(mid: str) -> dict[str, Any]:
+        t0 = time.perf_counter()
+        try:
+            _invoke_proxy_model(
+                endpoint_url,
+                api_key,
+                {
+                    "model": mid,
+                    "temperature": 0.0,
+                    "max_tokens": 32,
+                    "messages": [{"role": "user", "content": "Reply OK"}],
+                },
+                timeout_s=timeout_s,
+                context_label=f"selfcheck:{mid}",
+                max_retries=0,
+                max_timeout_retries=0,
+            )
+            mark_model_healthy(mid)
+            return {
+                "model_id": mid,
+                "healthy": True,
+                "latency_ms": round((time.perf_counter() - t0) * 1000.0, 1),
+            }
+        except Exception as exc:  # noqa: BLE001
+            mark_model_depleted(mid, reason=str(exc)[:140])
+            return {
+                "model_id": mid,
+                "healthy": False,
+                "latency_ms": round((time.perf_counter() - t0) * 1000.0, 1),
+                "error": str(exc)[:220],
+            }
+
+    with ThreadPoolExecutor(max_workers=min(10, max(1, len(targets))), thread_name_prefix="wf-probe") as pool:
+        results = list(pool.map(_probe_one, targets))
+
+    healthy_models = [r["model_id"] for r in results if r.get("healthy")]
+    unhealthy_models = [r["model_id"] for r in results if not r.get("healthy")]
+    ratio = round(len(healthy_models) / max(1, len(results)), 4)
+    summary = {
+        "status": "ok" if healthy_models else "degraded",
+        "checked_at": datetime.now(timezone.utc).isoformat(),
+        "total_probed": len(results),
+        "healthy_count": len(healthy_models),
+        "unhealthy_count": len(unhealthy_models),
+        "availability_ratio": ratio,
+        "healthy_models": healthy_models,
+        "unhealthy_models": unhealthy_models,
+        "results": results,
+    }
+    if log_langfuse:
+        try:
+            lf = _get_langfuse_client(dry_run=False)
+            if lf is not None:
+                tid = f"wf4-selfcheck-{int(time.time() * 1000)}"
+                lf.log_trace(
+                    tid,
+                    "waterfall_v4.provider_selfcheck",
+                    {"total_probed": len(results), "healthy_models": healthy_models},
+                    tags=[LANGFUSE_TRACE_USER_ID, "provider_selfcheck"],
+                    user_id=LANGFUSE_TRACE_USER_ID,
+                )
+                if hasattr(lf, "log_score"):
+                    lf.log_score(tid, "provider_availability_ratio", ratio, comment=f"{len(healthy_models)}/{len(results)} live")
+        except Exception:
+            pass
+    return summary
 
 
 def _compute_retry_delay_s(
@@ -3413,6 +4421,295 @@ def _compute_retry_delay_s(
     return min(cap, exp_delay * random.uniform(0.5, 1.5))
 
 
+DEFAULT_MAX_RUN_BUDGET_USD: float = 5.0
+DEFAULT_MAX_RUN_REQUESTS: int = 500
+_ACTIVE_RUN_ID_VAR: contextvars.ContextVar[str] = contextvars.ContextVar("wf_active_run_id", default="default")
+_DIRECT_BUDGET_LOCK = threading.Lock()
+_DIRECT_RUN_BUDGETS: dict[str, dict[str, Any]] = {}
+_DIRECT_CALLER_BUDGETS: dict[str, dict[str, Any]] = {}
+# Conservative USD per 1M tokens (input, output) for direct://in-project budget isolation
+_DIRECT_MODEL_PRICING_PER_1M: tuple[tuple[str, tuple[float, float]], ...] = (
+    ("claude-opus-", (15.0, 75.0)),
+    ("claude-sonnet-", (3.0, 15.0)),
+    ("claude-haiku-", (0.8, 4.0)),
+    ("claude-3-opus", (15.0, 75.0)),
+    ("claude-3-5-sonnet", (3.0, 15.0)),
+    ("claude-3-5-haiku", (0.8, 4.0)),
+    ("gpt-4.1-mini", (0.4, 1.6)),
+    ("gpt-4.1-nano", (0.1, 0.4)),
+    ("gpt-4.1", (2.0, 8.0)),
+    ("o3", (2.0, 8.0)),
+    ("o4-mini", (1.1, 4.4)),
+    ("google/gemini-", (0.5, 3.0)),
+    ("gemini-", (0.5, 3.0)),
+    ("deepseek-reasoner", (0.55, 2.19)),
+    ("deepseek-", (0.27, 1.1)),
+    ("qwen3.8-max", (1.2, 6.0)),
+    ("qwen3.8-flash", (0.2, 0.8)),
+    ("qwen", (0.4, 1.6)),
+    ("glm-", (0.5, 2.0)),
+    ("kimi-", (0.6, 2.5)),
+    ("moonshot-", (0.6, 2.5)),
+    ("minimax-", (0.4, 1.6)),
+    ("dola-seed-", (0.2, 0.8)),
+)
+
+
+class DirectBudgetExceededError(RuntimeError):
+    """Raised when direct://in-project execution hits per-run or per-caller USD budget cap."""
+
+
+def get_max_run_budget_usd() -> float:
+    """Return enforceable per-run USD cap for direct://in-project mode (`WATERFALL_MAX_RUN_COST_USD` or `WATERFALL_MAX_RUN_BUDGET_USD`, default $5.00)."""
+    raw = str(
+        os.environ.get("WATERFALL_MAX_RUN_COST_USD")
+        or os.environ.get("WATERFALL_MAX_RUN_BUDGET_USD")
+        or ""
+    ).strip()
+    if not raw:
+        return DEFAULT_MAX_RUN_BUDGET_USD
+    try:
+        val = float(raw)
+        return val if math.isfinite(val) else DEFAULT_MAX_RUN_BUDGET_USD
+    except ValueError:
+        return DEFAULT_MAX_RUN_BUDGET_USD
+
+
+def get_max_caller_budget_usd() -> float | None:
+    """Return optional per-caller USD cap (`WATERFALL_MAX_CALLER_BUDGET_USD`) when configured."""
+    raw = str(os.environ.get("WATERFALL_MAX_CALLER_BUDGET_USD") or "").strip()
+    if not raw:
+        return None
+    try:
+        val = float(raw)
+        return val if math.isfinite(val) else None
+    except ValueError:
+        return None
+
+
+def get_max_run_requests() -> int:
+    """Return enforceable per-run request cap for direct://in-project mode (`WATERFALL_MAX_RUN_REQUESTS` / `DIRECT_LLM_MAX_RUN_REQUESTS`, default 500)."""
+    raw = str(
+        os.environ.get("WATERFALL_MAX_RUN_REQUESTS")
+        or os.environ.get("DIRECT_LLM_MAX_RUN_REQUESTS")
+        or ""
+    ).strip()
+    if not raw:
+        return DEFAULT_MAX_RUN_REQUESTS
+    try:
+        return int(raw)
+    except ValueError:
+        return DEFAULT_MAX_RUN_REQUESTS
+
+
+def get_max_caller_requests() -> int | None:
+    """Return optional cumulative per-caller request cap (`WATERFALL_MAX_CALLER_REQUESTS` / `DIRECT_LLM_MAX_REQUESTS`) when configured."""
+    raw = str(
+        os.environ.get("WATERFALL_MAX_CALLER_REQUESTS")
+        or os.environ.get("DIRECT_LLM_MAX_CALLER_REQUESTS")
+        or os.environ.get("DIRECT_LLM_MAX_REQUESTS")
+        or ""
+    ).strip()
+    if not raw:
+        return None
+    try:
+        return int(raw)
+    except ValueError:
+        return None
+
+
+def _resolve_model_pricing_per_1m(model_id: str) -> tuple[float, float]:
+    low = str(model_id or "").strip().lower()
+    for prefix, rates in _DIRECT_MODEL_PRICING_PER_1M:
+        if low.startswith(prefix):
+            return rates
+    return (2.0, 8.0)
+
+
+def _estimate_payload_input_tokens(payload: dict[str, Any]) -> int:
+    try:
+        text = json.dumps(payload, ensure_ascii=False)
+    except Exception:  # noqa: BLE001
+        text = str(payload)
+    return max(1, (len(text) + 3) // 4)
+
+
+def _extract_response_usage_tokens(
+    payload: dict[str, Any], raw_response: Any
+) -> tuple[int, int]:
+    """Extract (input_tokens, output_tokens) from provider `usage` or fallback to char/4 estimates."""
+    usage = raw_response.get("usage") if isinstance(raw_response, dict) else None
+    in_tok: int | None = None
+    out_tok: int | None = None
+    if isinstance(usage, dict):
+        if usage.get("prompt_tokens") is not None:
+            in_tok = int(usage["prompt_tokens"])
+        elif usage.get("input_tokens") is not None:
+            in_tok = int(usage["input_tokens"])
+        if usage.get("completion_tokens") is not None:
+            out_tok = int(usage["completion_tokens"])
+        elif usage.get("output_tokens") is not None:
+            out_tok = int(usage["output_tokens"])
+    if in_tok is None:
+        in_tok = _estimate_payload_input_tokens(payload)
+    if out_tok is None:
+        out_text = ""
+        if isinstance(raw_response, dict):
+            if "choices" in raw_response and raw_response["choices"]:
+                out_text = str(raw_response["choices"][0].get("message", {}).get("content", "") or "")
+            elif isinstance(raw_response.get("content"), list):
+                out_text = "".join(
+                    str(b.get("text") or "") for b in raw_response["content"] if isinstance(b, dict)
+                )
+            elif "output" in raw_response:
+                out_text = str(raw_response["output"] or "")
+        out_tok = max(1, (len(out_text) + 3) // 4) if out_text else 1
+    return max(0, in_tok), max(0, out_tok)
+
+
+def _compute_call_cost_usd(model_id: str, input_tokens: int, output_tokens: int) -> float:
+    in_rate, out_rate = _resolve_model_pricing_per_1m(model_id)
+    return (max(0, input_tokens) * in_rate + max(0, output_tokens) * out_rate) / 1_000_000.0
+
+
+def _resolve_provider_name(model_id: str) -> str:
+    low = str(model_id or "").strip().lower()
+    if low.startswith("claude-"):
+        return "anthropic"
+    if low.startswith(("gpt-", "o1", "o3", "o4")):
+        return "openai"
+    if low.startswith(("google/", "gemini-")):
+        return "google"
+    if low.startswith("deepseek-"):
+        return "deepseek"
+    if low.startswith("qwen"):
+        return "qwen"
+    if low.startswith("glm-"):
+        return "zai"
+    if low.startswith(("kimi-", "moonshot-")):
+        return "moonshot"
+    if low.startswith("minimax-"):
+        return "minimax"
+    if low.startswith("dola-"):
+        return "bytedance"
+    return "other"
+
+
+def _empty_budget_bucket() -> dict[str, Any]:
+    return {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "spent_usd": 0.0,
+        "models": {},
+        "providers": {},
+    }
+
+
+def reset_direct_budget(run_id: str | None = None, caller_service: str | None = None) -> None:
+    """Reset tracked direct://in-project budget counters (all or filtered by run_id/caller_service)."""
+    with _DIRECT_BUDGET_LOCK:
+        if run_id is None and caller_service is None:
+            _DIRECT_RUN_BUDGETS.clear()
+            _DIRECT_CALLER_BUDGETS.clear()
+            return
+        if run_id is not None:
+            _DIRECT_RUN_BUDGETS.pop(str(run_id), None)
+        if caller_service is not None:
+            _DIRECT_CALLER_BUDGETS.pop(str(caller_service), None)
+
+
+def get_direct_budget_usage(
+    run_id: str | None = None, caller_service: str | None = None
+) -> dict[str, Any]:
+    """Return a snapshot of per-run and per-caller direct://in-project spend and token usage."""
+    eff_run_id = str(run_id or _ACTIVE_RUN_ID_VAR.get() or "default")
+    eff_caller = str(caller_service or _resolve_caller_service())
+    with _DIRECT_BUDGET_LOCK:
+        run_rec = dict(_DIRECT_RUN_BUDGETS.get(eff_run_id) or _empty_budget_bucket())
+        run_rec["models"] = dict(run_rec.get("models") or {})
+        run_rec["providers"] = dict(run_rec.get("providers") or {})
+        caller_rec = dict(_DIRECT_CALLER_BUDGETS.get(eff_caller) or _empty_budget_bucket())
+        caller_rec["models"] = dict(caller_rec.get("models") or {})
+        caller_rec["providers"] = dict(caller_rec.get("providers") or {})
+    return {
+        "run_id": eff_run_id,
+        "caller_service": eff_caller,
+        "max_run_budget_usd": get_max_run_budget_usd(),
+        "max_caller_budget_usd": get_max_caller_budget_usd(),
+        "max_run_requests": get_max_run_requests(),
+        "max_caller_requests": get_max_caller_requests(),
+        "run": run_rec,
+        "caller": caller_rec,
+    }
+
+
+def _enforce_direct_budget_preflight(
+    run_id: str, caller_service: str, model_id: str, payload: dict[str, Any], context_label: str
+) -> None:
+    max_run = get_max_run_budget_usd()
+    max_caller = get_max_caller_budget_usd()
+    max_run_reqs = get_max_run_requests()
+    max_caller_reqs = get_max_caller_requests()
+    est_in_tokens = _estimate_payload_input_tokens(payload)
+    est_min_cost = _compute_call_cost_usd(model_id, est_in_tokens, 0)
+    with _DIRECT_BUDGET_LOCK:
+        run_rec = _DIRECT_RUN_BUDGETS.get(run_id) or {}
+        caller_rec = _DIRECT_CALLER_BUDGETS.get(caller_service) or {}
+        run_spent = float(run_rec.get("spent_usd") or 0.0)
+        caller_spent = float(caller_rec.get("spent_usd") or 0.0)
+        run_calls = int(run_rec.get("calls") or 0)
+        caller_calls = int(caller_rec.get("calls") or 0)
+    if max_run <= 0.0 or run_spent >= max_run or (run_spent + est_min_cost) > max_run:
+        raise DirectBudgetExceededError(
+            f"Direct provider run budget exceeded ({context_label}): run_id={run_id} "
+            f"spent_usd=${run_spent:.6f} + est_min=${est_min_cost:.6f} > cap=${max_run:.6f}"
+        )
+    if max_caller is not None and (
+        max_caller <= 0.0 or caller_spent >= max_caller or (caller_spent + est_min_cost) > max_caller
+    ):
+        raise DirectBudgetExceededError(
+            f"Direct provider caller budget exceeded ({context_label}): caller={caller_service} "
+            f"spent_usd=${caller_spent:.6f} + est_min=${est_min_cost:.6f} > cap=${max_caller:.6f}"
+        )
+    if max_run_reqs <= 0 or run_calls >= max_run_reqs:
+        raise DirectBudgetExceededError(
+            f"Direct provider run request cap exceeded ({context_label}): run_id={run_id} "
+            f"calls={run_calls} >= cap={max_run_reqs}"
+        )
+    if max_caller_reqs is not None and (max_caller_reqs <= 0 or caller_calls >= max_caller_reqs):
+        raise DirectBudgetExceededError(
+            f"Direct provider caller request cap exceeded ({context_label}): caller={caller_service} "
+            f"calls={caller_calls} >= cap={max_caller_reqs}"
+        )
+
+
+def _record_direct_budget_usage(
+    run_id: str, caller_service: str, model_id: str, payload: dict[str, Any], raw_response: Any
+) -> None:
+    in_tok, out_tok = _extract_response_usage_tokens(payload, raw_response)
+    cost_usd = _compute_call_cost_usd(model_id, in_tok, out_tok)
+    provider = _resolve_provider_name(model_id)
+    with _DIRECT_BUDGET_LOCK:
+        for store, key in ((_DIRECT_RUN_BUDGETS, run_id), (_DIRECT_CALLER_BUDGETS, caller_service)):
+            rec = store.setdefault(key, _empty_budget_bucket())
+            rec["calls"] += 1
+            rec["input_tokens"] += in_tok
+            rec["output_tokens"] += out_tok
+            rec["total_tokens"] += in_tok + out_tok
+            rec["spent_usd"] = round(float(rec["spent_usd"]) + cost_usd, 8)
+            for map_key, entry_key in (("models", model_id), ("providers", provider)):
+                sub_map = rec.setdefault(map_key, {})
+                sub_rec = sub_map.setdefault(
+                    entry_key, {"calls": 0, "input_tokens": 0, "output_tokens": 0, "spent_usd": 0.0}
+                )
+                sub_rec["calls"] += 1
+                sub_rec["input_tokens"] += in_tok
+                sub_rec["output_tokens"] += out_tok
+                sub_rec["spent_usd"] = round(float(sub_rec["spent_usd"]) + cost_usd, 8)
+
+
 def _resolve_caller_service() -> str:
     """Resolve outbound caller_service header for stateless-llm-proxy hourly budget isolation."""
     return (
@@ -3420,6 +4717,18 @@ def _resolve_caller_service() -> str:
         or os.environ.get("K_SERVICE")
         or "seo-waterfall-v2-runner"
     ).strip()
+
+
+def _anthropic_max_tokens_cap(wire_model: str) -> int:
+    """Return the supported output token ceiling for an Anthropic Claude model."""
+    low = str(wire_model or "").strip().lower()
+    if low.startswith(("claude-3-opus", "claude-3-sonnet", "claude-3-haiku")):
+        return 4096
+    if low.startswith(("claude-3-5-", "claude-3.5-")):
+        return 8192
+    if low.startswith("claude-opus-4"):
+        return 32000
+    return 64000
 
 
 def _invoke_proxy_model(
@@ -3433,17 +4742,90 @@ def _invoke_proxy_model(
     max_timeout_retries: int | None = None,
     base_backoff_s: float = 1.5,
     max_backoff_s: float = 15.0,
+    run_id: str | None = None,
 ) -> Any:
     """POST a model invocation to an OpenAI-compatible or custom FastAPI proxy using urllib with jittered retry."""
+    caller_service = _resolve_caller_service()
     headers = {
         "Content-Type": "application/json",
-        "X-Caller-Service": _resolve_caller_service(),
+        "X-Caller-Service": caller_service,
     }
-    bearer = _resolve_proxy_bearer(api_key, endpoint_url)
-    if bearer:
-        headers["Authorization"] = f"Bearer {bearer}"
-    target_url = _resolve_proxy_endpoint(endpoint_url)
     cur_payload = dict(payload)
+    requested_model_id = str(cur_payload.get("model") or "").strip()
+    is_direct_mode = str(endpoint_url or "").strip().lower().startswith("direct")
+    eff_run_id = str(run_id or _ACTIVE_RUN_ID_VAR.get() or "default")
+    is_anthropic_direct = False
+    if is_direct_mode:
+        target_url, bearer, wire_model = _resolve_direct_provider_route(requested_model_id)
+        cur_payload["model"] = wire_model
+        wlow = wire_model.lower()
+        if not wlow.startswith("glm-"):
+            cur_payload.pop("thinking", None)
+        if wlow.startswith("claude-"):
+            is_anthropic_direct = True
+            if not bearer:
+                mark_model_depleted(requested_model_id, reason="missing ANTHROPIC_API_KEY")
+                raise RuntimeError(f"Missing ANTHROPIC_API_KEY for {requested_model_id}")
+            headers["x-api-key"] = bearer
+            headers["anthropic-version"] = "2023-06-01"
+            bearer = None
+            want_json = isinstance(cur_payload.pop("response_format", None), dict)
+            raw_msgs = list(cur_payload.get("messages") or [])
+            sys_parts: list[str] = []
+            chat_msgs: list[dict[str, str]] = []
+            for m in raw_msgs:
+                if not isinstance(m, dict):
+                    continue
+                r = str(m.get("role") or "user")
+                c = str(m.get("content") or "")
+                if r == "system":
+                    if c.strip():
+                        sys_parts.append(c.strip())
+                else:
+                    chat_msgs.append({"role": "assistant" if r == "assistant" else "user", "content": c or " "})
+            if want_json:
+                sys_parts.append(
+                    "CRITICAL OUTPUT RULE: Return ONLY raw valid JSON (starting with '{' and ending with '}'). "
+                    "Do NOT wrap in ```json markdown code fences or add commentary."
+                )
+            gen_cfg = cur_payload.get("generation_config") if isinstance(cur_payload.get("generation_config"), dict) else {}
+            temp_val = cur_payload.get("temperature")
+            if temp_val is None and "temperature" in gen_cfg:
+                temp_val = gen_cfg.get("temperature")
+            top_p_val = cur_payload.get("top_p")
+            if top_p_val is None and "top_p" in gen_cfg:
+                top_p_val = gen_cfg.get("top_p")
+            raw_max_tokens = cur_payload.get("max_tokens")
+            if raw_max_tokens is None and "max_tokens" in gen_cfg:
+                raw_max_tokens = gen_cfg.get("max_tokens")
+            model_cap = _anthropic_max_tokens_cap(wire_model)
+            if raw_max_tokens is not None:
+                eff_max_tokens = max(1, min(int(raw_max_tokens), model_cap))
+            else:
+                eff_max_tokens = min(8192, model_cap)
+
+            new_payload: dict[str, Any] = {
+                "model": wire_model,
+                "max_tokens": eff_max_tokens,
+                "messages": chat_msgs or [{"role": "user", "content": "Proceed."}],
+            }
+            if temp_val is not None:
+                new_payload["temperature"] = max(0.0, min(1.0, float(temp_val)))
+            if top_p_val is not None:
+                new_payload["top_p"] = max(0.0, min(1.0, float(top_p_val)))
+            if sys_parts:
+                new_payload["system"] = "\n\n".join(sys_parts)
+            cur_payload = new_payload
+        elif wlow.startswith("google/"):
+            cur_payload["max_tokens"] = max(1, min(int(cur_payload.get("max_tokens") or 8192), 65536))
+        elif wlow.startswith("minimax-"):
+            cur_payload.pop("response_format", None)
+            cur_payload["max_tokens"] = max(1, min(int(cur_payload.get("max_tokens") or 8192), 16384))
+    else:
+        bearer = _resolve_proxy_bearer(api_key, endpoint_url)
+        target_url = _resolve_proxy_endpoint(endpoint_url)
+    if bearer and not is_anthropic_direct:
+        headers["Authorization"] = f"Bearer {bearer}"
     retries_budget = max(0, int(max_retries))
     timeout_budget = retries_budget if max_timeout_retries is None else max(0, int(max_timeout_retries))
     retry_count = 0
@@ -3451,6 +4833,14 @@ def _invoke_proxy_model(
     thinking_stripped = False
 
     while True:
+        if is_direct_mode:
+            _enforce_direct_budget_preflight(
+                eff_run_id,
+                caller_service,
+                str(cur_payload.get("model") or requested_model_id),
+                cur_payload,
+                context_label,
+            )
         req = urllib.request.Request(
             target_url,
             data=json.dumps(cur_payload, ensure_ascii=False).encode("utf-8"),
@@ -3460,6 +4850,14 @@ def _invoke_proxy_model(
         try:
             with urllib.request.urlopen(req, timeout=timeout_s) as resp:
                 raw = json.loads(resp.read().decode("utf-8"))
+            if is_direct_mode:
+                _record_direct_budget_usage(
+                    eff_run_id,
+                    caller_service,
+                    str(cur_payload.get("model") or requested_model_id),
+                    cur_payload,
+                    raw,
+                )
             break
         except urllib.error.HTTPError as exc:
             err_body = ""
@@ -3472,7 +4870,7 @@ def _invoke_proxy_model(
                 thinking_stripped = True
                 continue
             if _is_billing_depletion_error(exc.code, err_body):
-                depleted_mid = str(cur_payload.get("model") or "").strip()
+                depleted_mid = requested_model_id or str(cur_payload.get("model") or "").strip()
                 if depleted_mid:
                     mark_model_depleted(depleted_mid, reason=err_body)
                 raise RuntimeError(
@@ -3572,6 +4970,69 @@ def _state_context_maps(state: dict[str, Any] | None) -> tuple[dict[str, Any], d
         ctx_by_name.setdefault("page_topics_and_outcome", st["page_topics_and_outcome"])
     ctx_by_name.setdefault("content_type_profile", eff_ct)
     ctx_by_name.setdefault("analysis_date", st.get("analysis_date", ""))
+
+    brief_inputs = _extract_brief_inputs(st)
+    rb_path = str(brief_inputs.get("research_brief_path") or "").strip()
+    rb_sha = str(brief_inputs.get("research_brief_sha256") or "").strip()
+    if (
+        not isinstance(brief_inputs.get("research_brief"), dict)
+        and isinstance(st.get("_resolved_research_brief"), dict)
+        and st.get("_resolved_research_brief_path") == rb_path
+    ):
+        loaded_rb: dict[str, Any] | None = st["_resolved_research_brief"]
+    else:
+        loaded_rb = load_research_brief(brief_inputs)
+    if isinstance(loaded_rb, dict):
+        ctx_by_name["research_brief"] = loaded_rb
+        missing_list = loaded_rb.get("missing_data") or []
+        if isinstance(missing_list, list) and any(
+            str(x).startswith(("research_brief_path ", "invalid gs://")) for x in missing_list
+        ):
+            rb_status = "UNAVAILABLE"
+        elif missing_list:
+            rb_status = "PARTIAL"
+        else:
+            rb_status = "LOADED"
+        ctx_by_name["research_brief_status"] = rb_status
+        ctx_by_name["research_brief_meta"] = {
+            "status": rb_status,
+            "path": rb_path,
+            "sha256": rb_sha,
+            "data_completeness": loaded_rb.get("data_completeness"),
+            "missing_data": missing_list,
+            "missing_data_map": loaded_rb.get("missing_data_map") or {},
+        }
+    else:
+        ctx_by_name.setdefault("research_brief_status", "ABSENT")
+        ctx_by_name.setdefault(
+            "research_brief_meta",
+            {
+                "status": "ABSENT",
+                "path": rb_path,
+                "sha256": rb_sha,
+                "missing_data": ["research_brief absent"],
+            },
+        )
+    if brief_inputs:
+        ctx_by_name.setdefault("initial_inputs", brief_inputs)
+        for k_in, v_in in brief_inputs.items():
+            if v_in not in (None, ""):
+                if re.match(r"^L[1-7]-\d{3}$", str(k_in)):
+                    ctx_by_id.setdefault(str(k_in), v_in)
+                else:
+                    ctx_by_name.setdefault(str(k_in), v_in)
+    if rb_path:
+        ctx_by_name.setdefault("research_brief_path", rb_path)
+    if brief_inputs.get("first_party_evidence") not in (None, "", [], {}):
+        ctx_by_name.setdefault("first_party_evidence", brief_inputs["first_party_evidence"])
+    site_url_val = (
+        brief_inputs.get("site_url")
+        or brief_inputs.get("site_base_url")
+        or brief_inputs.get("L1-007")
+        or (ctx_by_id.get("L1-000").get("site_url") if isinstance(ctx_by_id.get("L1-000"), dict) else None)
+    )
+    if site_url_val not in (None, ""):
+        ctx_by_name.setdefault("site_url", str(site_url_val).strip())
     return ctx_by_id, ctx_by_name
 
 
@@ -3663,7 +5124,7 @@ def execute_council_deliberation(
     )
     st_ctx_by_id, st_ctx_by_name = _state_context_maps(state)
     rendered_si = render_system_instruction(field_def, st_ctx_by_name, st_ctx_by_id)
-    sys_instr_str = json.dumps(rendered_si, ensure_ascii=False)
+    sys_instr_str = rendered_si if isinstance(rendered_si, str) else json.dumps(rendered_si, ensure_ascii=False)
     routing_aliases = routing_cfg.get("tiers") or routing_cfg.get("aliases") or {}
 
     def _call_turn(
@@ -3678,6 +5139,7 @@ def execute_council_deliberation(
         turn_obs_id: str,
         turn_meta: dict[str, Any],
         enforce_json_format: bool = False,
+        top_p: float | None = None,
     ) -> Any:
         used_model = model_id
         if llm_call_fn is not None:
@@ -3699,10 +5161,23 @@ def execute_council_deliberation(
                     **turn_meta,
                 },
             }
+            if top_p is not None:
+                payload["top_p"] = float(top_p)
             raw_out = llm_call_fn(payload)
         else:
             thinking_enabled = bool((thinking or {}).get("enabled", True))
-            candidates = [model_id] + ([fallback_model] if fallback_model and fallback_model != model_id else [])
+            raw_cands = [
+                model_id,
+                fallback_model,
+                *_get_emergency_fallback_models(str(turn_meta.get("model_alias") or model_cfg.get("capability_tier") or "")),
+            ]
+            candidates: list[str] = []
+            for cm in raw_cands:
+                if cm and cm not in candidates:
+                    candidates.append(cm)
+            active_cands = [cm for cm in candidates if not is_model_depleted(cm)]
+            if active_cands:
+                candidates = active_cands
             last_exc: Exception | None = None
             raw_out = None
             for cand_m in candidates:
@@ -3715,7 +5190,12 @@ def execute_council_deliberation(
                         {"role": "user", "content": turn_prompt},
                     ],
                 }
-                if not thinking_enabled:
+                if top_p is not None:
+                    proxy_body["top_p"] = float(top_p)
+                if str(cand_m).startswith("claude"):
+                    if max_tokens:
+                        proxy_body["max_tokens"] = int(max_tokens)
+                elif not thinking_enabled:
                     proxy_body["max_tokens"] = max(int(max_tokens or 4096), 4096)
                 _apply_provider_thinking_control(proxy_body, cand_m, thinking_enabled)
                 if enforce_json_format and not str(cand_m).startswith("claude"):
@@ -3727,9 +5207,12 @@ def execute_council_deliberation(
                         proxy_body,
                         timeout_s=max(timeout_s, 180),
                         context_label=f"{fid}:{turn_name}:{cand_m}",
+                        run_id=state.get("run_id"),
                     )
                     last_exc = None
                     break
+                except DirectBudgetExceededError:
+                    raise
                 except Exception as exc:  # noqa: BLE001
                     last_exc = exc
             if last_exc is not None:
@@ -3761,6 +5244,7 @@ def execute_council_deliberation(
         p_model = str(participant.get("model_id") or alias_spec.get("primary") or model_cfg.get("primary_model"))
         p_fallback = str(participant.get("fallback_model") or alias_spec.get("fallback") or model_cfg.get("fallback_model") or p_model)
         p_temp = float(participant.get("temperature", alias_spec.get("temperature", model_cfg.get("temperature", 0.3))))
+        p_top_p = participant.get("top_p", alias_spec.get("top_p", model_cfg.get("top_p")))
         p_max_tokens = int(participant.get("max_tokens", alias_spec.get("max_tokens", model_cfg.get("max_tokens", 8192))))
         p_thinking = participant.get("thinking") or alias_spec.get("thinking") or model_cfg.get("thinking", {})
 
@@ -3781,6 +5265,7 @@ def execute_council_deliberation(
             turn_obs_id=f"{base_obs_prefix}-r1-{idx}-{role}",
             turn_meta={"round": 1, "phase": "independent_draft", "role": role, "model_alias": p_alias},
             enforce_json_format=(output_type == "json"),
+            top_p=p_top_p,
         )
         return {"role": role, "model_id": p_model, "draft": draft}
 
@@ -3803,6 +5288,7 @@ def execute_council_deliberation(
         p_model = str(participant.get("model_id") or alias_spec.get("primary") or model_cfg.get("primary_model"))
         p_fallback = str(participant.get("fallback_model") or alias_spec.get("fallback") or model_cfg.get("fallback_model") or p_model)
         p_temp = float(participant.get("temperature", alias_spec.get("temperature", model_cfg.get("temperature", 0.2))))
+        p_top_p = participant.get("top_p", alias_spec.get("top_p", model_cfg.get("top_p")))
         p_max_tokens = int(participant.get("max_tokens", alias_spec.get("max_tokens", model_cfg.get("max_tokens", 8192))))
         p_thinking = participant.get("thinking") or alias_spec.get("thinking") or model_cfg.get("thinking", {})
 
@@ -3827,6 +5313,7 @@ def execute_council_deliberation(
             turn_name=f"council.L{stage_level}.{fid}.r2_critique.{role}",
             turn_obs_id=f"{base_obs_prefix}-r2-{idx}-{role}",
             turn_meta={"round": 2, "phase": "cross_critique", "role": role, "model_alias": p_alias},
+            top_p=p_top_p,
         )
         return {"role": role, "model_id": p_model, "critique": critique}
 
@@ -3862,6 +5349,7 @@ def execute_council_deliberation(
         turn_obs_id=f"{base_obs_prefix}-synthesis",
         turn_meta={"round": 3, "phase": "synthesis_and_score", "role": "chief_synthesizer"},
         enforce_json_format=(output_type == "json"),
+        top_p=model_cfg.get("top_p"),
     )
     return _coerce_field_output(synth_raw, output_type)
 
@@ -3887,7 +5375,7 @@ def make_http_llm_executor(
         primary_m = model_cfg["primary_model"]
         fallback_m = model_cfg.get("fallback_model")
         pool_models = list(model_cfg.get("candidate_pool") or [])
-        emergency_models = _get_emergency_fallback_models()
+        emergency_models = _get_emergency_fallback_models(model_cfg.get("capability_tier"))
         candidates: list[str] = []
         for cm in [primary_m, fallback_m, *pool_models, *emergency_models]:
             if cm and cm not in candidates:
@@ -3909,12 +5397,17 @@ def make_http_llm_executor(
                 "messages": [
                     {
                         "role": "system",
-                        "content": json.dumps(rendered_si, ensure_ascii=False),
+                        "content": rendered_si if isinstance(rendered_si, str) else json.dumps(rendered_si, ensure_ascii=False),
                     },
                     {"role": "user", "content": rendered_prompt},
                 ],
             }
-            if not cand_thinking and not str(cand_m).startswith("claude"):
+            if model_cfg.get("top_p") is not None:
+                body["top_p"] = model_cfg["top_p"]
+            if str(cand_m).startswith("claude"):
+                if model_cfg.get("max_tokens") is not None:
+                    body["max_tokens"] = int(model_cfg["max_tokens"])
+            elif not cand_thinking:
                 body["max_tokens"] = max(int(model_cfg.get("max_tokens") or 4096), 4096)
             _apply_provider_thinking_control(body, cand_m, cand_thinking)
             if field_def.get("output_type") == "json" and not str(cand_m).startswith("claude"):
@@ -3927,9 +5420,12 @@ def make_http_llm_executor(
                     timeout_s=120 if (cand_idx > 0 or cand_is_fast) else max(timeout_s, 150),
                     context_label=f"{field_def['field_id']}:{cand_m}",
                     max_timeout_retries=0 if (cand_idx + 1 < len(candidates)) else 1,
+                    run_id=state.get("run_id"),
                 )
                 last_exc = None
                 break
+            except DirectBudgetExceededError:
+                raise
             except Exception as exc:  # noqa: BLE001
                 last_exc = exc
         if last_exc is not None:
@@ -3966,12 +5462,13 @@ def execute_batched_wave_group(
     for j in batch_jobs:
         fd = j["fdef"]
         rsi = j.get("rendered_system_instruction") or render_system_instruction(fd, st_ctx_by_name, st_ctx_by_id)
+        obj_text = rsi if isinstance(rsi, str) else str(rsi.get("objective", ""))
         field_specs.append({
             "field_id": fd["field_id"],
             "field_name": fd["field_name"],
             "output_type": fd.get("output_type", "json"),
             "output_contract": _describe_output_contract(fd),
-            "objective": rsi.get("objective", ""),
+            "objective": obj_text,
             "prompt": j["rendered_prompt"][:2500],
         })
 
@@ -4000,7 +5497,13 @@ def execute_batched_wave_group(
     )
     primary_m = first_cfg["primary_model"]
     fallback_m = first_cfg.get("fallback_model")
-    candidates = [primary_m] + ([fallback_m] if fallback_m and fallback_m != primary_m else [])
+    candidates: list[str] = []
+    for cm in [primary_m, fallback_m, *_get_emergency_fallback_models(first_cfg.get("capability_tier"))]:
+        if cm and cm not in candidates:
+            candidates.append(cm)
+    active_batch_cands = [cm for cm in candidates if not is_model_depleted(cm)]
+    if active_batch_cands:
+        candidates = active_batch_cands
     thinking_enabled = bool((first_cfg.get("thinking") or {}).get("enabled", False))
     raw: Any = None
     last_exc: Exception | None = None
@@ -4013,7 +5516,12 @@ def execute_batched_wave_group(
                 {"role": "user", "content": user_msg},
             ],
         }
-        if not str(cand_m).startswith("claude"):
+        if first_cfg.get("top_p") is not None:
+            body["top_p"] = first_cfg["top_p"]
+        if str(cand_m).startswith("claude"):
+            if first_cfg.get("max_tokens") is not None:
+                body["max_tokens"] = int(first_cfg["max_tokens"])
+        else:
             body["max_tokens"] = 16384
             body["response_format"] = {"type": "json_object"}
         _apply_provider_thinking_control(body, cand_m, thinking_enabled)
@@ -4025,10 +5533,13 @@ def execute_batched_wave_group(
                 body,
                 timeout_s=timeout_s,
                 context_label=f"batch:{cand_m}:{','.join(j['fdef']['field_id'] for j in batch_jobs)}",
+                run_id=state.get("run_id"),
             )
             print(f"[wf2-batch] model={cand_m} fields={len(batch_jobs)} dt={time.perf_counter()-t_b0:.2f}s", flush=True)
             last_exc = None
             break
+        except DirectBudgetExceededError:
+            raise
         except Exception as exc:  # noqa: BLE001
             last_exc = exc
     if last_exc is not None:
@@ -4044,6 +5555,62 @@ def execute_batched_wave_group(
     return out
 
 
+def _ensure_research_brief_loaded(
+    state: dict[str, Any],
+    *,
+    gcs_reader: Callable[..., Any] | None = None,
+    gcs_client: Any = None,
+    gcs_fetch_fn: Callable[[str, str], bytes] | None = None,
+    gcs_fetcher: Callable[..., Any] | None = None,
+    allowed_local_dirs: str | Path | list[str | Path] | tuple[str | Path, ...] | None = None,
+    allowed_base_dirs: str | Path | list[str | Path] | tuple[str | Path, ...] | None = None,
+    allowed_dir: str | Path | list[str | Path] | tuple[str | Path, ...] | None = None,
+    allowed_dirs: list[str | Path] | tuple[str | Path, ...] | None = None,
+    defer_offline_gcs: bool = False,
+) -> dict[str, Any] | None:
+    """Resolve and cache `research_brief` on `state` from inline dict, `gs://` URI, or allowed local path."""
+    raw_inputs = _extract_brief_inputs(state)
+    rb_path = str(raw_inputs.get("research_brief_path") or "").strip()
+    inline_rb = raw_inputs.get("research_brief")
+    has_hook = any(fn is not None for fn in (gcs_reader, gcs_client, gcs_fetch_fn, gcs_fetcher, _GCS_BRIEF_FETCH_FN))
+    if not isinstance(inline_rb, dict) and not rb_path:
+        return None
+    if (
+        not isinstance(inline_rb, dict)
+        and not has_hook
+        and isinstance(state.get("_resolved_research_brief"), dict)
+        and state.get("_resolved_research_brief_path") == rb_path
+    ):
+        return state["_resolved_research_brief"]
+
+    loaded_rb = load_research_brief(
+        raw_inputs,
+        gcs_fetcher=gcs_fetcher,
+        allowed_local_dirs=allowed_local_dirs,
+        gcs_reader=gcs_reader,
+        gcs_client=gcs_client,
+        gcs_fetch_fn=gcs_fetch_fn,
+        allowed_base_dirs=allowed_base_dirs,
+        allowed_dir=allowed_dir,
+        allowed_dirs=allowed_dirs,
+    )
+    if isinstance(loaded_rb, dict):
+        is_offline_gcs_miss = (
+            defer_offline_gcs
+            and rb_path.lower().startswith("gs://")
+            and not has_hook
+            and any(
+                str(x).startswith("research_brief_path not found:")
+                for x in (loaded_rb.get("missing_data") or [])
+            )
+        )
+        if not is_offline_gcs_miss:
+            state["research_brief"] = loaded_rb
+            state["_resolved_research_brief"] = loaded_rb
+            state["_resolved_research_brief_path"] = rb_path
+    return loaded_rb
+
+
 def init_pipeline_state(
     content_type: str = "landing_page_sales",
     keyword: str = "enterprise seo content architecture",
@@ -4056,6 +5623,15 @@ def init_pipeline_state(
     site_description: str = "",
     excel_base_brief: Any = None,
     excel_row: Any = None,
+    *,
+    gcs_reader: Callable[..., Any] | None = None,
+    gcs_client: Any = None,
+    gcs_fetch_fn: Callable[[str, str], bytes] | None = None,
+    gcs_fetcher: Callable[..., Any] | None = None,
+    allowed_local_dirs: str | Path | list[str | Path] | tuple[str | Path, ...] | None = None,
+    allowed_base_dirs: str | Path | list[str | Path] | tuple[str | Path, ...] | None = None,
+    allowed_dir: str | Path | list[str | Path] | tuple[str | Path, ...] | None = None,
+    allowed_dirs: list[str | Path] | tuple[str | Path, ...] | None = None,
 ) -> dict[str, Any]:
     """Initialize a fresh resumable checkpoint state object (supports Excel Col-1 or multi-column intake)."""
     merged_inputs = dict(initial_inputs or {})
@@ -4097,7 +5673,7 @@ def init_pipeline_state(
     update_tag = check_google_update_window(eff_date)
     now_iso = datetime.now(timezone.utc).isoformat()
 
-    return {
+    state_obj = {
         "schema_version": "enterprise_waterfall_7stage_v2",
         "run_id": f"wf7-{content_type}-{eff_date}-{int(time.time())}",
         "content_type": content_type,
@@ -4127,6 +5703,19 @@ def init_pipeline_state(
         "created_at": now_iso,
         "updated_at": now_iso,
     }
+    _ensure_research_brief_loaded(
+        state_obj,
+        gcs_reader=gcs_reader,
+        gcs_client=gcs_client,
+        gcs_fetch_fn=gcs_fetch_fn,
+        gcs_fetcher=gcs_fetcher,
+        allowed_local_dirs=allowed_local_dirs,
+        allowed_base_dirs=allowed_base_dirs,
+        allowed_dir=allowed_dir,
+        allowed_dirs=allowed_dirs,
+        defer_offline_gcs=True,
+    )
+    return state_obj
 
 
 def load_state_file(path: str | Path) -> dict[str, Any]:
@@ -4358,6 +5947,17 @@ def run_stage(
     adaptive_policy: dict[str, Any] | None = None,
     field_ids: list[str] | None = None,
     skip_completed: bool = False,
+    strict_research_gate: bool | None = None,
+    enforce_research_gate: bool | None = None,
+    enforce_evidence_gate: bool | None = None,
+    gcs_reader: Callable[..., Any] | None = None,
+    gcs_client: Any = None,
+    gcs_fetch_fn: Callable[[str, str], bytes] | None = None,
+    gcs_fetcher: Callable[..., Any] | None = None,
+    allowed_local_dirs: str | Path | list[str | Path] | tuple[str | Path, ...] | None = None,
+    allowed_base_dirs: str | Path | list[str | Path] | tuple[str | Path, ...] | None = None,
+    allowed_dir: str | Path | list[str | Path] | tuple[str | Path, ...] | None = None,
+    allowed_dirs: list[str | Path] | tuple[str | Path, ...] | None = None,
 ) -> dict[str, Any]:
     """
     Execute a single waterfall stage (`stage_level` in 1..7) in topological order.
@@ -4396,7 +5996,7 @@ def run_stage(
         state["analysis_date"] = eff_date
         state["google_update_window"] = check_google_update_window(eff_date)
 
-    stage_spec = bundle["stages_by_level"][stage_level]
+    stage_spec = _get_stage_spec(bundle, stage_level)
     raw_fields = get_template_stage_fields(eff_content_type, stage_level, bundle)
     if field_ids:
         allow_set = set(field_ids)
@@ -4434,8 +6034,43 @@ def run_stage(
     batched_fields_count = 0
     batch_calls_saved = 0
 
+    # Pre-resolve research brief once per stage so gs:// / local reads are validated before wave execution
+    raw_brief_inputs = _extract_brief_inputs(state)
+    has_brief_input = isinstance(raw_brief_inputs.get("research_brief"), dict) or bool(
+        str(raw_brief_inputs.get("research_brief_path") or "").strip()
+    )
+    init_in_raw = state.get("initial_inputs") if isinstance(state.get("initial_inputs"), dict) else {}
+    has_evidence_input = "first_party_evidence" in init_in_raw
+    env_strict_gates = os.environ.get("WATERFALL_STRICT_GATES", "").strip().lower() in ("1", "true", "yes")
+    is_http_exec = (not dry_run) and (executor is not None) and hasattr(executor, "_endpoint_url")
+    eff_research_flag = strict_research_gate if strict_research_gate is not None else enforce_research_gate
+    eff_require_brief = bool(eff_research_flag) if eff_research_flag is not None else (env_strict_gates or is_http_exec)
+    eff_enforce_evidence = (
+        bool(enforce_evidence_gate)
+        if enforce_evidence_gate is not None
+        else (env_strict_gates or has_evidence_input or is_http_exec)
+    )
+    gate_inputs = dict(raw_brief_inputs)
+    if has_brief_input:
+        preloaded_rb = _ensure_research_brief_loaded(
+            state,
+            gcs_reader=gcs_reader,
+            gcs_client=gcs_client,
+            gcs_fetch_fn=gcs_fetch_fn,
+            gcs_fetcher=gcs_fetcher,
+            allowed_local_dirs=allowed_local_dirs,
+            allowed_base_dirs=allowed_base_dirs,
+            allowed_dir=allowed_dir,
+            allowed_dirs=allowed_dirs,
+            defer_offline_gcs=False,
+        )
+        if isinstance(preloaded_rb, dict):
+            gate_inputs["research_brief"] = preloaded_rb
+            gate_inputs.pop("research_brief_sha256", None)
+
     # Context lookup maps for template rendering
     ctx_by_id, ctx_by_name = _state_context_maps(state)
+    ctx_by_name["__initial_inputs__"] = state.get("initial_inputs") or {}
     ctx_by_name["__refine_pass__"] = int(state.get("refine_pass", 1))
     ctx_by_name["__refine_total__"] = int(state.get("refine_total", 1))
 
@@ -4444,6 +6079,8 @@ def run_stage(
 
     lf_client = _get_langfuse_client(dry_run=dry_run)
     trace_id = str(state.setdefault("trace_id", f"wf2-{eff_content_type}-{int(time.time()*1000)}"))
+    run_budget_id = str(state.setdefault("run_id", trace_id))
+    run_id_token = _ACTIVE_RUN_ID_VAR.set(run_budget_id)
     stage_span_id = f"{trace_id}-L{stage_level}" + (
         f"-p{int(state.get('refine_pass', 1))}" if int(state.get("refine_pass", 1)) > 1 else ""
     )
@@ -4567,16 +6204,20 @@ def run_stage(
                 )
 
         t_f0 = time.perf_counter()
-        outcome = execute_field_with_self_healing(
-            fdef,
-            model_cfg,
-            job["rendered_prompt"],
-            state,
-            call_fn=_call,
-            rules=bundle["rules"],
-            max_repair_attempts=eff_repairs,
-            on_attempt=_on_attempt,
-        )
+        tok = _ACTIVE_RUN_ID_VAR.set(run_budget_id)
+        try:
+            outcome = execute_field_with_self_healing(
+                fdef,
+                model_cfg,
+                job["rendered_prompt"],
+                state,
+                call_fn=_call,
+                rules=bundle["rules"],
+                max_repair_attempts=eff_repairs,
+                on_attempt=_on_attempt,
+            )
+        finally:
+            _ACTIVE_RUN_ID_VAR.reset(tok)
         field_latencies_ms[fid] = round((time.perf_counter() - t_f0) * 1000.0, 2)
         if lf_safe is not None and outcome["attempts_used"] > 1:
             lf_safe.record_score(
@@ -4596,6 +6237,7 @@ def run_stage(
 
             # --- Main thread: deterministic per-field prep against the pre-wave context snapshot.
             jobs: list[dict[str, Any]] = []
+            pre_gated_outcomes: dict[str, dict[str, Any]] = {}
             for fdef in wave_fields:
                 fid = fdef["field_id"]
 
@@ -4631,9 +6273,123 @@ def run_stage(
                 rendered_prompt = render_dynamic_prompt(fdef, ctx_by_name, ctx_by_id)
                 rendered_system = render_system_instruction(fdef, ctx_by_name, ctx_by_id)
 
+                # Contract runtime enforcement: short-circuit INSUFFICIENT_INPUT when required reads are missing/upstream insufficient
+                if _has_input_contract(fdef):
+                    ce = _get_contract_enforcer()
+                    if ce is not None:
+                        rb_contract = (
+                            ctx_by_name.get("research_brief")
+                            if isinstance(ctx_by_name.get("research_brief"), dict)
+                            else {}
+                        )
+                        short_payload = ce.should_short_circuit_insufficient_input(
+                            fdef, ctx_by_id, rb_contract, state.get("initial_inputs")
+                        )
+                        if short_payload is not None:
+                            short_val = validate_field_output(fdef, short_payload, bundle["rules"])
+                            exec_modes[fid] = "contract_insufficient_input"
+                            pre_gated_outcomes[fid] = {
+                                "value": short_payload,
+                                "validation": short_val,
+                                "attempts_used": 0,
+                                "repaired": False,
+                                "final_model_cfg": model_cfg,
+                                "final_prompt": rendered_prompt,
+                                "attempt_history": [],
+                                "exec_mode": "contract_insufficient_input",
+                            }
+
+                # W2 Research-brief & evidence gates: enforce BEFORE executing gated columns
+                if fid not in pre_gated_outcomes and fid in RESEARCH_GATE_FIELD_IDS:
+                    gate_reason = check_research_brief_gate(
+                        fid,
+                        gate_inputs,
+                        require_brief=eff_require_brief,
+                        gcs_reader=gcs_reader,
+                        gcs_client=gcs_client,
+                        gcs_fetch_fn=gcs_fetch_fn,
+                        gcs_fetcher=gcs_fetcher,
+                        allowed_local_dirs=allowed_local_dirs,
+                        allowed_base_dirs=allowed_base_dirs,
+                        allowed_dir=allowed_dir,
+                        allowed_dirs=allowed_dirs,
+                    )
+                    if gate_reason:
+                        exec_modes[fid] = "research_brief_gate_blocked"
+                        gated_val = _build_insufficient_data_payload(fdef, gate_reason)
+                        if _has_input_contract(fdef):
+                            ce = _get_contract_enforcer()
+                            if ce is not None:
+                                rb_schema = ((fdef.get("output_contract") or {}).get("json_schema"))
+                                if isinstance(rb_schema, dict):
+                                    gated_val = ce._fill_empty_object(
+                                        rb_schema,
+                                        {"status": "INSUFFICIENT_INPUT", "missing": [gate_reason]},
+                                    )
+                        pre_gated_outcomes[fid] = {
+                            "value": gated_val,
+                            "validation": {
+                                "field_id": fid,
+                                "field_name": fdef["field_name"],
+                                "passed": False,
+                                "hard_fail": False,
+                                "rules_checked": ["RESEARCH_BRIEF_GATE"],
+                                "errors": [
+                                    {
+                                        "rule_id": "RESEARCH_BRIEF_GATE",
+                                        "canonical_rule_id": "RESEARCH_BRIEF_GATE",
+                                        "severity": "error",
+                                        "detail": gate_reason,
+                                    }
+                                ],
+                                "hard_failures": [],
+                            },
+                            "attempts_used": 0,
+                            "repaired": False,
+                            "final_model_cfg": model_cfg,
+                            "final_prompt": rendered_prompt,
+                            "attempt_history": [],
+                            "exec_mode": "research_brief_gate_blocked",
+                        }
+                elif fid not in pre_gated_outcomes and fid == "L4-904":
+                    ev_pre_gate = check_evidence_gate(
+                        fid,
+                        gate_inputs,
+                        state.get("fields"),
+                        dry_run=(dry_run or not eff_enforce_evidence),
+                        enforce_evidence_gate=eff_enforce_evidence,
+                    )
+                    if ev_pre_gate:
+                        exec_modes[fid] = "evidence_gate_blocked"
+                        pre_gated_outcomes[fid] = {
+                            "value": ev_pre_gate,
+                            "validation": {
+                                "field_id": fid,
+                                "field_name": fdef["field_name"],
+                                "passed": False,
+                                "hard_fail": False,
+                                "rules_checked": ["EVIDENCE_GATE"],
+                                "errors": [
+                                    {
+                                        "rule_id": "EVIDENCE_GATE",
+                                        "canonical_rule_id": "EVIDENCE_GATE",
+                                        "severity": "error",
+                                        "detail": ev_pre_gate,
+                                    }
+                                ],
+                                "hard_failures": [],
+                            },
+                            "attempts_used": 0,
+                            "repaired": False,
+                            "final_model_cfg": model_cfg,
+                            "final_prompt": rendered_prompt,
+                            "attempt_history": [],
+                            "exec_mode": "evidence_gate_blocked",
+                        }
+
                 parent_span = stage_span_id
                 council_span_id: str | None = None
-                if lf_client is not None and council_enabled:
+                if lf_client is not None and council_enabled and fid not in pre_gated_outcomes:
                     council_span_id = f"{stage_span_id}-{fid}-council"
                     lf_client.log_span(
                         trace_id,
@@ -4657,14 +6413,16 @@ def run_stage(
                 )
 
             # --- Execute the wave (cost-saving batching for live non-council groups + parallel fallback).
-            batched_outcomes: dict[str, dict[str, Any]] = {}
+            batched_outcomes: dict[str, dict[str, Any]] = dict(pre_gated_outcomes)
             endpoint_for_batch = getattr(executor, "_endpoint_url", None) if executor is not None else None
             if (not dry_run) and use_batching and batch_size > 1 and endpoint_for_batch:
                 by_alias: dict[str, list[dict[str, Any]]] = defaultdict(list)
                 for j in jobs:
                     if (
-                        not j["council_enabled"]
+                        j["fdef"]["field_id"] not in pre_gated_outcomes
+                        and not j["council_enabled"]
                         and not _is_deterministic_intake(j["fdef"], state)
+                        and not _has_input_contract(j["fdef"])
                         and j["fdef"].get("field_id") != "L1-905"
                         and j["fdef"].get("output_type") in ("json", "string", "list", "markdown")
                     ):
@@ -4679,12 +6437,17 @@ def run_stage(
                             chunks.append(chunk)
 
                 def _exec_chunk(ch: list[dict[str, Any]]) -> dict[str, Any]:
+                    tok = _ACTIVE_RUN_ID_VAR.set(run_budget_id)
                     try:
                         return execute_batched_wave_group(
                             ch, endpoint_for_batch, api_key_batch, state, timeout_s=timeout_batch
                         )
+                    except DirectBudgetExceededError:
+                        raise
                     except Exception:
                         return {}
+                    finally:
+                        _ACTIVE_RUN_ID_VAR.reset(tok)
 
                 if pool is not None and len(chunks) > 1:
                     chunk_maps = [fut.result() for fut in [pool.submit(_exec_chunk, ch) for ch in chunks]]
@@ -4769,6 +6532,59 @@ def run_stage(
                 value = outcome["value"]
                 val_result = outcome["validation"]
 
+                # W2 Evidence gate: verify L4-904 output before accepting it into state
+                if fid == "L4-904":
+                    ev_gate = check_evidence_gate(
+                        fid,
+                        gate_inputs,
+                        state.get("fields"),
+                        dry_run=(dry_run or not eff_enforce_evidence),
+                        enforce_evidence_gate=eff_enforce_evidence,
+                        output=value,
+                    )
+                    if ev_gate:
+                        value = ev_gate
+                        val_result = {
+                            "field_id": fid,
+                            "field_name": fname,
+                            "passed": False,
+                            "hard_fail": False,
+                            "rules_checked": list(val_result.get("rules_checked") or []) + ["EVIDENCE_GATE"],
+                            "errors": [
+                                {
+                                    "rule_id": "EVIDENCE_GATE",
+                                    "canonical_rule_id": "EVIDENCE_GATE",
+                                    "severity": "error",
+                                    "detail": ev_gate,
+                                }
+                            ],
+                            "hard_failures": [],
+                        }
+                        outcome["exec_mode"] = "evidence_gate_blocked"
+
+                # Code-level gates on L1-000 (provenance passthrough) and L6-502 (never auto-publish)
+                if fid == "L1-000" and isinstance(value, dict):
+                    ce = _get_contract_enforcer()
+                    if ce is not None:
+                        prov_src = _extract_brief_inputs(state)
+                        if not prov_src.get("research_brief_sha256") and value.get("research_brief_sha256"):
+                            prov_src["research_brief_sha256"] = value["research_brief_sha256"]
+                        if not prov_src.get("site_url") and value.get("site_url"):
+                            prov_src["site_url"] = value["site_url"]
+                        if _has_input_contract(fdef):
+                            value = ce.build_l1_000_provenance(prov_src, base_payload=value)
+                        else:
+                            prov_only = ce.build_l1_000_provenance(prov_src)
+                            if "first_party_evidence" in init_in_raw:
+                                value["first_party_evidence"] = prov_only["first_party_evidence"]
+                            for pk in ("research_brief_path", "research_brief_sha256", "site_url"):
+                                if prov_only.get(pk):
+                                    value[pk] = prov_only[pk]
+                elif fid == "L6-502" and isinstance(value, dict):
+                    ce = _get_contract_enforcer()
+                    if ce is not None:
+                        value = ce.enforce_l6_502_no_auto_publish(value)
+
                 state.setdefault("fields", {})[fid] = value
                 state.setdefault("fields_by_name", {})[fname] = value
                 ctx_by_id[fid] = value
@@ -4838,11 +6654,15 @@ def run_stage(
                 if val_result["hard_fail"]:
                     stage_hard_fails += 1
     finally:
+        _ACTIVE_RUN_ID_VAR.reset(run_id_token)
         if pool is not None:
             pool.shutdown(wait=True)
 
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
     status = "HARD_FAIL" if stage_hard_fails > 0 else ("FAIL" if stage_failed > 0 else "PASS")
+    budget_snap = get_direct_budget_usage(run_id=run_budget_id)
+    if (budget_snap.get("run") or {}).get("calls", 0) > 0:
+        state["direct_budget_usage"] = budget_snap
 
     stage_report = {
         "stage_level": stage_level,
@@ -4868,6 +6688,8 @@ def run_stage(
         "langfuse_events_logged": len(lf_client.buffered_events) if (lf_client is not None and lf_client.dry_run) else 0,
         "elapsed_ms": elapsed_ms,
     }
+    if (budget_snap.get("run") or {}).get("calls", 0) > 0:
+        stage_report["direct_budget_usage"] = budget_snap
 
     state["current_stage"] = stage_level
     completed = set(state.get("completed_stages", []))
@@ -4931,6 +6753,17 @@ def run_pipeline(
     defer_media: bool = False,
     media_only: bool = False,
     prior_fields: dict[str, Any] | None = None,
+    strict_research_gate: bool | None = None,
+    enforce_research_gate: bool | None = None,
+    enforce_evidence_gate: bool | None = None,
+    gcs_reader: Callable[..., Any] | None = None,
+    gcs_client: Any = None,
+    gcs_fetch_fn: Callable[[str, str], bytes] | None = None,
+    gcs_fetcher: Callable[..., Any] | None = None,
+    allowed_local_dirs: str | Path | list[str | Path] | tuple[str | Path, ...] | None = None,
+    allowed_base_dirs: str | Path | list[str | Path] | tuple[str | Path, ...] | None = None,
+    allowed_dir: str | Path | list[str | Path] | tuple[str | Path, ...] | None = None,
+    allowed_dirs: list[str | Path] | tuple[str | Path, ...] | None = None,
 ) -> dict[str, Any]:
     """
     Execute levels `start_stage` -> `end_stage` in topological order with
@@ -4976,6 +6809,9 @@ def run_pipeline(
             state["google_update_window"] = check_google_update_window(eff_date)
         if initial_inputs:
             state.setdefault("initial_inputs", {}).update(initial_inputs)
+            if "research_brief_path" in initial_inputs and "research_brief" not in initial_inputs:
+                state.pop("_resolved_research_brief", None)
+                state.pop("research_brief", None)
     else:
         state = init_pipeline_state(
             content_type=content_type,
@@ -4989,8 +6825,29 @@ def run_pipeline(
             site_description=site_description,
             excel_base_brief=excel_base_brief,
             excel_row=excel_row,
+            gcs_reader=gcs_reader,
+            gcs_client=gcs_client,
+            gcs_fetch_fn=gcs_fetch_fn,
+            gcs_fetcher=gcs_fetcher,
+            allowed_local_dirs=allowed_local_dirs,
+            allowed_base_dirs=allowed_base_dirs,
+            allowed_dir=allowed_dir,
+            allowed_dirs=allowed_dirs,
         )
         content_type = state["content_type"]
+
+    _ensure_research_brief_loaded(
+        state,
+        gcs_reader=gcs_reader,
+        gcs_client=gcs_client,
+        gcs_fetch_fn=gcs_fetch_fn,
+        gcs_fetcher=gcs_fetcher,
+        allowed_local_dirs=allowed_local_dirs,
+        allowed_base_dirs=allowed_base_dirs,
+        allowed_dir=allowed_dir,
+        allowed_dirs=allowed_dirs,
+        defer_offline_gcs=False,
+    )
 
     if isinstance(prior_fields, dict) and prior_fields:
         state.setdefault("fields", {}).update(prior_fields)
@@ -5034,6 +6891,17 @@ def run_pipeline(
                 escalate_on_repair=escalate_on_repair,
                 use_adaptive_routing=use_adaptive_routing,
                 adaptive_policy=adaptive_policy,
+                strict_research_gate=strict_research_gate,
+                enforce_research_gate=enforce_research_gate,
+                enforce_evidence_gate=enforce_evidence_gate,
+                gcs_reader=gcs_reader,
+                gcs_client=gcs_client,
+                gcs_fetch_fn=gcs_fetch_fn,
+                gcs_fetcher=gcs_fetcher,
+                allowed_local_dirs=allowed_local_dirs,
+                allowed_base_dirs=allowed_base_dirs,
+                allowed_dir=allowed_dir,
+                allowed_dirs=allowed_dirs,
             )
             res["stage_report"]["refine_pass"] = pass_no
             stage_results.append(res["stage_report"])
@@ -5081,6 +6949,8 @@ def run_pipeline(
         "fields": state["fields"],
         "field_metadata": state["field_metadata"],
     }
+    if state.get("direct_budget_usage"):
+        result["direct_budget_usage"] = state["direct_budget_usage"]
 
     scorer = _get_masterpiece_scorer()
     masterpiece_score = scorer.score_pipeline_output(result) if scorer is not None else None

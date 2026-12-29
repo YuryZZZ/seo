@@ -1,0 +1,91 @@
+version: '3.8'
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: waterfall_os
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: localdev
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../../packages/db/schema.sql:/docker-entrypoint-initdb.d/00-schema.sql
+      - ../../packages/db/seeds.sql:/docker-entrypoint-initdb.d/01-seeds.sql
+
+  api:
+    image: node:20-alpine
+    working_dir: /app
+    command: sh -lc "corepack enable && pnpm install && pnpm --filter @waterfall/api build && pnpm --filter @waterfall/api start"
+    ports:
+      - '4000:4000'
+    environment:
+      DATABASE_URL: postgresql://postgres:localdev@postgres:5432/waterfall_os
+      API_PORT: 4000
+      SITE_BASE_URL: ${SITE_BASE_URL:-https://example.com}
+    env_file:
+      - ../../.env.local
+    volumes:
+      - ../../:/app
+      - /app/node_modules
+    depends_on:
+      - postgres
+
+  admin-ui:
+    image: node:20-alpine
+    working_dir: /app
+    command: sh -lc "corepack enable && pnpm install && pnpm --filter @waterfall/admin-ui dev"
+    ports:
+      - '3000:3000'
+    environment:
+      VITE_API_URL: http://localhost:4000
+    volumes:
+      - ../../:/app
+      - /app/node_modules
+    depends_on:
+      - api
+
+  engine:
+    image: node:20-alpine
+    working_dir: /app
+    command: sh -lc "corepack enable && pnpm install && pnpm --filter @waterfall/engine build && pnpm --filter @waterfall/engine start"
+    environment:
+      DATABASE_URL: postgresql://postgres:localdev@postgres:5432/waterfall_os
+    env_file:
+      - ../../.env.local
+    volumes:
+      - ../../:/app
+      - /app/node_modules
+    depends_on:
+      - postgres
+
+  media-worker:
+    image: node:20-alpine
+    working_dir: /app
+    command: sh -lc "corepack enable && pnpm install && pnpm --filter @waterfall/media-worker build && pnpm --filter @waterfall/media-worker start"
+    environment:
+      DATABASE_URL: postgresql://postgres:localdev@postgres:5432/waterfall_os
+    env_file:
+      - ../../.env.local
+    volumes:
+      - ../../:/app
+      - /app/node_modules
+    depends_on:
+      - postgres
+
+  experiment-runner:
+    image: node:20-alpine
+    working_dir: /app
+    command: sh -lc "corepack enable && pnpm install && pnpm --filter @waterfall/experiment-runner build && pnpm --filter @waterfall/experiment-runner start"
+    environment:
+      DATABASE_URL: postgresql://postgres:localdev@postgres:5432/waterfall_os
+    env_file:
+      - ../../.env.local
+    volumes:
+      - ../../:/app
+      - /app/node_modules
+    depends_on:
+      - postgres
+
+volumes:
+  postgres_data:

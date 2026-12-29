@@ -6,9 +6,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+RUN pip install --no-cache-dir "psycopg[binary]>=3.1,<4"
+
 # Copy only the lightweight Enterprise Waterfall v2 & 2026 Framework artifacts
 COPY docs/industry_updates_2025_2026/ /app/docs/industry_updates_2025_2026/
 COPY waterfall-content-os/waterfall-content-os/data/imports/enterprise_v2/ /app/waterfall-content-os/waterfall-content-os/data/imports/enterprise_v2/
+COPY waterfall-content-os/waterfall-content-os/packages/db/schema.sql /app/waterfall-content-os/waterfall-content-os/packages/db/schema.sql
 COPY waterfall-content-os/waterfall-content-os/packages/db/migrations/ /app/waterfall-content-os/waterfall-content-os/packages/db/migrations/
 COPY waterfall-content-os/waterfall-content-os/scripts/ /app/waterfall-content-os/waterfall-content-os/scripts/
 

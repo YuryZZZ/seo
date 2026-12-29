@@ -1,0 +1,6 @@
+{
+  "_note": "Copy to a working file, replace every <...> placeholder with the owner's own words, then run scripts/make_case.py. Keys starting with _ are ignored. first_party_evidence is a list of {type, statement, source} objects; use [] when there is none. Never invent facts here.",
+  "raw_brief": "<describe the site in the owner's own words: what the business does, page type, main keyword, topics, target outcome, market>",
+  "first_party_evidence": [],
+  "site_url": "<full URL of the site, or remove this line>"
+}

@@ -1,0 +1,9 @@
+{
+  "name": "@waterfall/field-compiler",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "dist/field-compiler/src/index.js",
+  "types": "dist/field-compiler/src/index.d.ts",
+  "scripts": { "build": "tsc -p tsconfig.json" },
+  "dependencies": { "@waterfall/shared-types": "workspace:*" }
+}

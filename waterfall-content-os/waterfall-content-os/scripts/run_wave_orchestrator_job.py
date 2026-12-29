@@ -19,21 +19,34 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
-_TOKEN_CACHE: dict[str, Any] = {"token": "", "expires_at": 0.0}
+_TOKEN_CACHE: dict[str, dict[str, Any]] = {}
 _TOKEN_LOCK = threading.Lock()
 
 
-def _identity_token(explicit_token: str | None = None) -> str:
+def _normalize_audience(base_url: str | None) -> str:
+    """Derive Cloud Run ID-token audience (scheme://host, no trailing slash or path) from base_url."""
+    raw = str(base_url or "").strip().rstrip("/")
+    if not raw:
+        return ""
+    parsed = urllib.parse.urlsplit(raw)
+    if parsed.scheme and parsed.netloc:
+        return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}".rstrip("/")
+    return raw
+
+
+def _identity_token(explicit_token: str | None = None, *, base_url: str | None = None) -> str:
     tok = (explicit_token or os.environ.get("WATERFALL_AUTH_TOKEN") or "").strip()
     if tok:
         return tok
+    audience = _normalize_audience(base_url if base_url is not None else os.environ.get("SEO_WATERFALL_V2_URL", ""))
     now = time.monotonic()
     with _TOKEN_LOCK:
-        if _TOKEN_CACHE["token"] and now < _TOKEN_CACHE["expires_at"]:
-            return str(_TOKEN_CACHE["token"])
+        cached = _TOKEN_CACHE.get(audience)
+        if isinstance(cached, dict) and cached.get("token") and now < float(cached.get("expires_at", 0.0)):
+            return str(cached["token"])
         meta_url = (
             "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity"
-            "?audience=" + urllib.parse.quote(os.environ.get("SEO_WATERFALL_V2_URL", ""), safe="")
+            "?audience=" + urllib.parse.quote(audience, safe="")
         )
         if os.environ.get("K_SERVICE") or os.environ.get("CLOUD_RUN_JOB"):
             try:
@@ -41,8 +54,7 @@ def _identity_token(explicit_token: str | None = None) -> str:
                 with urllib.request.urlopen(req, timeout=5) as resp:
                     fetched = resp.read().decode("utf-8").strip()
                     if fetched:
-                        _TOKEN_CACHE["token"] = fetched
-                        _TOKEN_CACHE["expires_at"] = now + 1200.0
+                        _TOKEN_CACHE[audience] = {"token": fetched, "expires_at": now + 1200.0}
                         return fetched
             except Exception:
                 pass
@@ -55,8 +67,7 @@ def _identity_token(explicit_token: str | None = None) -> str:
             check=True,
         )
         fetched = proc.stdout.strip()
-        _TOKEN_CACHE["token"] = fetched
-        _TOKEN_CACHE["expires_at"] = now + 1200.0
+        _TOKEN_CACHE[audience] = {"token": fetched, "expires_at": now + 1200.0}
         return fetched
 
 
@@ -104,15 +115,18 @@ def run_wave_job(
             "media_only": "true" if media_only else "false",
         }
     )
-    tok = _identity_token()
+    tok = _identity_token(base_url=base)
     plan = _http_json("GET", f"{base}/v2/jobs/wave-plan?{q}", token=tok, timeout_s=60)
     waves = plan.get("waves") or []
     checkpoint_uri = f"gs://{gcs_bucket}/v3-jobs/{job_id}-checkpoint.json"
     t0 = time.monotonic()
     last_resp: dict[str, Any] = {}
+    carried_ctx: dict[str, Any] | None = None
+    seen_fields: dict[str, Any] = {}
+    seen_meta: dict[str, Any] = {}
 
     for idx, w in enumerate(waves):
-        tok = _identity_token()
+        tok = _identity_token(base_url=base)
         is_last = idx == len(waves) - 1
         body: dict[str, Any] = {
             **intake,
@@ -129,18 +143,54 @@ def run_wave_job(
             "skip_completed": True,
             "final_wave": is_last,
         }
+        if isinstance(carried_ctx, dict):
+            body["row_context"] = carried_ctx
         w_t0 = time.monotonic()
-        for attempt in range(2):
+        # Respect GCS 1-write/sec/object burst limit during rapid dry-run waves.
+        if idx > 0 and dry_run:
+            time.sleep(1.05)
+        for attempt in range(4):
             try:
-                tok = _identity_token()
+                tok = _identity_token(base_url=base)
                 last_resp = _http_json("POST", f"{base}/v2/jobs/run-wave", body, token=tok, timeout_s=600)
                 break
             except Exception as exc:
-                if attempt == 0 and ("timed out" in str(exc).lower() or isinstance(exc, TimeoutError)):
-                    print(f"[{job_id}] transient timeout on {w['wave_id']}, retrying via checkpoint...", flush=True)
-                    time.sleep(2.0)
+                msg = str(exc).lower()
+                transient = (
+                    "timed out" in msg
+                    or isinstance(exc, TimeoutError)
+                    or "503" in msg
+                    or "429" in msg
+                    or "502" in msg
+                    or "504" in msg
+                )
+                if attempt < 3 and transient:
+                    import random
+                    backoff = 1.2 * (2 ** attempt) + random.uniform(0.05, 0.4)
+                    print(
+                        f"[{job_id}] transient error on {w['wave_id']} ({type(exc).__name__}: {exc}); "
+                        f"retrying in {backoff:.1f}s...",
+                        flush=True,
+                    )
+                    time.sleep(backoff)
                     continue
                 raise
+        # Enforce strict monotonic field union across waves; fail loudly if any field was dropped.
+        resp_ctx = last_resp.get("row_context")
+        if isinstance(resp_ctx, dict):
+            resp_fields = dict(resp_ctx.get("fields") or {})
+            dropped = sorted(set(seen_fields.keys()) - set(resp_fields.keys()))
+            if dropped:
+                raise RuntimeError(
+                    f"[{job_id}] wave {idx + 1}/{len(waves)} ({w['wave_id']}) dropped prior fields: {dropped}"
+                )
+            seen_fields.update(resp_fields)
+            seen_meta.update(resp_ctx.get("field_metadata") or {})
+            resp_ctx["fields"] = dict(seen_fields)
+            resp_ctx["field_metadata"] = dict(seen_meta)
+            carried_ctx = resp_ctx
+            last_resp["row_context"] = resp_ctx
+            last_resp["completed_columns"] = len(seen_fields)
         dt = time.monotonic() - w_t0
         print(
             f"[{job_id}] wave {idx + 1}/{len(waves)} ({w['wave_id']}: {w['field_ids']}) -> "
@@ -150,7 +200,7 @@ def run_wave_job(
         if last_resp.get("stage_status") == "HARD_FAIL":
             break
 
-    tok = _identity_token()
+    tok = _identity_token(base_url=base)
     row_ctx = last_resp.get("row_context") or {}
     asm = _http_json(
         "POST",
@@ -180,7 +230,7 @@ def run_wave_job(
     }
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Step Waterfall v4.8 waves via GCS checkpoints.")
     p.add_argument("--base-url", default=os.environ.get("SEO_WATERFALL_V2_URL", ""))
     p.add_argument("--gcs-bucket", default=os.environ.get("GCS_ASSETS_BUCKET", ""))
@@ -191,25 +241,54 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--topic", default="")
     p.add_argument("--desired-outcome", default="")
     p.add_argument("--site-description", default="")
-    p.add_argument("--defer-media", action="store_true", default=True)
+    p.add_argument("--research-brief-path", default=os.environ.get("RESEARCH_BRIEF_PATH", ""))
+    p.add_argument("--research-brief-sha256", default=os.environ.get("RESEARCH_BRIEF_SHA256", ""))
+    p.add_argument("--first-party-evidence-json", default=os.environ.get("FIRST_PARTY_EVIDENCE_JSON", ""))
+    p.add_argument("--first-party-evidence-file", default=os.environ.get("FIRST_PARTY_EVIDENCE_FILE", ""))
+    p.add_argument(
+        "--defer-media",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Defer Stage L5 media generation (pass --no-defer-media to disable).",
+    )
     p.add_argument("--media-only", action="store_true", default=False)
     p.add_argument("--dry-run", action="store_true", default=False)
     p.add_argument("--max-llm-cols-per-wave", type=int, default=4)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = build_parser()
     args = p.parse_args(argv)
 
     if not args.base_url or not args.gcs_bucket:
         p.error("--base-url (or SEO_WATERFALL_V2_URL) and --gcs-bucket (or GCS_ASSETS_BUCKET) are required.")
 
+    initial_inputs: dict[str, Any] = {}
+    if str(args.research_brief_path or "").strip():
+        initial_inputs["research_brief_path"] = str(args.research_brief_path).strip()
+    if str(args.research_brief_sha256 or "").strip():
+        initial_inputs["research_brief_sha256"] = str(args.research_brief_sha256).strip()
+    if str(args.first_party_evidence_file or "").strip():
+        with open(str(args.first_party_evidence_file).strip(), encoding="utf-8-sig") as fh:
+            initial_inputs["first_party_evidence"] = json.load(fh)
+    elif str(args.first_party_evidence_json or "").strip():
+        initial_inputs["first_party_evidence"] = json.loads(str(args.first_party_evidence_json).strip())
+
+    intake_payload: dict[str, Any] = {
+        "content_type": args.content_type,
+        "keyword": args.keyword,
+        "location": args.location,
+        "topic": args.topic or args.keyword,
+        "desired_outcome": args.desired_outcome,
+        "site_description": args.site_description,
+    }
+    if initial_inputs:
+        intake_payload["initial_inputs"] = initial_inputs
+
     res = run_wave_job(
         args.base_url,
-        {
-            "content_type": args.content_type,
-            "keyword": args.keyword,
-            "location": args.location,
-            "topic": args.topic or args.keyword,
-            "desired_outcome": args.desired_outcome,
-            "site_description": args.site_description,
-        },
+        intake_payload,
         job_id=args.job_id,
         gcs_bucket=args.gcs_bucket,
         defer_media=False if args.media_only else args.defer_media,

@@ -117,3 +117,20 @@ node_modules/
 scratch/
 .scratch/
 tmp/
+
+# Local AI / IDE harness directories
+.agents/
+.ai/
+.gemini/
+.mcp/
+opencode/
+
+# Local DBs, Windows device artifacts, and scratch archives
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite*
+nul
+archive/
+tania_production/
