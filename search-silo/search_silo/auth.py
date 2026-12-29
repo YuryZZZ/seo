@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import urllib.parse
 import urllib.request
 from typing import Callable
 
@@ -18,7 +19,9 @@ from .http import redact
 GSC_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly"
 _METADATA = ("http://metadata.google.internal/computeMetadata/v1/instance/"
              "service-accounts/default/token?scopes=")
+_IDENTITY_PATH = "/computeMetadata/v1/instance/service-accounts/default/identity"
 _GOOGLE_TOKEN = re.compile(r"(ya29\.|1//)[A-Za-z0-9._\-]+")
+_JWT = re.compile(r"^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$")
 _REASON_MAX = 200
 
 # Extra sources tried first: callables(scopes) -> token or None. The desktop app adds its browser sign-in.
@@ -58,3 +61,45 @@ def google_access_token(scopes: list[str]) -> str:
             reasons.append(_reason("metadata server failed", exc))
     missing = ["Application Default Credentials (service account or gcloud ADC login)", *reasons]
     raise NotConfigured("google_auth", missing)
+
+
+def cloud_run_origin(url: str) -> str | None:
+    """Return the https origin for a Cloud Run *.run.app URL, else None."""
+    try:
+        parts = urllib.parse.urlsplit((url or "").strip())
+    except Exception:
+        return None
+    if parts.scheme.lower() != "https" or parts.username or parts.password:
+        return None
+    host = (parts.hostname or "").lower().rstrip(".")
+    if host in ("run.app", "a.run.app") or not host.endswith(".run.app"):
+        return None
+    if not host[:-len(".run.app")] or (parts.port not in (None, 443)):
+        return None
+    return f"https://{host}"
+
+
+def google_identity_token(audience: str) -> str | None:
+    """Fetch a Google-signed identity token for a Cloud Run audience from the metadata server.
+
+    Returns None when not running on GCP (so tests and local runs never touch metadata) or on any failure.
+    The token is never logged, raised or included in error messages.
+    """
+    if not (os.getenv("K_SERVICE") or os.getenv("CLOUD_RUN_JOB") or os.getenv("GCE_METADATA_HOST")):
+        return None
+    aud = (audience or "").strip().rstrip("/")
+    parts = urllib.parse.urlsplit(aud)
+    if parts.scheme.lower() != "https" or not parts.hostname or parts.username or parts.password or parts.query or parts.fragment:
+        return None
+    host = os.getenv("GCE_METADATA_HOST", "").strip().rstrip("/")
+    if host and not host.startswith(("http://", "https://")):
+        host = "http://" + host
+    metadata_base = host or "http://metadata.google.internal"
+    url = f"{metadata_base}{_IDENTITY_PATH}?audience={urllib.parse.quote(aud, safe='')}&format=full"
+    try:
+        req = urllib.request.Request(url, headers={"Metadata-Flavor": "Google"})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            token = resp.read().decode("utf-8", "replace").strip()
+    except Exception:
+        return None
+    return token if _JWT.match(token) else None

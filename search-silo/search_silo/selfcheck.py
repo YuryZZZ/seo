@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable
 
-from . import envfile, fastapi_llm, langfuse_tracer
+from . import auth, envfile, fastapi_llm, langfuse_tracer
 from .errors import NotConfigured, ProviderError
 from .http import redact, request_json, validate_credential_endpoint_url
 from .registry import Registry
@@ -346,9 +346,16 @@ def _call_langflow(_reg: Any) -> Any:
         allow_localhost_http=not is_prod,
     )
     api_key = (os.getenv("LANGFLOW_API_KEY") or "").strip()
-    headers = {"x-api-key": api_key} if api_key else None
+    headers: dict[str, str] = {}
+    if api_key:
+        headers["x-api-key"] = api_key
+    origin = auth.cloud_run_origin(base)
+    if origin:
+        token = auth.google_identity_token(origin)
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
     try:
-        data = request_json("langflow", "GET", f"{base}/health", headers=headers, timeout=20.0)
+        data = request_json("langflow", "GET", f"{base}/health", headers=headers or None, timeout=20.0)
     except ProviderError as exc:
         if exc.status == 403:
             raise ProviderError(

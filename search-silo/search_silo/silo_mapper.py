@@ -21,7 +21,7 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
-from . import fastapi_llm, http
+from . import auth, fastapi_llm, http
 from .ai_visibility import expand_fanout_queries
 from .geo_2027 import geo_2027_brief
 from .models import SerpResponse, utcnow
@@ -554,6 +554,11 @@ def trigger_langflow(flow_id: str, input_value: str,
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
     if key:
         headers["x-api-key"] = key
+    origin = auth.cloud_run_origin(base)
+    if origin:
+        token = auth.google_identity_token(origin)
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(url, data=payload, headers=headers, method="POST")
     with http.urlopen_no_redirect(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8", "replace"))
