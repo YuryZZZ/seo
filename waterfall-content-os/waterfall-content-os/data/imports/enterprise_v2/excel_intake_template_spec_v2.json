@@ -772,20 +772,6 @@
     },
     {
       "excel_column_index": 51,
-      "field_id": "L6-502",
-      "field_name": "unified_publish_manifest",
-      "waterfall_level": 6,
-      "section": "Audit",
-      "field_mode": "deterministic_tool",
-      "column_role": "DETERMINISTIC_TOOL_STAGE_L6",
-      "output_type": "json",
-      "capability_tier": "deterministic_tool_tier",
-      "render_tier": null,
-      "system_instruction_objective_skeleton": "Deterministic tool: assemble the canonical CMS-ready publish manifest linking SEO metadata, multipart body, grounded FAQs, 2026 JSON-LD, primary media specs, quality report, and SSR audit.",
-      "has_dynamic_context_skeleton": true
-    },
-    {
-      "excel_column_index": 52,
       "field_id": "L6-515",
       "field_name": "multimodal_asset_production_queue",
       "waterfall_level": 6,
@@ -799,7 +785,7 @@
       "has_dynamic_context_skeleton": true
     },
     {
-      "excel_column_index": 53,
+      "excel_column_index": 52,
       "field_id": "L6-901",
       "field_name": "ssr_raw_html_parity_check",
       "waterfall_level": 6,
@@ -810,6 +796,20 @@
       "capability_tier": "deterministic_tool_tier",
       "render_tier": null,
       "system_instruction_objective_skeleton": "Deterministic tool: compile semantic SSR HTML from Parts 01-06 + FAQs + JSON-LD and compute true raw-HTML vs prose token coverage (>=90%) plus JSON-LD @graph verification.",
+      "has_dynamic_context_skeleton": true
+    },
+    {
+      "excel_column_index": 53,
+      "field_id": "L6-502",
+      "field_name": "unified_publish_manifest",
+      "waterfall_level": 6,
+      "section": "Audit",
+      "field_mode": "deterministic_tool",
+      "column_role": "DETERMINISTIC_TOOL_STAGE_L6",
+      "output_type": "json",
+      "capability_tier": "deterministic_tool_tier",
+      "render_tier": null,
+      "system_instruction_objective_skeleton": "Deterministic tool: assemble the canonical CMS-ready publish manifest linking SEO metadata, multipart body, grounded FAQs, 2026 JSON-LD, primary media specs, quality report, and SSR audit.",
       "has_dynamic_context_skeleton": true
     },
     {

@@ -2068,115 +2068,6 @@
       "min_approval_score": 0.9
     },
     {
-      "field_id": "L6-502",
-      "field_name": "unified_publish_manifest",
-      "waterfall_level": 6,
-      "section": "Audit",
-      "field_mode": "deterministic_tool",
-      "capability_tier": "deterministic_tool_tier",
-      "render_tier": null,
-      "langfuse_prompt_name": "waterfall_v2.L6-502.unified_publish_manifest",
-      "langfuse_required_label": "production",
-      "approval_status": "PENDING_5_AGENT_APPROVAL",
-      "min_approving_agents": 5,
-      "nested_row_references": [
-        {
-          "dep_field_id": "L1-905",
-          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
-          "dep_level": 1,
-          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
-          "direction": "LEFT_UPSTREAM"
-        },
-        {
-          "dep_field_id": "L4-301",
-          "dep_field_name": "seo_meta_title",
-          "dep_level": 4,
-          "token": "{{row.L4-301.seo_meta_title}}",
-          "direction": "LEFT_UPSTREAM"
-        },
-        {
-          "dep_field_id": "L4-302",
-          "dep_field_name": "seo_meta_description",
-          "dep_level": 4,
-          "token": "{{row.L4-302.seo_meta_description}}",
-          "direction": "LEFT_UPSTREAM"
-        },
-        {
-          "dep_field_id": "L4-303",
-          "dep_field_name": "canonical_url_slug",
-          "dep_level": 4,
-          "token": "{{row.L4-303.canonical_url_slug}}",
-          "direction": "LEFT_UPSTREAM"
-        },
-        {
-          "dep_field_id": "L4-901",
-          "dep_field_name": "longform_part_01_intro_bluf",
-          "dep_level": 4,
-          "token": "{{row.L4-901.longform_part_01_intro_bluf}}",
-          "direction": "LEFT_UPSTREAM"
-        },
-        {
-          "dep_field_id": "L4-906",
-          "dep_field_name": "longform_part_06_conclusion_cta",
-          "dep_level": 4,
-          "token": "{{row.L4-906.longform_part_06_conclusion_cta}}",
-          "direction": "LEFT_UPSTREAM"
-        },
-        {
-          "dep_field_id": "L4-907",
-          "dep_field_name": "faq_human_ux_section",
-          "dep_level": 4,
-          "token": "{{row.L4-907.faq_human_ux_section}}",
-          "direction": "LEFT_UPSTREAM"
-        },
-        {
-          "dep_field_id": "L4-910",
-          "dep_field_name": "entity_schema_graph_2026",
-          "dep_level": 4,
-          "token": "{{row.L4-910.entity_schema_graph_2026}}",
-          "direction": "LEFT_UPSTREAM"
-        },
-        {
-          "dep_field_id": "L5-902",
-          "dep_field_name": "hero_image_prompt_pro",
-          "dep_level": 5,
-          "token": "{{row.L5-902.hero_image_prompt_pro}}",
-          "direction": "LEFT_UPSTREAM"
-        },
-        {
-          "dep_field_id": "L5-909",
-          "dep_field_name": "video_ai_generation_prompts",
-          "dep_level": 5,
-          "token": "{{row.L5-909.video_ai_generation_prompts}}",
-          "direction": "LEFT_UPSTREAM"
-        },
-        {
-          "dep_field_id": "L5-910",
-          "dep_field_name": "voiceover_full_script_ssml",
-          "dep_level": 5,
-          "token": "{{row.L5-910.voiceover_full_script_ssml}}",
-          "direction": "LEFT_UPSTREAM"
-        },
-        {
-          "dep_field_id": "L6-501",
-          "dep_field_name": "editorial_and_factual_quality_report",
-          "dep_level": 6,
-          "token": "{{row.L6-501.editorial_and_factual_quality_report}}",
-          "direction": "SAME_LEVEL_LEFT"
-        },
-        {
-          "dep_field_id": "L6-901",
-          "dep_field_name": "ssr_raw_html_parity_check",
-          "dep_level": 6,
-          "token": "{{row.L6-901.ssr_raw_html_parity_check}}",
-          "direction": "SAME_LEVEL_LEFT"
-        }
-      ],
-      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L4-301.seo_meta_title}} | {{row.L4-302.seo_meta_description}} | {{row.L4-303.canonical_url_slug}} | {{row.L4-901.longform_part_01_intro_bluf}} | {{row.L4-906.longform_part_06_conclusion_cta}} | {{row.L4-907.faq_human_ux_section}} | {{row.L4-910.entity_schema_graph_2026}} | {{row.L5-902.hero_image_prompt_pro}} | {{row.L5-909.video_ai_generation_prompts}} | {{row.L5-910.voiceover_full_script_ssml}} | {{row.L6-501.editorial_and_factual_quality_report}} | {{row.L6-901.ssr_raw_html_parity_check}}",
-      "approval_flow_trace_name": "prompt_approval.L6.L6-502",
-      "min_approval_score": 0.9
-    },
-    {
       "field_id": "L6-515",
       "field_name": "multimodal_asset_production_queue",
       "waterfall_level": 6,
@@ -2371,6 +2262,115 @@
       ],
       "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L4-901.longform_part_01_intro_bluf}} | {{row.L4-902.longform_part_02_core_deep_dive}} | {{row.L4-903.longform_part_03_framework_or_process}} | {{row.L4-904.longform_part_04_proof_cases_data}} | {{row.L4-905.longform_part_05_pitfalls_and_advanced}} | {{row.L4-906.longform_part_06_conclusion_cta}} | {{row.L4-907.faq_human_ux_section}} | {{row.L4-910.entity_schema_graph_2026}}",
       "approval_flow_trace_name": "prompt_approval.L6.L6-901",
+      "min_approval_score": 0.9
+    },
+    {
+      "field_id": "L6-502",
+      "field_name": "unified_publish_manifest",
+      "waterfall_level": 6,
+      "section": "Audit",
+      "field_mode": "deterministic_tool",
+      "capability_tier": "deterministic_tool_tier",
+      "render_tier": null,
+      "langfuse_prompt_name": "waterfall_v2.L6-502.unified_publish_manifest",
+      "langfuse_required_label": "production",
+      "approval_status": "PENDING_5_AGENT_APPROVAL",
+      "min_approving_agents": 5,
+      "nested_row_references": [
+        {
+          "dep_field_id": "L1-905",
+          "dep_field_name": "dynamic_site_dna_and_prompt_adapter",
+          "dep_level": 1,
+          "token": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-301",
+          "dep_field_name": "seo_meta_title",
+          "dep_level": 4,
+          "token": "{{row.L4-301.seo_meta_title}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-302",
+          "dep_field_name": "seo_meta_description",
+          "dep_level": 4,
+          "token": "{{row.L4-302.seo_meta_description}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-303",
+          "dep_field_name": "canonical_url_slug",
+          "dep_level": 4,
+          "token": "{{row.L4-303.canonical_url_slug}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-901",
+          "dep_field_name": "longform_part_01_intro_bluf",
+          "dep_level": 4,
+          "token": "{{row.L4-901.longform_part_01_intro_bluf}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-906",
+          "dep_field_name": "longform_part_06_conclusion_cta",
+          "dep_level": 4,
+          "token": "{{row.L4-906.longform_part_06_conclusion_cta}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-907",
+          "dep_field_name": "faq_human_ux_section",
+          "dep_level": 4,
+          "token": "{{row.L4-907.faq_human_ux_section}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L4-910",
+          "dep_field_name": "entity_schema_graph_2026",
+          "dep_level": 4,
+          "token": "{{row.L4-910.entity_schema_graph_2026}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-902",
+          "dep_field_name": "hero_image_prompt_pro",
+          "dep_level": 5,
+          "token": "{{row.L5-902.hero_image_prompt_pro}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-909",
+          "dep_field_name": "video_ai_generation_prompts",
+          "dep_level": 5,
+          "token": "{{row.L5-909.video_ai_generation_prompts}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L5-910",
+          "dep_field_name": "voiceover_full_script_ssml",
+          "dep_level": 5,
+          "token": "{{row.L5-910.voiceover_full_script_ssml}}",
+          "direction": "LEFT_UPSTREAM"
+        },
+        {
+          "dep_field_id": "L6-501",
+          "dep_field_name": "editorial_and_factual_quality_report",
+          "dep_level": 6,
+          "token": "{{row.L6-501.editorial_and_factual_quality_report}}",
+          "direction": "SAME_LEVEL_LEFT"
+        },
+        {
+          "dep_field_id": "L6-901",
+          "dep_field_name": "ssr_raw_html_parity_check",
+          "dep_level": 6,
+          "token": "{{row.L6-901.ssr_raw_html_parity_check}}",
+          "direction": "SAME_LEVEL_LEFT"
+        }
+      ],
+      "nested_ref_block": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}} | {{row.L4-301.seo_meta_title}} | {{row.L4-302.seo_meta_description}} | {{row.L4-303.canonical_url_slug}} | {{row.L4-901.longform_part_01_intro_bluf}} | {{row.L4-906.longform_part_06_conclusion_cta}} | {{row.L4-907.faq_human_ux_section}} | {{row.L4-910.entity_schema_graph_2026}} | {{row.L5-902.hero_image_prompt_pro}} | {{row.L5-909.video_ai_generation_prompts}} | {{row.L5-910.voiceover_full_script_ssml}} | {{row.L6-501.editorial_and_factual_quality_report}} | {{row.L6-901.ssr_raw_html_parity_check}}",
+      "approval_flow_trace_name": "prompt_approval.L6.L6-502",
       "min_approval_score": 0.9
     },
     {

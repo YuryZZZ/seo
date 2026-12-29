@@ -194,326 +194,6 @@
       "dynamic_prompt": "Audit the written parts for factual claims, FAQ contradictions and schema consistency.\nPart 01: {{L4-901.value}}\nPart 02: {{L4-902.value}}\nPart 03: {{L4-903.value}}\nPart 04: {{L4-904.value}}\nPart 05: {{L4-905.value}}\nPart 06: {{L4-906.value}}\nFAQ pairs: {{L4-907.items}}\nSchema graph: {{L4-910.json_ld}}\nRegulated: {{L1-905.is_regulated_ymyl}}\nCompliance guardrails: {{L1-905.compliance_guardrails}}"
     },
     {
-      "field_id": "L6-502",
-      "field_name": "unified_publish_manifest",
-      "purpose": "Assemble the CMS publish manifest by copying the read SEO fields, body references and quality results, and set a review-only publish status that is never a published status.",
-      "reads": [
-        {
-          "ref": "L1-901.value",
-          "required": true,
-          "why": "page archetype copied into content_type and selecting website vs article open_graph.og_type"
-        },
-        {
-          "ref": "L1-007.value",
-          "required": false,
-          "why": "verified site base URL joined with L4-303.value to form canonical_url and open_graph.og_url"
-        },
-        {
-          "ref": "L4-301.value",
-          "required": true,
-          "why": "SEO meta title, copied to meta_title and open_graph.og_title"
-        },
-        {
-          "ref": "L4-302.value",
-          "required": true,
-          "why": "SEO meta description, copied to meta_description and open_graph.og_description"
-        },
-        {
-          "ref": "L4-303.value",
-          "required": true,
-          "why": "canonical URL slug, inventoried as the page address part"
-        },
-        {
-          "ref": "L4-901.value",
-          "required": true,
-          "why": "part 01 body, checked for presence and inventoried"
-        },
-        {
-          "ref": "L4-906.value",
-          "required": true,
-          "why": "part 06 body, checked for presence and inventoried"
-        },
-        {
-          "ref": "L4-907.items",
-          "required": true,
-          "why": "grounded FAQ pairs, checked for presence and inventoried"
-        },
-        {
-          "ref": "L4-910.json_ld",
-          "required": true,
-          "why": "2026 JSON-LD graph, checked for presence and inventoried"
-        },
-        {
-          "ref": "L5-902.items",
-          "required": false,
-          "why": "optional hero image asset (DEFERRED_TO_PHASE_2 during Phase 1 defer_media=true)"
-        },
-        {
-          "ref": "L5-909.items",
-          "required": false,
-          "why": "video scene prompts, inventoried when a video is produced"
-        },
-        {
-          "ref": "L5-910.value",
-          "required": false,
-          "why": "voiceover script, inventoried when a voiceover is produced"
-        },
-        {
-          "ref": "L6-501.status",
-          "required": true,
-          "why": "quality report status, a non-OK status blocks the row"
-        },
-        {
-          "ref": "L6-501.items",
-          "required": false,
-          "why": "quality check items, an error/FAIL item blocks the row"
-        },
-        {
-          "ref": "L6-901.status",
-          "required": true,
-          "why": "SSR audit status, a non-OK status blocks the row"
-        },
-        {
-          "ref": "L6-901.items",
-          "required": false,
-          "why": "SSR audit items, a fail result blocks the row"
-        },
-        {
-          "ref": "L6-901.ssr_token_coverage",
-          "required": false,
-          "why": "SSR token parity ratio, copied to ssr_token_coverage"
-        }
-      ],
-      "output_schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "status",
-          "missing",
-          "summary",
-          "items",
-          "canonical_url",
-          "content_type",
-          "meta_title",
-          "meta_description",
-          "ssr_token_coverage",
-          "execution_tool",
-          "confidence",
-          "open_graph",
-          "publish_status",
-          "human_review",
-          "blocking_reasons"
-        ],
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "OK",
-              "INSUFFICIENT_INPUT"
-            ]
-          },
-          "missing": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "summary": {
-            "type": "string"
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "artifact",
-                "source_ref",
-                "readiness"
-              ],
-              "properties": {
-                "artifact": {
-                  "type": "string"
-                },
-                "source_ref": {
-                  "type": "string"
-                },
-                "readiness": {
-                  "type": "string",
-                  "enum": [
-                    "READY",
-                    "MISSING",
-                    "BLOCKED",
-                    "DEFERRED_TO_PHASE_2",
-                    "DEFERRED_TO_LATER_STAGE",
-                    ""
-                  ]
-                }
-              }
-            }
-          },
-          "canonical_url": {
-            "type": "string"
-          },
-          "content_type": {
-            "type": "string",
-            "enum": [
-              "landing_page_sales",
-              "main_service_page",
-              "informational_blog",
-              "technical_deep_dive",
-              ""
-            ]
-          },
-          "meta_title": {
-            "type": "string"
-          },
-          "meta_description": {
-            "type": "string"
-          },
-          "ssr_token_coverage": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "minimum": 0,
-            "maximum": 1
-          },
-          "execution_tool": {
-            "type": "string"
-          },
-          "confidence": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "minimum": 0,
-            "maximum": 1
-          },
-          "open_graph": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "og_title",
-              "og_description",
-              "og_type",
-              "og_url",
-              "og_image_ref",
-              "twitter_card"
-            ],
-            "properties": {
-              "og_title": {
-                "type": "string"
-              },
-              "og_description": {
-                "type": "string"
-              },
-              "og_type": {
-                "type": "string",
-                "enum": [
-                  "website",
-                  "article",
-                  ""
-                ]
-              },
-              "og_url": {
-                "type": "string"
-              },
-              "og_image_ref": {
-                "type": "string"
-              },
-              "twitter_card": {
-                "type": "string",
-                "enum": [
-                  "summary",
-                  "summary_large_image",
-                  ""
-                ]
-              }
-            }
-          },
-          "publish_status": {
-            "type": "string",
-            "enum": [
-              "AWAITING_HUMAN_REVIEW",
-              "APPROVED_FOR_PUBLISH",
-              "BLOCKED",
-              ""
-            ]
-          },
-          "human_review": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "required",
-              "approved_by",
-              "approved_at",
-              "notes"
-            ],
-            "properties": {
-              "required": {
-                "type": "boolean",
-                "enum": [
-                  true
-                ]
-              },
-              "approved_by": {
-                "type": "string"
-              },
-              "approved_at": {
-                "type": "string"
-              },
-              "notes": {
-                "type": "string"
-              }
-            }
-          },
-          "blocking_reasons": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "source_ref",
-                "reason"
-              ],
-              "properties": {
-                "source_ref": {
-                  "type": "string"
-                },
-                "reason": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "media_status": {
-            "type": "string",
-            "enum": [
-              "READY",
-              "PENDING",
-              "DEFERRED_TO_PHASE_2",
-              "DEFERRED_TO_LATER_STAGE",
-              ""
-            ]
-          }
-        }
-      },
-      "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing required ref in missing, set publish_status to BLOCKED with one blocking_reasons entry per missing required ref, and keep human_review.required true with empty approval fields. When L5-902.items is absent during Phase 1 defer_media=true, mark hero_image readiness DEFERRED_TO_PHASE_2 / DEFERRED_TO_LATER_STAGE without blocking AWAITING_HUMAN_REVIEW.",
-      "system_instruction": {
-        "role": "You assemble a CMS publish manifest by copying the fields you are given, and you never write new content or set a published status.",
-        "rules": [
-          "Populate content_type from L1-901.value and build canonical_url by joining L1-007.value and L4-303.value (without inventing domains when L1-007.value is empty).",
-          "Copy meta_title from L4-301.value and meta_description from L4-302.value, and populate open_graph (website for sales/service, article for blog/deep-dive; og_image_ref from L5-902 hero asset when present, empty string when deferred).",
-          "Mark L5 media artifacts DEFERRED_TO_PHASE_2 or DEFERRED_TO_LATER_STAGE when Phase 1 defer_media=true omits L5-902.items; never block Phase 1 text review on deferred media.",
-          "Add a blocking_reasons entry for any L6-501 error/FAIL item, L6-901 fail item, or research/evidence gate failure, setting publish_status to BLOCKED when blocking_reasons is non-empty and AWAITING_HUMAN_REVIEW otherwise (APPROVED_FOR_PUBLISH is set only after verified human sign-off).",
-          "Keep human_review.required = true and leave approved_by, approved_at and notes empty during automated runs."
-        ],
-        "output_rule": "Return one JSON object matching output_schema and nothing else."
-      },
-      "dynamic_prompt": "Assemble the publish manifest from these read fields.\nPage archetype: {{L1-901.value}}\nSite base URL: {{L1-007.value}}\nMeta title: {{L4-301.value}}\nMeta description: {{L4-302.value}}\nCanonical slug: {{L4-303.value}}\nPart 01: {{L4-901.value}}\nPart 06: {{L4-906.value}}\nFAQ pairs: {{L4-907.items}}\nSchema graph: {{L4-910.json_ld}}\nHero image assets: {{L5-902.items}}\nVideo scene prompts: {{L5-909.items}}\nVoiceover script: {{L5-910.value}}\nQuality report status: {{L6-501.status}}\nQuality report items: {{L6-501.items}}\nSSR status: {{L6-901.status}}\nSSR items: {{L6-901.items}}\nSSR token coverage: {{L6-901.ssr_token_coverage}}"
-    },
-    {
       "field_id": "L6-515",
       "field_name": "multimodal_asset_production_queue",
       "purpose": "Queue each image, video, audio, captions and voiceover asset that the read upstream items define, in order, with its dependencies and a queued or blocked status.",
@@ -888,6 +568,326 @@
         "output_rule": "Return one JSON object matching output_schema and nothing else."
       },
       "dynamic_prompt": "Check the written parts and schema graph as text for headings and schema-to-text consistency.\nPart 01: {{L4-901.value}}\nPart 02: {{L4-902.value}}\nPart 03: {{L4-903.value}}\nPart 04: {{L4-904.value}}\nPart 05: {{L4-905.value}}\nPart 06: {{L4-906.value}}\nFAQ pairs: {{L4-907.items}}\nSchema graph: {{L4-910.json_ld}}"
+    },
+    {
+      "field_id": "L6-502",
+      "field_name": "unified_publish_manifest",
+      "purpose": "Assemble the CMS publish manifest by copying the read SEO fields, body references and quality results, and set a review-only publish status that is never a published status.",
+      "reads": [
+        {
+          "ref": "L1-901.value",
+          "required": true,
+          "why": "page archetype copied into content_type and selecting website vs article open_graph.og_type"
+        },
+        {
+          "ref": "L1-007.value",
+          "required": false,
+          "why": "verified site base URL joined with L4-303.value to form canonical_url and open_graph.og_url"
+        },
+        {
+          "ref": "L4-301.value",
+          "required": true,
+          "why": "SEO meta title, copied to meta_title and open_graph.og_title"
+        },
+        {
+          "ref": "L4-302.value",
+          "required": true,
+          "why": "SEO meta description, copied to meta_description and open_graph.og_description"
+        },
+        {
+          "ref": "L4-303.value",
+          "required": true,
+          "why": "canonical URL slug, inventoried as the page address part"
+        },
+        {
+          "ref": "L4-901.value",
+          "required": true,
+          "why": "part 01 body, checked for presence and inventoried"
+        },
+        {
+          "ref": "L4-906.value",
+          "required": true,
+          "why": "part 06 body, checked for presence and inventoried"
+        },
+        {
+          "ref": "L4-907.items",
+          "required": true,
+          "why": "grounded FAQ pairs, checked for presence and inventoried"
+        },
+        {
+          "ref": "L4-910.json_ld",
+          "required": true,
+          "why": "2026 JSON-LD graph, checked for presence and inventoried"
+        },
+        {
+          "ref": "L5-902.items",
+          "required": false,
+          "why": "optional hero image asset (DEFERRED_TO_PHASE_2 during Phase 1 defer_media=true)"
+        },
+        {
+          "ref": "L5-909.items",
+          "required": false,
+          "why": "video scene prompts, inventoried when a video is produced"
+        },
+        {
+          "ref": "L5-910.value",
+          "required": false,
+          "why": "voiceover script, inventoried when a voiceover is produced"
+        },
+        {
+          "ref": "L6-501.status",
+          "required": true,
+          "why": "quality report status, a non-OK status blocks the row"
+        },
+        {
+          "ref": "L6-501.items",
+          "required": false,
+          "why": "quality check items, an error/FAIL item blocks the row"
+        },
+        {
+          "ref": "L6-901.status",
+          "required": true,
+          "why": "SSR audit status, a non-OK status blocks the row"
+        },
+        {
+          "ref": "L6-901.items",
+          "required": false,
+          "why": "SSR audit items, a fail result blocks the row"
+        },
+        {
+          "ref": "L6-901.ssr_token_coverage",
+          "required": false,
+          "why": "SSR token parity ratio, copied to ssr_token_coverage"
+        }
+      ],
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "missing",
+          "summary",
+          "items",
+          "canonical_url",
+          "content_type",
+          "meta_title",
+          "meta_description",
+          "ssr_token_coverage",
+          "execution_tool",
+          "confidence",
+          "open_graph",
+          "publish_status",
+          "human_review",
+          "blocking_reasons"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "INSUFFICIENT_INPUT"
+            ]
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "artifact",
+                "source_ref",
+                "readiness"
+              ],
+              "properties": {
+                "artifact": {
+                  "type": "string"
+                },
+                "source_ref": {
+                  "type": "string"
+                },
+                "readiness": {
+                  "type": "string",
+                  "enum": [
+                    "READY",
+                    "MISSING",
+                    "BLOCKED",
+                    "DEFERRED_TO_PHASE_2",
+                    "DEFERRED_TO_LATER_STAGE",
+                    ""
+                  ]
+                }
+              }
+            }
+          },
+          "canonical_url": {
+            "type": "string"
+          },
+          "content_type": {
+            "type": "string",
+            "enum": [
+              "landing_page_sales",
+              "main_service_page",
+              "informational_blog",
+              "technical_deep_dive",
+              ""
+            ]
+          },
+          "meta_title": {
+            "type": "string"
+          },
+          "meta_description": {
+            "type": "string"
+          },
+          "ssr_token_coverage": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "execution_tool": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "open_graph": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "og_title",
+              "og_description",
+              "og_type",
+              "og_url",
+              "og_image_ref",
+              "twitter_card"
+            ],
+            "properties": {
+              "og_title": {
+                "type": "string"
+              },
+              "og_description": {
+                "type": "string"
+              },
+              "og_type": {
+                "type": "string",
+                "enum": [
+                  "website",
+                  "article",
+                  ""
+                ]
+              },
+              "og_url": {
+                "type": "string"
+              },
+              "og_image_ref": {
+                "type": "string"
+              },
+              "twitter_card": {
+                "type": "string",
+                "enum": [
+                  "summary",
+                  "summary_large_image",
+                  ""
+                ]
+              }
+            }
+          },
+          "publish_status": {
+            "type": "string",
+            "enum": [
+              "AWAITING_HUMAN_REVIEW",
+              "APPROVED_FOR_PUBLISH",
+              "BLOCKED",
+              ""
+            ]
+          },
+          "human_review": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "required",
+              "approved_by",
+              "approved_at",
+              "notes"
+            ],
+            "properties": {
+              "required": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "approved_by": {
+                "type": "string"
+              },
+              "approved_at": {
+                "type": "string"
+              },
+              "notes": {
+                "type": "string"
+              }
+            }
+          },
+          "blocking_reasons": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "source_ref",
+                "reason"
+              ],
+              "properties": {
+                "source_ref": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "media_status": {
+            "type": "string",
+            "enum": [
+              "READY",
+              "PENDING",
+              "DEFERRED_TO_PHASE_2",
+              "DEFERRED_TO_LATER_STAGE",
+              ""
+            ]
+          }
+        }
+      },
+      "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing required ref in missing, set publish_status to BLOCKED with one blocking_reasons entry per missing required ref, and keep human_review.required true with empty approval fields. When L5-902.items is absent during Phase 1 defer_media=true, mark hero_image readiness DEFERRED_TO_PHASE_2 / DEFERRED_TO_LATER_STAGE without blocking AWAITING_HUMAN_REVIEW.",
+      "system_instruction": {
+        "role": "You assemble a CMS publish manifest by copying the fields you are given, and you never write new content or set a published status.",
+        "rules": [
+          "Populate content_type from L1-901.value and build canonical_url by joining L1-007.value and L4-303.value (without inventing domains when L1-007.value is empty).",
+          "Copy meta_title from L4-301.value and meta_description from L4-302.value, and populate open_graph (website for sales/service, article for blog/deep-dive; og_image_ref from L5-902 hero asset when present, empty string when deferred).",
+          "Mark L5 media artifacts DEFERRED_TO_PHASE_2 or DEFERRED_TO_LATER_STAGE when Phase 1 defer_media=true omits L5-902.items; never block Phase 1 text review on deferred media.",
+          "Add a blocking_reasons entry for any L6-501 error/FAIL item, L6-901 fail item, or research/evidence gate failure, setting publish_status to BLOCKED when blocking_reasons is non-empty and AWAITING_HUMAN_REVIEW otherwise (APPROVED_FOR_PUBLISH is set only after verified human sign-off).",
+          "Keep human_review.required = true and leave approved_by, approved_at and notes empty during automated runs."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else."
+      },
+      "dynamic_prompt": "Assemble the publish manifest from these read fields.\nPage archetype: {{L1-901.value}}\nSite base URL: {{L1-007.value}}\nMeta title: {{L4-301.value}}\nMeta description: {{L4-302.value}}\nCanonical slug: {{L4-303.value}}\nPart 01: {{L4-901.value}}\nPart 06: {{L4-906.value}}\nFAQ pairs: {{L4-907.items}}\nSchema graph: {{L4-910.json_ld}}\nHero image assets: {{L5-902.items}}\nVideo scene prompts: {{L5-909.items}}\nVoiceover script: {{L5-910.value}}\nQuality report status: {{L6-501.status}}\nQuality report items: {{L6-501.items}}\nSSR status: {{L6-901.status}}\nSSR items: {{L6-901.items}}\nSSR token coverage: {{L6-901.ssr_token_coverage}}"
     },
     {
       "field_id": "L6-902",

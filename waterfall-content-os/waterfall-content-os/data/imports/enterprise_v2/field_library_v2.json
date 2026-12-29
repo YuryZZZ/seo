@@ -6788,8 +6788,11 @@
     "field_mode": "derived",
     "waterfall_level": 4,
     "depends_on": [
+      "L1-000",
       "L1-001",
       "L1-002",
+      "L1-007",
+      "L1-901",
       "L1-903",
       "L1-905",
       "L4-301",
@@ -6832,10 +6835,13 @@
         "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
         "{{row.L4-301.seo_meta_title}}",
         "{{row.L4-303.canonical_url_slug}}",
-        "{{row.L4-901.longform_part_01_intro_bluf}}"
+        "{{row.L4-901.longform_part_01_intro_bluf}}",
+        "{{row.L1-000.excel_base_brief}}",
+        "{{row.L1-007.site_base_url}}",
+        "{{row.L1-901.content_type_profile}}"
       ]
     },
-    "dynamic_prompt": "Return STRICT JSON ONLY with exact top-level keys:\n- `summary`: 1-sentence description of the active entity graph\n- `json_ld`: `{\"@context\": \"https://schema.org\", \"@graph\": [...]}` where every node has `@type` and unique `@id` using ONLY active 2026 types (`Organization`, `Person`, `Product`, `Service`, `Article`, `LocalBusiness`, `WebPage`, `BreadcrumbList`)\n- `items`: concise list of emitted `@type` summaries\n- `confidence`: float 0..1\nHARD FAIL: NEVER emit retired FAQPage or HowTo `@type` entries anywhere in `json_ld` or `items`.\nBuild for {{content_type_profile}} targeting {{row.L1-001.keyword}} ({{row.L1-002.location}}) using title {{row.L4-301.seo_meta_title}}, slug {{row.L4-303.canonical_url_slug}}, site {{row.L1-903.overall_site_description}}, intro {{row.L4-901.longform_part_01_intro_bluf}}, and Site-DNA {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}.\n\nDynamic Site & Page Context Skeleton:\n  - Overall Site Description: {{overall_site_description}}\n  - Page Archetype: {{content_type_profile}}\n  - Main Keyword: {{keyword}}\n  - Topics & Desired Outcome: {{page_topics_and_outcome}}\n  - Target Market / Location: {{location}}\n  - LLM Site-DNA & Prompt Adaptation: {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+    "dynamic_prompt": "Return STRICT JSON ONLY with exact top-level keys:\n- `summary`: 1-sentence description of the active entity graph\n- `json_ld`: `{\"@context\": \"https://schema.org\", \"@graph\": [...]}` where every node has `@type` and unique `@id` using ONLY active 2026 types (`Organization`, `Person`, `Product`, `Service`, `Article`, `LocalBusiness`, `WebPage`, `BreadcrumbList`)\n- `items`: concise list of emitted `@type` summaries\n- `confidence`: float 0..1\nHARD FAIL: NEVER emit retired FAQPage or HowTo `@type` entries anywhere in `json_ld` or `items`.\nBuild for {{content_type_profile}} targeting {{row.L1-001.keyword}} ({{row.L1-002.location}}) using title {{row.L4-301.seo_meta_title}}, slug {{row.L4-303.canonical_url_slug}}, site {{row.L1-903.overall_site_description}}, intro {{row.L4-901.longform_part_01_intro_bluf}}, and Site-DNA {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}.\n\nDynamic Site & Page Context Skeleton:\n  - Overall Site Description: {{overall_site_description}}\n  - Page Archetype: {{content_type_profile}}\n  - Main Keyword: {{keyword}}\n  - Topics & Desired Outcome: {{page_topics_and_outcome}}\n  - Target Market / Location: {{location}}\n  - LLM Site-DNA & Prompt Adaptation: {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}\n\nAdditional Left-to-Right Row References:\n  - {{row.L1-000.excel_base_brief}}\n  - {{row.L1-007.site_base_url}}\n  - {{row.L1-901.content_type_profile}}",
     "execution_config": {
       "capability_tier": "extractor_tier",
       "render_tier": null,
@@ -9618,7 +9624,7 @@
       "capability_tier": "extractor_tier",
       "render_tier": "video_render_tier",
       "temperature": 0.1,
-      "max_tokens": 8192,
+      "max_tokens": 16384,
       "thinking": {
         "enabled": false,
         "budget_tokens": 0,
@@ -10512,6 +10518,7 @@
     "waterfall_level": 5,
     "depends_on": [
       "L1-905",
+      "L5-908",
       "L5-910"
     ],
     "execution_policy": "run_once",
@@ -10544,10 +10551,11 @@
       },
       "upstream_row_refs": [
         "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
-        "{{row.L5-910.voiceover_full_script_ssml}}"
+        "{{row.L5-910.voiceover_full_script_ssml}}",
+        "{{row.L5-908.video_scene_storyboard_json}}"
       ]
     },
-    "dynamic_prompt": "Generate captions, chapters, and VideoObject metadata for {{row.L5-910.voiceover_full_script_ssml}} aligned to {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}.\n\nDynamic Site & Page Context Skeleton:\n  - Overall Site Description: {{overall_site_description}}\n  - Page Archetype: {{content_type_profile}}\n  - Main Keyword: {{keyword}}\n  - Topics & Desired Outcome: {{page_topics_and_outcome}}\n  - Target Market / Location: {{location}}\n  - LLM Site-DNA & Prompt Adaptation: {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+    "dynamic_prompt": "Generate captions, chapters, and VideoObject metadata for {{row.L5-910.voiceover_full_script_ssml}} aligned to {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}.\n\nDynamic Site & Page Context Skeleton:\n  - Overall Site Description: {{overall_site_description}}\n  - Page Archetype: {{content_type_profile}}\n  - Main Keyword: {{keyword}}\n  - Topics & Desired Outcome: {{page_topics_and_outcome}}\n  - Target Market / Location: {{location}}\n  - LLM Site-DNA & Prompt Adaptation: {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}\n\nAdditional Left-to-Right Row References:\n  - {{row.L5-908.video_scene_storyboard_json}}",
     "execution_config": {
       "capability_tier": "extractor_tier",
       "render_tier": null,
@@ -11230,493 +11238,6 @@
     "is_active": true
   },
   {
-    "field_id": "L6-502",
-    "field_name": "unified_publish_manifest",
-    "section": "Audit",
-    "field_mode": "deterministic_tool",
-    "waterfall_level": 6,
-    "depends_on": [
-      "L1-905",
-      "L4-301",
-      "L4-302",
-      "L4-303",
-      "L4-901",
-      "L4-906",
-      "L4-907",
-      "L4-910",
-      "L5-902",
-      "L5-909",
-      "L5-910",
-      "L6-501",
-      "L6-901"
-    ],
-    "execution_policy": "run_once",
-    "content_types": [
-      "landing_page_sales",
-      "main_service_page",
-      "informational_blog",
-      "technical_deep_dive"
-    ],
-    "system_instruction": {
-      "objective": "Deterministic tool: assemble the canonical CMS-ready publish manifest linking SEO metadata, multipart body, grounded FAQs, 2026 JSON-LD, primary media specs, quality report, and SSR audit.",
-      "must_do": [
-        "Ground every claim in verified facts, first-party data, or explicit user inputs.",
-        "Write natural, authoritative human prose suited to the target content archetype and inferred vertical.",
-        "Emit Open Graph (og:title, og:description, og:type, og:url, og:image) and X card tags, derived deterministically from L4-301, L4-302, L4-303 and L5-902. No model call.",
-        "Set publish_status to AWAITING_HUMAN_REVIEW. Mark a row publish-ready only when human_review.approved_by and human_review.approved_at are present."
-      ],
-      "must_not_do": [
-        "Do not produce AI slop clichés, filler intros, or bot-only artificial chunking.",
-        "Do not invent statistics, case studies, credentials, APIs, or URLs."
-      ],
-      "skeleton_version": "enterprise_v4_dynamic_skeleton_4.8",
-      "subject_independence_rule": "Adapt persona, domain terminology, proof standards, compliance boundaries, and visual/editorial tone dynamically from the uploaded Excel base brief, overall_site_description, content_type_profile, main keyword, page topics, and L1-905 LLM Site-DNA adaptation. Never assume an unstated industry.",
-      "dynamic_context_skeleton": {
-        "excel_base_brief": "{{excel_base_brief}}",
-        "overall_site_description": "{{overall_site_description}}",
-        "content_type_profile": "{{content_type_profile}}",
-        "main_keyword": "{{keyword}}",
-        "page_topics_and_outcome": "{{page_topics_and_outcome}}",
-        "target_market_or_location": "{{location}}",
-        "llm_adapted_site_dna": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}"
-      },
-      "upstream_row_refs": [
-        "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
-        "{{row.L4-301.seo_meta_title}}",
-        "{{row.L4-302.seo_meta_description}}",
-        "{{row.L4-303.canonical_url_slug}}",
-        "{{row.L4-901.longform_part_01_intro_bluf}}",
-        "{{row.L4-906.longform_part_06_conclusion_cta}}",
-        "{{row.L4-907.faq_human_ux_section}}",
-        "{{row.L4-910.entity_schema_graph_2026}}",
-        "{{row.L5-902.hero_image_prompt_pro}}",
-        "{{row.L5-909.video_ai_generation_prompts}}",
-        "{{row.L5-910.voiceover_full_script_ssml}}",
-        "{{row.L6-501.editorial_and_factual_quality_report}}",
-        "{{row.L6-901.ssr_raw_html_parity_check}}"
-      ]
-    },
-    "dynamic_prompt": "Deterministically assemble unified publish manifest from {{row.L4-301.seo_meta_title}}, {{row.L4-302.seo_meta_description}}, {{row.L4-303.canonical_url_slug}}, {{row.L4-901.longform_part_01_intro_bluf}}, {{row.L4-906.longform_part_06_conclusion_cta}}, {{row.L4-907.faq_human_ux_section}}, {{row.L4-910.entity_schema_graph_2026}}, {{row.L5-902.hero_image_prompt_pro}}, {{row.L5-909.video_ai_generation_prompts}}, {{row.L5-910.voiceover_full_script_ssml}}, {{row.L6-501.editorial_and_factual_quality_report}}, and {{row.L6-901.ssr_raw_html_parity_check}}.\n\nUpstream Same-Row Context (Left-to-Right):\n  - {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
-    "execution_config": {
-      "capability_tier": "deterministic_tool_tier",
-      "render_tier": null,
-      "temperature": 0.0,
-      "max_tokens": 0,
-      "thinking": {
-        "enabled": false,
-        "budget_tokens": 0,
-        "reasoning_effort": "none"
-      },
-      "langfuse": {
-        "enabled": true,
-        "trace_name": null,
-        "langfuse_prompt_name": null,
-        "approval_flow_trace_name": null,
-        "observation_type": "span",
-        "tags": [
-          "level:L6",
-          "section:Audit",
-          "mode:deterministic_tool",
-          "tier:deterministic_tool_tier"
-        ],
-        "score_on_validation": true
-      },
-      "council_deliberation": {
-        "enabled": false,
-        "trigger_mode": "escalation_only",
-        "escalation_eligible": false,
-        "council_preset": "mix_reasoning_writer_judge"
-      }
-    },
-    "validation_rule_ids": [
-      "VAL_JSON_VALID"
-    ],
-    "hard_fail_rule_ids": [
-      "HF_JSON_SCHEMA_STRICT"
-    ],
-    "output_type": "json",
-    "json_schema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "$id": "https://waterfall-content-os.internal/schemas/v4.8/L6-502/unified_publish_manifest.schema.json",
-      "title": "L6-502 — Unified Publish Manifest",
-      "description": "Deterministic tool: assemble the canonical CMS-ready publish manifest linking SEO metadata, multipart body, grounded FAQs, 2026 JSON-LD, primary media specs, quality report, and SSR audit.",
-      "type": "object",
-      "additionalProperties": true,
-      "required": [
-        "summary",
-        "items",
-        "canonical_url",
-        "content_type",
-        "meta_title",
-        "meta_description",
-        "execution_tool",
-        "publish_status"
-      ],
-      "properties": {
-        "summary": {
-          "type": "string",
-          "description": "Concise summary of this column output."
-        },
-        "items": {
-          "type": "array",
-          "minItems": 1,
-          "description": "Artifact readiness inventory for CMS publishing.",
-          "items": {
-            "type": "object"
-          }
-        },
-        "canonical_url": {
-          "type": "string",
-          "description": "Resolved canonical URL combining site_base_url and canonical_url_slug."
-        },
-        "content_type": {
-          "type": "string",
-          "enum": [
-            "landing_page_sales",
-            "main_service_page",
-            "informational_blog",
-            "technical_deep_dive"
-          ],
-          "description": "Canonical page archetype."
-        },
-        "meta_title": {
-          "type": "string",
-          "description": "SEO meta title from L4-301."
-        },
-        "meta_description": {
-          "type": "string",
-          "description": "SEO meta description from L4-302."
-        },
-        "ssr_token_coverage": {
-          "type": [
-            "number",
-            "null"
-          ],
-          "description": "SSR token parity ratio copied from L6-901."
-        },
-        "execution_tool": {
-          "type": "string",
-          "description": "Deterministic Python stdlib tool identifier."
-        },
-        "confidence": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1,
-          "description": "Confidence score in [0, 1]."
-        },
-        "open_graph": {
-          "type": "object",
-          "description": "og:title, og:description, og:type, og:url, og:image."
-        },
-        "x_card": {
-          "type": "object",
-          "description": "twitter:card, twitter:title, twitter:description, twitter:image."
-        },
-        "publish_status": {
-          "type": "string",
-          "enum": [
-            "AWAITING_HUMAN_REVIEW",
-            "APPROVED_FOR_PUBLISH",
-            "BLOCKED"
-          ]
-        },
-        "human_review": {
-          "type": [
-            "object",
-            "null"
-          ],
-          "description": "approved_by, approved_at, notes."
-        }
-      }
-    },
-    "value_json_schema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "$id": "https://waterfall-content-os.internal/schemas/v4.8/L6-502/unified_publish_manifest.schema.json",
-      "title": "L6-502 — Unified Publish Manifest",
-      "description": "Deterministic tool: assemble the canonical CMS-ready publish manifest linking SEO metadata, multipart body, grounded FAQs, 2026 JSON-LD, primary media specs, quality report, and SSR audit.",
-      "type": "object",
-      "additionalProperties": true,
-      "required": [
-        "summary",
-        "items",
-        "canonical_url",
-        "content_type",
-        "meta_title",
-        "meta_description",
-        "execution_tool",
-        "publish_status"
-      ],
-      "properties": {
-        "summary": {
-          "type": "string",
-          "description": "Concise summary of this column output."
-        },
-        "items": {
-          "type": "array",
-          "minItems": 1,
-          "description": "Artifact readiness inventory for CMS publishing.",
-          "items": {
-            "type": "object"
-          }
-        },
-        "canonical_url": {
-          "type": "string",
-          "description": "Resolved canonical URL combining site_base_url and canonical_url_slug."
-        },
-        "content_type": {
-          "type": "string",
-          "enum": [
-            "landing_page_sales",
-            "main_service_page",
-            "informational_blog",
-            "technical_deep_dive"
-          ],
-          "description": "Canonical page archetype."
-        },
-        "meta_title": {
-          "type": "string",
-          "description": "SEO meta title from L4-301."
-        },
-        "meta_description": {
-          "type": "string",
-          "description": "SEO meta description from L4-302."
-        },
-        "ssr_token_coverage": {
-          "type": [
-            "number",
-            "null"
-          ],
-          "description": "SSR token parity ratio copied from L6-901."
-        },
-        "execution_tool": {
-          "type": "string",
-          "description": "Deterministic Python stdlib tool identifier."
-        },
-        "confidence": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1,
-          "description": "Confidence score in [0, 1]."
-        },
-        "open_graph": {
-          "type": "object",
-          "description": "og:title, og:description, og:type, og:url, og:image."
-        },
-        "x_card": {
-          "type": "object",
-          "description": "twitter:card, twitter:title, twitter:description, twitter:image."
-        },
-        "publish_status": {
-          "type": "string",
-          "enum": [
-            "AWAITING_HUMAN_REVIEW",
-            "APPROVED_FOR_PUBLISH",
-            "BLOCKED"
-          ]
-        },
-        "human_review": {
-          "type": [
-            "object",
-            "null"
-          ],
-          "description": "approved_by, approved_at, notes."
-        }
-      }
-    },
-    "output_contract": {
-      "output_type": "json",
-      "json_schema": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "https://waterfall-content-os.internal/schemas/v4.8/L6-502/unified_publish_manifest.schema.json",
-        "title": "L6-502 — Unified Publish Manifest",
-        "description": "Deterministic tool: assemble the canonical CMS-ready publish manifest linking SEO metadata, multipart body, grounded FAQs, 2026 JSON-LD, primary media specs, quality report, and SSR audit.",
-        "type": "object",
-        "additionalProperties": true,
-        "required": [
-          "summary",
-          "items",
-          "canonical_url",
-          "content_type",
-          "meta_title",
-          "meta_description",
-          "execution_tool",
-          "publish_status"
-        ],
-        "properties": {
-          "summary": {
-            "type": "string",
-            "description": "Concise summary of this column output."
-          },
-          "items": {
-            "type": "array",
-            "minItems": 1,
-            "description": "Artifact readiness inventory for CMS publishing.",
-            "items": {
-              "type": "object"
-            }
-          },
-          "canonical_url": {
-            "type": "string",
-            "description": "Resolved canonical URL combining site_base_url and canonical_url_slug."
-          },
-          "content_type": {
-            "type": "string",
-            "enum": [
-              "landing_page_sales",
-              "main_service_page",
-              "informational_blog",
-              "technical_deep_dive"
-            ],
-            "description": "Canonical page archetype."
-          },
-          "meta_title": {
-            "type": "string",
-            "description": "SEO meta title from L4-301."
-          },
-          "meta_description": {
-            "type": "string",
-            "description": "SEO meta description from L4-302."
-          },
-          "ssr_token_coverage": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "description": "SSR token parity ratio copied from L6-901."
-          },
-          "execution_tool": {
-            "type": "string",
-            "description": "Deterministic Python stdlib tool identifier."
-          },
-          "confidence": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 1,
-            "description": "Confidence score in [0, 1]."
-          },
-          "open_graph": {
-            "type": "object",
-            "description": "og:title, og:description, og:type, og:url, og:image."
-          },
-          "x_card": {
-            "type": "object",
-            "description": "twitter:card, twitter:title, twitter:description, twitter:image."
-          },
-          "publish_status": {
-            "type": "string",
-            "enum": [
-              "AWAITING_HUMAN_REVIEW",
-              "APPROVED_FOR_PUBLISH",
-              "BLOCKED"
-            ]
-          },
-          "human_review": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "description": "approved_by, approved_at, notes."
-          }
-        }
-      },
-      "value_json_schema": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$id": "https://waterfall-content-os.internal/schemas/v4.8/L6-502/unified_publish_manifest.schema.json",
-        "title": "L6-502 — Unified Publish Manifest",
-        "description": "Deterministic tool: assemble the canonical CMS-ready publish manifest linking SEO metadata, multipart body, grounded FAQs, 2026 JSON-LD, primary media specs, quality report, and SSR audit.",
-        "type": "object",
-        "additionalProperties": true,
-        "required": [
-          "summary",
-          "items",
-          "canonical_url",
-          "content_type",
-          "meta_title",
-          "meta_description",
-          "execution_tool",
-          "publish_status"
-        ],
-        "properties": {
-          "summary": {
-            "type": "string",
-            "description": "Concise summary of this column output."
-          },
-          "items": {
-            "type": "array",
-            "minItems": 1,
-            "description": "Artifact readiness inventory for CMS publishing.",
-            "items": {
-              "type": "object"
-            }
-          },
-          "canonical_url": {
-            "type": "string",
-            "description": "Resolved canonical URL combining site_base_url and canonical_url_slug."
-          },
-          "content_type": {
-            "type": "string",
-            "enum": [
-              "landing_page_sales",
-              "main_service_page",
-              "informational_blog",
-              "technical_deep_dive"
-            ],
-            "description": "Canonical page archetype."
-          },
-          "meta_title": {
-            "type": "string",
-            "description": "SEO meta title from L4-301."
-          },
-          "meta_description": {
-            "type": "string",
-            "description": "SEO meta description from L4-302."
-          },
-          "ssr_token_coverage": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "description": "SSR token parity ratio copied from L6-901."
-          },
-          "execution_tool": {
-            "type": "string",
-            "description": "Deterministic Python stdlib tool identifier."
-          },
-          "confidence": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 1,
-            "description": "Confidence score in [0, 1]."
-          },
-          "open_graph": {
-            "type": "object",
-            "description": "og:title, og:description, og:type, og:url, og:image."
-          },
-          "x_card": {
-            "type": "object",
-            "description": "twitter:card, twitter:title, twitter:description, twitter:image."
-          },
-          "publish_status": {
-            "type": "string",
-            "enum": [
-              "AWAITING_HUMAN_REVIEW",
-              "APPROVED_FOR_PUBLISH",
-              "BLOCKED"
-            ]
-          },
-          "human_review": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "description": "approved_by, approved_at, notes."
-          }
-        }
-      }
-    },
-    "is_active": true
-  },
-  {
     "field_id": "L6-515",
     "field_name": "multimodal_asset_production_queue",
     "section": "Audit",
@@ -12370,6 +11891,497 @@
             "minimum": 0,
             "maximum": 1,
             "description": "Confidence score in [0, 1]."
+          }
+        }
+      }
+    },
+    "is_active": true
+  },
+  {
+    "field_id": "L6-502",
+    "field_name": "unified_publish_manifest",
+    "section": "Audit",
+    "field_mode": "deterministic_tool",
+    "waterfall_level": 6,
+    "depends_on": [
+      "L1-007",
+      "L1-901",
+      "L1-905",
+      "L4-301",
+      "L4-302",
+      "L4-303",
+      "L4-901",
+      "L4-906",
+      "L4-907",
+      "L4-910",
+      "L5-902",
+      "L5-909",
+      "L5-910",
+      "L6-501",
+      "L6-901"
+    ],
+    "execution_policy": "run_once",
+    "content_types": [
+      "landing_page_sales",
+      "main_service_page",
+      "informational_blog",
+      "technical_deep_dive"
+    ],
+    "system_instruction": {
+      "objective": "Deterministic tool: assemble the canonical CMS-ready publish manifest linking SEO metadata, multipart body, grounded FAQs, 2026 JSON-LD, primary media specs, quality report, and SSR audit.",
+      "must_do": [
+        "Ground every claim in verified facts, first-party data, or explicit user inputs.",
+        "Write natural, authoritative human prose suited to the target content archetype and inferred vertical.",
+        "Emit Open Graph (og:title, og:description, og:type, og:url, og:image) and X card tags, derived deterministically from L4-301, L4-302, L4-303 and L5-902. No model call.",
+        "Set publish_status to AWAITING_HUMAN_REVIEW. Mark a row publish-ready only when human_review.approved_by and human_review.approved_at are present."
+      ],
+      "must_not_do": [
+        "Do not produce AI slop clichés, filler intros, or bot-only artificial chunking.",
+        "Do not invent statistics, case studies, credentials, APIs, or URLs."
+      ],
+      "skeleton_version": "enterprise_v4_dynamic_skeleton_4.8",
+      "subject_independence_rule": "Adapt persona, domain terminology, proof standards, compliance boundaries, and visual/editorial tone dynamically from the uploaded Excel base brief, overall_site_description, content_type_profile, main keyword, page topics, and L1-905 LLM Site-DNA adaptation. Never assume an unstated industry.",
+      "dynamic_context_skeleton": {
+        "excel_base_brief": "{{excel_base_brief}}",
+        "overall_site_description": "{{overall_site_description}}",
+        "content_type_profile": "{{content_type_profile}}",
+        "main_keyword": "{{keyword}}",
+        "page_topics_and_outcome": "{{page_topics_and_outcome}}",
+        "target_market_or_location": "{{location}}",
+        "llm_adapted_site_dna": "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}"
+      },
+      "upstream_row_refs": [
+        "{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+        "{{row.L4-301.seo_meta_title}}",
+        "{{row.L4-302.seo_meta_description}}",
+        "{{row.L4-303.canonical_url_slug}}",
+        "{{row.L4-901.longform_part_01_intro_bluf}}",
+        "{{row.L4-906.longform_part_06_conclusion_cta}}",
+        "{{row.L4-907.faq_human_ux_section}}",
+        "{{row.L4-910.entity_schema_graph_2026}}",
+        "{{row.L5-902.hero_image_prompt_pro}}",
+        "{{row.L5-909.video_ai_generation_prompts}}",
+        "{{row.L5-910.voiceover_full_script_ssml}}",
+        "{{row.L6-501.editorial_and_factual_quality_report}}",
+        "{{row.L6-901.ssr_raw_html_parity_check}}",
+        "{{row.L1-007.site_base_url}}",
+        "{{row.L1-901.content_type_profile}}"
+      ]
+    },
+    "dynamic_prompt": "Deterministically assemble unified publish manifest from {{row.L4-301.seo_meta_title}}, {{row.L4-302.seo_meta_description}}, {{row.L4-303.canonical_url_slug}}, {{row.L4-901.longform_part_01_intro_bluf}}, {{row.L4-906.longform_part_06_conclusion_cta}}, {{row.L4-907.faq_human_ux_section}}, {{row.L4-910.entity_schema_graph_2026}}, {{row.L5-902.hero_image_prompt_pro}}, {{row.L5-909.video_ai_generation_prompts}}, {{row.L5-910.voiceover_full_script_ssml}}, {{row.L6-501.editorial_and_factual_quality_report}}, and {{row.L6-901.ssr_raw_html_parity_check}}.\n\nUpstream Same-Row Context (Left-to-Right):\n  - {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}\n\nAdditional Left-to-Right Row References:\n  - {{row.L1-007.site_base_url}}\n  - {{row.L1-901.content_type_profile}}",
+    "execution_config": {
+      "capability_tier": "deterministic_tool_tier",
+      "render_tier": null,
+      "temperature": 0.0,
+      "max_tokens": 0,
+      "thinking": {
+        "enabled": false,
+        "budget_tokens": 0,
+        "reasoning_effort": "none"
+      },
+      "langfuse": {
+        "enabled": true,
+        "trace_name": null,
+        "langfuse_prompt_name": null,
+        "approval_flow_trace_name": null,
+        "observation_type": "span",
+        "tags": [
+          "level:L6",
+          "section:Audit",
+          "mode:deterministic_tool",
+          "tier:deterministic_tool_tier"
+        ],
+        "score_on_validation": true
+      },
+      "council_deliberation": {
+        "enabled": false,
+        "trigger_mode": "escalation_only",
+        "escalation_eligible": false,
+        "council_preset": "mix_reasoning_writer_judge"
+      }
+    },
+    "validation_rule_ids": [
+      "VAL_JSON_VALID"
+    ],
+    "hard_fail_rule_ids": [
+      "HF_JSON_SCHEMA_STRICT"
+    ],
+    "output_type": "json",
+    "json_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://waterfall-content-os.internal/schemas/v4.8/L6-502/unified_publish_manifest.schema.json",
+      "title": "L6-502 — Unified Publish Manifest",
+      "description": "Deterministic tool: assemble the canonical CMS-ready publish manifest linking SEO metadata, multipart body, grounded FAQs, 2026 JSON-LD, primary media specs, quality report, and SSR audit.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "summary",
+        "items",
+        "canonical_url",
+        "content_type",
+        "meta_title",
+        "meta_description",
+        "execution_tool",
+        "publish_status"
+      ],
+      "properties": {
+        "summary": {
+          "type": "string",
+          "description": "Concise summary of this column output."
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Artifact readiness inventory for CMS publishing.",
+          "items": {
+            "type": "object"
+          }
+        },
+        "canonical_url": {
+          "type": "string",
+          "description": "Resolved canonical URL combining site_base_url and canonical_url_slug."
+        },
+        "content_type": {
+          "type": "string",
+          "enum": [
+            "landing_page_sales",
+            "main_service_page",
+            "informational_blog",
+            "technical_deep_dive"
+          ],
+          "description": "Canonical page archetype."
+        },
+        "meta_title": {
+          "type": "string",
+          "description": "SEO meta title from L4-301."
+        },
+        "meta_description": {
+          "type": "string",
+          "description": "SEO meta description from L4-302."
+        },
+        "ssr_token_coverage": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "SSR token parity ratio copied from L6-901."
+        },
+        "execution_tool": {
+          "type": "string",
+          "description": "Deterministic Python stdlib tool identifier."
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Confidence score in [0, 1]."
+        },
+        "open_graph": {
+          "type": "object",
+          "description": "og:title, og:description, og:type, og:url, og:image."
+        },
+        "x_card": {
+          "type": "object",
+          "description": "twitter:card, twitter:title, twitter:description, twitter:image."
+        },
+        "publish_status": {
+          "type": "string",
+          "enum": [
+            "AWAITING_HUMAN_REVIEW",
+            "APPROVED_FOR_PUBLISH",
+            "BLOCKED"
+          ]
+        },
+        "human_review": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "approved_by, approved_at, notes."
+        }
+      }
+    },
+    "value_json_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://waterfall-content-os.internal/schemas/v4.8/L6-502/unified_publish_manifest.schema.json",
+      "title": "L6-502 — Unified Publish Manifest",
+      "description": "Deterministic tool: assemble the canonical CMS-ready publish manifest linking SEO metadata, multipart body, grounded FAQs, 2026 JSON-LD, primary media specs, quality report, and SSR audit.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "summary",
+        "items",
+        "canonical_url",
+        "content_type",
+        "meta_title",
+        "meta_description",
+        "execution_tool",
+        "publish_status"
+      ],
+      "properties": {
+        "summary": {
+          "type": "string",
+          "description": "Concise summary of this column output."
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Artifact readiness inventory for CMS publishing.",
+          "items": {
+            "type": "object"
+          }
+        },
+        "canonical_url": {
+          "type": "string",
+          "description": "Resolved canonical URL combining site_base_url and canonical_url_slug."
+        },
+        "content_type": {
+          "type": "string",
+          "enum": [
+            "landing_page_sales",
+            "main_service_page",
+            "informational_blog",
+            "technical_deep_dive"
+          ],
+          "description": "Canonical page archetype."
+        },
+        "meta_title": {
+          "type": "string",
+          "description": "SEO meta title from L4-301."
+        },
+        "meta_description": {
+          "type": "string",
+          "description": "SEO meta description from L4-302."
+        },
+        "ssr_token_coverage": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "SSR token parity ratio copied from L6-901."
+        },
+        "execution_tool": {
+          "type": "string",
+          "description": "Deterministic Python stdlib tool identifier."
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Confidence score in [0, 1]."
+        },
+        "open_graph": {
+          "type": "object",
+          "description": "og:title, og:description, og:type, og:url, og:image."
+        },
+        "x_card": {
+          "type": "object",
+          "description": "twitter:card, twitter:title, twitter:description, twitter:image."
+        },
+        "publish_status": {
+          "type": "string",
+          "enum": [
+            "AWAITING_HUMAN_REVIEW",
+            "APPROVED_FOR_PUBLISH",
+            "BLOCKED"
+          ]
+        },
+        "human_review": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "approved_by, approved_at, notes."
+        }
+      }
+    },
+    "output_contract": {
+      "output_type": "json",
+      "json_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$id": "https://waterfall-content-os.internal/schemas/v4.8/L6-502/unified_publish_manifest.schema.json",
+        "title": "L6-502 — Unified Publish Manifest",
+        "description": "Deterministic tool: assemble the canonical CMS-ready publish manifest linking SEO metadata, multipart body, grounded FAQs, 2026 JSON-LD, primary media specs, quality report, and SSR audit.",
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "summary",
+          "items",
+          "canonical_url",
+          "content_type",
+          "meta_title",
+          "meta_description",
+          "execution_tool",
+          "publish_status"
+        ],
+        "properties": {
+          "summary": {
+            "type": "string",
+            "description": "Concise summary of this column output."
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Artifact readiness inventory for CMS publishing.",
+            "items": {
+              "type": "object"
+            }
+          },
+          "canonical_url": {
+            "type": "string",
+            "description": "Resolved canonical URL combining site_base_url and canonical_url_slug."
+          },
+          "content_type": {
+            "type": "string",
+            "enum": [
+              "landing_page_sales",
+              "main_service_page",
+              "informational_blog",
+              "technical_deep_dive"
+            ],
+            "description": "Canonical page archetype."
+          },
+          "meta_title": {
+            "type": "string",
+            "description": "SEO meta title from L4-301."
+          },
+          "meta_description": {
+            "type": "string",
+            "description": "SEO meta description from L4-302."
+          },
+          "ssr_token_coverage": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "SSR token parity ratio copied from L6-901."
+          },
+          "execution_tool": {
+            "type": "string",
+            "description": "Deterministic Python stdlib tool identifier."
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Confidence score in [0, 1]."
+          },
+          "open_graph": {
+            "type": "object",
+            "description": "og:title, og:description, og:type, og:url, og:image."
+          },
+          "x_card": {
+            "type": "object",
+            "description": "twitter:card, twitter:title, twitter:description, twitter:image."
+          },
+          "publish_status": {
+            "type": "string",
+            "enum": [
+              "AWAITING_HUMAN_REVIEW",
+              "APPROVED_FOR_PUBLISH",
+              "BLOCKED"
+            ]
+          },
+          "human_review": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "approved_by, approved_at, notes."
+          }
+        }
+      },
+      "value_json_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$id": "https://waterfall-content-os.internal/schemas/v4.8/L6-502/unified_publish_manifest.schema.json",
+        "title": "L6-502 — Unified Publish Manifest",
+        "description": "Deterministic tool: assemble the canonical CMS-ready publish manifest linking SEO metadata, multipart body, grounded FAQs, 2026 JSON-LD, primary media specs, quality report, and SSR audit.",
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "summary",
+          "items",
+          "canonical_url",
+          "content_type",
+          "meta_title",
+          "meta_description",
+          "execution_tool",
+          "publish_status"
+        ],
+        "properties": {
+          "summary": {
+            "type": "string",
+            "description": "Concise summary of this column output."
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Artifact readiness inventory for CMS publishing.",
+            "items": {
+              "type": "object"
+            }
+          },
+          "canonical_url": {
+            "type": "string",
+            "description": "Resolved canonical URL combining site_base_url and canonical_url_slug."
+          },
+          "content_type": {
+            "type": "string",
+            "enum": [
+              "landing_page_sales",
+              "main_service_page",
+              "informational_blog",
+              "technical_deep_dive"
+            ],
+            "description": "Canonical page archetype."
+          },
+          "meta_title": {
+            "type": "string",
+            "description": "SEO meta title from L4-301."
+          },
+          "meta_description": {
+            "type": "string",
+            "description": "SEO meta description from L4-302."
+          },
+          "ssr_token_coverage": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "SSR token parity ratio copied from L6-901."
+          },
+          "execution_tool": {
+            "type": "string",
+            "description": "Deterministic Python stdlib tool identifier."
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Confidence score in [0, 1]."
+          },
+          "open_graph": {
+            "type": "object",
+            "description": "og:title, og:description, og:type, og:url, og:image."
+          },
+          "x_card": {
+            "type": "object",
+            "description": "twitter:card, twitter:title, twitter:description, twitter:image."
+          },
+          "publish_status": {
+            "type": "string",
+            "enum": [
+              "AWAITING_HUMAN_REVIEW",
+              "APPROVED_FOR_PUBLISH",
+              "BLOCKED"
+            ]
+          },
+          "human_review": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "approved_by, approved_at, notes."
           }
         }
       }

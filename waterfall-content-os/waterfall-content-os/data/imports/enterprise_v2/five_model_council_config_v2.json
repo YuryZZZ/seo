@@ -1,7 +1,7 @@
 {
   "version": "v2.0",
   "name": "waterfall_v2_five_model_self_improving_council",
-  "description": "Text-only 5-model multi-vendor consensus + self-critique + self-healing + Langfuse self-check council for Waterfall Content OS v4.8.11.",
+  "description": "Text-only 5-model multi-vendor consensus + self-critique + self-healing + Langfuse self-check council for Waterfall Content OS v4.8.17.",
   "target_gcp_project_env": "${GCP_PROJECT}",
   "target_gcp_region": "${GCP_REGION}",
   "defer_media": true,

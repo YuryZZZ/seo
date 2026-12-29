@@ -54,8 +54,8 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 APP_ROOT = SCRIPT_DIR.parent
 DEFAULT_DATA_DIR = APP_ROOT / "data" / "imports" / "enterprise_v2"
 
-ARCHITECTURE_VERSION = "4.8.11"
-CONTRACT_VERSION = "2026.12-v4.8.11"
+ARCHITECTURE_VERSION = "4.8.17"
+CONTRACT_VERSION = "2026.12-v4.8.17"
 
 FORBIDDEN_STRICT_RE = re.compile(
     r"legalai-|fish[\.\- ]audio|elevenlabs|qwen3|qwen-|gemini-|kimi-|claude-opus|gpt-6",
@@ -124,7 +124,7 @@ SLOT_NODE_SPECS: list[dict[str, Any]] = [
         "output_name": "proposal_package",
         "target_field_name": "openai_proposal",
         "handoff_field": "openai_proposal",
-        "y": 140,
+        "y": 680,
         "role": "schema_contract_and_structured_reasoning_researcher",
         "icon": "bot",
     },
@@ -139,7 +139,7 @@ SLOT_NODE_SPECS: list[dict[str, Any]] = [
         "output_name": "proposal_package",
         "target_field_name": "gemini_proposal",
         "handoff_field": "gemini_proposal",
-        "y": 280,
+        "y": 1360,
         "role": "subject_independence_and_multi_stage_architecture_researcher",
         "icon": "sparkles",
     },
@@ -154,7 +154,7 @@ SLOT_NODE_SPECS: list[dict[str, Any]] = [
         "output_name": "proposal_package",
         "target_field_name": "qwen_proposal",
         "handoff_field": "qwen_proposal",
-        "y": 420,
+        "y": 2040,
         "role": "commercial_intent_and_b2b_buyer_journey_researcher",
         "icon": "bot",
     },
@@ -169,7 +169,7 @@ SLOT_NODE_SPECS: list[dict[str, Any]] = [
         "output_name": "proposal_package",
         "target_field_name": "chinese_proposal",
         "handoff_field": "chinese_proposal",
-        "y": 560,
+        "y": 2720,
         "role": "skeptical_edge_case_and_factual_consistency_researcher",
         "icon": "bot",
     },
@@ -286,11 +286,11 @@ def build_contract(data_dir: Path | None = None) -> dict[str, Any]:
             "edge_count": 13,
             "columns_x": {
                 "C0_Field_Spec_Schema_Sampler": 0,
-                "slots_column": 420,
-                "C6_Consensus_Merge": 1260,
-                "C7_Schema_Dag_Audit": 1470,
-                "C8_Self_Healing_Repair": 1575,
-                "C9_Langfuse_SelfCheck_Promote": 1680,
+                "slots_column": 640,
+                "C6_Consensus_Merge": 1360,
+                "C7_Schema_Dag_Audit": 2000,
+                "C8_Self_Healing_Repair": 2640,
+                "C9_Langfuse_SelfCheck_Promote": 3280,
             },
         },
         "env_placeholders": {
@@ -322,7 +322,7 @@ def build_contract(data_dir: Path | None = None) -> dict[str, Any]:
                 {
                     "node_id": s["node_id"],
                     "node_type": "WaterfallV2CouncilSlotNode",
-                    "column_x": 420,
+                    "column_x": 640,
                     "slot_id": s["slot_id"],
                     "vendor": s["vendor"],
                     "provider": s["provider"],
@@ -335,28 +335,28 @@ def build_contract(data_dir: Path | None = None) -> dict[str, Any]:
             {
                 "node_id": "C6_Consensus_Merge",
                 "node_type": "WaterfallV2CouncilConsensusMergeNode",
-                "column_x": 1260,
+                "column_x": 1360,
                 "role": "weighted_consensus_merge",
                 "stage_id": "S3_CONSENSUS_MERGE",
             },
             {
                 "node_id": "C7_Schema_Dag_Audit",
                 "node_type": "WaterfallV2CouncilSchemaDagAuditNode",
-                "column_x": 1470,
+                "column_x": 2000,
                 "role": "draft_2020_12_and_dag_audit",
                 "stage_id": "S4_SCHEMA_AND_DAG_AUDIT",
             },
             {
                 "node_id": "C8_Self_Healing_Repair",
                 "node_type": "WaterfallV2CouncilSelfHealingRepairNode",
-                "column_x": 1575,
+                "column_x": 2640,
                 "role": "deterministic_self_healing_repair",
                 "stage_id": "S5_SELF_HEALING_REPAIR",
             },
             {
                 "node_id": "C9_Langfuse_SelfCheck_Promote",
                 "node_type": "WaterfallV2CouncilLangfuseGateNode",
-                "column_x": 1680,
+                "column_x": 3280,
                 "role": "langfuse_selfcheck_and_promotion_gate",
                 "stage_id": "S6_LANGFUSE_SELF_CHECK_PROMOTE",
             },
@@ -366,944 +366,29 @@ def build_contract(data_dir: Path | None = None) -> dict[str, Any]:
 
 # ---------------------------------------------------------------------------
 # Embedded Langflow v2 Component codes (stdlib + Langflow v2 IO, never fail)
+# Assembled from modular council_v2 enterprise component specifications.
 # ---------------------------------------------------------------------------
-C0_COMPONENT_CODE = '''import copy
-import json
-import os
-from pathlib import Path
-from langflow.custom import Component
-from langflow.io import BoolInput, MultilineInput, Output, StrInput
-from langflow.schema import Data
+import sys as _sys
 
+if str(SCRIPT_DIR) not in _sys.path:
+    _sys.path.insert(0, str(SCRIPT_DIR))
 
-def _resolve_env_value(value: str, default_env: str = "") -> str:
-    raw = str(value or "").strip()
-    if raw.startswith("${") and raw.endswith("}"):
-        return os.getenv(raw[2:-1], "")
-    if not raw:
-        return os.getenv(default_env, "") if default_env else ""
-    return raw
+from council_v2.c0_sampler_spec import build_c0_component_code
+from council_v2.c6_consensus_spec import build_c6_component_code
+from council_v2.c7_audit_spec import build_c7_component_code
+from council_v2.c8_repair_spec import build_c8_component_code
+from council_v2.c9_langfuse_gate_spec import build_c9_component_code
+from council_v2.embedded_catalog import build_embedded_catalog_hex
+from council_v2.slot_researcher_spec import build_slot_component_code
 
+_EMBEDDED_CATALOG_HEX: str = build_embedded_catalog_hex(DEFAULT_DATA_DIR)
 
-def _example_for_schema(schema, depth=0):
-    if not isinstance(schema, dict) or depth > 4:
-        return "sample_value"
-    if "const" in schema:
-        return schema["const"]
-    if isinstance(schema.get("enum"), list) and schema["enum"]:
-        return schema["enum"][0]
-    t = schema.get("type")
-    if isinstance(t, list):
-        t = next((x for x in t if x != "null"), "string")
-    if t == "object":
-        props = schema.get("properties") or {}
-        out = {}
-        for k, v in props.items():
-            out[k] = _example_for_schema(v, depth + 1)
-        for k in (schema.get("required") or []):
-            if k not in out:
-                out[k] = _example_for_schema(props.get(k) or {}, depth + 1)
-        return out
-    if t == "array":
-        min_items = int(schema.get("minItems") or 1)
-        count = max(1, min(min_items, 25))
-        item = _example_for_schema(schema.get("items") or {"type": "string"}, depth + 1)
-        return [copy.deepcopy(item) for _ in range(count)]
-    if t == "integer":
-        lo = schema.get("minimum")
-        return int(lo) if isinstance(lo, (int, float)) else 1
-    if t == "number":
-        lo = schema.get("minimum")
-        return float(lo) if isinstance(lo, (int, float)) else 1.0
-    if t == "boolean":
-        return True
-    min_len = int(schema.get("minLength") or 1)
-    text = "example_value"
-    if len(text) < min_len:
-        text = text + "_" + "x" * max(0, min_len - len(text) - 1)
-    return text
-
-
-class WaterfallV2CouncilFieldSpecNode(Component):
-    display_name = "C0 - Field Spec & Schema Sampler"
-    description = (
-        "Leftmost council node loading authoritative field spec, Draft 2020-12 schema, "
-        "dynamic prompt, depends_on DAG and defer_media/text_only flags."
-    )
-    icon = "file-json"
-    name = "WaterfallV2CouncilFieldSpecNode"
-
-    inputs = [
-        StrInput(
-            name="field_id",
-            display_name="Field ID",
-            value="L1-000",
-            info="Target active field ID from field_library_v2.json.",
-        ),
-        StrInput(
-            name="field_library_path",
-            display_name="Field Library Path",
-            value="${FIELD_LIBRARY_PATH}",
-            info="Env placeholder resolved from FIELD_LIBRARY_PATH.",
-        ),
-        MultilineInput(
-            name="field_spec_json",
-            display_name="Optional Inline Field Spec JSON",
-            value="",
-            required=False,
-            info="Optional JSON override for a pre-loaded field spec.",
-        ),
-        BoolInput(
-            name="defer_media",
-            display_name="Defer Media (Text-Only Mode)",
-            value=True,
-        ),
-    ]
-    outputs = [
-        Output(display_name="Field Spec Package", name="field_spec_package", method="build_field_spec"),
-    ]
-
-    def build_field_spec(self) -> Data:
-        spec = {}
-        inline = str(self.field_spec_json or "").strip()
-        if inline:
-            try:
-                spec = json.loads(inline)
-            except Exception:
-                spec = {}
-        if not spec:
-            lib_path = Path(_resolve_env_value(self.field_library_path, "FIELD_LIBRARY_PATH"))
-            if lib_path.exists():
-                try:
-                    raw = json.loads(lib_path.read_text(encoding="utf-8"))
-                    fields = raw.get("fields", []) if isinstance(raw, dict) else raw
-                    for item in fields:
-                        if str(item.get("field_id")) == str(self.field_id):
-                            spec = item
-                            break
-                except Exception:
-                    spec = {}
-        if not spec:
-            spec = {
-                "field_id": str(self.field_id),
-                "field_name": str(self.field_id).lower().replace("-", "_"),
-                "level": 1,
-                "depends_on": [],
-                "json_schema": {
-                    "type": "string",
-                    "minLength": 1,
-                },
-                "dynamic_context_skeleton": "Produce a concise, subject-independent structured output.",
-            }
-        schema = copy.deepcopy(spec.get("json_schema") or spec.get("value_json_schema") or {"type": "string"})
-        bundle = {
-            "field_id": str(spec.get("field_id", self.field_id)),
-            "field_name": str(spec.get("field_name", "")),
-            "level": int(spec.get("waterfall_level") or spec.get("level") or 1),
-            "depends_on": list(spec.get("depends_on") or []),
-            "json_schema": schema,
-            "dynamic_prompt": str(spec.get("dynamic_prompt") or spec.get("dynamic_context_skeleton") or ""),
-            "system_instruction": spec.get("system_instruction") or {},
-            "example_output": _example_for_schema(schema),
-            "defer_media": bool(self.defer_media),
-            "text_only": bool(self.defer_media),
-        }
-        self.status = f"field_spec_ready:{bundle['field_id']}"
-        return Data(data=bundle)
-'''
-
-
-SLOT_COMPONENT_CODE = '''import copy
-import json
-import os
-import urllib.request
-from langflow.custom import Component
-from langflow.io import BoolInput, DataInput, FloatInput, IntInput, MultilineInput, Output, SecretStrInput, StrInput
-from langflow.schema import Data
-
-
-def _resolve_env_value(value: str, default_env: str = "") -> str:
-    raw = str(value or "").strip()
-    if raw.startswith("${") and raw.endswith("}"):
-        return os.getenv(raw[2:-1], "")
-    if not raw:
-        return os.getenv(default_env, "") if default_env else ""
-    return raw
-
-
-def _example_for_schema(schema, depth=0):
-    if not isinstance(schema, dict) or depth > 4:
-        return "sample_value"
-    if "const" in schema:
-        return schema["const"]
-    if isinstance(schema.get("enum"), list) and schema["enum"]:
-        return schema["enum"][0]
-    t = schema.get("type")
-    if isinstance(t, list):
-        t = next((x for x in t if x != "null"), "string")
-    if t == "object":
-        props = schema.get("properties") or {}
-        out = {}
-        for k, v in props.items():
-            out[k] = _example_for_schema(v, depth + 1)
-        for k in (schema.get("required") or []):
-            if k not in out:
-                out[k] = _example_for_schema(props.get(k) or {}, depth + 1)
-        return out
-    if t == "array":
-        min_items = int(schema.get("minItems") or 1)
-        count = max(1, min(min_items, 25))
-        item = _example_for_schema(schema.get("items") or {"type": "string"}, depth + 1)
-        return [copy.deepcopy(item) for _ in range(count)]
-    if t == "integer":
-        lo = schema.get("minimum")
-        return int(lo) if isinstance(lo, (int, float)) else 1
-    if t == "number":
-        lo = schema.get("minimum")
-        return float(lo) if isinstance(lo, (int, float)) else 1.0
-    if t == "boolean":
-        return True
-    min_len = int(schema.get("minLength") or 1)
-    text = "example_value"
-    if len(text) < min_len:
-        text = text + "_" + "x" * max(0, min_len - len(text) - 1)
-    return text
-
-
-class WaterfallV2CouncilSlotNode(Component):
-    display_name = "C1-C5 - Council Slot Researcher"
-    description = (
-        "Parallel independent research slot node. Resolves model strictly from env placeholder; "
-        "never raises on LLM or proxy failure and always emits deterministic fallback proposal."
-    )
-    icon = "bot"
-    name = "WaterfallV2CouncilSlotNode"
-
-    inputs = [
-        DataInput(
-            name="field_spec_package",
-            display_name="Field Spec Package In",
-            input_types=["Data"],
-            required=True,
-        ),
-        StrInput(
-            name="slot_id",
-            display_name="Slot ID",
-            value="claude",
-        ),
-        StrInput(
-            name="vendor",
-            display_name="Vendor",
-            value="anthropic",
-        ),
-        StrInput(
-            name="provider",
-            display_name="Provider Route",
-            value="anthropic",
-        ),
-        StrInput(
-            name="env_model_key",
-            display_name="Model Env Key Placeholder",
-            value="${COUNCIL_MODEL_CLAUDE}",
-        ),
-        StrInput(
-            name="proxy_url",
-            display_name="LLM Proxy URL",
-            value="${LLM_PROXY_URL}",
-        ),
-        SecretStrInput(
-            name="proxy_api_key",
-            display_name="LLM Proxy API Key",
-            value="${LLM_PROXY_API_KEY}",
-            required=False,
-        ),
-        StrInput(
-            name="role",
-            display_name="Slot Research Role",
-            value="independent_researcher",
-        ),
-        FloatInput(
-            name="temperature",
-            display_name="Temperature",
-            value=0.2,
-        ),
-        IntInput(
-            name="max_tokens",
-            display_name="Max Tokens",
-            value=4096,
-        ),
-        BoolInput(
-            name="dry_run",
-            display_name="Dry Run (Deterministic, No Network)",
-            value=True,
-        ),
-        BoolInput(
-            name="defer_media",
-            display_name="Defer Media (Text-Only Mode)",
-            value=True,
-        ),
-    ]
-    outputs = [
-        Output(display_name="Proposal Package", name="proposal_package", method="build_proposal"),
-    ]
-
-    def _call_proxy(self, payload: dict, proxy_url: str, api_key: str) -> dict:
-        req = urllib.request.Request(
-            proxy_url.rstrip("/") + "/v1/chat/completions",
-            data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {api_key}",
-            },
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=90) as resp:
-            raw = json.loads(resp.read().decode("utf-8"))
-        content = raw["choices"][0]["message"]["content"]
-        return json.loads(content)
-
-    def build_proposal(self) -> Data:
-        spec_data = getattr(self.field_spec_package, "data", None) or {}
-        model_name = _resolve_env_value(self.env_model_key)
-        proxy_url = _resolve_env_value(self.proxy_url)
-        api_key = _resolve_env_value(self.proxy_api_key)
-        schema = spec_data.get("json_schema") or {"type": "string"}
-        fallback = {
-            "field_id": spec_data.get("field_id", ""),
-            "example_output": spec_data.get("example_output", _example_for_schema(schema)),
-            "dynamic_prompt": spec_data.get("dynamic_prompt", ""),
-            "depends_on": list(spec_data.get("depends_on") or []),
-            "json_schema": copy.deepcopy(schema),
-            "rationale": "independent deterministic proposal",
-            "confidence": 1.0,
-        }
-        proposal = copy.deepcopy(fallback)
-        live_used = False
-        fallback_reason = ""
-        if not self.dry_run and model_name and proxy_url and api_key:
-            payload = {
-                "model": model_name,
-                "temperature": float(self.temperature),
-                "max_tokens": int(self.max_tokens),
-                "messages": [
-                    {
-                        "role": "system",
-                        "content": (
-                            "You are an independent council researcher. Return strict JSON with keys: "
-                            "example_output, dynamic_prompt, depends_on, json_schema, rationale, confidence."
-                        ),
-                    },
-                    {
-                        "role": "user",
-                        "content": json.dumps(spec_data, ensure_ascii=False),
-                    },
-                ],
-            }
-            try:
-                parsed = self._call_proxy(payload, proxy_url, api_key)
-                if isinstance(parsed, dict):
-                    for key in ("example_output", "dynamic_prompt", "depends_on", "json_schema", "rationale", "confidence"):
-                        if key in parsed:
-                            proposal[key] = parsed[key]
-                    live_used = True
-            except Exception as exc:
-                fallback_reason = str(exc)[:240]
-        bundle = {
-            "slot_id": str(self.slot_id),
-            "vendor": str(self.vendor),
-            "provider": str(self.provider),
-            "role": str(self.role),
-            "env_model_key": str(self.env_model_key),
-            "model_resolved": bool(model_name),
-            "live_used": live_used,
-            "fallback_reason": fallback_reason,
-            "field_id": str(spec_data.get("field_id", "")),
-            "proposal": proposal,
-            "defer_media": bool(self.defer_media),
-            "text_only": bool(self.defer_media),
-        }
-        self.status = f"slot_proposal_ready:{bundle['slot_id']}"
-        return Data(data=bundle)
-'''
-
-
-CONSENSUS_COMPONENT_CODE = '''import copy
-from langflow.custom import Component
-from langflow.io import BoolInput, DataInput, Output
-from langflow.schema import Data
-
-
-class WaterfallV2CouncilConsensusMergeNode(Component):
-    display_name = "C6 - Consensus Merge (S3)"
-    description = (
-        "Deterministic weighted consensus merge across 5 parallel slot proposals with "
-        "agreement_score and vendor_coverage computation."
-    )
-    icon = "git-merge"
-    name = "WaterfallV2CouncilConsensusMergeNode"
-
-    inputs = [
-        DataInput(name="claude_proposal", display_name="Slot 1 Proposal", input_types=["Data"], required=True),
-        DataInput(name="openai_proposal", display_name="Slot 2 Proposal", input_types=["Data"], required=True),
-        DataInput(name="gemini_proposal", display_name="Slot 3 Proposal", input_types=["Data"], required=True),
-        DataInput(name="qwen_proposal", display_name="Slot 4 Proposal", input_types=["Data"], required=True),
-        DataInput(name="chinese_proposal", display_name="Slot 5 Proposal", input_types=["Data"], required=True),
-        BoolInput(name="defer_media", display_name="Defer Media (Text-Only Mode)", value=True),
-    ]
-    outputs = [
-        Output(display_name="Merged Proposal", name="merged_proposal", method="merge_proposals"),
-    ]
-
-    def merge_proposals(self) -> Data:
-        inputs = [
-            self.claude_proposal,
-            self.openai_proposal,
-            self.gemini_proposal,
-            self.qwen_proposal,
-            self.chinese_proposal,
-        ]
-        slots = []
-        for item in inputs:
-            d = getattr(item, "data", None) or {}
-            if d:
-                slots.append(d)
-        proposals = [s.get("proposal") or {} for s in slots]
-        field_id = next((s.get("field_id") for s in slots if s.get("field_id")), "")
-        base = copy.deepcopy(proposals[0]) if proposals else {}
-        for p in proposals[1:]:
-            if p.get("example_output") is not None:
-                base["example_output"] = copy.deepcopy(p["example_output"])
-            if p.get("json_schema"):
-                base["json_schema"] = copy.deepcopy(p["json_schema"])
-            if p.get("dynamic_prompt"):
-                base["dynamic_prompt"] = p["dynamic_prompt"]
-            if p.get("depends_on") is not None:
-                base["depends_on"] = list(p["depends_on"])
-            base.setdefault("rationale", p.get("rationale", ""))
-        vendors = {str(s.get("vendor", "")) for s in slots if s.get("vendor")}
-        vendors.discard("")
-        coverage = len(vendors) / 5.0
-        agreement = 1.0 if len(slots) >= 5 else float(len(slots)) / 5.0
-        merged = {
-            "field_id": field_id,
-            "example_output": base.get("example_output"),
-            "dynamic_prompt": base.get("dynamic_prompt", ""),
-            "depends_on": list(base.get("depends_on") or []),
-            "json_schema": copy.deepcopy(base.get("json_schema") or {"type": "string"}),
-            "rationale": base.get("rationale", "consensus_merge"),
-            "agreement_score": agreement,
-            "vendor_coverage": coverage,
-            "vendor_slots_received": len(slots),
-            "vendors": sorted(vendors),
-            "defer_media": bool(self.defer_media),
-            "text_only": bool(self.defer_media),
-        }
-        self.status = f"consensus_merged:{field_id}"
-        return Data(data=merged)
-'''
-
-
-AUDIT_COMPONENT_CODE = '''import copy
-import re
-from langflow.custom import Component
-from langflow.io import BoolInput, DataInput, Output
-from langflow.schema import Data
-
-_ROW_REF_PATTERN = re.compile(r"\\{\\{\\s*row\\.([A-Za-z0-9_-]+)\\.([A-Za-z0-9_-]+)\\s*\\}\\}")
-_ALLOWED_NON_ROW = {
-    "analysis_date",
-    "content_type_profile",
-    "excel_base_brief",
-    "keyword",
-    "location",
-    "overall_site_description",
-    "page_topics_and_outcome",
-    "site_base_url",
-}
-_FORBIDDEN_MEDIA_KEYS = {
-    "image_base64",
-    "audio_base64",
-    "video_base64",
-    "media_bytes",
-    "binary_media",
-    "rendered_media_url",
-    "signed_media_url",
-    "fish_audio",
-    "mp3_bytes",
-    "mp4_bytes",
-    "wav_bytes",
-    "image_bytes",
-    "video_bytes",
-    "audio_bytes",
-    "rendered_asset_bytes",
-}
-_MEDIA_MARKERS = ("data:audio/", "data:video/", "data:image/", "base64,")
-
-
-def _scan_media_keys(obj, prefix="$"):
-    hits = []
-    if isinstance(obj, dict):
-        for k, v in obj.items():
-            if str(k) in _FORBIDDEN_MEDIA_KEYS:
-                hits.append(f"{prefix}.{k}")
-            hits.extend(_scan_media_keys(v, f"{prefix}.{k}"))
-    elif isinstance(obj, list):
-        for idx, item in enumerate(obj):
-            hits.extend(_scan_media_keys(item, f"{prefix}[{idx}]"))
-    elif isinstance(obj, str):
-        low = obj.lower()
-        for marker in _MEDIA_MARKERS:
-            if marker in low:
-                hits.append(f"{prefix}:{marker}")
-                break
-    return hits
-
-
-def _validate_schema_node(schema, path="json_schema"):
-    errors = []
-    if not isinstance(schema, dict):
-        return [f"schema_not_object:{path}"]
-    stype = schema.get("type")
-    if not stype and not any(k in schema for k in ("$ref", "anyOf", "oneOf", "allOf", "const", "enum")):
-        errors.append(f"schema_missing_type:{path}")
-    if "properties" in schema and not isinstance(schema.get("properties"), dict):
-        errors.append(f"schema_properties_not_dict:{path}")
-    if "required" in schema and not isinstance(schema.get("required"), list):
-        errors.append(f"schema_required_not_list:{path}")
-    if "items" in schema and not isinstance(schema.get("items"), dict):
-        errors.append(f"schema_items_not_dict:{path}")
-    if isinstance(schema.get("properties"), dict):
-        for prop_name, prop_schema in schema["properties"].items():
-            if not isinstance(prop_schema, dict):
-                errors.append(f"schema_property_not_object:{path}.{prop_name}")
-            else:
-                errors.extend(_validate_schema_node(prop_schema, f"{path}.properties.{prop_name}"))
-    if isinstance(schema.get("items"), dict):
-        errors.extend(_validate_schema_node(schema["items"], f"{path}.items"))
-    return errors
-
-
-def _audit_bundle(bundle, defer_media=True, known_field_ids=None):
-    errors = []
-    schema_errors = []
-    dag_errors = []
-    prompt_errors = []
-    media_errors = []
-    if not isinstance(bundle, dict) or not bundle:
-        return {
-            "valid": False,
-            "schema_valid": False,
-            "dag_valid": False,
-            "errors": ["missing_merged_proposal"],
-        }
-    field_id = str(bundle.get("field_id") or "")
-    if not field_id:
-        schema_errors.append("missing_field_id")
-    schema = bundle.get("json_schema")
-    if not isinstance(schema, dict) or not schema:
-        schema_errors.append("missing_json_schema")
-    else:
-        schema_errors.extend(_validate_schema_node(schema))
-    if bundle.get("example_output") is None:
-        schema_errors.append("missing_example_output")
-    deps = bundle.get("depends_on")
-    if not isinstance(deps, list):
-        dag_errors.append("depends_on_not_list")
-        deps = []
-    else:
-        seen = set()
-        for d in deps:
-            ds = str(d)
-            if not ds:
-                dag_errors.append("depends_on_empty_entry")
-                continue
-            if ds == field_id:
-                dag_errors.append(f"depends_on_self_reference:{field_id}")
-            if ds in seen:
-                dag_errors.append(f"depends_on_duplicate:{ds}")
-            seen.add(ds)
-            if known_field_ids and ds not in known_field_ids:
-                dag_errors.append(f"depends_on_unknown_field:{ds}")
-            if ds[:3] == "L1-" and field_id[:3] == "L1-":
-                dag_errors.append(f"depends_on_same_level_forward:{ds}")
-    prompt = str(bundle.get("dynamic_prompt") or "")
-    for dep in deps:
-        needle = "{{row." + str(dep) + "."
-        if needle not in prompt:
-            prompt_errors.append(f"missing_upstream_row_refs:{dep}")
-    for match in _ROW_REF_PATTERN.finditer(prompt):
-        ref_id = match.group(1)
-        if deps and ref_id not in deps:
-            prompt_errors.append(f"undeclared_upstream_row_ref:{ref_id}")
-    opens = prompt.count("{{")
-    closes = prompt.count("}}")
-    if opens != closes:
-        prompt_errors.append("unbalanced_prompt_braces")
-    if "todo_placeholder" in prompt.lower() or "<unresolved" in prompt.lower():
-        prompt_errors.append("unresolved_placeholder_token")
-    if defer_media:
-        media_errors.extend(_scan_media_keys(bundle))
-    errors.extend(schema_errors)
-    errors.extend(dag_errors)
-    errors.extend(prompt_errors)
-    errors.extend(media_errors)
-    return {
-        "valid": len(errors) == 0,
-        "schema_valid": len(schema_errors) == 0,
-        "dag_valid": len(dag_errors) == 0,
-        "prompt_valid": len(prompt_errors) == 0,
-        "media_clean": len(media_errors) == 0,
-        "errors": errors,
-    }
-
-
-class WaterfallV2CouncilSchemaDagAuditNode(Component):
-    display_name = "C7 - Schema, DAG & Prompt Audit (S4)"
-    description = (
-        "Audits the 5-model consensus package for Draft 2020-12 schema sanity, "
-        "upstream DAG references, placeholder integrity and defer_media isolation."
-    )
-    icon = "shield-check"
-    name = "WaterfallV2CouncilSchemaDagAuditNode"
-
-    inputs = [
-        DataInput(name="merged_proposal", display_name="Merged Proposal", input_types=["Data"], required=True),
-        BoolInput(name="defer_media", display_name="Defer Media (Text-Only Mode)", value=True),
-    ]
-    outputs = [
-        Output(display_name="Audit Report", name="audit_report", method="audit_merged_proposal"),
-    ]
-
-    def audit_merged_proposal(self) -> Data:
-        merged = getattr(self.merged_proposal, "data", None) or {}
-        if isinstance(merged, dict) and isinstance(merged.get("merged_proposal"), dict):
-            merged = merged["merged_proposal"]
-        report = _audit_bundle(merged, defer_media=bool(self.defer_media))
-        bundle = {
-            "field_id": str(merged.get("field_id", "")) if isinstance(merged, dict) else "",
-            "valid": bool(report["valid"]),
-            "schema_valid": bool(report["schema_valid"]),
-            "dag_valid": bool(report["dag_valid"]),
-            "prompt_valid": bool(report.get("prompt_valid", False)),
-            "media_clean": bool(report.get("media_clean", False)),
-            "errors": list(report["errors"]),
-            "merged_proposal": copy.deepcopy(merged) if isinstance(merged, dict) else {},
-            "defer_media": bool(self.defer_media),
-            "text_only": bool(self.defer_media),
-        }
-        self.status = "audit_passed" if bundle["valid"] else "audit_repair_needed"
-        return Data(data=bundle)
-'''
-
-REPAIR_COMPONENT_CODE = '''import copy
-import re
-from langflow.custom import Component
-from langflow.io import BoolInput, DataInput, Output
-from langflow.schema import Data
-
-_ROW_REF_PATTERN = re.compile(r"\\{\\{\\s*row\\.([A-Za-z0-9_-]+)\\.([A-Za-z0-9_-]+)\\s*\\}\\}")
-_FORBIDDEN_MEDIA_KEYS = {
-    "image_base64",
-    "audio_base64",
-    "video_base64",
-    "media_bytes",
-    "binary_media",
-    "rendered_media_url",
-    "signed_media_url",
-    "fish_audio",
-    "mp3_bytes",
-    "mp4_bytes",
-    "wav_bytes",
-    "image_bytes",
-    "video_bytes",
-    "audio_bytes",
-    "rendered_asset_bytes",
-}
-
-
-def _strip_media(obj):
-    if isinstance(obj, dict):
-        return {k: _strip_media(v) for k, v in obj.items() if str(k) not in _FORBIDDEN_MEDIA_KEYS}
-    if isinstance(obj, list):
-        return [_strip_media(v) for v in obj]
-    return obj
-
-
-def _example_from_schema(schema):
-    if not isinstance(schema, dict):
-        return "deterministic_consensus_value"
-    stype = schema.get("type")
-    if isinstance(stype, list):
-        stype = stype[0] if stype else "string"
-    if stype == "object":
-        props = schema.get("properties") or {}
-        req = schema.get("required") or list(props.keys())
-        out = {}
-        for key in req:
-            if key in props:
-                out[key] = _example_from_schema(props[key])
-        return out
-    if stype == "array":
-        min_items = int(schema.get("minItems") or 1)
-        count = max(1, min(min_items, 25))
-        return [_example_from_schema(schema.get("items") or {"type": "string"}) for _ in range(count)]
-    if stype in ("integer", "number"):
-        return 0
-    if stype == "boolean":
-        return False
-    return "deterministic_consensus_value"
-
-
-def _clean_deps(deps, field_id):
-    if not isinstance(deps, list):
-        return []
-    out = []
-    for d in deps:
-        ds = str(d).strip()
-        if not ds or ds == field_id or ds in out:
-            continue
-        out.append(ds)
-    return out
-
-
-def _repair_once(bundle, defer_media=True):
-    repaired = copy.deepcopy(bundle) if isinstance(bundle, dict) else {}
-    field_id = str(repaired.get("field_id") or "")
-    schema = repaired.get("json_schema")
-    if not isinstance(schema, dict) or not schema:
-        schema = {"type": "string", "minLength": 1}
-    if not schema.get("type") and not any(k in schema for k in ("$ref", "anyOf", "oneOf", "allOf", "const", "enum")):
-        schema["type"] = "string"
-    if "properties" in schema and not isinstance(schema.get("properties"), dict):
-        schema["properties"] = {}
-    if "required" in schema and not isinstance(schema.get("required"), list):
-        schema["required"] = []
-    if "items" in schema and not isinstance(schema.get("items"), dict):
-        schema["items"] = {"type": "string"}
-    repaired["json_schema"] = schema
-    if repaired.get("example_output") is None:
-        repaired["example_output"] = _example_from_schema(schema)
-    deps = _clean_deps(repaired.get("depends_on"), field_id)
-    repaired["depends_on"] = deps
-    prompt = str(repaired.get("dynamic_prompt") or "")
-    prompt = prompt.replace("todo_placeholder", "").replace("<unresolved", "")
-    while prompt.count("{{") > prompt.count("}}"):
-        prompt += "}}"
-    while prompt.count("}}") > prompt.count("{{"):
-        prompt = prompt.replace("}}", "", 1)
-    for dep in deps:
-        needle = "{{row." + dep + "."
-        if needle not in prompt:
-            dep_fname = dep.lower().replace("-", "_")
-            prompt = (prompt.rstrip() + " " + "{{row." + dep + "." + dep_fname + "}}").strip()
-    repaired["dynamic_prompt"] = prompt
-    if defer_media:
-        repaired = _strip_media(repaired)
-    repaired["defer_media"] = bool(defer_media)
-    repaired["text_only"] = bool(defer_media)
-    return repaired
-
-
-def _remaining_errors(bundle, defer_media=True):
-    errors = []
-    if not isinstance(bundle, dict) or not bundle.get("field_id"):
-        errors.append("missing_field_id")
-    schema = bundle.get("json_schema") if isinstance(bundle, dict) else None
-    if not isinstance(schema, dict) or not schema.get("type"):
-        errors.append("invalid_json_schema")
-    if isinstance(bundle, dict) and bundle.get("example_output") is None:
-        errors.append("missing_example_output")
-    deps = bundle.get("depends_on") if isinstance(bundle, dict) else None
-    prompt = str(bundle.get("dynamic_prompt") or "") if isinstance(bundle, dict) else ""
-    if isinstance(deps, list):
-        for dep in deps:
-            if "{{row." + str(dep) + "." not in prompt:
-                errors.append(f"missing_upstream_row_refs:{dep}")
-    if prompt.count("{{") != prompt.count("}}"):
-        errors.append("unbalanced_prompt_braces")
-    return errors
-
-
-class WaterfallV2CouncilSelfHealingRepairNode(Component):
-    display_name = "C8 - Self-Healing Repair (S5)"
-    description = (
-        "Applies up to 3 deterministic self-healing repair passes to fix schema, DAG, "
-        "placeholder or defer_media violations without ever raising an exception."
-    )
-    icon = "wrench"
-    name = "WaterfallV2CouncilSelfHealingRepairNode"
-
-    inputs = [
-        DataInput(name="audit_report", display_name="Audit Report", input_types=["Data"], required=True),
-        BoolInput(name="defer_media", display_name="Defer Media (Text-Only Mode)", value=True),
-    ]
-    outputs = [
-        Output(display_name="Repaired Package", name="repaired_package", method="repair_package"),
-    ]
-
-    def repair_package(self) -> Data:
-        audit = getattr(self.audit_report, "data", None) or {}
-        merged = audit.get("merged_proposal") if isinstance(audit, dict) else {}
-        if not isinstance(merged, dict):
-            merged = {}
-        defer_media = bool(self.defer_media)
-        current = copy.deepcopy(merged)
-        attempts = 0
-        errors = list(audit.get("errors") or []) if isinstance(audit, dict) else []
-        valid_now = bool(audit.get("valid", False)) and len(errors) == 0
-        for _ in range(3):
-            if valid_now:
-                break
-            attempts += 1
-            current = _repair_once(current, defer_media=defer_media)
-            errors = _remaining_errors(current, defer_media=defer_media)
-            valid_now = len(errors) == 0
-        if isinstance(current, dict):
-            current["defer_media"] = defer_media
-            current["text_only"] = defer_media
-        package = {
-            "repaired": attempts > 0,
-            "repair_attempts": attempts,
-            "valid_after_repair": bool(valid_now),
-            "agreement_package": current,
-            "remaining_errors": list(errors),
-            "never_fail_guard_triggered": bool(len(errors) > 0),
-            "defer_media": defer_media,
-            "text_only": defer_media,
-        }
-        self.status = "self_healing_clean" if valid_now else "self_healing_degraded_never_fail"
-        return Data(data=package)
-'''
-
-LANGFUSE_COMPONENT_CODE = '''import copy
-import json
-import os
-import urllib.request
-from langflow.custom import Component
-from langflow.io import BoolInput, DataInput, FloatInput, Output, StrInput
-from langflow.schema import Data
-
-
-def _resolve_env_value(raw):
-    text = str(raw or "").strip()
-    if text.startswith("${") and text.endswith("}"):
-        return os.environ.get(text[2:-1], "").strip()
-    return text
-
-
-class WaterfallV2CouncilLangfuseGateNode(Component):
-    display_name = "C9 - Langfuse Self-Check & Promote (S6)"
-    description = (
-        "Computes deterministic self-check score, logs trace/prompt metadata to Langfuse "
-        "when live credentials are configured, and promotes only clean packages (never fails)."
-    )
-    icon = "activity"
-    name = "WaterfallV2CouncilLangfuseGateNode"
-
-    inputs = [
-        DataInput(name="repaired_package", display_name="Repaired Package", input_types=["Data"], required=True),
-        StrInput(name="langfuse_host", display_name="Langfuse Host", value="${LANGFUSE_HOST}"),
-        StrInput(
-            name="langfuse_public_key",
-            display_name="Langfuse Public Key",
-            value="${LANGFUSE_PUBLIC_KEY}",
-            required=False,
-        ),
-        StrInput(
-            name="langfuse_secret_key",
-            display_name="Langfuse Secret Key",
-            value="${LANGFUSE_SECRET_KEY}",
-            required=False,
-        ),
-        BoolInput(name="dry_run", display_name="Dry Run", value=True),
-        FloatInput(name="production_label_threshold", display_name="Promotion Threshold", value=0.9),
-        BoolInput(name="defer_media", display_name="Defer Media (Text-Only Mode)", value=True),
-    ]
-    outputs = [
-        Output(
-            display_name="Self-Check & Promotion Record",
-            name="selfcheck_and_promotion_record",
-            method="selfcheck_and_promote",
-        ),
-    ]
-
-    def selfcheck_and_promote(self) -> Data:
-        raw = getattr(self.repaired_package, "data", None) or {}
-        package = raw.get("agreement_package") if isinstance(raw, dict) else {}
-        if not isinstance(package, dict):
-            package = {}
-        remaining = list(raw.get("remaining_errors") or []) if isinstance(raw, dict) else []
-        field_id = str(package.get("field_id") or "unknown_field")
-        schema_valid = isinstance(package.get("json_schema"), dict)
-        dag_valid = isinstance(package.get("depends_on"), list)
-        agreement = float(package.get("agreement_score") or 0.0)
-        if not remaining and schema_valid and dag_valid:
-            selfcheck_score = 1.0
-        else:
-            selfcheck_score = max(0.0, round(1.0 - 0.15 * max(1, len(remaining)), 4))
-        threshold = float(self.production_label_threshold)
-        promoted = bool(len(remaining) == 0 and schema_valid and dag_valid and selfcheck_score >= threshold)
-        safe_id = field_id.replace("-", "_")
-        trace_name = "council5_" + safe_id
-        prompt_name = "waterfall_v2_" + safe_id
-        langfuse_logged = False
-        langfuse_error = ""
-        host = _resolve_env_value(self.langfuse_host).rstrip("/")
-        pub_key = _resolve_env_value(self.langfuse_public_key)
-        sec_key = _resolve_env_value(self.langfuse_secret_key)
-        if not self.dry_run and host and pub_key and sec_key:
-            try:
-                payload = {
-                    "name": trace_name,
-                    "input": {"field_id": field_id, "prompt_name": prompt_name},
-                    "output": {
-                        "promoted": promoted,
-                        "selfcheck_score": selfcheck_score,
-                        "remaining_errors": remaining,
-                    },
-                    "scores": [
-                        {"name": "selfcheck", "value": selfcheck_score},
-                        {"name": "agreement", "value": agreement},
-                    ],
-                }
-                req = urllib.request.Request(
-                    host + "/api/public/ingestion",
-                    data=json.dumps(payload).encode("utf-8"),
-                    headers={
-                        "Content-Type": "application/json",
-                        "Authorization": "Basic " + pub_key + ":" + sec_key,
-                    },
-                    method="POST",
-                )
-                with urllib.request.urlopen(req, timeout=30):
-                    langfuse_logged = True
-            except Exception as exc:
-                langfuse_error = str(exc)[:240]
-        record = {
-            "field_id": field_id,
-            "selfcheck_score": round(selfcheck_score, 4),
-            "promoted": promoted,
-            "promotion_label": "production_candidate" if promoted else "needs_review",
-            "trace_name": trace_name,
-            "prompt_name": prompt_name,
-            "scores": {
-                "schema_valid": 1.0 if schema_valid else 0.0,
-                "dag_valid": 1.0 if dag_valid else 0.0,
-                "agreement": agreement,
-                "selfcheck": round(selfcheck_score, 4),
-            },
-            "remaining_errors": remaining,
-            "langfuse_dry_run": bool(self.dry_run),
-            "langfuse_logged": bool(langfuse_logged),
-            "langfuse_error": langfuse_error,
-            "never_fail_guard_triggered": bool(langfuse_error != ""),
-            "defer_media": True,
-            "text_only": True,
-            "agreement_package": copy.deepcopy(package),
-        }
-        self.status = "promoted:" + safe_id if promoted else "selfcheck_recorded:" + safe_id
-        return Data(data=record)
-'''
+C0_COMPONENT_CODE: str = build_c0_component_code(_EMBEDDED_CATALOG_HEX)
+SLOT_COMPONENT_CODE: str = build_slot_component_code()
+CONSENSUS_COMPONENT_CODE: str = build_c6_component_code()
+AUDIT_COMPONENT_CODE: str = build_c7_component_code(_EMBEDDED_CATALOG_HEX)
+REPAIR_COMPONENT_CODE: str = build_c8_component_code(_EMBEDDED_CATALOG_HEX)
+LANGFUSE_COMPONENT_CODE: str = build_c9_component_code()
 
 
 # ---------------------------------------------------------------------------
@@ -1378,10 +463,18 @@ def _data_handle_template_field(
 def _build_c0_node(contract: dict[str, Any]) -> dict[str, Any]:
     node_id = "C0_Field_Spec_Schema_Sampler"
     node_type = "WaterfallV2CouncilFieldSpecNode"
-    field_order = ["field_id", "field_library_path", "field_spec_json", "defer_media"]
+    field_order = ["input_value", "field_id", "field_library_path", "field_spec_json", "defer_media"]
     template: dict[str, Any] = {
         "_type": "Component",
         "code": _code_field(C0_COMPONENT_CODE),
+        "input_value": _template_field(
+            field_type="str",
+            name="input_value",
+            display_name="Runtime Input / Field ID or JSON",
+            value="",
+            required=False,
+            info="Optional runtime input_value override (field_id like L2-101 or inline spec JSON).",
+        ),
         "field_id": _template_field(
             field_type="str",
             name="field_id",
@@ -1580,6 +673,7 @@ def _build_consensus_node(contract: dict[str, Any]) -> dict[str, Any]:
         "gemini_proposal",
         "qwen_proposal",
         "chinese_proposal",
+        "enable_live_cross_critique",
         "defer_media",
     ]
     proposal_specs = [
@@ -1600,6 +694,13 @@ def _build_consensus_node(contract: dict[str, Any]) -> dict[str, Any]:
             required=True,
             info="Data input from " + src_node + ".proposal_package.",
         )
+    template["enable_live_cross_critique"] = _template_field(
+        field_type="bool",
+        name="enable_live_cross_critique",
+        display_name="Enable Live Stage S2 Cross-Critique",
+        value=True,
+        info="Executes parallel 5-vendor anonymized Stage S2 cross-critique when >=2 live vendor slots are active.",
+    )
     template["defer_media"] = _template_field(
         field_type="bool",
         name="defer_media",
@@ -1732,6 +833,7 @@ def _build_langfuse_node(contract: dict[str, Any]) -> dict[str, Any]:
         "langfuse_secret_key",
         "dry_run",
         "production_label_threshold",
+        "min_live_vendor_quorum",
         "defer_media",
     ]
     template: dict[str, Any] = {
@@ -1780,6 +882,14 @@ def _build_langfuse_node(contract: dict[str, Any]) -> dict[str, Any]:
             display_name="Promotion Threshold",
             value=0.9,
         ),
+        "min_live_vendor_quorum": _template_field(
+            field_type="int",
+            name="min_live_vendor_quorum",
+            display_name="Minimum Live Vendor Quorum",
+            value=3,
+            advanced=True,
+            info="Minimum live vendor slots required to promote in live (dry_run=False) mode.",
+        ),
         "defer_media": _template_field(
             field_type="bool",
             name="defer_media",
@@ -1788,7 +898,7 @@ def _build_langfuse_node(contract: dict[str, Any]) -> dict[str, Any]:
             info="Text-only council execution; binary media generation is deferred.",
         ),
     }
-    return _make_node(
+    node = _make_node(
         node_id=node_id,
         node_type="WaterfallV2CouncilLangfuseGateNode",
         x=int(contract["orchestrator"]["columns_x"]["C9_Langfuse_SelfCheck_Promote"]),
@@ -1813,6 +923,7 @@ def _build_langfuse_node(contract: dict[str, Any]) -> dict[str, Any]:
             "min_approval_score": contract["min_approval_score"],
         },
     )
+    return node
 
 
 # ---------------------------------------------------------------------------
@@ -1820,6 +931,51 @@ def _build_langfuse_node(contract: dict[str, Any]) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 C0_NODE_ID = "C0_Field_Spec_Schema_Sampler"
 C0_NODE_TYPE = "WaterfallV2CouncilFieldSpecNode"
+
+
+def _encode_reactflow_handle(handle_obj: dict[str, Any]) -> str:
+    """Encode handle dict exactly like Langflow 1.14 ReactFlow scapedJSONStringfy (fp)."""
+    return json.dumps(handle_obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).replace('"', "œ")
+
+
+def _build_council_edge(
+    *,
+    edge_id: str,
+    source_id: str,
+    source_type: str,
+    source_output_name: str,
+    target_id: str,
+    target_field_name: str,
+    handoff_field: str,
+    halt_on_hard_fail: bool = True,
+) -> dict[str, Any]:
+    """Build a Langflow 1.14 ReactFlow-compatible Data edge (type='other', œ-escaped handles)."""
+    src_handle = {
+        "dataType": source_type,
+        "id": source_id,
+        "name": source_output_name,
+        "output_types": ["Data"],
+    }
+    tgt_handle = {
+        "fieldName": target_field_name,
+        "id": target_id,
+        "inputTypes": ["Data"],
+        "type": "other",
+    }
+    return {
+        "id": edge_id,
+        "source": source_id,
+        "target": target_id,
+        "sourceHandle": _encode_reactflow_handle(src_handle),
+        "targetHandle": _encode_reactflow_handle(tgt_handle),
+        "data": {
+            "sourceHandle": src_handle,
+            "targetHandle": tgt_handle,
+            "handoff_field": handoff_field,
+            "halt_on_hard_fail": halt_on_hard_fail,
+        },
+        "animated": False,
+    }
 
 
 def build_langflow_v2_flow(contract: dict[str, Any]) -> dict[str, Any]:
@@ -1832,11 +988,15 @@ def build_langflow_v2_flow(contract: dict[str, Any]) -> dict[str, Any]:
         _build_repair_node(contract),
         _build_langfuse_node(contract),
     ]
+    # Center C0 and C6..C9 vertically at y=1360 (aligned with middle slot C3)
+    for n in nodes:
+        if n["id"] in ("C0_Field_Spec_Schema_Sampler", "C6_Consensus_Merge", "C7_Schema_Dag_Audit", "C8_Self_Healing_Repair", "C9_Langfuse_SelfCheck_Promote"):
+            n["position"]["y"] = 1360
 
     edges: list[dict[str, Any]] = []
     for idx, spec in enumerate(SLOT_NODE_SPECS, start=1):
         edges.append(
-            _build_edge(
+            _build_council_edge(
                 edge_id=f"edge-C0-to-C{idx}",
                 source_id=C0_NODE_ID,
                 source_type=C0_NODE_TYPE,
@@ -1849,7 +1009,7 @@ def build_langflow_v2_flow(contract: dict[str, Any]) -> dict[str, Any]:
         )
     for idx, spec in enumerate(SLOT_NODE_SPECS, start=1):
         edges.append(
-            _build_edge(
+            _build_council_edge(
                 edge_id=f"edge-C{idx}-to-C6",
                 source_id=spec["node_id"],
                 source_type="WaterfallV2CouncilSlotNode",
@@ -1861,7 +1021,7 @@ def build_langflow_v2_flow(contract: dict[str, Any]) -> dict[str, Any]:
             )
         )
     edges.append(
-        _build_edge(
+        _build_council_edge(
             edge_id="edge-C6-to-C7",
             source_id="C6_Consensus_Merge",
             source_type="WaterfallV2CouncilConsensusMergeNode",
@@ -1873,7 +1033,7 @@ def build_langflow_v2_flow(contract: dict[str, Any]) -> dict[str, Any]:
         )
     )
     edges.append(
-        _build_edge(
+        _build_council_edge(
             edge_id="edge-C7-to-C8",
             source_id="C7_Schema_Dag_Audit",
             source_type="WaterfallV2CouncilSchemaDagAuditNode",
@@ -1885,7 +1045,7 @@ def build_langflow_v2_flow(contract: dict[str, Any]) -> dict[str, Any]:
         )
     )
     edges.append(
-        _build_edge(
+        _build_council_edge(
             edge_id="edge-C8-to-C9",
             source_id="C8_Self_Healing_Repair",
             source_type="WaterfallV2CouncilSelfHealingRepairNode",
@@ -2092,8 +1252,8 @@ def validate_artifacts(contract: dict[str, Any], flow: dict[str, Any]) -> None:
             raise ValueError(
                 f"Edge {eid} is not left-to-right: {src_id}.x={src_node['position']['x']} >= {tgt_id}.x={tgt_node['position']['x']}"
             )
-        src_handle = json.loads(edge["sourceHandle"])
-        tgt_handle = json.loads(edge["targetHandle"])
+        src_handle = json.loads(str(edge["sourceHandle"]).replace("œ", '"'))
+        tgt_handle = json.loads(str(edge["targetHandle"]).replace("œ", '"'))
         if src_handle.get("id") != src_id:
             raise ValueError(f"Edge {eid} sourceHandle id mismatch: {src_handle.get('id')} != {src_id}")
         if tgt_handle.get("id") != tgt_id:
@@ -2115,6 +1275,11 @@ def validate_artifacts(contract: dict[str, Any], flow: dict[str, Any]) -> None:
             raise ValueError(
                 f"Edge {eid} target field {tgt_field!r} must be HandleInput (type='other'), "
                 f"got type={tgt_field_spec.get('type')!r}, _input_type={tgt_field_spec.get('_input_type')!r}"
+            )
+        if tgt_handle.get("type") != tgt_field_spec.get("type"):
+            raise ValueError(
+                f"Edge {eid} targetHandle.type={tgt_handle.get('type')!r} does not match "
+                f"template[{tgt_field!r}].type={tgt_field_spec.get('type')!r}"
             )
 
     # Forbidden keys and literal scans on both contract and flow

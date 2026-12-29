@@ -520,6 +520,39 @@ class TestLangflowV2Exporter(unittest.TestCase):
         flow = json.loads(flow_path.read_text(encoding="utf-8"))
         exporter.validate_artifacts(contract, flow)
 
+    def test_embedded_catalog_matches_field_library_and_is_v4_8_17(self):
+        import re
+
+        from council_v2.embedded_catalog import build_catalog_dict, decode_embedded_catalog_b85
+
+        flow_path = IMPORTS_DIR / "langflow_v2_5model_council_flow.json"
+        contract_path = IMPORTS_DIR / "langflow_5model_council_contract.json"
+        flow = json.loads(flow_path.read_text(encoding="utf-8"))
+        contract = json.loads(contract_path.read_text(encoding="utf-8"))
+
+        self.assertEqual(contract["architecture_version"], "4.8.17")
+        self.assertEqual(contract["contract_version"], "2026.12-v4.8.17")
+        self.assertEqual(flow["metadata"]["architecture_version"], "4.8.17")
+        self.assertEqual(flow["metadata"]["contract_version"], "2026.12-v4.8.17")
+        config = json.loads((IMPORTS_DIR / "five_model_council_config_v2.json").read_text(encoding="utf-8"))
+        self.assertIn("v4.8.17", config["description"])
+        self.assertNotIn("v4.8.11", config["description"])
+        self.assertIn("v4.8.17", contract["description"])
+        self.assertNotIn("v4.8.11", contract["description"])
+
+        payloads = set(re.findall(r"[0-9a-f]{200,}", json.dumps(flow)))
+        self.assertEqual(len(payloads), 1, "Expected one embedded catalog payload in the flow")
+        embedded = decode_embedded_catalog_b85(next(iter(payloads)))
+        expected = build_catalog_dict(sanitize_schemas=False)
+
+        self.assertEqual(embedded["all_field_ids"], expected["all_field_ids"])
+        self.assertEqual(embedded["levels"], expected["levels"])
+        self.assertEqual(embedded["primary_prop"], expected["primary_prop"])
+        self.assertEqual(embedded["active_fields"], expected["active_fields"])
+        self.assertEqual(len(embedded["active_fields"]), 60)
+        for fid in ("L4-910", "L5-913", "L6-502"):
+            self.assertIn(fid, embedded["active_fields"])
+
     def test_validate_artifacts_catches_negative_mutations(self):
         contract = exporter.build_contract()
         flow = exporter.build_langflow_v2_flow(contract)

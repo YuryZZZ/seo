@@ -1,8 +1,8 @@
 {
-  "architecture_version": "4.8.11",
-  "contract_version": "2026.12-v4.8.11",
+  "architecture_version": "4.8.17",
+  "contract_version": "2026.12-v4.8.17",
   "council_name": "waterfall_v2_five_model_self_improving_council",
-  "description": "Text-only 5-model multi-vendor consensus + self-critique + self-healing + Langfuse self-check council for Waterfall Content OS v4.8.11.",
+  "description": "Text-only 5-model multi-vendor consensus + self-critique + self-healing + Langfuse self-check council for Waterfall Content OS v4.8.17.",
   "target_gcp_project_env": "${GCP_PROJECT}",
   "target_gcp_region": "${GCP_REGION}",
   "defer_media": true,
@@ -16,14 +16,14 @@
   "vendor_slots": [
     {
       "slot_id": "claude",
-      "vendor": "anthropic",
-      "provider": "claude",
-      "display_name": "Claude (Anthropic)",
+      "vendor": "deepseek_reasoning",
+      "provider": "deepseek",
+      "display_name": "Slot 1 Reasoning (Vendor-Neutral; Claude Excluded by Default)",
       "weight": 1.0,
-      "env_model_key": "COUNCIL_MODEL_CLAUDE",
+      "env_model_key": "COUNCIL_MODEL_SLOT_1_REASONING",
       "fallback_env_keys": [
-        "COUNCIL_MODEL_CLAUDE_FALLBACK_1",
-        "COUNCIL_MODEL_CLAUDE_FALLBACK_2"
+        "COUNCIL_MODEL_SLOT_1_REASONING_FALLBACK_1",
+        "COUNCIL_MODEL_SLOT_1_REASONING_FALLBACK_2"
       ],
       "fallback_count": 2,
       "supports_prompt_caching": true,
@@ -38,10 +38,10 @@
       "provider": "openai",
       "display_name": "OpenAI",
       "weight": 1.0,
-      "env_model_key": "COUNCIL_MODEL_OPENAI",
+      "env_model_key": "COUNCIL_MODEL_SLOT_2_WRITER",
       "fallback_env_keys": [
-        "COUNCIL_MODEL_OPENAI_FALLBACK_1",
-        "COUNCIL_MODEL_OPENAI_FALLBACK_2"
+        "COUNCIL_MODEL_SLOT_2_WRITER_FALLBACK_1",
+        "COUNCIL_MODEL_SLOT_2_WRITER_FALLBACK_2"
       ],
       "fallback_count": 2,
       "supports_prompt_caching": false,
@@ -56,10 +56,10 @@
       "provider": "gemini",
       "display_name": "Vertex AI Gemini",
       "weight": 1.0,
-      "env_model_key": "COUNCIL_MODEL_GEMINI",
+      "env_model_key": "COUNCIL_MODEL_SLOT_3_JUDGE",
       "fallback_env_keys": [
-        "COUNCIL_MODEL_GEMINI_FALLBACK_1",
-        "COUNCIL_MODEL_GEMINI_FALLBACK_2"
+        "COUNCIL_MODEL_SLOT_3_JUDGE_FALLBACK_1",
+        "COUNCIL_MODEL_SLOT_3_JUDGE_FALLBACK_2"
       ],
       "fallback_count": 2,
       "supports_prompt_caching": true,
@@ -74,10 +74,10 @@
       "provider": "qwen_token_plan",
       "display_name": "Qwen Token Plan",
       "weight": 1.0,
-      "env_model_key": "COUNCIL_MODEL_QWEN",
+      "env_model_key": "COUNCIL_MODEL_SLOT_4_QWEN",
       "fallback_env_keys": [
-        "COUNCIL_MODEL_QWEN_FALLBACK_1",
-        "COUNCIL_MODEL_QWEN_FALLBACK_2"
+        "COUNCIL_MODEL_SLOT_4_QWEN_FALLBACK_1",
+        "COUNCIL_MODEL_SLOT_4_QWEN_FALLBACK_2"
       ],
       "fallback_count": 2,
       "supports_prompt_caching": false,
@@ -92,12 +92,12 @@
       "provider": "chinese_llm",
       "display_name": "Chinese Frontier LLM (GLM / DeepSeek / Kimi)",
       "weight": 1.0,
-      "env_model_key": "COUNCIL_MODEL_CHINESE",
+      "env_model_key": "COUNCIL_MODEL_SLOT_5_EXTRACTOR",
       "fallback_env_keys": [
-        "COUNCIL_MODEL_CHINESE_FALLBACK_1",
-        "COUNCIL_MODEL_CHINESE_FALLBACK_2",
-        "COUNCIL_MODEL_CHINESE_FALLBACK_3",
-        "COUNCIL_MODEL_CHINESE_FALLBACK_4"
+        "COUNCIL_MODEL_SLOT_5_EXTRACTOR_FALLBACK_1",
+        "COUNCIL_MODEL_SLOT_5_EXTRACTOR_FALLBACK_2",
+        "COUNCIL_MODEL_SLOT_5_EXTRACTOR_FALLBACK_3",
+        "COUNCIL_MODEL_SLOT_5_EXTRACTOR_FALLBACK_4"
       ],
       "fallback_count": 4,
       "supports_prompt_caching": false,
@@ -223,11 +223,11 @@
     "edge_count": 13,
     "columns_x": {
       "C0_Field_Spec_Schema_Sampler": 0,
-      "slots_column": 420,
-      "C6_Consensus_Merge": 1260,
-      "C7_Schema_Dag_Audit": 1470,
-      "C8_Self_Healing_Repair": 1575,
-      "C9_Langfuse_SelfCheck_Promote": 1680
+      "slots_column": 640,
+      "C6_Consensus_Merge": 1360,
+      "C7_Schema_Dag_Audit": 2000,
+      "C8_Self_Healing_Repair": 2640,
+      "C9_Langfuse_SelfCheck_Promote": 3280
     }
   },
   "env_placeholders": {
@@ -258,7 +258,7 @@
     {
       "node_id": "C1_Slot_Claude",
       "node_type": "WaterfallV2CouncilSlotNode",
-      "column_x": 420,
+      "column_x": 640,
       "slot_id": "claude",
       "vendor": "anthropic",
       "provider": "anthropic",
@@ -269,7 +269,7 @@
     {
       "node_id": "C2_Slot_OpenAI",
       "node_type": "WaterfallV2CouncilSlotNode",
-      "column_x": 420,
+      "column_x": 640,
       "slot_id": "openai",
       "vendor": "openai",
       "provider": "openai",
@@ -280,7 +280,7 @@
     {
       "node_id": "C3_Slot_Vertex_Gemini",
       "node_type": "WaterfallV2CouncilSlotNode",
-      "column_x": 420,
+      "column_x": 640,
       "slot_id": "vertex_gemini",
       "vendor": "google_vertex",
       "provider": "gemini",
@@ -291,7 +291,7 @@
     {
       "node_id": "C4_Slot_Qwen_Token_Plan",
       "node_type": "WaterfallV2CouncilSlotNode",
-      "column_x": 420,
+      "column_x": 640,
       "slot_id": "qwen_token_plan",
       "vendor": "alibaba_qwen_token_plan",
       "provider": "qwen_token_plan",
@@ -302,7 +302,7 @@
     {
       "node_id": "C5_Slot_Chinese_LLM",
       "node_type": "WaterfallV2CouncilSlotNode",
-      "column_x": 420,
+      "column_x": 640,
       "slot_id": "chinese_llm",
       "vendor": "zhipu_glm",
       "provider": "chinese_llm",
@@ -313,28 +313,28 @@
     {
       "node_id": "C6_Consensus_Merge",
       "node_type": "WaterfallV2CouncilConsensusMergeNode",
-      "column_x": 1260,
+      "column_x": 1360,
       "role": "weighted_consensus_merge",
       "stage_id": "S3_CONSENSUS_MERGE"
     },
     {
       "node_id": "C7_Schema_Dag_Audit",
       "node_type": "WaterfallV2CouncilSchemaDagAuditNode",
-      "column_x": 1470,
+      "column_x": 2000,
       "role": "draft_2020_12_and_dag_audit",
       "stage_id": "S4_SCHEMA_AND_DAG_AUDIT"
     },
     {
       "node_id": "C8_Self_Healing_Repair",
       "node_type": "WaterfallV2CouncilSelfHealingRepairNode",
-      "column_x": 1575,
+      "column_x": 2640,
       "role": "deterministic_self_healing_repair",
       "stage_id": "S5_SELF_HEALING_REPAIR"
     },
     {
       "node_id": "C9_Langfuse_SelfCheck_Promote",
       "node_type": "WaterfallV2CouncilLangfuseGateNode",
-      "column_x": 1680,
+      "column_x": 3280,
       "role": "langfuse_selfcheck_and_promotion_gate",
       "stage_id": "S6_LANGFUSE_SELF_CHECK_PROMOTE"
     }

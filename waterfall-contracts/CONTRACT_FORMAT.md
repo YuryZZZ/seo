@@ -17,8 +17,30 @@ One file per stage: `contracts/L1.json`, `contracts/L2.json`, ...
 }
 ```
 
-Columns appear in the same order as in `spec/columns_<stage>.json`, and every
-column of that stage must be present. Do not add or remove columns.
+Columns appear in the same stage order as the production spec
+(`full_enterprise_waterfall_v4_8_audit_clean.json` at the repository root),
+and every column of that stage must be present. Do not add or remove columns.
+
+## Hybrid production prompt layers (owner decision, 2026-12-29)
+
+This contract layer is the **input/output gating layer**, not the live prompt
+text. The production runtime keeps two deliberately distinct layers:
+
+- **Runtime prompts** come from
+  `waterfall-content-os/waterfall-content-os/data/imports/enterprise_v2/field_library_v2.json`
+  (rich field-library `system_instruction` / `dynamic_prompt`) plus the
+  Langfuse `.evolved` prompt read path when a prompt is production-labelled.
+- **Contracts** come from the production spec
+  (`full_v3_clean_60col_production_spec.json` /
+  `full_enterprise_waterfall_v4_8_audit_clean.json`), which carries the
+  `input_contract` and `output_contract` for all 60 active columns. Required
+  external `research_brief` / `user_input` reads gate live columns before a
+  model call.
+
+All 60 active prompts differ between the two layers; that split is intentional.
+Do not equalize the prompt layers or perform the deferred strict
+contract-shaped prompt/output migration without a new owner decision.
+Five-agent prompt approval is advisory, not a generation gate.
 
 ## Column contract
 
@@ -51,7 +73,13 @@ column of that stage must be present. Do not add or remove columns.
 }
 ```
 
-## Hard rules (the validator enforces all of them)
+## Hard rules
+
+The validator mechanically enforces rules 1–7 and 9–11. Rule 8 is a semantic
+review obligation: no automated check can prove that a prompt asks for no fact
+outside its reads. The production runtime also enforces required external
+research/user-input reads before a model call; see
+`docs/tasks/CLAUDE_CONTRACTS_HANDOFF.md` for the hybrid-runtime decision.
 
 1. `reads[].ref` is `<root>.<field>` with exactly one dot-separated field
    after the root (nested paths such as `L1-905.a.b` are allowed, but a bare

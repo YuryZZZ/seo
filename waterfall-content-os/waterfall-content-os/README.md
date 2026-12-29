@@ -4,7 +4,7 @@
 >
 > The Node.js / TypeScript scaffold documented below (`apps/api`, `apps/admin-ui`, `apps/engine`, `packages/db`, and the legacy 192-field `local_service` seed / `data/imports/complete_waterfall_field_library.json`) is a **LEGACY / REFERENCE** local scaffold (stale 192-field schema; does not implement the production 60-column spec). `apps/api/src/app.ts` restricts CORS via `ALLOWED_ORIGINS` (defaulting to localhost dev origins `http://localhost:3000`, `http://127.0.0.1:3000`, `http://localhost:5173`, `http://127.0.0.1:5173`) and enforces fail-closed `WATERFALL_API_TOKEN` bearer authentication (`crypto.timingSafeEqual`) on all non-`/health` routes (returning `503` if unset, `401` if missing or invalid).
 >
-> Production workloads use the **Python 60-column Enterprise Waterfall v2/v4.8 Cloud Run runtime (`seo-waterfall-v2-runner`, `europe-west2`, live revision `seo-waterfall-v2-runner-00006-djl` superseding `00005-nzx` at `100%` traffic)**:
+> Production workloads use the **Python 60-column Enterprise Waterfall v2/v4.8 Cloud Run runtime (`seo-waterfall-v2-runner`, `europe-west2`, live revision `seo-waterfall-v2-runner-00024-2n2` at `100%` traffic)**:
 > - Cloud Run HTTP runtime (IAM-authenticated, `--no-allow-unauthenticated`, `VERTEX_PROJECT=legalai-480809-eb863`, `VERTEX_LOCATION=global`, `LLM_PROXY_URL=direct://in-project`): `scripts/waterfall_v2_cloudrun_server.py`
 > - W1–W13 server hardening: generation-matched GCS checkpoints & human-review approval ledger (`409` on CAS conflict, `503` on GCS failure), fail-closed `POST /v2/approve-human-review` and `POST /v2/pre-publish-gate`, bounded POST body limit (`413`), and read-only `GET /v2/provider-circuit-status` (`405` if `?probe=true`) vs explicit opt-in `POST /v2/provider-circuit-status` (`confirm_paid_probe=True`) / `POST /v2/provider-circuit-status/probe`
 > - 7-stage Python execution engine (`L1`–`L7`): `scripts/run_enterprise_waterfall_7stage.py`
@@ -12,7 +12,11 @@
 > - PostgreSQL v2 loader & SQL seed generator: `scripts/load_enterprise_v2_to_pg.py` (`packages/db/migrations/002_enterprise_v2_schema.sql`, `002_enterprise_v2_seed.sql`, `003_excel_batch_and_skeleton_evolution.sql` — `303` UPSERTs, `28` validation rules, `4` templates)
 > - Current 60-column spec & templates: `data/imports/enterprise_v2/field_library_v2.json` (`236` entries: `60` active v3/v4.8 columns + `176` retired legacy v1 columns, `11` escalation-eligible council columns), `data/imports/enterprise_v2/full_v3_clean_60col_production_spec.json`, and `data/imports/enterprise_v2/content_type_templates_v2.json` (`landing_page_sales`, `main_service_page`, `informational_blog`, `technical_deep_dive`)
 > - Cloud Build & bootstrap (`europe-west2`): `infra/gcp/cloudbuild.waterfall-v2.yaml` (with `infra/gcp/.gcloudignore.waterfall-v2`) and `infra/gcp/bootstrap_isolated_seo_project.ps1`
-> - CI validation & tests: full suite `python -m pytest tests -v` (`344` passing tests, including `test_enterprise_waterfall_v2.py`, `test_five_model_council.py`, `test_infra_and_build_gates.py`, `test_waterfall_server_hardening.py`, `test_contract_enforcement.py`, `test_wave_and_excel_security.py`), `pnpm v2:validate-seed` (`python scripts/load_enterprise_v2_to_pg.py --dry-run`), plus parent-repo validators `../../scripts/patch_and_validate_waterfall_v4_8_spec.py --check-only`, `../../waterfall-contracts/scripts/validate_contracts.py` (`60/60`), and `../../scripts/claude_validate_waterfall_spec.py` (`27/27`)
+> - CI validation & tests: full suite `python -m pytest tests -v` (`380` passing tests, including `test_enterprise_waterfall_v2.py`, `test_five_model_council.py`, `test_infra_and_build_gates.py`, `test_waterfall_server_hardening.py`, `test_contract_enforcement.py`, `test_wave_and_excel_security.py`, `test_research_brief_freshness.py`), `pnpm v2:validate-seed` (`python scripts/load_enterprise_v2_to_pg.py --dry-run`), plus parent-repo validators `../../scripts/patch_and_validate_waterfall_v4_8_spec.py --check-only`, `../../waterfall-contracts/scripts/validate_contracts.py` (`60/60`), and `../../scripts/claude_validate_waterfall_spec.py` (`27/27`)
+> - Runtime contract policy (hybrid): production input contracts gate required research-brief / user-input reads in live stages and a mismatched brief keyword or site is rejected; rich field-library prompts and the Langfuse evolved-prompt loop remain. Five-agent prompt approval is advisory, not a generation gate.
+> - Research-brief freshness (TASK-124): `research_brief.generated_at` is surfaced in `research_brief_meta.freshness` and the `run_pipeline` result as `FRESH` / `STALE` / `UNKNOWN` / `FUTURE` with age in days. Research-gated columns return `INSUFFICIENT_DATA: research_brief stale: ...` when the brief is older than `WATERFALL_RESEARCH_BRIEF_MAX_AGE_DAYS` (default `30`); absent/malformed timestamps stay `UNKNOWN` and do not block, and `WATERFALL_ALLOW_STALE_RESEARCH_BRIEF=true` is the explicit bypass (metadata still reports stale). The deterministic L1-902 update-window tag is grounded in the brief generation date when present (fallback: runtime `analysis_date`) and records `analysis_date_source`.
+> - Prompt layers (hybrid, deliberate): the runtime prompt source is `data/imports/enterprise_v2/field_library_v2.json` (rich field-library prompts plus the Langfuse evolved-prompt read path); the production spec (`full_v3_clean_60col_production_spec.json` / `full_enterprise_waterfall_v4_8_audit_clean.json`) is the `input_contract` / `output_contract` gating layer. The two layers are intentionally distinct (all 60 active prompts differ) and must not be equalized; the strict contract-shaped prompt/output migration remains deferred by the owner's hybrid decision.
+> - Deployment status: the current tree (`380` passing tests) contains that hybrid runtime plus the freshness/L1-902 changes; the last live revision is `seo-waterfall-v2-runner-00024-2n2`. The 2026-12-29 deployment attempt failed during source upload because the GCP billing account was delinquent; re-check at 22:30 UTC confirmed the linked account is still closed (`open=False`) while Cloud Scheduler returns `BILLING_DISABLED`; see `../../docs/CURRENT_STATUS.md` for the current recovery status.
 >
 > Do **not** deploy `apps/api` to a public network or use the legacy 192-field `local_service` seeds for production runs.
 
@@ -133,48 +137,64 @@ Then start the engine service or call the runner manually.
 
 ## How to keep developing this repo with an LLM
 
-Give the model these files first:
-- `README.md`
-- `docs/ARCHITECTURE.md`
-- `docs/SERVICE_BOUNDARIES.md`
-- `packages/db/schema.sql`
-- `packages/db/seeds.sql`
-- `packages/shared-types/src/index.ts`
-- `packages/field-compiler/src/index.ts`
-- `packages/validators/src/index.ts`
-- `apps/engine/src/index.ts`
-- `apps/api/src/index.ts`
+Production work starts with the **60-column Python runtime**, not the legacy Node/TS
+scaffold below:
+- `README.md` (production section)
+- `../../docs/CURRENT_STATUS.md`
+- `../../docs/tasks/REVIEW_2026-12-28_waterfall-and-search-silo.md`
+- `../../docs/tasks/CLAUDE_CONTRACTS_HANDOFF.md`
+- `../../waterfall-contracts/README.md`
+- `../../waterfall-contracts/CONTRACT_FORMAT.md`
+- `infra/gcp/ENTERPRISE_WATERFALL_V2_GCLOUD_ARCH.md`
+- `scripts/waterfall_v2_cloudrun_server.py`
+- `scripts/run_enterprise_waterfall_7stage.py`
+- `scripts/run_wave_orchestrator_job.py`
+- `scripts/load_enterprise_v2_to_pg.py`
+- `data/imports/enterprise_v2/field_library_v2.json`
+- `data/imports/enterprise_v2/full_v3_clean_60col_production_spec.json`
 
-Then ask it to continue one bounded task at a time, such as:
-- "Implement PUT /api/fields/:fieldId temporal versioning"
-- "Add experiment run scorecards"
-- "Add AG Grid custom editor for system instructions"
-- "Implement Sora webhook handling"
+Then ask for one bounded production task at a time, such as:
+- "Add a contract-required research-input gate test"
+- "Fix a stage-report or Ledger verification regression"
+- "Improve a Langfuse prompt-evolution route without changing the contract policy"
+- "Add a Cloud Run readiness check for a documented endpoint"
 
-## Service boundaries
+## Legacy Node/TS scaffold references (superseded)
+
+The following references describe the legacy Node/TS scaffold and are not the production
+runbook. They remain for historical maintenance only.
+
+### Service boundaries
 
 See `docs/SERVICE_BOUNDARIES.md`.
 
-## UI screens
+### UI screens
 
 See `docs/UI_SCREENS.md`.
 
-## DB ownership
+### DB ownership
 
 See `docs/DB_OWNERSHIP.md`.
 
-## Experiment workflow
+### Experiment workflow
 
 See `docs/EXPERIMENT_WORKFLOW.md`.
 
-## Field library and templates
-
-See:
+### Legacy field and template references
 
 - `docs/FIELD_LIBRARY_FULL_MAP.md`
 - `docs/TEMPLATE_CATALOG.md`
 - `data/imports/README.md`
 - `data/fixtures/README.md`
+
+## Field library and templates
+
+See:
+
+- `data/imports/enterprise_v2/README.md`
+- `data/imports/enterprise_v2/content_blueprints/README.md`
+- `data/imports/enterprise_v2/media_voice_studio/README.md`
+- `../../waterfall-contracts/README.md`
 
 Current repository state includes:
 
@@ -235,7 +255,7 @@ This writes:
 Current expectation:
 
 - **Legacy Node/TS scaffold**: `local_service` template integrity should pass (192 active fields across 10 legacy templates when `complete_waterfall_field_library.json` is imported).
-- **Production 60-column spec**: validate with `pnpm v2:validate-seed` (`python scripts/load_enterprise_v2_to_pg.py --dry-run`) and `python -m pytest tests -v` (`344` passing tests across `tests/`; `60` active columns and `176` retired columns in `field_library_v2.json`, `4` templates in `content_type_templates_v2.json`).
+- **Production 60-column spec**: validate with `pnpm v2:validate-seed` (`python scripts/load_enterprise_v2_to_pg.py --dry-run`) and `python -m pytest tests -v` (`380` passing tests across `tests/`; `60` active columns and `176` retired columns in `field_library_v2.json`, `4` templates in `content_type_templates_v2.json`).
 
 ## GCP deployment map
 
@@ -243,7 +263,7 @@ See `docs/GCP_DEPLOYMENT_MAP.md` and `infra/gcp/`.
 
 ## Important notes
 
-- **Active production runtime**: `scripts/waterfall_v2_cloudrun_server.py` (60-column Enterprise Waterfall v4.8 spec on Cloud Run in `europe-west2`, live revision `seo-waterfall-v2-runner-00006-djl` superseding `00005-nzx`, `--no-allow-unauthenticated`, `VERTEX_PROJECT=legalai-480809-eb863`, W1–W13 security hardening with read-only `GET /v2/provider-circuit-status` and opt-in `POST /v2/provider-circuit-status/probe`).
+- **Active production runtime**: `scripts/waterfall_v2_cloudrun_server.py` (60-column Enterprise Waterfall v4.8 spec on Cloud Run in `europe-west2`, live revision `seo-waterfall-v2-runner-00024-2n2`, `--no-allow-unauthenticated`, `VERTEX_PROJECT=legalai-480809-eb863`, W1–W13 security hardening with read-only `GET /v2/provider-circuit-status` and opt-in `POST /v2/provider-circuit-status/probe`).
 - **Legacy Node/TS scaffold**: `apps/*`, `packages/*`, and the 192-field `local_service` seed are a **working legacy starter implementation** and are not exposed in production.
 - The direct SQL seed remains intentionally small and demonstrative for the legacy Node/TS scaffold. The generated JSON import (`complete_waterfall_field_library.json`) is the legacy local-service contract.
 - The legacy UI is scaffolded for local development only, not yet polished or deployed.

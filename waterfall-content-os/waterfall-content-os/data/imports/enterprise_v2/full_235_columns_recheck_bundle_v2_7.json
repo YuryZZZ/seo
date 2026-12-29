@@ -11,35 +11,37 @@
   "model_decoupling_policy": "All 60 active columns, 5-agent approval flow, Langflow v2 graph, and archetype/vertical playbooks bind strictly to abstract capability_tier & render_tier identifiers. Concrete runtime models are resolved exclusively from top-level external_runtime_routing_config.",
   "release_revision_manifest": {
     "spec_revision": "v4.8.17",
-    "released_at_utc": "2026-12-29T11:50:30Z",
+    "released_at_utc": "2026-12-29T18:03:00Z",
     "target_gcp_project": "${GCP_PROJECT}",
     "primary_region": "europe-west2",
     "zero_cross_project_leaks_verified": true,
     "deployed_cloud_run_revisions": {
       "seo-waterfall-v2-runner": {
         "region": "europe-west2",
-        "latest_ready_revision": "seo-waterfall-v2-runner-00016-2nx",
+        "latest_ready_revision": "seo-waterfall-v2-runner-00024-2n2",
+        "image_digest": "sha256:770d104a5c25b6fa43bd3646fe4cd1b22d1d62849e013fef61d164f9d662755c",
         "url": "https://seo-waterfall-v2-runner-lbrrkcqwvq-nw.a.run.app"
       },
       "seo-waterfall-wave-runner": {
         "kind": "CloudRunJob",
         "region": "europe-west2",
-        "image_digest": "sha256:cceb3e2960a3f4d47bb86b979bcb990e975c6d3d3fe626f7d08d93153f54e62a"
+        "image_digest": "sha256:770d104a5c25b6fa43bd3646fe4cd1b22d1d62849e013fef61d164f9d662755c"
       },
       "seo-waterfall-db-migrate": {
         "kind": "CloudRunJob",
         "region": "europe-west2",
-        "image_tag": "v4-8-11"
+        "image_digest": "sha256:770d104a5c25b6fa43bd3646fe4cd1b22d1d62849e013fef61d164f9d662755c"
       },
       "search-silo-api": {
         "region": "europe-west2",
-        "latest_ready_revision": "search-silo-api-00042-nk9",
+        "latest_ready_revision": "search-silo-api-00049-zlg",
+        "image_digest": "sha256:bf11456fa1ec77e6f8c2c14d9b1a40c609680590f7bf1333f736036d690d0e41",
         "url": "https://search-silo-api-lbrrkcqwvq-nw.a.run.app"
       },
       "search-silo-jobs": {
         "kind": "CloudRunJob",
         "region": "europe-west2",
-        "image_digest": "sha256:a50cb380081c37a2d786349d9d69d414c11fd0fc7f402705f1ac3b06ba28d8b0"
+        "image_digest": "sha256:11f70fae00f8e8ab928446323e4104de6ebcd47f8215e8e88f89e8402e2ad948"
       },
       "seo-langfuse": {
         "region": "europe-west2",
@@ -70,7 +72,11 @@
       "l6_501_failed_items": 0,
       "l6_502_publish_status": "AWAITING_HUMAN_REVIEW",
       "composite_score": 99.18,
-      "tier": "MASTERPIECE"
+      "tier": "MASTERPIECE",
+      "phase_scope": "Phase 1 text-only (defer_media=true)",
+      "completed_columns_scope": "46/46 = 60 active columns minus the 14 L5 media columns; not a 60/60 media-inclusive run",
+      "artifact_provenance": "No E2E artifact (L4 outputs, L6-501 report, score/trace) for this benchmark is persisted in the repo; data/reports/five_model_council_selfcheck_report.json is dry_run=true and is not live-run evidence.",
+      "live_artifact_persisted": false
     },
     "revision_history": [
       {
@@ -6048,22 +6054,6 @@
       {
         "column_index": 51,
         "column_letter": "AY",
-        "header": "L6-502:unified_publish_manifest",
-        "field_id": "L6-502",
-        "field_name": "unified_publish_manifest",
-        "waterfall_level": 6,
-        "section": "Audit",
-        "field_mode": "deterministic_tool",
-        "capability_tier": "deterministic_tool_tier",
-        "render_tier": null,
-        "output_type": "json",
-        "cell_encoding": "json_string",
-        "max_excel_cell_chars": 32767,
-        "nullable_on_editorial_archetypes": false
-      },
-      {
-        "column_index": 52,
-        "column_letter": "AZ",
         "header": "L6-515:multimodal_asset_production_queue",
         "field_id": "L6-515",
         "field_name": "multimodal_asset_production_queue",
@@ -6078,11 +6068,27 @@
         "nullable_on_editorial_archetypes": false
       },
       {
-        "column_index": 53,
-        "column_letter": "BA",
+        "column_index": 52,
+        "column_letter": "AZ",
         "header": "L6-901:ssr_raw_html_parity_check",
         "field_id": "L6-901",
         "field_name": "ssr_raw_html_parity_check",
+        "waterfall_level": 6,
+        "section": "Audit",
+        "field_mode": "deterministic_tool",
+        "capability_tier": "deterministic_tool_tier",
+        "render_tier": null,
+        "output_type": "json",
+        "cell_encoding": "json_string",
+        "max_excel_cell_chars": 32767,
+        "nullable_on_editorial_archetypes": false
+      },
+      {
+        "column_index": 53,
+        "column_letter": "BA",
+        "header": "L6-502:unified_publish_manifest",
+        "field_id": "L6-502",
+        "field_name": "unified_publish_manifest",
         "waterfall_level": 6,
         "section": "Audit",
         "field_mode": "deterministic_tool",
@@ -31018,6 +31024,952 @@
     },
     {
       "excel_column_index": 51,
+      "excel_column_letter": "AZ",
+      "column_role": "DETERMINISTIC_TOOL_STAGE_L6",
+      "field_id": "L6-515",
+      "field_name": "multimodal_asset_production_queue",
+      "waterfall_level": 6,
+      "stage_node_name": "L6_Audit_SSR_CWV_and_Governance",
+      "section": "Audit",
+      "field_mode": "deterministic_tool",
+      "execution_policy": "run_once",
+      "content_types": [
+        "landing_page_sales",
+        "main_service_page",
+        "informational_blog",
+        "technical_deep_dive"
+      ],
+      "depends_on": [
+        "L1-905",
+        "L5-901",
+        "L5-902",
+        "L5-903",
+        "L5-904",
+        "L5-906",
+        "L5-907",
+        "L5-908",
+        "L5-909",
+        "L5-910",
+        "L5-911",
+        "L5-912",
+        "L5-913",
+        "L5-914"
+      ],
+      "upstream_left_to_right_tokens": [
+        "L5-902.items",
+        "L5-903.items",
+        "L5-904.items",
+        "L5-906.items",
+        "L5-909.items",
+        "L5-910.value",
+        "L5-912.items",
+        "L5-913.items",
+        "L5-914.items"
+      ],
+      "abstract_tier_binding": {
+        "capability_tier": "deterministic_tool_tier",
+        "render_tier": null,
+        "is_deterministic_tool": true,
+        "temperature": 0.0,
+        "max_tokens": 0,
+        "thinking": {
+          "enabled": false,
+          "budget_tokens": 0,
+          "reasoning_effort": "none"
+        },
+        "council_deliberation": {
+          "enabled": false,
+          "trigger_mode": "escalation_only",
+          "escalation_eligible": false,
+          "council_preset": "mix_reasoning_writer_judge"
+        },
+        "runtime_resolution_source": "external_runtime_routing_config.tiers",
+        "adaptive_langfuse_override_enabled": false,
+        "per_row_site_dna_routing_enabled": false
+      },
+      "langfuse_wiring": {
+        "enabled": true,
+        "trace_name": null,
+        "observation_type": "span",
+        "tags": [
+          "level:L6",
+          "section:Audit",
+          "mode:deterministic_tool",
+          "tier:deterministic_tool_tier"
+        ],
+        "score_on_validation": true,
+        "required_label": "production",
+        "min_approving_agents": 5,
+        "min_approval_score": 0.9
+      },
+      "system_instruction": {
+        "role": "You queue the image, video, audio, captions and voiceover assets that the read upstream fields define, in order, and you invent no asset.",
+        "rules": [
+          "Queue one items entry per present L5 asset across L5-902, L5-903, L5-904, L5-906, L5-909, L5-910, L5-912, L5-913 and L5-914 in deterministic order.",
+          "When Phase 1 runs with defer_media=true and L5-902.items is absent, return status OK, items = [], total_assets = 0, and media_status = DEFERRED_TO_LATER_STAGE (or DEFERRED_TO_PHASE_2) without failing.",
+          "Wire L5-914 cutdown depends_on_asset_ids to L5-909 scene asset IDs and use pointer refs (never raw text copies) in prompt_or_script_ref.",
+          "Set item status to QUEUED when ready, DEFERRED_TO_PHASE_2 / DEFERRED_TO_LATER_STAGE when deferred, or BLOCKED when an upstream dependency is missing; never name a model or vendor."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else.",
+        "objective": "Queue each image, video, audio, captions and voiceover asset that the read upstream items define, in order, with its dependencies and a queued or blocked status.",
+        "on_missing_input": "All L5 media reads are optional during Phase 1 defer_media=true: when L5 inputs are deferred or empty, return status OK with items = [], total_assets = 0, and summary noting media is deferred to Phase 2.",
+        "contract_version": "1.0"
+      },
+      "dynamic_prompt": "Queue the assets defined by these upstream fields, in order.\nHero image prompts: {{row.L5-902.items}}\nEditorial illustration prompts: {{row.L5-903.items}}\nInfographic chart specs: {{row.L5-904.items}}\nSocial thumbnail variants: {{row.L5-906.items}}\nVideo scene prompts: {{row.L5-909.items}}\nVoiceover script: {{row.L5-910.value}}\nMusic and sound cues: {{row.L5-912.items}}\nCaption cues: {{row.L5-913.items}}\nShort-form cutdowns: {{row.L5-914.items}}",
+      "output_contract": {
+        "output_type": "json",
+        "json_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "L6-515 — multimodal_asset_production_queue",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "missing",
+            "summary",
+            "items",
+            "total_assets",
+            "execution_tool",
+            "confidence"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "OK",
+                "INSUFFICIENT_INPUT"
+              ]
+            },
+            "missing": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "summary": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "asset_id",
+                  "asset_type",
+                  "source_ref",
+                  "prompt_or_script_ref",
+                  "depends_on_asset_ids",
+                  "status"
+                ],
+                "properties": {
+                  "asset_id": {
+                    "type": "string"
+                  },
+                  "asset_type": {
+                    "type": "string",
+                    "enum": [
+                      "image",
+                      "video",
+                      "audio",
+                      "captions",
+                      "voiceover",
+                      ""
+                    ]
+                  },
+                  "source_ref": {
+                    "type": "string"
+                  },
+                  "prompt_or_script_ref": {
+                    "type": "string"
+                  },
+                  "depends_on_asset_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "QUEUED",
+                      "BLOCKED",
+                      "DEFERRED_TO_PHASE_2",
+                      "DEFERRED_TO_LATER_STAGE",
+                      ""
+                    ]
+                  }
+                }
+              }
+            },
+            "total_assets": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "execution_tool": {
+              "type": "string"
+            },
+            "confidence": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "media_status": {
+              "type": "string",
+              "enum": [
+                "READY",
+                "PENDING",
+                "DEFERRED_TO_PHASE_2",
+                "DEFERRED_TO_LATER_STAGE",
+                "EMPTY",
+                ""
+              ]
+            }
+          }
+        },
+        "value_json_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "L6-515 — multimodal_asset_production_queue",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "missing",
+            "summary",
+            "items",
+            "total_assets",
+            "execution_tool",
+            "confidence"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "OK",
+                "INSUFFICIENT_INPUT"
+              ]
+            },
+            "missing": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "summary": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "asset_id",
+                  "asset_type",
+                  "source_ref",
+                  "prompt_or_script_ref",
+                  "depends_on_asset_ids",
+                  "status"
+                ],
+                "properties": {
+                  "asset_id": {
+                    "type": "string"
+                  },
+                  "asset_type": {
+                    "type": "string",
+                    "enum": [
+                      "image",
+                      "video",
+                      "audio",
+                      "captions",
+                      "voiceover",
+                      ""
+                    ]
+                  },
+                  "source_ref": {
+                    "type": "string"
+                  },
+                  "prompt_or_script_ref": {
+                    "type": "string"
+                  },
+                  "depends_on_asset_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "QUEUED",
+                      "BLOCKED",
+                      "DEFERRED_TO_PHASE_2",
+                      "DEFERRED_TO_LATER_STAGE",
+                      ""
+                    ]
+                  }
+                }
+              }
+            },
+            "total_assets": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "execution_tool": {
+              "type": "string"
+            },
+            "confidence": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "media_status": {
+              "type": "string",
+              "enum": [
+                "READY",
+                "PENDING",
+                "DEFERRED_TO_PHASE_2",
+                "DEFERRED_TO_LATER_STAGE",
+                "EMPTY",
+                ""
+              ]
+            }
+          }
+        },
+        "validation_rule_ids": [
+          "VAL_JSON_VALID"
+        ],
+        "hard_fail_rule_ids": [
+          "HF_JSON_SCHEMA_STRICT"
+        ],
+        "resolved_output_contract_text": "Return ONLY a single valid, machine-parseable JSON object (no markdown fences or commentary, >= 1 key). REQUIRED top-level JSON keys: [summary:string, items:array<object>, total_assets:integer, execution_tool:string].",
+        "contract_version": "1.0",
+        "on_missing_input": "All L5 media reads are optional during Phase 1 defer_media=true: when L5 inputs are deferred or empty, return status OK with items = [], total_assets = 0, and summary noting media is deferred to Phase 2.",
+        "insufficient_input_template": {
+          "status": "INSUFFICIENT_INPUT",
+          "missing": [],
+          "summary": "",
+          "items": [],
+          "total_assets": null,
+          "execution_tool": "",
+          "confidence": null
+        }
+      },
+      "validation_rules": [
+        {
+          "rule_id": "VAL_JSON_VALID",
+          "rule_name": "Valid JSON structure",
+          "rule_type": "json_valid",
+          "rule_config_json": {},
+          "severity": "error"
+        },
+        {
+          "rule_id": "HF_JSON_SCHEMA_STRICT",
+          "rule_name": "Hard-fail invalid JSON",
+          "rule_type": "json_valid",
+          "rule_config_json": {
+            "strict_schema": true
+          },
+          "severity": "hard_fail"
+        }
+      ],
+      "input_contract": {
+        "reads": [
+          {
+            "ref": "L5-902.items",
+            "required": false,
+            "why": "hero image prompts, each queued as an image asset"
+          },
+          {
+            "ref": "L5-903.items",
+            "required": false,
+            "why": "editorial illustration prompts, queued as image assets when present"
+          },
+          {
+            "ref": "L5-904.items",
+            "required": false,
+            "why": "infographic chart specs, queued as image assets when present"
+          },
+          {
+            "ref": "L5-906.items",
+            "required": false,
+            "why": "social thumbnail variants, queued as image assets when present"
+          },
+          {
+            "ref": "L5-909.items",
+            "required": false,
+            "why": "video scene prompts, the scene assets that cutdowns depend on"
+          },
+          {
+            "ref": "L5-910.value",
+            "required": false,
+            "why": "voiceover script, queued as one voiceover asset when present"
+          },
+          {
+            "ref": "L5-912.items",
+            "required": false,
+            "why": "music and sound cues, queued as audio assets when present"
+          },
+          {
+            "ref": "L5-913.items",
+            "required": false,
+            "why": "caption cues, which define one captions asset when present"
+          },
+          {
+            "ref": "L5-914.items",
+            "required": false,
+            "why": "short-form cutdowns, queued as video assets that depend on the scenes they name"
+          }
+        ],
+        "contract_version": "1.0"
+      },
+      "insufficient_input_behavior": "All L5 media reads are optional during Phase 1 defer_media=true: when L5 inputs are deferred or empty, return status OK with items = [], total_assets = 0, and summary noting media is deferred to Phase 2.",
+      "insufficient_input_template": {
+        "status": "INSUFFICIENT_INPUT",
+        "missing": [],
+        "summary": "",
+        "items": [],
+        "total_assets": null,
+        "execution_tool": "",
+        "confidence": null
+      },
+      "insufficient_input": {
+        "status": "INSUFFICIENT_INPUT",
+        "on_missing_input": "All L5 media reads are optional during Phase 1 defer_media=true: when L5 inputs are deferred or empty, return status OK with items = [], total_assets = 0, and summary noting media is deferred to Phase 2.",
+        "required_reads": []
+      },
+      "media_columns_covered": [
+        "L5-902",
+        "L5-903",
+        "L5-904",
+        "L5-905",
+        "L5-906",
+        "L5-907",
+        "L5-908",
+        "L5-909",
+        "L5-910",
+        "L5-911",
+        "L5-912",
+        "L5-913",
+        "L5-914"
+      ]
+    },
+    {
+      "excel_column_index": 52,
+      "excel_column_letter": "BA",
+      "column_role": "DETERMINISTIC_TOOL_STAGE_L6",
+      "field_id": "L6-901",
+      "field_name": "ssr_raw_html_parity_check",
+      "waterfall_level": 6,
+      "stage_node_name": "L6_Audit_SSR_CWV_and_Governance",
+      "section": "Audit",
+      "field_mode": "deterministic_tool",
+      "execution_policy": "run_once",
+      "content_types": [
+        "landing_page_sales",
+        "main_service_page",
+        "informational_blog",
+        "technical_deep_dive"
+      ],
+      "depends_on": [
+        "L1-905",
+        "L4-901",
+        "L4-902",
+        "L4-903",
+        "L4-904",
+        "L4-905",
+        "L4-906",
+        "L4-907",
+        "L4-910"
+      ],
+      "upstream_left_to_right_tokens": [
+        "L4-901.value",
+        "L4-902.value",
+        "L4-903.value",
+        "L4-904.value",
+        "L4-905.value",
+        "L4-906.value",
+        "L4-907.items",
+        "L4-910.json_ld"
+      ],
+      "abstract_tier_binding": {
+        "capability_tier": "deterministic_tool_tier",
+        "render_tier": null,
+        "is_deterministic_tool": true,
+        "temperature": 0.0,
+        "max_tokens": 0,
+        "thinking": {
+          "enabled": false,
+          "budget_tokens": 0,
+          "reasoning_effort": "none"
+        },
+        "council_deliberation": {
+          "enabled": false,
+          "trigger_mode": "escalation_only",
+          "escalation_eligible": false,
+          "council_preset": "mix_reasoning_writer_judge"
+        },
+        "runtime_resolution_source": "external_runtime_routing_config.tiers",
+        "adaptive_langfuse_override_enabled": false,
+        "per_row_site_dna_routing_enabled": false
+      },
+      "langfuse_wiring": {
+        "enabled": true,
+        "trace_name": null,
+        "observation_type": "span",
+        "tags": [
+          "level:L6",
+          "section:Audit",
+          "mode:deterministic_tool",
+          "tier:deterministic_tool_tier"
+        ],
+        "score_on_validation": true,
+        "required_label": "production",
+        "min_approving_agents": 5,
+        "min_approval_score": 0.9
+      },
+      "system_instruction": {
+        "role": "You check the written parts and the schema graph as text for heading presence and schema-to-text consistency, and you never report a rendering result.",
+        "rules": [
+          "Compile semantic SSR HTML deterministically via python_stdlib_ssr_builder from L4-901..L4-906, L4-907 and L4-910, setting rendered_html_available = true and execution_tool = python_stdlib_ssr_builder.",
+          "Compute exact prose_unique_tokens, html_unique_tokens, ssr_html_bytes and ssr_token_coverage (>= 0.90 required to pass VAL_SSR_PARITY_90).",
+          "Verify headings (L6-901-HEADING), JSON-LD @graph presence and body alignment (L6-901-SCHEMA_TEXT), and raw-HTML token parity >= 0.90 (L6-901-RENDER)."
+        ],
+        "output_rule": "Return one JSON object matching output_schema and nothing else.",
+        "objective": "Check the written parts and the schema graph as text for heading presence and schema-to-text consistency, without claiming any rendering result.",
+        "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, return an empty items list and an empty summary, null for every count and ratio and for json_ld_graph_present and confidence, an empty execution_tool, and rendered_html_available false.",
+        "contract_version": "1.0"
+      },
+      "dynamic_prompt": "Check the written parts and schema graph as text for headings and schema-to-text consistency.\nPart 01: {{row.L4-901.value}}\nPart 02: {{row.L4-902.value}}\nPart 03: {{row.L4-903.value}}\nPart 04: {{row.L4-904.value}}\nPart 05: {{row.L4-905.value}}\nPart 06: {{row.L4-906.value}}\nFAQ pairs: {{row.L4-907.items}}\nSchema graph: {{row.L4-910.json_ld}}",
+      "output_contract": {
+        "output_type": "json",
+        "json_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "L6-901 — ssr_raw_html_parity_check",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "missing",
+            "summary",
+            "items",
+            "ssr_token_coverage",
+            "json_ld_graph_present",
+            "ssr_html_bytes",
+            "prose_unique_tokens",
+            "html_unique_tokens",
+            "execution_tool",
+            "rendered_html_available",
+            "confidence"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "OK",
+                "INSUFFICIENT_INPUT"
+              ]
+            },
+            "missing": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "summary": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "check_id",
+                  "result",
+                  "severity",
+                  "location",
+                  "evidence",
+                  "fix"
+                ],
+                "properties": {
+                  "check_id": {
+                    "type": "string",
+                    "enum": [
+                      "L6-901-HEADING",
+                      "L6-901-SCHEMA_TEXT",
+                      "L6-901-RENDER"
+                    ]
+                  },
+                  "result": {
+                    "type": "string",
+                    "enum": [
+                      "pass",
+                      "fail",
+                      "not_checkable"
+                    ]
+                  },
+                  "severity": {
+                    "type": "string",
+                    "enum": [
+                      "info",
+                      "warning",
+                      "error"
+                    ]
+                  },
+                  "location": {
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "type": "string"
+                  },
+                  "fix": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "ssr_token_coverage": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "json_ld_graph_present": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "ssr_html_bytes": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "prose_unique_tokens": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "html_unique_tokens": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "execution_tool": {
+              "type": "string",
+              "enum": [
+                "",
+                "python_stdlib_ssr_builder",
+                "python_stdlib_tool",
+                "text_only_check"
+              ]
+            },
+            "rendered_html_available": {
+              "type": "boolean"
+            },
+            "confidence": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "value_json_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "title": "L6-901 — ssr_raw_html_parity_check",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "missing",
+            "summary",
+            "items",
+            "ssr_token_coverage",
+            "json_ld_graph_present",
+            "ssr_html_bytes",
+            "prose_unique_tokens",
+            "html_unique_tokens",
+            "execution_tool",
+            "rendered_html_available",
+            "confidence"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "OK",
+                "INSUFFICIENT_INPUT"
+              ]
+            },
+            "missing": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "summary": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "check_id",
+                  "result",
+                  "severity",
+                  "location",
+                  "evidence",
+                  "fix"
+                ],
+                "properties": {
+                  "check_id": {
+                    "type": "string",
+                    "enum": [
+                      "L6-901-HEADING",
+                      "L6-901-SCHEMA_TEXT",
+                      "L6-901-RENDER"
+                    ]
+                  },
+                  "result": {
+                    "type": "string",
+                    "enum": [
+                      "pass",
+                      "fail",
+                      "not_checkable"
+                    ]
+                  },
+                  "severity": {
+                    "type": "string",
+                    "enum": [
+                      "info",
+                      "warning",
+                      "error"
+                    ]
+                  },
+                  "location": {
+                    "type": "string"
+                  },
+                  "evidence": {
+                    "type": "string"
+                  },
+                  "fix": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "ssr_token_coverage": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "json_ld_graph_present": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "ssr_html_bytes": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "prose_unique_tokens": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "html_unique_tokens": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "execution_tool": {
+              "type": "string",
+              "enum": [
+                "",
+                "python_stdlib_ssr_builder",
+                "python_stdlib_tool",
+                "text_only_check"
+              ]
+            },
+            "rendered_html_available": {
+              "type": "boolean"
+            },
+            "confidence": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "validation_rule_ids": [
+          "VAL_JSON_VALID",
+          "VAL_SSR_PARITY_90"
+        ],
+        "hard_fail_rule_ids": [
+          "HF_JSON_SCHEMA_STRICT"
+        ],
+        "resolved_output_contract_text": "Return ONLY a single valid, machine-parseable JSON object (no markdown fences or commentary, >= 1 key). REQUIRED top-level JSON keys: [summary:string, items:array<object>, ssr_token_coverage:number, json_ld_graph_present:boolean, ssr_html_bytes:integer, prose_unique_tokens:integer, html_unique_tokens:integer, execution_tool:string].",
+        "contract_version": "1.0",
+        "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, return an empty items list and an empty summary, null for every count and ratio and for json_ld_graph_present and confidence, an empty execution_tool, and rendered_html_available false.",
+        "insufficient_input_template": {
+          "status": "INSUFFICIENT_INPUT",
+          "missing": [],
+          "summary": "",
+          "items": [],
+          "ssr_token_coverage": null,
+          "json_ld_graph_present": null,
+          "ssr_html_bytes": null,
+          "prose_unique_tokens": null,
+          "html_unique_tokens": null,
+          "execution_tool": "",
+          "rendered_html_available": false,
+          "confidence": null
+        }
+      },
+      "validation_rules": [
+        {
+          "rule_id": "VAL_JSON_VALID",
+          "rule_name": "Valid JSON structure",
+          "rule_type": "json_valid",
+          "rule_config_json": {},
+          "severity": "error"
+        },
+        {
+          "rule_id": "VAL_SSR_PARITY_90",
+          "rule_name": "SSR raw HTML token coverage >= 0.90",
+          "rule_type": "custom",
+          "rule_config_json": {
+            "min_token_coverage": 0.9
+          },
+          "severity": "error"
+        },
+        {
+          "rule_id": "HF_JSON_SCHEMA_STRICT",
+          "rule_name": "Hard-fail invalid JSON",
+          "rule_type": "json_valid",
+          "rule_config_json": {
+            "strict_schema": true
+          },
+          "severity": "hard_fail"
+        }
+      ],
+      "input_contract": {
+        "reads": [
+          {
+            "ref": "L4-901.value",
+            "required": true,
+            "why": "part 01 text, checked for a heading"
+          },
+          {
+            "ref": "L4-902.value",
+            "required": true,
+            "why": "part 02 text, checked for a heading"
+          },
+          {
+            "ref": "L4-903.value",
+            "required": true,
+            "why": "part 03 text, checked for a heading"
+          },
+          {
+            "ref": "L4-904.value",
+            "required": true,
+            "why": "part 04 text, checked for a heading"
+          },
+          {
+            "ref": "L4-905.value",
+            "required": true,
+            "why": "part 05 text, checked for a heading"
+          },
+          {
+            "ref": "L4-906.value",
+            "required": true,
+            "why": "part 06 text, checked for a heading"
+          },
+          {
+            "ref": "L4-907.items",
+            "required": true,
+            "why": "FAQ pairs, checked for presence in the text"
+          },
+          {
+            "ref": "L4-910.json_ld",
+            "required": true,
+            "why": "schema graph, compared with the body text"
+          }
+        ],
+        "contract_version": "1.0"
+      },
+      "insufficient_input_behavior": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, return an empty items list and an empty summary, null for every count and ratio and for json_ld_graph_present and confidence, an empty execution_tool, and rendered_html_available false.",
+      "insufficient_input_template": {
+        "status": "INSUFFICIENT_INPUT",
+        "missing": [],
+        "summary": "",
+        "items": [],
+        "ssr_token_coverage": null,
+        "json_ld_graph_present": null,
+        "ssr_html_bytes": null,
+        "prose_unique_tokens": null,
+        "html_unique_tokens": null,
+        "execution_tool": "",
+        "rendered_html_available": false,
+        "confidence": null
+      },
+      "insufficient_input": {
+        "status": "INSUFFICIENT_INPUT",
+        "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, return an empty items list and an empty summary, null for every count and ratio and for json_ld_graph_present and confidence, an empty execution_tool, and rendered_html_available false.",
+        "required_reads": [
+          "L4-901.value",
+          "L4-902.value",
+          "L4-903.value",
+          "L4-904.value",
+          "L4-905.value",
+          "L4-906.value",
+          "L4-907.items",
+          "L4-910.json_ld"
+        ]
+      }
+    },
+    {
+      "excel_column_index": 53,
       "excel_column_letter": "AY",
       "column_role": "DETERMINISTIC_TOOL_STAGE_L6",
       "field_id": "L6-502",
@@ -31755,952 +32707,6 @@
         "x_card"
       ],
       "human_review_gate": true
-    },
-    {
-      "excel_column_index": 52,
-      "excel_column_letter": "AZ",
-      "column_role": "DETERMINISTIC_TOOL_STAGE_L6",
-      "field_id": "L6-515",
-      "field_name": "multimodal_asset_production_queue",
-      "waterfall_level": 6,
-      "stage_node_name": "L6_Audit_SSR_CWV_and_Governance",
-      "section": "Audit",
-      "field_mode": "deterministic_tool",
-      "execution_policy": "run_once",
-      "content_types": [
-        "landing_page_sales",
-        "main_service_page",
-        "informational_blog",
-        "technical_deep_dive"
-      ],
-      "depends_on": [
-        "L1-905",
-        "L5-901",
-        "L5-902",
-        "L5-903",
-        "L5-904",
-        "L5-906",
-        "L5-907",
-        "L5-908",
-        "L5-909",
-        "L5-910",
-        "L5-911",
-        "L5-912",
-        "L5-913",
-        "L5-914"
-      ],
-      "upstream_left_to_right_tokens": [
-        "L5-902.items",
-        "L5-903.items",
-        "L5-904.items",
-        "L5-906.items",
-        "L5-909.items",
-        "L5-910.value",
-        "L5-912.items",
-        "L5-913.items",
-        "L5-914.items"
-      ],
-      "abstract_tier_binding": {
-        "capability_tier": "deterministic_tool_tier",
-        "render_tier": null,
-        "is_deterministic_tool": true,
-        "temperature": 0.0,
-        "max_tokens": 0,
-        "thinking": {
-          "enabled": false,
-          "budget_tokens": 0,
-          "reasoning_effort": "none"
-        },
-        "council_deliberation": {
-          "enabled": false,
-          "trigger_mode": "escalation_only",
-          "escalation_eligible": false,
-          "council_preset": "mix_reasoning_writer_judge"
-        },
-        "runtime_resolution_source": "external_runtime_routing_config.tiers",
-        "adaptive_langfuse_override_enabled": false,
-        "per_row_site_dna_routing_enabled": false
-      },
-      "langfuse_wiring": {
-        "enabled": true,
-        "trace_name": null,
-        "observation_type": "span",
-        "tags": [
-          "level:L6",
-          "section:Audit",
-          "mode:deterministic_tool",
-          "tier:deterministic_tool_tier"
-        ],
-        "score_on_validation": true,
-        "required_label": "production",
-        "min_approving_agents": 5,
-        "min_approval_score": 0.9
-      },
-      "system_instruction": {
-        "role": "You queue the image, video, audio, captions and voiceover assets that the read upstream fields define, in order, and you invent no asset.",
-        "rules": [
-          "Queue one items entry per present L5 asset across L5-902, L5-903, L5-904, L5-906, L5-909, L5-910, L5-912, L5-913 and L5-914 in deterministic order.",
-          "When Phase 1 runs with defer_media=true and L5-902.items is absent, return status OK, items = [], total_assets = 0, and media_status = DEFERRED_TO_LATER_STAGE (or DEFERRED_TO_PHASE_2) without failing.",
-          "Wire L5-914 cutdown depends_on_asset_ids to L5-909 scene asset IDs and use pointer refs (never raw text copies) in prompt_or_script_ref.",
-          "Set item status to QUEUED when ready, DEFERRED_TO_PHASE_2 / DEFERRED_TO_LATER_STAGE when deferred, or BLOCKED when an upstream dependency is missing; never name a model or vendor."
-        ],
-        "output_rule": "Return one JSON object matching output_schema and nothing else.",
-        "objective": "Queue each image, video, audio, captions and voiceover asset that the read upstream items define, in order, with its dependencies and a queued or blocked status.",
-        "on_missing_input": "All L5 media reads are optional during Phase 1 defer_media=true: when L5 inputs are deferred or empty, return status OK with items = [], total_assets = 0, and summary noting media is deferred to Phase 2.",
-        "contract_version": "1.0"
-      },
-      "dynamic_prompt": "Queue the assets defined by these upstream fields, in order.\nHero image prompts: {{row.L5-902.items}}\nEditorial illustration prompts: {{row.L5-903.items}}\nInfographic chart specs: {{row.L5-904.items}}\nSocial thumbnail variants: {{row.L5-906.items}}\nVideo scene prompts: {{row.L5-909.items}}\nVoiceover script: {{row.L5-910.value}}\nMusic and sound cues: {{row.L5-912.items}}\nCaption cues: {{row.L5-913.items}}\nShort-form cutdowns: {{row.L5-914.items}}",
-      "output_contract": {
-        "output_type": "json",
-        "json_schema": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "title": "L6-515 — multimodal_asset_production_queue",
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "status",
-            "missing",
-            "summary",
-            "items",
-            "total_assets",
-            "execution_tool",
-            "confidence"
-          ],
-          "properties": {
-            "status": {
-              "type": "string",
-              "enum": [
-                "OK",
-                "INSUFFICIENT_INPUT"
-              ]
-            },
-            "missing": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "summary": {
-              "type": "string"
-            },
-            "items": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "asset_id",
-                  "asset_type",
-                  "source_ref",
-                  "prompt_or_script_ref",
-                  "depends_on_asset_ids",
-                  "status"
-                ],
-                "properties": {
-                  "asset_id": {
-                    "type": "string"
-                  },
-                  "asset_type": {
-                    "type": "string",
-                    "enum": [
-                      "image",
-                      "video",
-                      "audio",
-                      "captions",
-                      "voiceover",
-                      ""
-                    ]
-                  },
-                  "source_ref": {
-                    "type": "string"
-                  },
-                  "prompt_or_script_ref": {
-                    "type": "string"
-                  },
-                  "depends_on_asset_ids": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "status": {
-                    "type": "string",
-                    "enum": [
-                      "QUEUED",
-                      "BLOCKED",
-                      "DEFERRED_TO_PHASE_2",
-                      "DEFERRED_TO_LATER_STAGE",
-                      ""
-                    ]
-                  }
-                }
-              }
-            },
-            "total_assets": {
-              "type": [
-                "integer",
-                "null"
-              ],
-              "minimum": 0
-            },
-            "execution_tool": {
-              "type": "string"
-            },
-            "confidence": {
-              "type": [
-                "number",
-                "null"
-              ],
-              "minimum": 0,
-              "maximum": 1
-            },
-            "media_status": {
-              "type": "string",
-              "enum": [
-                "READY",
-                "PENDING",
-                "DEFERRED_TO_PHASE_2",
-                "DEFERRED_TO_LATER_STAGE",
-                "EMPTY",
-                ""
-              ]
-            }
-          }
-        },
-        "value_json_schema": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "title": "L6-515 — multimodal_asset_production_queue",
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "status",
-            "missing",
-            "summary",
-            "items",
-            "total_assets",
-            "execution_tool",
-            "confidence"
-          ],
-          "properties": {
-            "status": {
-              "type": "string",
-              "enum": [
-                "OK",
-                "INSUFFICIENT_INPUT"
-              ]
-            },
-            "missing": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "summary": {
-              "type": "string"
-            },
-            "items": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "asset_id",
-                  "asset_type",
-                  "source_ref",
-                  "prompt_or_script_ref",
-                  "depends_on_asset_ids",
-                  "status"
-                ],
-                "properties": {
-                  "asset_id": {
-                    "type": "string"
-                  },
-                  "asset_type": {
-                    "type": "string",
-                    "enum": [
-                      "image",
-                      "video",
-                      "audio",
-                      "captions",
-                      "voiceover",
-                      ""
-                    ]
-                  },
-                  "source_ref": {
-                    "type": "string"
-                  },
-                  "prompt_or_script_ref": {
-                    "type": "string"
-                  },
-                  "depends_on_asset_ids": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "status": {
-                    "type": "string",
-                    "enum": [
-                      "QUEUED",
-                      "BLOCKED",
-                      "DEFERRED_TO_PHASE_2",
-                      "DEFERRED_TO_LATER_STAGE",
-                      ""
-                    ]
-                  }
-                }
-              }
-            },
-            "total_assets": {
-              "type": [
-                "integer",
-                "null"
-              ],
-              "minimum": 0
-            },
-            "execution_tool": {
-              "type": "string"
-            },
-            "confidence": {
-              "type": [
-                "number",
-                "null"
-              ],
-              "minimum": 0,
-              "maximum": 1
-            },
-            "media_status": {
-              "type": "string",
-              "enum": [
-                "READY",
-                "PENDING",
-                "DEFERRED_TO_PHASE_2",
-                "DEFERRED_TO_LATER_STAGE",
-                "EMPTY",
-                ""
-              ]
-            }
-          }
-        },
-        "validation_rule_ids": [
-          "VAL_JSON_VALID"
-        ],
-        "hard_fail_rule_ids": [
-          "HF_JSON_SCHEMA_STRICT"
-        ],
-        "resolved_output_contract_text": "Return ONLY a single valid, machine-parseable JSON object (no markdown fences or commentary, >= 1 key). REQUIRED top-level JSON keys: [summary:string, items:array<object>, total_assets:integer, execution_tool:string].",
-        "contract_version": "1.0",
-        "on_missing_input": "All L5 media reads are optional during Phase 1 defer_media=true: when L5 inputs are deferred or empty, return status OK with items = [], total_assets = 0, and summary noting media is deferred to Phase 2.",
-        "insufficient_input_template": {
-          "status": "INSUFFICIENT_INPUT",
-          "missing": [],
-          "summary": "",
-          "items": [],
-          "total_assets": null,
-          "execution_tool": "",
-          "confidence": null
-        }
-      },
-      "validation_rules": [
-        {
-          "rule_id": "VAL_JSON_VALID",
-          "rule_name": "Valid JSON structure",
-          "rule_type": "json_valid",
-          "rule_config_json": {},
-          "severity": "error"
-        },
-        {
-          "rule_id": "HF_JSON_SCHEMA_STRICT",
-          "rule_name": "Hard-fail invalid JSON",
-          "rule_type": "json_valid",
-          "rule_config_json": {
-            "strict_schema": true
-          },
-          "severity": "hard_fail"
-        }
-      ],
-      "input_contract": {
-        "reads": [
-          {
-            "ref": "L5-902.items",
-            "required": false,
-            "why": "hero image prompts, each queued as an image asset"
-          },
-          {
-            "ref": "L5-903.items",
-            "required": false,
-            "why": "editorial illustration prompts, queued as image assets when present"
-          },
-          {
-            "ref": "L5-904.items",
-            "required": false,
-            "why": "infographic chart specs, queued as image assets when present"
-          },
-          {
-            "ref": "L5-906.items",
-            "required": false,
-            "why": "social thumbnail variants, queued as image assets when present"
-          },
-          {
-            "ref": "L5-909.items",
-            "required": false,
-            "why": "video scene prompts, the scene assets that cutdowns depend on"
-          },
-          {
-            "ref": "L5-910.value",
-            "required": false,
-            "why": "voiceover script, queued as one voiceover asset when present"
-          },
-          {
-            "ref": "L5-912.items",
-            "required": false,
-            "why": "music and sound cues, queued as audio assets when present"
-          },
-          {
-            "ref": "L5-913.items",
-            "required": false,
-            "why": "caption cues, which define one captions asset when present"
-          },
-          {
-            "ref": "L5-914.items",
-            "required": false,
-            "why": "short-form cutdowns, queued as video assets that depend on the scenes they name"
-          }
-        ],
-        "contract_version": "1.0"
-      },
-      "insufficient_input_behavior": "All L5 media reads are optional during Phase 1 defer_media=true: when L5 inputs are deferred or empty, return status OK with items = [], total_assets = 0, and summary noting media is deferred to Phase 2.",
-      "insufficient_input_template": {
-        "status": "INSUFFICIENT_INPUT",
-        "missing": [],
-        "summary": "",
-        "items": [],
-        "total_assets": null,
-        "execution_tool": "",
-        "confidence": null
-      },
-      "insufficient_input": {
-        "status": "INSUFFICIENT_INPUT",
-        "on_missing_input": "All L5 media reads are optional during Phase 1 defer_media=true: when L5 inputs are deferred or empty, return status OK with items = [], total_assets = 0, and summary noting media is deferred to Phase 2.",
-        "required_reads": []
-      },
-      "media_columns_covered": [
-        "L5-902",
-        "L5-903",
-        "L5-904",
-        "L5-905",
-        "L5-906",
-        "L5-907",
-        "L5-908",
-        "L5-909",
-        "L5-910",
-        "L5-911",
-        "L5-912",
-        "L5-913",
-        "L5-914"
-      ]
-    },
-    {
-      "excel_column_index": 53,
-      "excel_column_letter": "BA",
-      "column_role": "DETERMINISTIC_TOOL_STAGE_L6",
-      "field_id": "L6-901",
-      "field_name": "ssr_raw_html_parity_check",
-      "waterfall_level": 6,
-      "stage_node_name": "L6_Audit_SSR_CWV_and_Governance",
-      "section": "Audit",
-      "field_mode": "deterministic_tool",
-      "execution_policy": "run_once",
-      "content_types": [
-        "landing_page_sales",
-        "main_service_page",
-        "informational_blog",
-        "technical_deep_dive"
-      ],
-      "depends_on": [
-        "L1-905",
-        "L4-901",
-        "L4-902",
-        "L4-903",
-        "L4-904",
-        "L4-905",
-        "L4-906",
-        "L4-907",
-        "L4-910"
-      ],
-      "upstream_left_to_right_tokens": [
-        "L4-901.value",
-        "L4-902.value",
-        "L4-903.value",
-        "L4-904.value",
-        "L4-905.value",
-        "L4-906.value",
-        "L4-907.items",
-        "L4-910.json_ld"
-      ],
-      "abstract_tier_binding": {
-        "capability_tier": "deterministic_tool_tier",
-        "render_tier": null,
-        "is_deterministic_tool": true,
-        "temperature": 0.0,
-        "max_tokens": 0,
-        "thinking": {
-          "enabled": false,
-          "budget_tokens": 0,
-          "reasoning_effort": "none"
-        },
-        "council_deliberation": {
-          "enabled": false,
-          "trigger_mode": "escalation_only",
-          "escalation_eligible": false,
-          "council_preset": "mix_reasoning_writer_judge"
-        },
-        "runtime_resolution_source": "external_runtime_routing_config.tiers",
-        "adaptive_langfuse_override_enabled": false,
-        "per_row_site_dna_routing_enabled": false
-      },
-      "langfuse_wiring": {
-        "enabled": true,
-        "trace_name": null,
-        "observation_type": "span",
-        "tags": [
-          "level:L6",
-          "section:Audit",
-          "mode:deterministic_tool",
-          "tier:deterministic_tool_tier"
-        ],
-        "score_on_validation": true,
-        "required_label": "production",
-        "min_approving_agents": 5,
-        "min_approval_score": 0.9
-      },
-      "system_instruction": {
-        "role": "You check the written parts and the schema graph as text for heading presence and schema-to-text consistency, and you never report a rendering result.",
-        "rules": [
-          "Compile semantic SSR HTML deterministically via python_stdlib_ssr_builder from L4-901..L4-906, L4-907 and L4-910, setting rendered_html_available = true and execution_tool = python_stdlib_ssr_builder.",
-          "Compute exact prose_unique_tokens, html_unique_tokens, ssr_html_bytes and ssr_token_coverage (>= 0.90 required to pass VAL_SSR_PARITY_90).",
-          "Verify headings (L6-901-HEADING), JSON-LD @graph presence and body alignment (L6-901-SCHEMA_TEXT), and raw-HTML token parity >= 0.90 (L6-901-RENDER)."
-        ],
-        "output_rule": "Return one JSON object matching output_schema and nothing else.",
-        "objective": "Check the written parts and the schema graph as text for heading presence and schema-to-text consistency, without claiming any rendering result.",
-        "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, return an empty items list and an empty summary, null for every count and ratio and for json_ld_graph_present and confidence, an empty execution_tool, and rendered_html_available false.",
-        "contract_version": "1.0"
-      },
-      "dynamic_prompt": "Check the written parts and schema graph as text for headings and schema-to-text consistency.\nPart 01: {{row.L4-901.value}}\nPart 02: {{row.L4-902.value}}\nPart 03: {{row.L4-903.value}}\nPart 04: {{row.L4-904.value}}\nPart 05: {{row.L4-905.value}}\nPart 06: {{row.L4-906.value}}\nFAQ pairs: {{row.L4-907.items}}\nSchema graph: {{row.L4-910.json_ld}}",
-      "output_contract": {
-        "output_type": "json",
-        "json_schema": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "title": "L6-901 — ssr_raw_html_parity_check",
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "status",
-            "missing",
-            "summary",
-            "items",
-            "ssr_token_coverage",
-            "json_ld_graph_present",
-            "ssr_html_bytes",
-            "prose_unique_tokens",
-            "html_unique_tokens",
-            "execution_tool",
-            "rendered_html_available",
-            "confidence"
-          ],
-          "properties": {
-            "status": {
-              "type": "string",
-              "enum": [
-                "OK",
-                "INSUFFICIENT_INPUT"
-              ]
-            },
-            "missing": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "summary": {
-              "type": "string"
-            },
-            "items": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "check_id",
-                  "result",
-                  "severity",
-                  "location",
-                  "evidence",
-                  "fix"
-                ],
-                "properties": {
-                  "check_id": {
-                    "type": "string",
-                    "enum": [
-                      "L6-901-HEADING",
-                      "L6-901-SCHEMA_TEXT",
-                      "L6-901-RENDER"
-                    ]
-                  },
-                  "result": {
-                    "type": "string",
-                    "enum": [
-                      "pass",
-                      "fail",
-                      "not_checkable"
-                    ]
-                  },
-                  "severity": {
-                    "type": "string",
-                    "enum": [
-                      "info",
-                      "warning",
-                      "error"
-                    ]
-                  },
-                  "location": {
-                    "type": "string"
-                  },
-                  "evidence": {
-                    "type": "string"
-                  },
-                  "fix": {
-                    "type": "string"
-                  }
-                }
-              }
-            },
-            "ssr_token_coverage": {
-              "type": [
-                "number",
-                "null"
-              ],
-              "minimum": 0,
-              "maximum": 1
-            },
-            "json_ld_graph_present": {
-              "type": [
-                "boolean",
-                "null"
-              ]
-            },
-            "ssr_html_bytes": {
-              "type": [
-                "integer",
-                "null"
-              ],
-              "minimum": 0
-            },
-            "prose_unique_tokens": {
-              "type": [
-                "integer",
-                "null"
-              ],
-              "minimum": 0
-            },
-            "html_unique_tokens": {
-              "type": [
-                "integer",
-                "null"
-              ],
-              "minimum": 0
-            },
-            "execution_tool": {
-              "type": "string",
-              "enum": [
-                "",
-                "python_stdlib_ssr_builder",
-                "python_stdlib_tool",
-                "text_only_check"
-              ]
-            },
-            "rendered_html_available": {
-              "type": "boolean"
-            },
-            "confidence": {
-              "type": [
-                "number",
-                "null"
-              ],
-              "minimum": 0,
-              "maximum": 1
-            }
-          }
-        },
-        "value_json_schema": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "title": "L6-901 — ssr_raw_html_parity_check",
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "status",
-            "missing",
-            "summary",
-            "items",
-            "ssr_token_coverage",
-            "json_ld_graph_present",
-            "ssr_html_bytes",
-            "prose_unique_tokens",
-            "html_unique_tokens",
-            "execution_tool",
-            "rendered_html_available",
-            "confidence"
-          ],
-          "properties": {
-            "status": {
-              "type": "string",
-              "enum": [
-                "OK",
-                "INSUFFICIENT_INPUT"
-              ]
-            },
-            "missing": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "summary": {
-              "type": "string"
-            },
-            "items": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "check_id",
-                  "result",
-                  "severity",
-                  "location",
-                  "evidence",
-                  "fix"
-                ],
-                "properties": {
-                  "check_id": {
-                    "type": "string",
-                    "enum": [
-                      "L6-901-HEADING",
-                      "L6-901-SCHEMA_TEXT",
-                      "L6-901-RENDER"
-                    ]
-                  },
-                  "result": {
-                    "type": "string",
-                    "enum": [
-                      "pass",
-                      "fail",
-                      "not_checkable"
-                    ]
-                  },
-                  "severity": {
-                    "type": "string",
-                    "enum": [
-                      "info",
-                      "warning",
-                      "error"
-                    ]
-                  },
-                  "location": {
-                    "type": "string"
-                  },
-                  "evidence": {
-                    "type": "string"
-                  },
-                  "fix": {
-                    "type": "string"
-                  }
-                }
-              }
-            },
-            "ssr_token_coverage": {
-              "type": [
-                "number",
-                "null"
-              ],
-              "minimum": 0,
-              "maximum": 1
-            },
-            "json_ld_graph_present": {
-              "type": [
-                "boolean",
-                "null"
-              ]
-            },
-            "ssr_html_bytes": {
-              "type": [
-                "integer",
-                "null"
-              ],
-              "minimum": 0
-            },
-            "prose_unique_tokens": {
-              "type": [
-                "integer",
-                "null"
-              ],
-              "minimum": 0
-            },
-            "html_unique_tokens": {
-              "type": [
-                "integer",
-                "null"
-              ],
-              "minimum": 0
-            },
-            "execution_tool": {
-              "type": "string",
-              "enum": [
-                "",
-                "python_stdlib_ssr_builder",
-                "python_stdlib_tool",
-                "text_only_check"
-              ]
-            },
-            "rendered_html_available": {
-              "type": "boolean"
-            },
-            "confidence": {
-              "type": [
-                "number",
-                "null"
-              ],
-              "minimum": 0,
-              "maximum": 1
-            }
-          }
-        },
-        "validation_rule_ids": [
-          "VAL_JSON_VALID",
-          "VAL_SSR_PARITY_90"
-        ],
-        "hard_fail_rule_ids": [
-          "HF_JSON_SCHEMA_STRICT"
-        ],
-        "resolved_output_contract_text": "Return ONLY a single valid, machine-parseable JSON object (no markdown fences or commentary, >= 1 key). REQUIRED top-level JSON keys: [summary:string, items:array<object>, ssr_token_coverage:number, json_ld_graph_present:boolean, ssr_html_bytes:integer, prose_unique_tokens:integer, html_unique_tokens:integer, execution_tool:string].",
-        "contract_version": "1.0",
-        "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, return an empty items list and an empty summary, null for every count and ratio and for json_ld_graph_present and confidence, an empty execution_tool, and rendered_html_available false.",
-        "insufficient_input_template": {
-          "status": "INSUFFICIENT_INPUT",
-          "missing": [],
-          "summary": "",
-          "items": [],
-          "ssr_token_coverage": null,
-          "json_ld_graph_present": null,
-          "ssr_html_bytes": null,
-          "prose_unique_tokens": null,
-          "html_unique_tokens": null,
-          "execution_tool": "",
-          "rendered_html_available": false,
-          "confidence": null
-        }
-      },
-      "validation_rules": [
-        {
-          "rule_id": "VAL_JSON_VALID",
-          "rule_name": "Valid JSON structure",
-          "rule_type": "json_valid",
-          "rule_config_json": {},
-          "severity": "error"
-        },
-        {
-          "rule_id": "VAL_SSR_PARITY_90",
-          "rule_name": "SSR raw HTML token coverage >= 0.90",
-          "rule_type": "custom",
-          "rule_config_json": {
-            "min_token_coverage": 0.9
-          },
-          "severity": "error"
-        },
-        {
-          "rule_id": "HF_JSON_SCHEMA_STRICT",
-          "rule_name": "Hard-fail invalid JSON",
-          "rule_type": "json_valid",
-          "rule_config_json": {
-            "strict_schema": true
-          },
-          "severity": "hard_fail"
-        }
-      ],
-      "input_contract": {
-        "reads": [
-          {
-            "ref": "L4-901.value",
-            "required": true,
-            "why": "part 01 text, checked for a heading"
-          },
-          {
-            "ref": "L4-902.value",
-            "required": true,
-            "why": "part 02 text, checked for a heading"
-          },
-          {
-            "ref": "L4-903.value",
-            "required": true,
-            "why": "part 03 text, checked for a heading"
-          },
-          {
-            "ref": "L4-904.value",
-            "required": true,
-            "why": "part 04 text, checked for a heading"
-          },
-          {
-            "ref": "L4-905.value",
-            "required": true,
-            "why": "part 05 text, checked for a heading"
-          },
-          {
-            "ref": "L4-906.value",
-            "required": true,
-            "why": "part 06 text, checked for a heading"
-          },
-          {
-            "ref": "L4-907.items",
-            "required": true,
-            "why": "FAQ pairs, checked for presence in the text"
-          },
-          {
-            "ref": "L4-910.json_ld",
-            "required": true,
-            "why": "schema graph, compared with the body text"
-          }
-        ],
-        "contract_version": "1.0"
-      },
-      "insufficient_input_behavior": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, return an empty items list and an empty summary, null for every count and ratio and for json_ld_graph_present and confidence, an empty execution_tool, and rendered_html_available false.",
-      "insufficient_input_template": {
-        "status": "INSUFFICIENT_INPUT",
-        "missing": [],
-        "summary": "",
-        "items": [],
-        "ssr_token_coverage": null,
-        "json_ld_graph_present": null,
-        "ssr_html_bytes": null,
-        "prose_unique_tokens": null,
-        "html_unique_tokens": null,
-        "execution_tool": "",
-        "rendered_html_available": false,
-        "confidence": null
-      },
-      "insufficient_input": {
-        "status": "INSUFFICIENT_INPUT",
-        "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, return an empty items list and an empty summary, null for every count and ratio and for json_ld_graph_present and confidence, an empty execution_tool, and rendered_html_available false.",
-        "required_reads": [
-          "L4-901.value",
-          "L4-902.value",
-          "L4-903.value",
-          "L4-904.value",
-          "L4-905.value",
-          "L4-906.value",
-          "L4-907.items",
-          "L4-910.json_ld"
-        ]
-      }
     },
     {
       "excel_column_index": 54,

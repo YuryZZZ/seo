@@ -651,6 +651,94 @@ def apply_v4_8_17_patches(spec: dict[str, Any]) -> tuple[dict[str, Any], list[st
             "release_revision_manifest.target_gcp_project -> ${GCP_PROJECT}",
             changes,
         )
+        _set_if_diff(
+            rrm,
+            "released_at_utc",
+            "2026-12-29T18:03:00Z",
+            "release_revision_manifest.released_at_utc -> 2026-12-29T18:03:00Z",
+            changes,
+        )
+        _set_if_diff(
+            rrm,
+            "primary_region",
+            "europe-west2",
+            "release_revision_manifest.primary_region -> europe-west2",
+            changes,
+        )
+        deployed = rrm.get("deployed_cloud_run_revisions")
+        if isinstance(deployed, dict):
+            runner = deployed.get("seo-waterfall-v2-runner")
+            if isinstance(runner, dict):
+                _set_if_diff(
+                    runner,
+                    "latest_ready_revision",
+                    "seo-waterfall-v2-runner-00024-2n2",
+                    "release_revision_manifest.deployed_cloud_run_revisions.seo-waterfall-v2-runner.latest_ready_revision -> seo-waterfall-v2-runner-00024-2n2",
+                    changes,
+                )
+                _set_if_diff(
+                    runner,
+                    "image_digest",
+                    "sha256:770d104a5c25b6fa43bd3646fe4cd1b22d1d62849e013fef61d164f9d662755c",
+                    "release_revision_manifest.deployed_cloud_run_revisions.seo-waterfall-v2-runner.image_digest -> sha256:770d104a...",
+                    changes,
+                )
+            ss_api = deployed.get("search-silo-api")
+            if isinstance(ss_api, dict):
+                _set_if_diff(
+                    ss_api,
+                    "latest_ready_revision",
+                    "search-silo-api-00049-zlg",
+                    "release_revision_manifest.deployed_cloud_run_revisions.search-silo-api.latest_ready_revision -> search-silo-api-00049-zlg",
+                    changes,
+                )
+                _set_if_diff(
+                    ss_api,
+                    "image_digest",
+                    "sha256:bf11456fa1ec77e6f8c2c14d9b1a40c609680590f7bf1333f736036d690d0e41",
+                    "release_revision_manifest.deployed_cloud_run_revisions.search-silo-api.image_digest -> sha256:bf11456f...",
+                    changes,
+                )
+        bm = rrm.get("verified_production_benchmark")
+        if isinstance(bm, dict):
+            _set_if_diff(
+                bm,
+                "completed_columns",
+                "46/46",
+                "release_revision_manifest.verified_production_benchmark.completed_columns -> 46/46",
+                changes,
+            )
+            _set_if_diff(
+                bm,
+                "phase_scope",
+                "Phase 1 text-only (defer_media=true)",
+                "release_revision_manifest.verified_production_benchmark.phase_scope -> Phase 1 text-only (defer_media=true)",
+                changes,
+            )
+            _set_if_diff(
+                bm,
+                "completed_columns_scope",
+                "46/46 = 60 active columns minus the 14 L5 media columns; not a 60/60 media-inclusive run",
+                "release_revision_manifest.verified_production_benchmark.completed_columns_scope reconciled to Phase 1 text-only",
+                changes,
+            )
+            _set_if_diff(
+                bm,
+                "artifact_provenance",
+                (
+                    "No E2E artifact (L4 outputs, L6-501 report, score/trace) for this benchmark is persisted in the repo; "
+                    "data/reports/five_model_council_selfcheck_report.json is dry_run=true and is not live-run evidence."
+                ),
+                "release_revision_manifest.verified_production_benchmark.artifact_provenance reconciled to dry-run/non-persisted disclosure",
+                changes,
+            )
+            _set_if_diff(
+                bm,
+                "live_artifact_persisted",
+                False,
+                "release_revision_manifest.verified_production_benchmark.live_artifact_persisted -> False",
+                changes,
+            )
         hist = list(rrm.get("revision_history") or [])
         if not any(isinstance(h, dict) and h.get("revision") == "v4.8.17" for h in hist):
             hist.append(
@@ -1125,6 +1213,44 @@ def validate_v4_8_17_spec(spec: dict[str, Any]) -> list[str]:
         errors.append(f"Expected 267 row tokens, got computed={total_tokens} audit={audit.get('total_nested_left_to_right_row_refs')}")
     if total_reads != 299 or audit.get("total_input_contract_reads") != 299:
         errors.append(f"Expected 299 input_contract.reads, got computed={total_reads} audit={audit.get('total_input_contract_reads')}")
+
+    if spec.get("spec_revision") != "v4.8.17":
+        errors.append(f"root.spec_revision mismatch: {spec.get('spec_revision')}")
+    rrm_v = spec.get("release_revision_manifest")
+    if not isinstance(rrm_v, dict):
+        errors.append("release_revision_manifest missing")
+    else:
+        if rrm_v.get("spec_revision") != "v4.8.17":
+            errors.append(f"release_revision_manifest.spec_revision mismatch: {rrm_v.get('spec_revision')}")
+        if rrm_v.get("released_at_utc") != "2026-12-29T18:03:00Z":
+            errors.append(f"release_revision_manifest.released_at_utc mismatch: {rrm_v.get('released_at_utc')}")
+        if rrm_v.get("primary_region") != "europe-west2":
+            errors.append(f"release_revision_manifest.primary_region mismatch: {rrm_v.get('primary_region')}")
+        dep_v = rrm_v.get("deployed_cloud_run_revisions")
+        if isinstance(dep_v, dict):
+            runner_v = dep_v.get("seo-waterfall-v2-runner") or {}
+            if runner_v.get("latest_ready_revision") != "seo-waterfall-v2-runner-00024-2n2":
+                errors.append(f"waterfall runner revision mismatch: {runner_v.get('latest_ready_revision')}")
+            if runner_v.get("image_digest") != "sha256:770d104a5c25b6fa43bd3646fe4cd1b22d1d62849e013fef61d164f9d662755c":
+                errors.append(f"waterfall runner image_digest mismatch: {runner_v.get('image_digest')}")
+            ss_api_v = dep_v.get("search-silo-api") or {}
+            if ss_api_v.get("latest_ready_revision") != "search-silo-api-00049-zlg":
+                errors.append(f"search-silo-api revision mismatch: {ss_api_v.get('latest_ready_revision')}")
+            if ss_api_v.get("image_digest") != "sha256:bf11456fa1ec77e6f8c2c14d9b1a40c609680590f7bf1333f736036d690d0e41":
+                errors.append(f"search-silo-api image_digest mismatch: {ss_api_v.get('image_digest')}")
+        bm_v = rrm_v.get("verified_production_benchmark")
+        if not isinstance(bm_v, dict):
+            errors.append("release_revision_manifest.verified_production_benchmark missing")
+        else:
+            if bm_v.get("completed_columns") != "46/46":
+                errors.append(f"benchmark completed_columns mismatch: {bm_v.get('completed_columns')}")
+            if "text-only" not in str(bm_v.get("phase_scope") or "").lower():
+                errors.append(f"benchmark phase_scope missing text-only: {bm_v.get('phase_scope')}")
+            if bm_v.get("live_artifact_persisted") is not False:
+                errors.append(f"benchmark live_artifact_persisted must be false: {bm_v.get('live_artifact_persisted')}")
+            prov = str(bm_v.get("artifact_provenance") or "")
+            if "dry_run" not in prov or "five_model_council_selfcheck_report.json" not in prov:
+                errors.append(f"benchmark artifact_provenance missing dry-run disclosure: {prov}")
 
     return errors
 

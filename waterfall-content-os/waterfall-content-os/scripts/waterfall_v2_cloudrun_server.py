@@ -96,7 +96,7 @@ def _try_load_sibling(module_name: str, filename: str) -> Any | None:
 
 
 _DYNAMIC_SLOT_RE = re.compile(r"\{\{\s*([A-Za-z0-9_.\-]+)\s*\}\}")
-_ROW_REF_RE = re.compile(r"\{\{\s*row\.([A-Za-z0-9\-]+)\.([A-Za-z0-9_]+)\s*\}\}")
+_ROW_REF_RE = re.compile(r"\{\{\s*row\.([A-Za-z0-9\-]+)\.([A-Za-z0-9_.]+)\s*\}\}")
 _RAW_INTAKE_SKELETON_KEYS: frozenset[str] = frozenset(
     {
         "excel_base_brief",
@@ -171,6 +171,38 @@ def _resolve_external_tier_cfg(fdef: dict[str, Any], routing: dict[str, Any]) ->
     }
 
 
+def _strict_ltr_dependency_violations(fields: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return dependency edges that point rightward by actual active-column order.
+
+    The audit used to compare only waterfall stage levels, which missed a
+    same-stage dependency on a later column (for example L6-502 -> L6-901).
+    Execution still topo-sorts within a stage, but the published strict
+    left-to-right guarantee is about actual column order, so this helper is the
+    single source of truth for that check.
+    """
+    index = {f["field_id"]: i for i, f in enumerate(fields)}
+    level = {f["field_id"]: int(f.get("waterfall_level", 0)) for f in fields}
+    violations: list[dict[str, Any]] = []
+    for f in fields:
+        fid = f["field_id"]
+        for dep in f.get("depends_on") or []:
+            if dep not in index:
+                continue
+            if index[dep] > index[fid]:
+                violations.append(
+                    {
+                        "field_id": fid,
+                        "depends_on": dep,
+                        "column_index": index[fid],
+                        "dependency_column_index": index[dep],
+                        "stage_level": level[fid],
+                        "dependency_stage_level": level[dep],
+                        "same_stage": level[dep] == level[fid],
+                    }
+                )
+    return violations
+
+
 def _audit_column_wiring(
     *,
     include_columns: bool = True,
@@ -192,6 +224,7 @@ def _audit_column_wiring(
     col_level = {f["field_id"]: int(f.get("waterfall_level", 0)) for f in all_active}
     id_to_name = {f["field_id"]: f.get("field_name", "") for f in all_active}
     l1_905_idx = col_index.get("L1-905", -1)
+    ltr_violations = _strict_ltr_dependency_violations(all_active)
 
     # Verify full DAG acyclicity via Kahn's topological sort
     indeg: dict[str, int] = {f["field_id"]: 0 for f in all_active}
@@ -232,7 +265,7 @@ def _audit_column_wiring(
     prompt_slot_ok = 0
     deps_total = 0
     deps_wired_ok = 0
-    ltr_order_ok = True
+    ltr_order_ok = len(ltr_violations) == 0
     hardcoded_model_violations: list[dict[str, Any]] = []
     self_ref_l1_violations: list[dict[str, Any]] = []
     undeclared_prompt_deps: list[dict[str, Any]] = []
@@ -389,9 +422,13 @@ def _audit_column_wiring(
         if forward_stage_deps:
             ltr_order_ok = False
             col_defects.append(f"forward_stage_deps:{forward_stage_deps}")
+        rightward_column_deps = [d for d in deps if d in col_index and col_index[d] > c_idx]
+        if rightward_column_deps:
+            ltr_order_ok = False
+            col_defects.append(f"rightward_column_deps:{rightward_column_deps}")
         if deps:
             deps_total += 1
-            if not missing_deps and not forward_stage_deps:
+            if not missing_deps and not forward_stage_deps and not rightward_column_deps:
                 deps_wired_ok += 1
             elif missing_deps:
                 col_defects.append(f"missing_row_ref_tokens:{missing_deps}")
@@ -432,7 +469,9 @@ def _audit_column_wiring(
                     "dynamic_prompt_slot_count": len(slots),
                     "depends_on_count": len(deps),
                     "row_ref_tokens": row_refs,
-                    "all_deps_wired_left_to_right": (not missing_deps and not forward_stage_deps),
+                    "all_deps_wired_left_to_right": (
+                        not missing_deps and not forward_stage_deps and not rightward_column_deps
+                    ),
                     "passed": col_passed,
                 }
             )
@@ -495,7 +534,18 @@ def _audit_column_wiring(
         "verified_columns": verified_columns,
         "verification_ratio": round(verified_columns / total, 4) if total else 0.0,
         "strict_left_to_right_order": ltr_order_ok,
+        "strict_left_to_right_violations": ltr_violations,
         "stage_counts": dict(sorted(stage_counts.items())),
+        "stage_level_dag_exception": {
+            "allowed": True,
+            "scope": "same_stage_only",
+            "check_basis": "actual_active_column_index",
+            "execution_behavior": (
+                "Runner topologically sorts declared dependencies within each stage; "
+                "strict left-to-right order is enforced against actual active-column order."
+            ),
+            "documented_in": "docs/tasks/TASK-123-v4817-verification-drift.md",
+        },
         "checks": {
             "llm_model_choice": {"passed": llm_ok, "total": total, "all_passed": llm_ok == total},
             "fallback_model": {"passed": fb_ok, "total": total, "all_passed": fb_ok == total},
@@ -534,6 +584,12 @@ def _audit_column_wiring(
                 "deterministic_l6_nodes": sorted(deterministic_l6_ids_found),
                 "missing_required_l6_nodes": missing_det_l6,
                 "all_passed": det_l6_ok,
+            },
+            "strict_left_to_right_order": {
+                "violations": ltr_violations,
+                "all_passed": ltr_order_ok,
+                "checked_by": "actual_active_column_index",
+                "stage_level_dag_exception_documented": True,
             },
             "escalation_only_councils": {
                 "always_enabled_count": council_always_enabled_count,
@@ -1444,6 +1500,7 @@ def dispatch_request(
             or payload.get("run_live_probe") is True
             or payload.get("run_selfcheck", False)
             or payload.get("run_probes", False)
+            or payload.get("probe_providers", False)
         ):
             probe_fn = getattr(STAGE_RUNNER, "run_provider_selfcheck", None)
             if callable(probe_fn):

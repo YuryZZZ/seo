@@ -1207,6 +1207,60 @@ class TestV27TenNeonAgentCapabilities(unittest.TestCase):
             self.assertTrue(col["has_dynamic_context_skeleton"], f"Missing SI skeleton on {fid}")
             self.assertTrue(col["all_deps_wired_left_to_right"], f"Broken L->R wiring on {fid}")
 
+        # Regression: the strict audit must read actual column order, not only stage levels,
+        # so a same-stage rightward dependency is rejected. The production spec orders
+        # L6-901 before L6-502 so the real audit has no violations.
+        self.assertEqual(audit["strict_left_to_right_violations"], [])
+        self.assertTrue(audit["checks"]["strict_left_to_right_order"]["all_passed"])
+        self.assertEqual(
+            audit["checks"]["strict_left_to_right_order"]["checked_by"],
+            "actual_active_column_index",
+        )
+        self.assertTrue(
+            audit["checks"]["strict_left_to_right_order"]["stage_level_dag_exception_documented"]
+        )
+        stage_dag_exc = audit["stage_level_dag_exception"]
+        self.assertTrue(stage_dag_exc["allowed"])
+        self.assertEqual(stage_dag_exc["scope"], "same_stage_only")
+        self.assertEqual(stage_dag_exc["check_basis"], "actual_active_column_index")
+
+        # Regression: 3-segment row reference tokens (e.g. human_review.approved_by) must be
+        # parsed as row dependencies rather than missed by a 2-segment regex.
+        self.assertEqual(
+            self.srv._ROW_REF_RE.findall("{{row.L6-502.human_review.approved_by}}"),
+            [("L6-502", "human_review.approved_by")],
+        )
+        l7_608 = next(c for c in cols if c["field_id"] == "L7-608")
+        self.assertTrue(l7_608["passed"])
+        self.assertTrue(l7_608["all_deps_wired_left_to_right"])
+        # Hybrid prompt split: runtime prompt layer (field_library_v2.json) wires L6-502 via
+        # unified_publish_manifest, while the production spec gating layer uses the 3-segment
+        # human_review.approved_by token. Both must be respected intact.
+        self.assertTrue(
+            any("L6-502.unified_publish_manifest" in t for t in l7_608["row_ref_tokens"]),
+            f"Runtime L6-502 dependency missed on L7-608: {l7_608['row_ref_tokens']}",
+        )
+        prod_spec = json.loads((ENTERPRISE_V2_DIR / "full_v3_clean_60col_production_spec.json").read_text(encoding="utf-8"))
+        prod_l7_608 = next(
+            col for col in prod_spec["columns"] if col.get("field_id") == "L7-608"
+        )
+        self.assertIn("{{row.L6-502.human_review.approved_by}}", prod_l7_608["dynamic_prompt"])
+        self.assertEqual(
+            self.srv._ROW_REF_RE.findall(prod_l7_608["dynamic_prompt"]).count(("L6-502", "human_review.approved_by")),
+            1,
+        )
+
+        rightward = [
+            {"field_id": "L6-502", "waterfall_level": 6, "depends_on": ["L6-901"]},
+            {"field_id": "L6-901", "waterfall_level": 6, "depends_on": []},
+        ]
+        violations = self.srv._strict_ltr_dependency_violations(rightward)
+        self.assertEqual(len(violations), 1)
+        self.assertTrue(violations[0]["same_stage"])
+        self.assertEqual(violations[0]["field_id"], "L6-502")
+        self.assertEqual(violations[0]["depends_on"], "L6-901")
+        self.assertEqual(self.srv._strict_ltr_dependency_violations(list(reversed(rightward))), [])
+
         # Verify per-row runtime hydration (SI + DP) and Langfuse trace/generation/score logging
         brief = (
             "Site Description: Distributed observability & OpenTelemetry tracing SaaS for platform teams\n"
@@ -4994,7 +5048,23 @@ class TestV48AuditCleanAndRuntimeGates(unittest.TestCase):
         cb_path = Path(__file__).resolve().parent.parent / "infra" / "gcp" / "cloudbuild.waterfall-v2.yaml"
         text = cb_path.read_text(encoding="utf-8")
         self.assertIn("WATERFALL_EMERGENCY_FALLBACK_MODELS=", text)
-        self.assertIn("qwen3.8-flash-token-plan", text)
+        # Healthy models are tried first, but budget-pending providers remain
+        # configured so they recover when their accounts are topped up.
+        emergency_line = next(
+            (line for line in text.splitlines() if "_EMERGENCY_FALLBACK_MODELS:" in line),
+            "",
+        )
+        self.assertIn("glm-5.4", emergency_line)
+        self.assertIn("deepseek-chat", emergency_line)
+        for model_id in (
+            "qwen3.8-flash-token-plan",
+            "qwen3.8-max-token-plan",
+            "qwen3.6-plus-token-plan",
+            "kimi-k2.5",
+            "dola-seed-2.0-lite",
+            "gpt-4.1-mini",
+        ):
+            self.assertIn(model_id, emergency_line)
 
     def test_v484_two_phase_defer_media_then_media_only_from_page_content(self) -> None:
         # Phase 1: content-first (L1-L4, L6-L7) with L5 media cleanly deferred
