@@ -1164,6 +1164,30 @@ def silo_enterprise_providers(request: Request, own_domain: Optional[str] = Quer
         oauth_tokens = set(cloud_vault.list_secret_names(store, "oauth_tokens"))
         g_client = cloud_vault.oauth_client_for(store, "google")
         b_client = cloud_vault.oauth_client_for(store, "bing")
+        bing_key_ok = bool((os.getenv("BING_WEBMASTER_API_KEY") or "").strip())
+        gads_env_ok = bool((os.getenv("GOOGLE_ADS_DEVELOPER_TOKEN") or "").strip()) and bool(
+            (os.getenv("GOOGLE_ADS_CUSTOMER_ID") or "").strip()
+        )
+        oauth_services = {}
+        for svc, spec in cloud_vault.POPUP_SERVICES.items():
+            has_oauth = svc in oauth_tokens
+            if svc == "webui_admin":
+                connected, auth_mode = bool(_session_email(request)), "session"
+            elif svc == "bing":
+                connected = has_oauth or bing_key_ok
+                auth_mode = "oauth" if has_oauth else ("api_key" if bing_key_ok else "none")
+            elif svc == "google_ads":
+                connected = has_oauth and gads_env_ok
+                auth_mode = "oauth" if connected else "none"
+            else:
+                connected, auth_mode = has_oauth, ("oauth" if has_oauth else "none")
+            oauth_services[svc] = {
+                "title": spec["title"],
+                "family": spec["family"],
+                "connected": connected,
+                "auth_mode": auth_mode,
+                "oauth_connected": has_oauth,
+            }
         dom = checked_domain(own_domain) if (own_domain and own_domain.strip()) else ""
         return {
             "providers": active_providers,
@@ -1179,14 +1203,7 @@ def silo_enterprise_providers(request: Request, own_domain: Optional[str] = Quer
                 "google": {"configured": bool(g_client), "source": g_client["source"] if g_client else None},
                 "bing": {"configured": bool(b_client), "source": b_client["source"] if b_client else None},
             },
-            "oauth_services": {
-                svc: {
-                    "title": spec["title"],
-                    "family": spec["family"],
-                    "connected": (svc in oauth_tokens) if svc != "webui_admin" else bool(_session_email(request)),
-                }
-                for svc, spec in cloud_vault.POPUP_SERVICES.items()
-            },
+            "oauth_services": oauth_services,
             "callback_urls": {
                 "google": _oauth_callback_url(request, "google"),
                 "bing": _oauth_callback_url(request, "bing"),

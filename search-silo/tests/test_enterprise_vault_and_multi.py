@@ -180,6 +180,39 @@ class TestEnterpriseVaultAndMulti(unittest.TestCase):
         self.assertNotIn("openai_web_search", names)
         self.assertNotIn("perplexity_sonar", names)
 
+    def test_oauth_service_badges_reflect_api_key_and_ads_env(self):
+        keys = ("BING_WEBMASTER_API_KEY", "GOOGLE_ADS_DEVELOPER_TOKEN", "GOOGLE_ADS_CUSTOMER_ID")
+        saved = {k: os.environ.get(k) for k in keys}
+        try:
+            os.environ["BING_WEBMASTER_API_KEY"] = "bing-test-key"
+            os.environ.pop("GOOGLE_ADS_DEVELOPER_TOKEN", None)
+            os.environ.pop("GOOGLE_ADS_CUSTOMER_ID", None)
+            r = self.client.get("/silo/providers", headers=self.headers)
+            self.assertEqual(r.status_code, 200, r.text)
+            svcs = r.json()["oauth_services"]
+            self.assertTrue(svcs["bing"]["connected"])
+            self.assertEqual(svcs["bing"]["auth_mode"], "api_key")
+            self.assertFalse(svcs["google_ads"]["connected"])
+            self.assertNotIn("bing-test-key", r.text)
+
+            os.environ.pop("BING_WEBMASTER_API_KEY", None)
+            os.environ["GOOGLE_ADS_DEVELOPER_TOKEN"] = "dev-token"
+            os.environ["GOOGLE_ADS_CUSTOMER_ID"] = "1234567890"
+            r2 = self.client.get("/silo/providers", headers=self.headers)
+            self.assertEqual(r2.status_code, 200, r2.text)
+            svcs2 = r2.json()["oauth_services"]
+            self.assertFalse(svcs2["bing"]["connected"])
+            self.assertEqual(svcs2["bing"]["auth_mode"], "none")
+            # Env credentials without a stored Google Ads OAuth token are not connected yet
+            self.assertFalse(svcs2["google_ads"]["connected"])
+            self.assertNotIn("dev-token", r2.text)
+        finally:
+            for k, v in saved.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+
     def test_multi_provider_live_enrichment_and_langflow_page_generation(self):
         os.environ["BRAVE_SEARCH_API_KEY"] = "brave-k"
         os.environ["GOOGLE_API_KEY"] = "g-public-k"
