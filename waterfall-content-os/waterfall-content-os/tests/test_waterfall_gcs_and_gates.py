@@ -175,7 +175,9 @@ class TestW1W3W4W5W12W13(unittest.TestCase):
             location="Global",
             dry_run=True,
         )
-        compiled = self.assembler.compile_deliverables(res)
+        compiled = self.assembler.compile_deliverables(
+            res, site_base_url="https://proof.envoy-wasm.example"
+        )
         return compiled["masterpiece_page_ssr_html"], compiled["masterpiece_page_md"]
 
     # ── W1: Fail-closed GCS checkpoint read/write ──────────────────────────
@@ -548,7 +550,8 @@ class TestW1W3W4W5W12W13(unittest.TestCase):
                 "refresh_adaptive_routing_policy",
                 return_value={"policy_version": "test", "telemetry_window": {}, "model_leaderboard": []},
             ):
-                # Neither default dry_run=False nor legacy probe_providers triggers selfcheck
+                # Default dry_run=False does not probe; probe_providers is now an
+                # explicit opt-in (the scheduler already sends it).
                 c1, r1 = self.srv.dispatch_request("POST", "/v2/optimize-routing", {"dry_run": False, "persist": False})
                 self.assertEqual(c1, 200)
                 self.assertIsNone(r1["provider_selfcheck"])
@@ -556,8 +559,8 @@ class TestW1W3W4W5W12W13(unittest.TestCase):
                     "POST", "/v2/optimize-routing", {"dry_run": False, "probe_providers": True}
                 )
                 self.assertEqual(c2, 200)
-                self.assertIsNone(r2["provider_selfcheck"])
-                probe_mock.assert_not_called()
+                self.assertEqual(r2["provider_selfcheck"], {"healthy_count": 1})
+                probe_mock.assert_called_once()
 
                 # Explicit run_live_probe=True runs selfcheck
                 c3, r3 = self.srv.dispatch_request(
@@ -565,7 +568,7 @@ class TestW1W3W4W5W12W13(unittest.TestCase):
                 )
                 self.assertEqual(c3, 200)
                 self.assertEqual(r3["provider_selfcheck"], {"healthy_count": 1})
-                probe_mock.assert_called_once()
+                self.assertEqual(probe_mock.call_count, 2)
 
             probe_mock.reset_mock()
             # GET /v2/provider-circuit-status?probe=1 never probes

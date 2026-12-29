@@ -2428,6 +2428,27 @@ def _slugify(text: str) -> str:
     return slug or "enterprise-service-page"
 
 
+_PLACEHOLDER_SITE_HOSTS = ("example.com", "example.org", "example.net")
+
+
+def _validated_public_origin(value: Any) -> str:
+    """Return a usable public http(s) origin, or '' for missing/invalid/placeholder values."""
+    if isinstance(value, dict):
+        value = value.get("value")
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    parsed = urllib.parse.urlsplit(raw)
+    host = (parsed.hostname or "").rstrip(".").lower()
+    if parsed.scheme.lower() not in ("http", "https") or not host:
+        return ""
+    if parsed.username or parsed.password or parsed.query or parsed.fragment or re.search(r"\s", raw):
+        return ""
+    if any(host == h or host.endswith("." + h) for h in _PLACEHOLDER_SITE_HOSTS):
+        return ""
+    return raw.rstrip("/")
+
+
 def _build_varied_human_prose(
     topic: str,
     location: str,
@@ -3854,7 +3875,7 @@ def execute_deterministic_tool_node(
         cls_risk = "low" if static_kb <= 250.0 else "medium"
         return {
             "summary": (
-                f"Pre-publish deterministic static readiness check for {content_type} ({fields.get('L1-007') or 'https://example.com'}): "
+                f"Pre-publish deterministic static readiness check for {content_type} ({_validated_public_origin(fields.get('L1-007')) or 'site origin unavailable'}): "
                 f"no CrUX/RUM field data available pre-publish (static_html_kb={static_kb}, estimated_cls_risk={cls_risk})."
             ),
             "items": [
@@ -3908,7 +3929,7 @@ def execute_deterministic_tool_node(
                 }
         return {
             "summary": (
-                f"Pre-publish Web Pixel contract readiness for {content_type} ({fields.get('L1-007') or 'https://example.com'}): "
+                f"Pre-publish Web Pixel contract readiness for {content_type} ({_validated_public_origin(fields.get('L1-007')) or 'site origin unavailable'}): "
                 f"awaiting live post-publish store checkout events."
             ),
             "items": [
@@ -3929,8 +3950,9 @@ def execute_deterministic_tool_node(
             return str(val or "")
 
         slug = _field_text(fields.get("L4-303")) or _slugify(keyword)
-        base_url = str(_field_text(fields.get("L1-007")) or "https://example.com").rstrip("/")
-        canonical_url = f"{base_url}/{slug}"
+        base_url = _validated_public_origin(fields.get("L1-007"))
+        canonical_url = f"{base_url}/{slug}" if base_url else ""
+        canonical_display = canonical_url or "an unavailable public origin (supply a valid L1-007 site_base_url)"
         meta_title = _field_text(fields.get("L4-301"))
         meta_desc = _field_text(fields.get("L4-302"))
         l5_902 = fields.get("L5-902")
@@ -3977,7 +3999,7 @@ def execute_deterministic_tool_node(
             raw_manifest: dict[str, Any] = {
                 "status": "OK",
                 "missing": [],
-                "summary": f"Unified publish manifest compiled deterministically for {canonical_url} ({content_type}) — {publish_status}.",
+                "summary": f"Unified publish manifest compiled deterministically for {canonical_display} ({content_type}) — {publish_status}.",
                 "items": contract_items,
                 "canonical_url": canonical_url,
                 "content_type": content_type if content_type in ("landing_page_sales", "main_service_page", "informational_blog", "technical_deep_dive") else "",
@@ -4035,7 +4057,7 @@ def execute_deterministic_tool_node(
             {"artifact": "human_review_gate", "publish_status": publish_status, "approved_by": "", "approved_at": ""},
         ]
         return {
-            "summary": f"Unified publish manifest compiled deterministically for {canonical_url} ({content_type}) — {publish_status}.",
+            "summary": f"Unified publish manifest compiled deterministically for {canonical_display} ({content_type}) — {publish_status}.",
             "items": manifest_items,
             "canonical_url": canonical_url,
             "content_type": content_type,

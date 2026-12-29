@@ -139,7 +139,9 @@ class TestWaterfallServerHardening(unittest.TestCase):
             location="Global",
             dry_run=True,
         )
-        return self.assembler.compile_deliverables(res)
+        return self.assembler.compile_deliverables(
+            res, site_base_url="https://proof.envoy-wasm.example"
+        )
 
     # ── W1: Fail-closed GCS checkpoint reads/writes ────────────────────────
 

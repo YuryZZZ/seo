@@ -251,11 +251,11 @@ class TestW3W4LedgerLockingAndBinding(unittest.TestCase):
         cls.html = (
             "<!doctype html><html><head><title>API Security Mesh</title>"
             '<meta name="description" content="Enterprise API security mesh architecture guide.">'
-            '<link rel="canonical" href="https://example.com/api-mesh">'
+            '<link rel="canonical" href="https://proof.api-mesh.example/api-mesh">'
             '<meta property="og:title" content="API Security Mesh">'
             '<meta property="og:description" content="Enterprise API security mesh architecture guide.">'
             '<meta name="twitter:card" content="summary_large_image">'
-            '<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://example.com/api-mesh"}]}</script>'
+            '<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://proof.api-mesh.example/api-mesh"}]}</script>'
             "</head><body><h1>API Security Mesh</h1><h2>Design</h2><p>"
             + ("zero trust api security mesh gateway " * 20)
             + "</p></body></html>"

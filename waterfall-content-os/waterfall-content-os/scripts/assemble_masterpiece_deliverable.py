@@ -143,6 +143,7 @@ class _SeoHtmlAuditParser(HTMLParser):
         self.text_parts: list[str] = []
         self.has_meta_description = False
         self.has_canonical = False
+        self.canonical_url = ""
         self.og_props: set[str] = set()
         self.twitter_names: set[str] = set()
         self.has_json_ld = False
@@ -173,6 +174,7 @@ class _SeoHtmlAuditParser(HTMLParser):
         elif t == "link":
             if ad.get("rel", "").lower() == "canonical" and ad.get("href"):
                 self.has_canonical = True
+                self.canonical_url = ad.get("href", "")
         elif t == "h1":
             self.h1_count += 1
         elif t == "h2":
@@ -212,6 +214,10 @@ def audit_rendered_html_seo(html_text: str) -> dict[str, Any]:
     has_og_tags = {"og:title", "og:description"}.issubset(parser.og_props)
     has_twitter_tags = "twitter:card" in parser.twitter_names
     word_count = len(re.findall(r"[A-Za-z0-9]+(?:'[A-Za-z0-9]+)?", " ".join(parser.text_parts)))
+    canonical_url = parser.canonical_url
+    canonical_problem = ""
+    if parser.has_canonical:
+        _, canonical_problem = _validated_canonical_url(canonical_url)
 
     issues: list[str] = []
     score = 100
@@ -224,6 +230,10 @@ def audit_rendered_html_seo(html_text: str) -> dict[str, Any]:
     if not parser.has_canonical:
         issues.append("Missing <link rel='canonical'>")
         score -= 15
+    elif canonical_problem:
+        reason = "placeholder host" if canonical_problem == "placeholder" else "not an absolute public http(s) URL"
+        issues.append(f"Canonical URL is unusable ({reason}): {canonical_url}")
+        score -= 20
     if not has_og_tags:
         issues.append("Missing required OpenGraph tags (og:title, og:description)")
         score -= 10
@@ -246,6 +256,8 @@ def audit_rendered_html_seo(html_text: str) -> dict[str, Any]:
         "title_length": title_length,
         "has_meta_description": parser.has_meta_description,
         "has_canonical": parser.has_canonical,
+        "canonical_url": canonical_url,
+        "canonical_url_problem": canonical_problem,
         "has_og_tags": has_og_tags,
         "has_twitter_tags": has_twitter_tags,
         "has_json_ld": parser.has_json_ld,
@@ -255,7 +267,11 @@ def audit_rendered_html_seo(html_text: str) -> dict[str, Any]:
         "internal_link_count": parser.internal_link_count,
         "images_missing_alt": parser.images_missing_alt,
         "score_0_100": score,
-        "passed": score >= 80 and has_title and parser.has_canonical and parser.h1_count == 1,
+        "passed": score >= 80
+        and has_title
+        and parser.has_canonical
+        and not canonical_problem
+        and parser.h1_count == 1,
         "issues": issues,
     }
 
@@ -799,6 +815,54 @@ def _to_text(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
+_PLACEHOLDER_ORIGIN_HOSTS = ("example.com", "example.org", "example.net")
+
+
+def _field_value_text(value: Any) -> str:
+    """Return a plain string from a value or a contract-shaped `{value: ...}` object."""
+    if isinstance(value, dict):
+        value = value.get("value")
+    return str(value or "").strip()
+
+
+def _public_origin_problem(raw: str) -> str:
+    """Return '' for a usable public origin, else 'invalid' or 'placeholder'."""
+    parsed = urllib.parse.urlsplit(raw)
+    host = (parsed.hostname or "").rstrip(".").lower()
+    if parsed.scheme.lower() not in ("http", "https") or not host:
+        return "invalid"
+    if parsed.username or parsed.password or parsed.query or parsed.fragment or re.search(r"\s", raw):
+        return "invalid"
+    if any(host == h or host.endswith("." + h) for h in _PLACEHOLDER_ORIGIN_HOSTS):
+        return "placeholder"
+    return ""
+
+
+def _validated_public_origin(value: Any) -> tuple[str, str]:
+    """Return (normalized_origin, problem). RFC 2606 placeholder hosts are rejected."""
+    raw = _field_value_text(value)
+    if not raw:
+        return "", "missing"
+    problem = _public_origin_problem(raw)
+    return (raw.rstrip("/"), "") if not problem else ("", problem)
+
+
+def _validated_canonical_url(value: Any) -> tuple[str, str]:
+    """Return (canonical_url, problem). Rejects placeholder, credentialed or malformed URLs."""
+    raw = _field_value_text(value)
+    if not raw:
+        return "", "missing"
+    parsed = urllib.parse.urlsplit(raw)
+    host = (parsed.hostname or "").rstrip(".").lower()
+    if parsed.scheme.lower() not in ("http", "https") or not host:
+        return "", "invalid"
+    if parsed.username or parsed.password or parsed.fragment or re.search(r"\s", raw):
+        return "", "invalid"
+    if any(host == h or host.endswith("." + h) for h in _PLACEHOLDER_ORIGIN_HOSTS):
+        return "", "placeholder"
+    return raw, ""
+
+
 def _norm_nl(text: str) -> str:
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
@@ -1074,7 +1138,7 @@ def resolve_pipeline_state(obj: dict[str, Any]) -> dict[str, Any]:
         "status": obj.get("status", ""),
         "masterpiece_score": obj.get("masterpiece_score"),
         "google_update_window": obj.get("google_update_window"),
-        "site_base_url": obj.get("site_base_url") or _to_text(fields.get("L1-007")),
+        "site_base_url": obj.get("site_base_url") or _field_value_text(fields.get("L1-007")),
         "site_description": obj.get("site_description") or _to_text(fields.get("L1-903")),
         "canonical_url": obj.get("canonical_url") or "",
         "media_status": obj.get("media_status") or _to_text(fields.get("L6-516")).strip(),
@@ -1231,19 +1295,16 @@ def build_json_ld(
         graph = candidate.get("@graph")
         if isinstance(graph, list) and graph:
             return candidate, removed, source
-    fallback = {
-        "@context": "https://schema.org",
-        "@graph": [
-            {
-                "@type": "WebPage",
-                "@id": f"{canonical}#webpage",
-                "url": canonical,
-                "name": title,
-                "description": description,
-                "inLanguage": "en",
-            }
-        ],
+    webpage: dict[str, Any] = {
+        "@type": "WebPage",
+        "name": title,
+        "description": description,
+        "inLanguage": "en",
     }
+    if canonical:
+        webpage["@id"] = f"{canonical}#webpage"
+        webpage["url"] = canonical
+    fallback = {"@context": "https://schema.org", "@graph": [webpage]}
     return fallback, removed, "fallback_webpage"
 
 
@@ -1497,14 +1558,30 @@ def _build_document(state: dict[str, Any], site_base_url: str | None, score: dic
     slug = _to_text(f.get("L4-303")).strip() or _file_slug(f"{keyword} {location}")
     slug = _file_slug(slug)
 
-    base = (site_base_url or state.get("site_base_url") or os.getenv("SITE_BASE_URL") or "").strip()
-    if not base or not re.match(r"^https?://", base):
-        if base:
-            warnings.append(f"site_base_url {base!r} is not an absolute http(s) URL; using placeholder origin.")
+    raw_base = site_base_url or state.get("site_base_url") or os.getenv("SITE_BASE_URL") or ""
+    base, base_problem = _validated_public_origin(raw_base)
+    if base_problem:
+        raw_base_text = _field_value_text(raw_base)
+        if base_problem == "placeholder":
+            warnings.append(
+                f"site_base_url {raw_base_text!r} is an RFC 2606 placeholder host; canonical/og:url were omitted."
+            )
         else:
-            warnings.append("No site_base_url (L1-007 / SITE_BASE_URL); canonical uses https://example.com placeholder origin.")
-        base = "https://example.com"
-    canonical = state.get("canonical_url") or f"{base.rstrip('/')}/{slug}"
+            warnings.append(
+                "No valid site_base_url (L1-007 / SITE_BASE_URL); canonical/og:url were omitted instead of "
+                "fabricating a placeholder origin."
+            )
+    canonical = ""
+    raw_canonical = state.get("canonical_url") or ""
+    if raw_canonical:
+        canonical, canonical_problem = _validated_canonical_url(raw_canonical)
+        if canonical_problem:
+            warnings.append(
+                f"canonical_url {_field_value_text(raw_canonical)!r} is not a usable public URL "
+                f"({canonical_problem}); canonical omitted."
+            )
+    if not canonical and base:
+        canonical = f"{base}/{slug}"
 
     registry = _SlugRegistry()
     registry.make(h1)  # the H1
@@ -2399,7 +2476,7 @@ def compile_multi_cms_import_pack(
         description = html_lib.unescape(dm.group(1)) if dm else ""
     slug = str(summary.get("slug") or _file_slug(title))
     canonical = str(summary.get("canonical_url") or "")
-    json_ld_graph, _, _ = build_json_ld(fields, title, description, canonical or f"https://example.com/{slug}")
+    json_ld_graph, _, _ = build_json_ld(fields, title, description, canonical)
     ld_script = f'<script type="application/ld+json">{json.dumps(json_ld_graph, ensure_ascii=False)}</script>'
     fm_match = re.match(r"\A(---\n.*?\n---)\n?", md_text, flags=re.DOTALL)
     mdx_frontmatter = fm_match.group(1) if fm_match else f'---\ntitle: "{title}"\nslug: "{slug}"\n---'

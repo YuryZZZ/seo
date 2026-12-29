@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-29 (Europe/London)  
 **Scope:** first-party README/MD/TXT files used to discuss the SEO Waterfall v4.8 runtime, plus the search-silo pipeline handshake and the production data/contract references.  
-**State:** source tree aligned and verified (TASK-124, 2026-12-29T22:56Z); deployment of the current source tree is blocked because the `leadenrich-a2b9d` linked billing account is closed and Cloud Scheduler returns `BILLING_DISABLED`. Live revision `seo-waterfall-v2-runner-00024-2n2` therefore predates the hybrid contract-input gate, brief-identity, and research-brief freshness changes in the current tree.
+**State:** source tree aligned and verified (TASK-128, 2026-12-29T23:31Z); deployment of the current source tree is blocked because the `leadenrich-a2b9d` linked billing account is closed and Cloud Scheduler returns `BILLING_DISABLED`. Live revision `seo-waterfall-v2-runner-00024-2n2` therefore predates the hybrid contract-input gate, brief-identity, research-brief freshness, release-bundle integrity, and public-origin integrity changes in the current tree.
 
 ## Decisions applied
 
@@ -33,11 +33,13 @@
 
 | Check | Result |
 |---|---|
-| `python -m pytest waterfall-content-os/waterfall-content-os/tests -q` | **381 passed** (2026-12-29T22:56Z, after TASK-124) |
+| `python -m pytest waterfall-content-os/waterfall-content-os/tests -q` | **398 passed** (2026-12-29T23:31Z, after TASK-128) |
 | `python -m unittest discover -s tests` (from `waterfall-contracts`) | **191 tests, OK (1 skipped)** |
 | `waterfall-contracts/scripts/validate_contracts.py` against `full_enterprise_waterfall_v4_8_audit_clean.json` | **60 passed, 0 failed** |
 | `scripts/claude_validate_waterfall_spec.py full_enterprise_waterfall_v4_8_audit_clean.json` | **27 passed, 0 failed** |
-| `scripts/patch_and_validate_waterfall_v4_8_spec.py --check-only` | **0 pending, 0 errors** on all three production specs |
+| `scripts/patch_and_validate_waterfall_v4_8_17_spec.py --check-only` | **0 pending, 0 errors** on all four specs (TASK-126 / TASK-128 re-checks) |
+| `tests/test_release_bundle_integrity.py` | **7 passed** (origin/placeholder, duplicate target URLs, lastmod, graph/metadata alignment) |
+| `tests/test_public_origin_integrity.py` | **10 passed** (missing/placeholder/invalid origin omission, valid-origin round-trip, L6-502/902/903, CMS JSON-LD, HTML audit) |
 | `scripts/load_enterprise_v2_to_pg.py --dry-run` | **303 UPSERTs**; 60 active columns; 4 templates |
 | `node --test tests/generated-library.test.mjs` | **6 passed** (including legacy-banner assertion) |
 | `python -m unittest discover -s tests` (Search Silo) | **678 tests discovered**; latest run hit one local host-network `ConnectionAbortedError` after tests started (not an import error) |
@@ -54,7 +56,7 @@
 
 ## Remaining limits / blockers
 
-1. **Deployment blocked externally:** Cloud Build source upload returned `403` because the GCP billing account for `leadenrich-a2b9d` was reported delinquent. Re-check at 22:30 UTC: project `billingEnabled: true` but billing account `015094-392C87-F3FF6E` is `open=False`; Cloud Scheduler returns `BILLING_DISABLED`, and authenticated runner `GET /health` last returned HTTP `500`. Live revision `00024` does not include the hybrid runtime source; the documented current tree passes 381 waterfall tests and 191 contract tests but has not been deployed.
+1. **Deployment blocked externally:** Cloud Build source upload returned `403` because the GCP billing account for `leadenrich-a2b9d` was reported delinquent. Re-check at 23:08 UTC: project `billingEnabled: true` but billing account `015094-392C87-F3FF6E` is `open=False`; Cloud Scheduler returns `BILLING_DISABLED`, and authenticated runner `GET /health` last returned HTTP `500`. Live revision `00024` does not include the hybrid runtime, freshness, or release-bundle-integrity source; the documented current tree passes 388 waterfall tests and 191 contract tests but has not been deployed.
 
 ## TASK-123 verification-drift closure (2026-12-29T22:14Z)
 
@@ -80,3 +82,25 @@
 | L1-902 brief-date grounding | The deterministic update-window tag uses `research_brief.generated_at` when present and falls back to runtime `analysis_date`. Its `analysis_date` reflects the chosen date and its keys remain within the production L1-902 output schema; the source and brief timestamp are stored on pipeline state and exposed as `run_pipeline` `google_update_window_provenance`. Prompt layers, evolved-prompt consumption, the 60 columns, and contracts are unchanged. |
 | Tests | New `tests/test_research_brief_freshness.py` **7 passed**; full waterfall suite **381 passed**; contract suite **191 tests OK (1 skipped)**; contract validator **60/0**; independent spec validator **27/0**; all four production specs `--check-only` **0 pending / 0 errors**; focused TASK-124/brief/gate suites **34 passed**. |
 | Deployment / live revision | Not deployed: at 22:30 UTC the project reported `billingEnabled: true` but linked account `015094-392C87-F3FF6E` remained `open=False`; live revision remains `seo-waterfall-v2-runner-00024-2n2` (100% traffic). The deployable tree therefore lacks the freshness/L1-902 changes until the account owner restores billing. |
+
+## TASK-126 release-bundle integrity closure (2026-12-29T23:12Z)
+
+| Check / change | Result |
+|---|---|
+| Site origin guard | `POST /v2/compile-site-cluster` and `/v2/compile-release-bundle` require an absolute `http`/`https` `base_url` with a host; placeholder hosts (`example.com`/`example.org`/`example.net` and subdomains), credentials, queries, fragments, and whitespace return `400`. `robots.txt` no longer falls back to `example.com`. |
+| Duplicate target URLs | Page slugs use the same 72-character normalization as the cross-row link graph; duplicate normalized slugs (including collisions after truncation) return `400` with `{slug, page_indexes}` rather than silently emitting an invented `-2` URL and overwriting page metadata. Non-dict pages are rejected; graph nodes and page metadata are verified by row index. |
+| Sitemap lastmod provenance | Optional per-page `lastmod` / `last_modified` / `updated_at` (ISO-8601 date or datetime) is the only source of `<lastmod>`; absent dates omit the tag, malformed dates return `400`, and the compile date is never fabricated. |
+| Endpoint schemas | `scripts/export_full_v3_spec_json.py` requires `base_url` (absolute-URL pattern) and documents optional page `lastmod`; all production specs were regenerated and pass the v4.8.17 patcher. |
+| Tests | New `tests/test_release_bundle_integrity.py` **7 passed**; targeted new + existing site-cluster/release tests **12 passed**; full waterfall pytest **388 passed**; contract suite **191 tests OK (1 skipped)**; contract validator **60 passed / 0 failed**; independent spec validator **27 passed / 0 failed**; patcher apply and check-only **0 changes / 0 pending / 0 errors** on four specs. |
+| Deployment / live revision | Not deployed: re-check at 23:08 UTC shows project `billingEnabled: true` but linked account `015094-392C87-F3FF6E` `open=False`; live revision remains `seo-waterfall-v2-runner-00024-2n2` (100% traffic), which predates this change. |
+
+## TASK-128 public-origin integrity closure (2026-12-29T23:31Z)
+
+| Check / change | Result |
+|---|---|
+| Deliverable canonical origin | `assemble_masterpiece_deliverable._build_document` validates `site_base_url` / `L1-007` / `SITE_BASE_URL`; only absolute public `http`/`https` origins without credentials, query, fragment or whitespace and without RFC 2606 `example.com`/`example.org`/`example.net` hosts (or subdomains) are accepted. Missing, invalid or placeholder origins omit `canonical` / `og:url` (Markdown frontmatter becomes `canonical_url: ""`) and add an explicit warning; `https://example.com` is never substituted. |
+| Supplied canonical & JSON-LD | A supplied placeholder/invalid `canonical_url` is dropped; `build_json_ld` omits `@id`/`url` when no canonical exists; `compile_multi_cms_import_pack` no longer falls back to `https://example.com/{slug}`. Valid origins still round-trip to the canonical tag, OG URL, JSON-LD and summary. |
+| Pre-publish gate audit | `audit_rendered_html_seo` now records `canonical_url` and `canonical_url_problem` and fails `passed` for placeholder/malformed canonicals in addition to missing canonicals. |
+| Publish manifest & summaries | L6-502 emits empty `canonical_url` / `og:url` with an explanatory summary when no valid origin exists; L6-902/L6-903 summaries say `site origin unavailable` instead of inserting `https://example.com`. Publish-status semantics, the L1-007 dry-run scaffold and all contract/spec files are unchanged. |
+| Tests | New `tests/test_public_origin_integrity.py` **10 passed**; full waterfall pytest **398 passed**; contract suite **191 tests OK (1 skipped)**; contract validator **60 passed / 0 failed**; independent spec validator **27 passed / 0 failed**; patcher check-only **0 pending / 0 errors**. Existing gate-approval fixtures that used `example.com` canonicals now compile with valid `proof.*.example` origins. |
+| Deployment / live revision | Not deployed: re-check at 23:30 UTC shows project `billingEnabled: true` but linked account `015094-392C87-F3FF6E` `open=False`; live revision remains `seo-waterfall-v2-runner-00024-2n2` (100% traffic). Next action: restore billing, deploy the verified tree, and verify the new revision. |

@@ -36,7 +36,7 @@ def _clean_html_and_markdown(keyword: str = "cloud finops governance") -> tuple[
         "<!DOCTYPE html><html lang='en'><head>"
         f"<title>{keyword} guide</title>"
         "<meta name='description' content='Actionable cloud finops governance checklist for engineering teams.'>"
-        "<link rel='canonical' href='https://example.com/cloud-finops-governance'>"
+        "<link rel='canonical' href='https://proof.cloudfinops.example/cloud-finops-governance'>"
         "<meta property='og:title' content='Cloud FinOps Governance Guide'>"
         "<meta property='og:description' content='Actionable guide for engineering teams.'>"
         "<meta name='twitter:card' content='summary_large_image'>"

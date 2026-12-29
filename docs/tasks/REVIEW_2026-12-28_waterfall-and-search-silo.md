@@ -1,5 +1,10 @@
 # Review — SEO Waterfall content OS and Search Silo
 
+> **Status update (2026-12-29):** fixes for the findings below were committed in
+> `4243bba`, `387040c`, `cf46d02` and `7f9d8bd`. See
+> [Status after fixes — 2026-12-29](#status-after-fixes--2026-12-29) at the end of this
+> document for the per-finding verification and the remaining design choices.
+
 **Date:** 2026-12-28
 **Scope:** the two production apps in this workspace:
 - `waterfall-content-os/waterfall-content-os` (spec + Python Cloud Run runtime + Node/TS scaffold)
@@ -455,3 +460,241 @@ load_research_brief({"research_brief_path": "gs://example-briefs/site/brief.json
 # -> {'missing_data': ['research_brief_path not found: gs://...']}
 # and render_dynamic_prompt(L2-102, state) omits the brief entirely
 ```
+
+---
+
+## Status after fixes — 2026-12-29
+
+Fixes were committed overnight in `4243bba` (search-silo security suites, vault, multi-site),
+`387040c` / `cf46d02` (waterfall gates, contracts, wave orchestrator) and `7f9d8bd`
+(v4.8.15 spec with embedded contracts, now promoted through v4.8.17). This section is the verification of that work.
+
+**Independent verification run on the current tree:**
+
+| Check | Result |
+|---|---|
+| `search-silo`: `python -m unittest discover -s tests` | **678 tests discovered** (latest run: one host-network error; see final verification below) |
+| `waterfall`: `python -m pytest .../tests -q` | **372 passed** |
+| `scripts/claude_validate_waterfall_spec.py full_enterprise_waterfall_v4_8_audit_clean.json` | **27 passed, 0 failed** |
+| `waterfall-contracts/scripts/validate_contracts.py --spec full_enterprise_waterfall_v4_8_audit_clean.json --contracts ...` | **60 passed, 0 failed** |
+| `python scripts/patch_and_validate_waterfall_v4_8_spec.py --check-only` | **0 pending, 0 errors** on all three production specs |
+| Targeted new GCS/brief tests | **37 passed** |
+| My offline probes | IAP-hook on `/providers` now **503**, popup XSS raw payload **absent**, cross-site brief **empty**, vault destination-key mutation **rejected**, no-key production encrypt **RuntimeError** |
+
+### search-silo
+
+| Finding | State | Evidence |
+|---|---|---|
+| S1 auth bypass (IAP header) | **Fixed** | Header trust removed; `require_token` accepts only signed session or bearer token. Probe: forged header → 503/401. `test_s1_spoofed_iap_header_rejected`. |
+| S2 open sign-in / unsigned broker | **Hardened; open login retained deliberately** | OAuth broker callbacks now require a signed browser-state cookie, a verified state/service, and authenticated admin for provider tokens; Bing payload validated. **However**, with `ALLOWED_GOOGLE_EMAILS` empty, any verified Google account can still sign in — documented in SETUP/DEPLOY and asserted by `test_s2_webui_admin_empty_allowlist_allows_any_verified_email_and_enforces_nonempty`. Set the allowlist unless an open console is intended. |
+| S3 reflected XSS | **Fixed** | `_safe_json_for_script` escapes `<`, `>`, `&`, U+2028/2029; strict CSP nonce; probe shows raw payload absent. |
+| S4 shared-DB mixing | **Fixed** | `site_domain` filtering added in brief/competitor/AI/report/trends queries; my two-site repro returns `{}`. New isolation test suites pass. |
+| S5 credential destination mutation | **Fixed** | Sensitive destination keys removed from vault-settable keys; `save_api_keys` now raises; host allowlist + no-redirect openers. Probe: `STATELESS_LLM_PROXY_URL` rejected. |
+| S6 fallback/reused vault key | **Fixed** | Dedicated `VAULT_ENCRYPTION_KEY` required in production; deploy provisions a separate secret; no reuse of API token. Probe: production encrypt without key raises. |
+| S7 stored XSS in Studio | **Fixed** | Inline `onclick` replaced with `data-*` + listeners; `test_s7_s14_studio_html_has_no_unsafe_inline_onclick_or_localstorage_token`. |
+| S8 hard-coded cross-project deploy URLs | **Fixed** | Deploy defaults now apply only to `leadenrich-a2b9d`; other projects must supply explicit URLs; S8 tests pass. |
+| S9 non-atomic / per-site budgets | **Fixed** | Conditional `UPDATE … WHERE calls_used + n <= cap` with `RETURNING`, row locks, global daily/monthly/USD caps; `test_store_isolation_budgets` etc. |
+| S10 redirects carrying credentials | **Fixed** | New HTTP paths use the no-redirect opener; targeted tests pass. |
+| S11 15-minute full sweep | **Fixed** | Default full sweep `0 6 * * *`; separate lightweight `--poll-queue` job `*/15 * * * *`. |
+| S12 flow description mismatch | **Fixed** | Flow description updated to describe the API-injected prompt and 6-node graph; `test_deploy_and_flow_config.py` covers it. |
+| S13 missing `job_runs` table | **Fixed** | `job_runs` added to schema + `ensure_job_runs_table`; queue polling tested (`test_jobs_queue.py`). |
+| S14 token in localStorage | **Fixed** | Studio uses `sessionStorage` only and clears `localStorage` on load. |
+| S15 `X-Forwarded-Host` trust | **Fixed** | Honoured only with `TRUST_PROXY_HEADERS`/`TRUST_FORWARDED_HOST` and allowed-host list; `PUBLIC_BASE_URL` preferred. |
+
+### waterfall
+
+| Finding | State | Evidence |
+|---|---|---|
+| W1 checkpoint loss / dry-run reported saved | **Fixed** | GCS read errors now raise and return 503; GCS writes use `ifGenerationMatch`, 412 → 409; only `status == "uploaded"` counts; orchestrator carries prior `row_context` and retries. New `test_gcs_failclosed_and_gates.py`. |
+| W2 research-brief handshake unwired | **Fixed** | `load_research_brief` supports `gs://` (GCS hooks), SHA checks and allowed local dirs; brief injected into research-column prompts; `check_research_brief_gate` and `check_evidence_gate` are called in the real run loop before model calls; tests cover end-to-end run-pipeline wiring. |
+| W3 approval ledger truncation/races | **Fixed** | Cold-start read failures return 503 unless explicit offline dev mode; approval writes are conditional with bounded retries; tests cover concurrent approvals. |
+| W4 self-assertable human gate | **Fixed** | `/v2/pre-publish-gate` requires an approval id, looks up the ledger record, verifies `target_ref` and content SHA-256, rejects client-claimed approvers/self-approval; optional strict distinct-human env. Tests cover forged ids and content hashes. |
+| W5 direct-mode budget/probe issues | **Fixed** | Direct-mode per-run and per-caller USD caps; paid probes require explicit opt-in; GET now refuses probes; scheduler test coverage. |
+| W6 Anthropic drops settings | **Fixed** | Temperature/top_p preserved and clamped; max_tokens clamped per model. |
+| W7 orchestrator audience / defer flag | **Fixed** | Audience normalized from `base_url`; `--no-defer-media` works via BooleanOptionalAction. |
+| W8 untracked runtime modules | **Fixed** | Runtime scripts now tracked in git (25 scripts). |
+| W9 Node scaffold stale/unauth | **Fixed** | README marks it legacy; CORS restricted; fail-closed bearer auth with `WATERFALL_API_TOKEN`; `api-routes.test.mjs` covers it. |
+| W10 gates uncovered / contracts not exported | **Fixed (hybrid)** | In v4.8.17 all 60 columns carry `input_contract` and a JSON-schema `output_contract`; the current tree enforces contract external research/user-input reads before live model calls and the contract validator runs 60/0; Cloud Build runs validators + pytest + runtime self-check. The owner-selected hybrid keeps the richer production prompts and Langfuse loop; strict contract-shaped prompt/output migration remains deferred. The dry-run 5-agent step is explicitly structural-only. |
+| W11 region/bootstrap drift | **Fixed** | Spec and Cloud Build are `europe-west2`; bootstrap can deploy search-silo via `-DeploySearchSilo` or prints the exact follow-up command. |
+| W12 hard-coded dates | **Fixed** | Handlers use `date.today().isoformat()`. |
+| W13 unbounded bodies/XLSX | **Fixed** | Request-size cap returns 413; XLSX compressed/member/total/entry limits and `defusedxml` preference. |
+| W14 prompt approval advisory | **Decided: advisory** | Owner decision 2026-12-29: five-agent approval is an advisory/self-improvement flow, not a blocking generation gate. Evolved prompts are consumed when production-labelled; base prompts are not gated. The build still labels dry-run approval as structural-only. |
+
+**New observation:** the historical root file
+`full_enterprise_waterfall_v4_7_complete_review.json` is currently byte-identical to the v4.8.15
+production spec (same SHA-256) and was recreated at the same timestamp as the new exports. The
+exporter only writes historical aliases when they are absent, so the v4.7 baseline appears to have
+been removed before that export. It is not tracked in git; if the v4.7 snapshot is still needed,
+restore it from an external backup. The other historical snapshots (v4.6 and earlier) retain their
+original timestamps.
+
+## Live go-live work — 2026-12-29
+
+After the code-fix verification, I applied the deployment-side fixes that were still open:
+
+- **Search Console API (GSC) 403 fixed.** The GSC selfcheck was failing because
+  `searchconsole.googleapis.com` was disabled in the OAuth-client project
+  `leadenrich-outreach` (`305665545446`, the project of the `GOOGLE_CLIENT_ID`). The API is now
+  enabled. `POST /silo/providers/test {"only":["gsc"]}` now returns `pass`; it reports
+  `service account has no Search Console properties yet`. The next action is external: add
+  `30591337479-compute@developer.gserviceaccount.com` as a user on the actual Search Console
+  property (or complete the OAuth popup), then add `import_gsc` + `search_console_site` to
+  `sites.json`.
+- **Waterfall redeployed from the current tree** (build `efdb7548` SUCCESS). The service revision is
+  now `seo-waterfall-v2-runner-00018-s48`; `VERTEX_PROJECT` is
+  `legalai-480809-eb863`. The migration job was updated to the same image and executed
+  successfully (`seo-waterfall-db-migrate-sfhwn`).
+- **Search Silo** API revision is `search-silo-api-00043-7t9`, and both the API and
+  `search-silo-jobs` now use `VERTEX_PROJECT=legalai-480809-eb863`.
+- **`seo-waterfall-wave-runner` repaired.** Its env had been a single malformed
+  `GCP_PROJECT` value containing every other assignment; it now has separate
+  `GCP_PROJECT` / `GCP_REGION` / `SEO_WATERFALL_V2_URL` / `GCS_ASSETS_BUCKET` /
+  `GCS_BRIEF_BUCKET` vars and the current image.
+- **Deployment code updated.** `cloudbuild.waterfall-v2.yaml` now exposes an overridable
+  `_VERTEX_PROJECT` substitution; `bootstrap_isolated_seo_project.ps1` accepts and forwards it;
+  `run_wave_orchestrator_job.py` accepts `WATERFALL_JOB_ID`, `WATERFALL_KEYWORD`,
+  `WATERFALL_CONTENT_TYPE`, `WATERFALL_LOCATION` and `WATERFALL_DRY_RUN` from env, so the Cloud Run
+  job can be driven by env overrides. Tests added for these.
+- **End-to-end smoke:** `seo-waterfall-wave-runner` dry-run execution
+  `seo-waterfall-wave-runner-c4dcm` (job id `seo-dryrun-20261229-jct`) completed exit 0 using the
+  live brief for `jct contract payment notice` and `ALLOW_PRE_PUBLISH_NO_GSC=true`. Checkpoint:
+  `gs://leadenrich-a2b9d-seo-waterfall-v2-assets/v3-jobs/seo-dryrun-20261229-jct-checkpoint.json`.
+  **46 of 60 columns** were produced; the 14 L5 media columns are deferred by default. No
+  `INSUFFICIENT_DATA` / `INSUFFICIENT_EVIDENCE` fields. A full-60 run needs `--no-defer-media` or
+  the deferred media pass.
+- **Human invocation path enabled.** Added `roles/run.invoker` for
+  `billinga919@gmail.com` on `seo-waterfall-v2-runner` and verified authenticated access with
+  `gcloud run services proxy`. Live read-only checks after the redeploy:
+  `/v2/provider-circuit-status` reports `active_count: 0` / no depleted models;
+  `/v2/system-readiness` reports `PRODUCTION_READY`, **60 active columns**, 36 endpoints and
+  `wiring_audit_passed: true`; the latest self-improve cycle is `PASS`.
+- **Scheduled research enabled and run.** Resumed `search-silo-schedule` and
+  `search-silo-queue-poll`. The manual `search-silo-jobs` execution `search-silo-jobs-898vf`
+  completed exit 0 (`steps_ok: 3`, `steps_error: 0`) and wrote 3 briefs (`complete: 0` because
+  owned GSC metrics are absent). The optional `ai_access` step was removed from the scheduled
+  config because the target site returns HTTP 403 / is IAM-private; that step can return once the
+  site is public.
+- **Three live Waterfall content runs completed.** Executions `bjhjt`, `4bvbg` and `h2d7h`
+  finished successfully in 25–32 minutes each. Every run produced **46/60 columns** (14 L5 media
+  columns deferred), `L4-904 = INSUFFICIENT_EVIDENCE` (no first-party evidence was supplied),
+  `L6-501 = FAIL`, `L6-502 = BLOCKED`, composite score **69.9 BELOW_BAR**. Artifacts are under
+  `gs://leadenrich-a2b9d-seo-waterfall-v2-assets/v4-8-9-waves/main_service_page/seo-live-20261229-<keyword>/`
+  (`masterpiece_page.html`, `masterpiece_page.md`, manifest and packs). None are publishable
+  until first-party evidence is supplied and a human review approval is recorded.
+- **Paid provider probe.** The first probe found all three Claude direct models failing with
+  `temperature is deprecated for this model` (plus Qwen token-plan 401s, OpenAI no credits,
+  Kimi suspended, and an invalid `dola-seed-2.0-lite` key). I fixed the direct-Anthropic path
+  to retry without `temperature`/`top_p` on that 400, added a regression test, rebuilt
+  (`1e6591ed` SUCCESS) and deployed revision `seo-waterfall-v2-runner-00019-8qs`. The re-probe
+  reports **8/14 healthy** (`claude-sonnet-5-6`, `claude-opus-5-6`, `claude-haiku-5-5`,
+  `deepseek-chat`, `deepseek-reasoner`, `MiniMax-M1`, `glm-5.4`, `glm-5.3`); the remaining 6
+  are provider account/key issues: `qwen3.8-max-token-plan`, `qwen3.8-flash-token-plan`,
+  `qwen3.6-plus-token-plan` (expired/invalid keys), `gpt-4.1-mini` (OpenAI credits),
+  `kimi-k2.5` (account suspended), `dola-seed-2.0-lite` (key does not exist).
+- **Healthy fallback routing and media completion.** Prioritised healthy GLM/DeepSeek routes
+  and added Claude Haiku to the extractor fallback, but retained Qwen, Kimi, OpenAI and dola in
+  the configuration (and cleared the static `DEPLETED_MODELS` exclusions) because budgets will
+  be added. The first media pass then hit a hard validation failure on `L5-909` (video prompt
+  JSON truncated at 8,192 tokens), so I raised that field's output budget to 16,384 in the
+  field library and both exported specs, rebuilt (`6cee7b3e` SUCCESS, revision
+  `seo-waterfall-v2-runner-00021-h6k`) and updated the jobs. Media-only retries cleared
+  `L5-909` (repaired on the second attempt) and all three pages now contain **60/60 columns**
+  with `media_deferred: false`. The publication gates are unchanged: `L4-904 =
+  INSUFFICIENT_EVIDENCE`, `L6-502 = BLOCKED`, composite score 69.9.
+- **Closed-loop Langfuse/AI feedback wired.** The live runner now reads approved
+  `.evolved` prompts from Langfuse (production label, cached, with fallback to the static
+  field prompt). A live stage-1 run used the evolved prompts for `L1-005` and `L1-905` and
+  reported 12 Langfuse events; the stage report now exposes `evolved_prompt_fields` and
+  accurate live `langfuse_events_logged` counts. `/v2/optimize-routing` honours
+  `probe_providers`, but the 15-minute scheduler body in the spec is
+  `{"dry_run": false, "persist": true}` and does not set that flag, so paid provider
+  probing remains explicit opt-in rather than automatic.
+- **Current build and revisions.** Build `f2a2f172` and later successful builds produced
+  live revision `seo-waterfall-v2-runner-00024-2n2`; Search Silo API is at
+  `search-silo-api-00047-gzj` (the v4.8.17 release manifest records both). The current
+  source tree adds the hybrid contract-input gates and passes **372 waterfall tests**
+  and **60/0 contract validation**. Its 2026-12-29 deployment attempt failed at source
+  upload because the GCP billing account was delinquent; live revision 00024 does not
+  yet contain that source change.
+
+Still open / requires external input:
+- Make the site public (currently the Cloud Run site returns 403), then re-enable `ai_access`.
+- Search Console property access for the service account, then `import_gsc` in `sites.json`.
+- Serper/SerpApi/Bing/DataForSEO/Google Ads keys (current coverage is Brave + Gemini only).
+- Fix the unhealthy provider credentials (Qwen token-plan, OpenAI credits, Kimi account,
+  dola key) for the full 14/14 model fleet.
+- First-party evidence and an actual human approval (the human account now has run.invoker).
+- Decide on open Google Studio sign-in (`ALLOWED_GOOGLE_EMAILS` empty), budget caps, and the
+  provider-credit top-ups for the full 14/14 model fleet.
+
+## Final verification — 2026-12-29 evening
+
+| Check | Result |
+|---|---|
+| `waterfall-content-os/waterfall-content-os`: `python -m pytest tests -q` | **372 passed** |
+| `waterfall-contracts`: `python -m unittest discover -s tests` | **191 tests, OK (1 skipped)** |
+| `waterfall-contracts/scripts/validate_contracts.py` against `full_enterprise_waterfall_v4_8_audit_clean.json` | **60 passed, 0 failed** |
+| `scripts/claude_validate_waterfall_spec.py` against the same spec | **27 passed, 0 failed** |
+| `search-silo`: `python -m unittest discover -s tests` | **678 tests discovered**; the latest run hit one local host-network `ConnectionAbortedError` after the tests started (not an import error) |
+
+The owner-selected hybrid contract policy is implemented in the current source tree:
+production input contracts gate required research/user-input reads in live stages, mismatched
+brief keyword/site pairs are rejected, and the rich field-library prompts plus Langfuse
+evolved-prompt loop remain. Five-agent prompt approval is advisory. The current source-tree
+Cloud Build submit failed at source upload because the GCP billing account was delinquent;
+live revision `00024` therefore predates this hybrid runtime change. Restore billing, deploy,
+and replace this line with the new live revision.
+
+## TASK-123 verification-drift closure — 2026-12-29T22:14Z
+
+| Check / change | Result |
+|---|---|
+| Council flow / contract version | Re-exported at architecture `4.8.17` / contract `2026.12-v4.8.17`; embedded 60-field catalog is in parity with the current `field_library_v2.json` (L4-910, L5-913, L6-502 included). New parity test covers IDs, names, levels, `depends_on`, schemas, prompts, and `system_instruction`. |
+| Left-to-right audit | `waterfall_v2_cloudrun_server.py` now compares actual active-column indices via `_strict_ltr_dependency_violations`, reports `strict_left_to_right_violations`, and rejects the former L6-502 → L6-901 rightward edge. The library, production specs, 235-column alias bundle, Excel template/spec, approval manifest, and `waterfall-contracts/contracts/L6.json` now order L6-501 → L6-515 → L6-901 → L6-502 → L6-902… (Excel AZ/BA). |
+| Hybrid prompt-layer split | Documented that `field_library_v2.json` is the runtime prompt source and the production spec is the input/output contract gating layer; new regression test asserts the layers stay distinct and the rich library prompt still renders. No prompt equalization or strict contract-shaped migration was performed. |
+| Benchmark / provenance | All production-spec manifests label the `46/46` benchmark as Phase 1 text-only (`60 active minus 14 L5 media columns`, not 60/60) and mark the live E2E artifact as not persisted. Release manifests now agree on the verified live revision `seo-waterfall-v2-runner-00024-2n2` (100% traffic). `data/reports/README.md` records that the persisted selfcheck report is `dry_run: true`. |
+| `waterfall-content-os/waterfall-content-os`: `python -m pytest tests -q` | **374 passed** |
+| `waterfall-contracts`: `python -m unittest discover -s tests` | **191 tests, OK (1 skipped)** |
+| `waterfall-contracts/scripts/validate_contracts.py` | **60 passed, 0 failed** |
+| `scripts/claude_validate_waterfall_spec.py` | **27 passed, 0 failed** |
+| `scripts/patch_and_validate_waterfall_v4_8_17_spec.py --check-only` | **0 pending, 0 errors** on all four specs |
+| Deployment / live revision | **Not deployed**: re-check at 22:08 UTC shows project `billingEnabled: true` but billing account `015094-392C87-F3FF6E` is closed (`open=False`) and Cloud Scheduler returns `BILLING_DISABLED`; authenticated runner `GET /health` returned HTTP `500`. Live revision remains `00024-2n2`; live state was not altered. |
+
+Remaining blockers for this task: a real E2E benchmark artifact (L4 outputs, L6-501 report,
+score/trace) requires an authorised paid live run — no dry-run artifact was substituted; and
+deployment still requires the account owner to relink/reopen GCP billing. Next action:
+relink billing, deploy the verified tree, then authorise and run one live E2E to persist the
+benchmark artifact.
+
+## TASK-124 research-brief freshness closure — 2026-12-29T22:56Z
+
+| Check / change | Result |
+|---|---|
+| Freshness provenance | `research_brief.generated_at` is now parsed and surfaced as `FRESH` / `STALE` / `UNKNOWN` / `FUTURE` with age and a 30-day default limit through `research_brief_meta.freshness` and the `run_pipeline` result. |
+| Stale-brief gate | Research-gated columns (`L2-101`, `L2-102`, `L2-901`, `L2-902`, `L3-901`, `L3-902`, `L4-910`) return `INSUFFICIENT_DATA: research_brief stale: ...` when a parseable timestamp is older than `WATERFALL_RESEARCH_BRIEF_MAX_AGE_DAYS`; missing/malformed timestamps remain legacy-safe (`UNKNOWN`), and `WATERFALL_ALLOW_STALE_RESEARCH_BRIEF=true` is the explicit bypass. |
+| L1-902 grounding | The deterministic update-window tag uses the brief generation date when present and falls back to the runtime `analysis_date`; its `analysis_date` reflects that date and its keys stay within the production L1-902 output schema. The chosen source and brief timestamp are carried on pipeline state and exposed in the `run_pipeline` result as `google_update_window_provenance`. The field-library prompt and production-spec prompt layers were not changed or equalized. |
+| Regression coverage | New `tests/test_research_brief_freshness.py` **7 passed**; `python -m pytest waterfall-content-os/waterfall-content-os/tests -q` → **381 passed**; focused TASK-124/brief/gate suites **34 passed**. |
+| Contracts / spec gates | `waterfall-contracts`: **191 tests, OK (1 skipped)**; contract validator **60 passed, 0 failed**; independent spec validator **27 passed, 0 failed**; `patch_and_validate_waterfall_v4_8_17_spec.py --check-only` **0 pending, 0 errors** on all four specs. |
+| Deployment / live revision | **Not deployed** (re-check 22:30 UTC): project billing enabled but linked account `015094-392C87-F3FF6E` closed (`open=False`); live revision remains `seo-waterfall-v2-runner-00024-2n2` (100% traffic). Next action: restore billing, deploy the verified tree, and ensure live briefs are ≤30 days old (or explicitly review and allow stale data). |
+
+## TASK-126 release-bundle integrity closure — 2026-12-29T23:12Z
+
+| Check / change | Result |
+|---|---|
+| Site origin guard | `POST /v2/compile-site-cluster` and `/v2/compile-release-bundle` now require an absolute `http`/`https` `base_url` with a host; placeholder hosts (`example.com`/`example.org`/`example.net` and subdomains), credentials, query strings, fragments, and whitespace return `400`. `robots.txt` no longer falls back to `example.com` (probe before the fix returned `200` with `Sitemap: https://example.com/sitemap.xml`). |
+| Duplicate target URLs | Page slugs use the same 72-character normalization as `build_cross_row_sibling_link_index`; duplicate normalized slugs (including collisions after the cap) return `400` with `{slug, page_indexes}` instead of silently emitting an invented `-2` URL and overwriting the first page's metadata. Non-dict pages are rejected; graph nodes are checked against page metadata by row index. |
+| Sitemap lastmod provenance | Optional per-page `lastmod` / `last_modified` / `updated_at` (ISO-8601 date or datetime) is the only source of `<lastmod>`; absent dates omit the tag, malformed dates return `400`, and the compile date is never fabricated (probe before the fix stamped every URL with the compile date). |
+| Endpoint schemas | `scripts/export_full_v3_spec_json.py` requires `base_url` (absolute-URL pattern) and documents optional page `lastmod`; the production specs were regenerated and pass the v4.8.17 patcher. |
+| Tests | New `tests/test_release_bundle_integrity.py` **7 passed**; targeted new + existing site-cluster/release tests **12 passed**; full waterfall pytest **388 passed**; contract suite **191 tests OK (1 skipped)**; contract validator **60 passed / 0 failed**; independent spec validator **27 passed / 0 failed**; patcher apply and check-only **0 changes / 0 pending / 0 errors** on four specs. |
+| Deployment / live revision | **Not deployed** (re-check 23:08 UTC): project `billingEnabled: true` but linked account `015094-392C87-F3FF6E` `open=False`; live revision remains `seo-waterfall-v2-runner-00024-2n2` (100% traffic) and predates this change. Next action: restore billing, deploy the verified tree, then re-run the release-bundle flow with a real `base_url` and per-page `lastmod`. |
+
+## TASK-128 public-origin integrity closure — 2026-12-29T23:31Z
+
+| Check / change | Result |
+|---|---|
+| Deliverable origin | `assemble_masterpiece_deliverable._build_document` no longer substitutes `https://example.com` when `site_base_url` / `L1-007` / `SITE_BASE_URL` is missing or invalid. It accepts only a public absolute `http`/`https` origin (no credentials, query, fragment, whitespace, or `example.com`/`example.org`/`example.net` host or subdomain), omits canonical/`og:url` and warns otherwise. |
+| CMS & JSON-LD | The `compile_multi_cms_import_pack` `https://example.com/{slug}` fallback is removed; `build_json_ld` omits `@id`/`url` when there is no canonical. |
+| Gate audit | `audit_rendered_html_seo` now records the canonical URL and rejects placeholder/malformed canonicals, so the pre-publish gate cannot approve a page whose canonical points at an RFC 2606 placeholder host. |
+| Publish manifest & summaries | L6-502 emits empty `canonical_url`/`og:url` with an explanatory summary when no valid origin exists; L6-902/L6-903 say `site origin unavailable` instead of inserting `https://example.com`. Contracts/specs, publish-status semantics and L1-007's dry-run scaffold are unchanged. |
+| Tests | New `tests/test_public_origin_integrity.py` **10 passed**; full waterfall suite **398 passed**; contract suite **191 tests OK (1 skipped)**; contract validator **60/0**; spec validator **27/0**; patch check-only **0/0**. |
+| Deployment | **Not deployed** (re-check 23:30 UTC): `billingEnabled: true` but account `015094-392C87-F3FF6E` `open=False`; live runner remains `seo-waterfall-v2-runner-00024-2n2` (100% traffic). Next action: restore billing, deploy the verified tree, verify the new revision. |

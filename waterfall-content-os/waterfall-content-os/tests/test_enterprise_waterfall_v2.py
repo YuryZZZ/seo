@@ -4195,7 +4195,9 @@ class TestV42DeterministicHtmlSeoAuditor(unittest.TestCase):
             location="Global",
             dry_run=True,
         )
-        compiled = self.assembler.compile_deliverables(res)
+        compiled = self.assembler.compile_deliverables(
+            res, site_base_url="https://proof.envoy-wasm.example"
+        )
         good_audit = self.assembler.audit_rendered_html_seo(compiled["masterpiece_page_ssr_html"])
         self.assertGreaterEqual(good_audit["score_0_100"], 90)
         self.assertTrue(good_audit["passed"])
@@ -4376,7 +4378,9 @@ class TestV44UnifiedPrePublishGate(unittest.TestCase):
             location="Global",
             dry_run=True,
         )
-        compiled = self.assembler.compile_deliverables(res)
+        compiled = self.assembler.compile_deliverables(
+            res, site_base_url="https://proof.envoy-wasm.example"
+        )
         html_out = compiled["masterpiece_page_ssr_html"]
         md_out = compiled["masterpiece_page_md"]
         content_hash = self.assembler.compute_content_sha256(html_out, md_out)
@@ -4437,7 +4441,9 @@ class TestV44UnifiedPrePublishGate(unittest.TestCase):
             location="Global",
             dry_run=True,
         )
-        compiled = self.assembler.compile_deliverables(res)
+        compiled = self.assembler.compile_deliverables(
+            res, site_base_url="https://proof.cloud-finops.example"
+        )
         html_out = compiled["masterpiece_page_ssr_html"]
         md_out = compiled["masterpiece_page_md"]
         c_app, r_app = self.srv.dispatch_request(
@@ -4760,7 +4766,9 @@ class TestV48AuditCleanAndRuntimeGates(unittest.TestCase):
             location="Global",
             dry_run=True,
         )
-        compiled = self.assembler.compile_deliverables(res)
+        compiled = self.assembler.compile_deliverables(
+            res, site_base_url="https://proof.envoy-wasm.example"
+        )
         html_out = compiled["masterpiece_page_ssr_html"]
         md_out = compiled["masterpiece_page_md"]
         # Missing human_review -> AWAITING_HUMAN_REVIEW, ready_to_publish=False
@@ -4894,7 +4902,9 @@ class TestV48AuditCleanAndRuntimeGates(unittest.TestCase):
             location="Global",
             dry_run=True,
         )
-        compiled = self.assembler.compile_deliverables(res)
+        compiled = self.assembler.compile_deliverables(
+            res, site_base_url="https://proof.envoy-wasm.example"
+        )
         html_out = compiled["masterpiece_page_ssr_html"]
         md_out = compiled["masterpiece_page_md"]
 

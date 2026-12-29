@@ -384,11 +384,11 @@ class TestW4RealHumanReviewGate(unittest.TestCase):
         cls.sample_html = (
             "<!doctype html><html><head><title>Zero Trust Guide</title>"
             '<meta name="description" content="Enterprise zero trust mesh guide.">'
-            '<link rel="canonical" href="https://example.com/zero-trust">'
+            '<link rel="canonical" href="https://proof.zero-trust.example/zero-trust">'
             '<meta property="og:title" content="Zero Trust">'
             '<meta property="og:description" content="Enterprise zero trust mesh guide.">'
             '<meta name="twitter:card" content="summary_large_image">'
-            '<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://example.com/zero-trust"}]}</script>'
+            '<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://proof.zero-trust.example/zero-trust"}]}</script>'
             "</head><body><h1>Zero Trust Guide</h1><h2>Architecture</h2><p>"
             + ("zero trust service mesh controls " * 20)
             + "</p></body></html>"
