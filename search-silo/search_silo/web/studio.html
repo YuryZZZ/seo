@@ -806,13 +806,15 @@ function renderConnectionsView() {
 
   const oauthCards = Object.entries(st.oauth_services || {}).map(([svc, info]) => {
     const apiKeyConnected = info.connected && info.auth_mode === "api_key";
+    const hintText = (!info.connected && info.hint) ? String(info.hint) : "";
     const badge = info.connected
       ? (apiKeyConnected ? `<span class="pill ok">Connected (API Key)</span>` : `<span class="pill ok">Connected</span>`)
-      : `<span class="pill warn">Needs Popup Sign-In</span>`;
+      : `<span class="pill warn"${hintText ? ` title="${escapeHtml(hintText)}"` : ""}>Needs Popup Sign-In</span>`;
     const authHint = apiKeyConnected ? "API Key (no OAuth popup needed)" : `OAuth 2.0 (${escapeHtml(info.family)})`;
+    const hintLine = hintText ? `<br><span class="muted" data-role="oauth-hint">${escapeHtml(hintText)}</span>` : "";
     return `<div class="silo-box" style="margin-bottom:8px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <div><strong>${escapeHtml(info.title)}</strong><br><span class="muted">${escapeHtml(authHint)}</span></div>
+        <div><strong>${escapeHtml(info.title)}</strong><br><span class="muted">${escapeHtml(authHint)}</span>${hintLine}</div>
         <div>${badge} <button type="button" class="sm" data-action="start-service-popup" data-service="${escapeHtml(svc)}">Authenticate via Popup</button></div>
       </div>
     </div>`;

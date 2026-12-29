@@ -1436,12 +1436,37 @@ def silo_enterprise_providers(request: Request, own_domain: Optional[str] = Quer
                 auth_mode = "oauth" if connected else "none"
             else:
                 connected, auth_mode = has_oauth, ("oauth" if has_oauth else "none")
+            hint = ""
+            if not connected:
+                if svc == "webui_admin":
+                    if not g_client:
+                        hint = "OAuth client not configured yet: save Google Client ID & Secret in Connections (or set GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET)."
+                    else:
+                        hint = "Click Authenticate via Popup and sign in with Google to establish the Studio admin session."
+                elif svc == "bing":
+                    if not b_client:
+                        hint = "OAuth client not configured yet: save Microsoft / Bing Client ID & Secret in Connections (or set BING_CLIENT_ID / BING_CLIENT_SECRET), or save a BING_WEBMASTER_API_KEY in the vault."
+                    else:
+                        hint = "Click Authenticate via Popup to sign in to Bing Webmaster Tools, or save a BING_WEBMASTER_API_KEY in the vault."
+                elif svc == "google_ads":
+                    if not g_client:
+                        hint = "OAuth client not configured yet: save Google Client ID & Secret in Connections (or set GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET)."
+                    elif not gads_env_ok:
+                        hint = "Save GOOGLE_ADS_DEVELOPER_TOKEN and GOOGLE_ADS_CUSTOMER_ID in the vault, then click Authenticate via Popup."
+                    else:
+                        hint = "Click Authenticate via Popup to authorize Google Ads."
+                else:
+                    if not g_client:
+                        hint = "OAuth client not configured yet: save Google Client ID & Secret in Connections (or set GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET)."
+                    else:
+                        hint = "Click Authenticate via Popup to sign in with Google."
             oauth_services[svc] = {
                 "title": spec["title"],
                 "family": spec["family"],
                 "connected": connected,
                 "auth_mode": auth_mode,
                 "oauth_connected": has_oauth,
+                "hint": hint,
             }
         dom = checked_domain(own_domain) if (own_domain and own_domain.strip()) else ""
         return {
@@ -1507,6 +1532,12 @@ def silo_start_oauth_popup(req: OAuthPopupRequest, request: Request, response: R
         actor = _authenticated_actor(request) or ""
         _set_oauth_cookies(response, request, req.service, family, authed=bool(actor), admin_actor=actor)
         return {"service": req.service, "family": family, "url": url, "callback_url": cb}
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        raise HTTPException(422, _sanitize_error_text(str(exc)))
+    except Exception as exc:
+        raise HTTPException(400, _sanitize_error_text(str(exc)))
     finally:
         store.close()
 
