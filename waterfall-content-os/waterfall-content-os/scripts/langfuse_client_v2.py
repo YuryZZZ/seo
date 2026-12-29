@@ -357,13 +357,54 @@ class LangfuseClientV2:
             "config": {"approval_score": approval_score, "min_approval_score": min_approval_score},
         })
 
-    def record_improvement_example(self, dataset_name: str, input_data: dict[str, Any], expected_output: Any, metadata: dict[str, Any] | None = None) -> dict[str, Any]:
-        return self._request("POST", "/api/public/dataset-items", {
+    def ensure_dataset(
+        self,
+        dataset_name: str,
+        description: str = "",
+        metadata: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        ensured: set[str] = getattr(self, "_ensured_datasets", None)  # type: ignore[assignment]
+        if ensured is None:
+            ensured = set()
+            self._ensured_datasets = ensured
+        if dataset_name in ensured:
+            return {"ok": True, "cached": True, "datasetName": dataset_name}
+        body: dict[str, Any] = {"name": dataset_name}
+        if description:
+            body["description"] = description
+        if metadata:
+            body["metadata"] = metadata
+        resp = self._request("POST", "/api/public/v2/datasets", body)
+        if resp.get("ok"):
+            ensured.add(dataset_name)
+        return resp
+
+    def record_improvement_example(
+        self,
+        dataset_name: str,
+        input_data: dict[str, Any],
+        expected_output: Any,
+        metadata: dict[str, Any] | None = None,
+        *,
+        source_trace_id: str | None = None,
+        source_observation_id: str | None = None,
+        item_id: str | None = None,
+        description: str = "",
+    ) -> dict[str, Any]:
+        self.ensure_dataset(dataset_name, description=description)
+        body: dict[str, Any] = {
             "datasetName": dataset_name,
             "input": input_data,
             "expectedOutput": expected_output,
             "metadata": metadata or {},
-        })
+        }
+        if item_id:
+            body["id"] = str(item_id)
+        if source_trace_id:
+            body["sourceTraceId"] = str(source_trace_id)
+        if source_observation_id:
+            body["sourceObservationId"] = str(source_observation_id)
+        return self._request("POST", "/api/public/dataset-items", body)
 
 
 def main() -> int:

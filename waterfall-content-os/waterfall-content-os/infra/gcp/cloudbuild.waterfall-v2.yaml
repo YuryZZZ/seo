@@ -3,7 +3,7 @@ substitutions:
   _REGION: europe-west2  # Canonical Cloud Run / Cloud SQL / Artifact Registry region
   _SERVICE_NAME: seo-waterfall-v2-runner
   _ARTIFACT_REPO: seo-waterfall
-  _TAG: v4-8-13
+  _TAG: v4-8-15
   _DATABASE_URL_SECRET: seo-waterfall-db-dsn
   _LLM_PROXY_URL: direct://in-project
   _DEPLETED_MODELS: glm-5.3-flash,dola-seed-2.0-lite

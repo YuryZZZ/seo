@@ -1110,18 +1110,6 @@ def run_s6_langfuse_self_check_promote(
                     val,
                     comment=f"field={fid} slot_count={slots_responded}",
                 )
-            if not promoted or not audit_report.get("valid"):
-                ds = (council_config.get("langfuse") or {}).get("dataset_name", "waterfall_v2_5model_council_improvements")
-                langfuse_client.record_improvement_example(
-                    ds,
-                    {
-                        "field_id": fid,
-                        "field_name": fname,
-                        "errors": audit_report.get("errors", []),
-                    },
-                    repaired_package,
-                    metadata={"selfcheck_score": selfcheck_score, "trace_id": trace_id},
-                )
             if promoted:
                 prompt_name = (
                     council_config.get("prompt_name_template", "waterfall_v2.{field_id}.{field_name}")
@@ -1140,6 +1128,66 @@ def run_s6_langfuse_self_check_promote(
                     approval_score=selfcheck_score,
                     min_approval_score=threshold,
                 )
+            try:
+                langfuse_client.record_improvement_example(
+                    "waterfall_council_consensus_v1",
+                    {
+                        "field_id": fid,
+                        "field_name": fname,
+                        "errors": audit_report.get("errors", []),
+                    },
+                    repaired_package,
+                    metadata={
+                        "promoted": bool(promoted),
+                        "selfcheck_score": selfcheck_score,
+                        "agreement_score": agreement_score,
+                        "vendor_coverage": vendor_coverage,
+                        "trace_id": trace_id,
+                    },
+                    source_trace_id=trace_id,
+                )
+            except TypeError:
+                langfuse_client.record_improvement_example(
+                    "waterfall_council_consensus_v1",
+                    {
+                        "field_id": fid,
+                        "field_name": fname,
+                        "errors": audit_report.get("errors", []),
+                    },
+                    repaired_package,
+                    metadata={
+                        "promoted": bool(promoted),
+                        "selfcheck_score": selfcheck_score,
+                        "agreement_score": agreement_score,
+                        "vendor_coverage": vendor_coverage,
+                        "trace_id": trace_id,
+                    },
+                )
+            if not promoted or not audit_report.get("valid"):
+                ds = (council_config.get("langfuse") or {}).get("dataset_name", "waterfall_v2_5model_council_improvements")
+                try:
+                    langfuse_client.record_improvement_example(
+                        ds,
+                        {
+                            "field_id": fid,
+                            "field_name": fname,
+                            "errors": audit_report.get("errors", []),
+                        },
+                        repaired_package,
+                        metadata={"selfcheck_score": selfcheck_score, "trace_id": trace_id},
+                        source_trace_id=trace_id,
+                    )
+                except TypeError:
+                    langfuse_client.record_improvement_example(
+                        ds,
+                        {
+                            "field_id": fid,
+                            "field_name": fname,
+                            "errors": audit_report.get("errors", []),
+                        },
+                        repaired_package,
+                        metadata={"selfcheck_score": selfcheck_score, "trace_id": trace_id},
+                    )
         except Exception:
             never_fail_triggered = True
 

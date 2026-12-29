@@ -295,8 +295,20 @@ def research(req: ResearchRequest):
     store = store_for(req.own_domain)
     try:
         engines = [e for e in req.engines if e in ENGINES]          # the CLI drops unknown engines
-        return competitors.research(store, reg, req.keywords, req.own_domain, engines, req.country,
-                                    top_n=req.top_n, audit=req.audit, page_speed=req.page_speed)
+        res = competitors.research(store, reg, req.keywords, req.own_domain, engines, req.country,
+                                   top_n=req.top_n, audit=req.audit, page_speed=req.page_speed)
+        try:
+            from . import langfuse_logger
+            langfuse_logger.log_trace_and_score(
+                "search_silo.research",
+                {"own_domain": req.own_domain, "keywords": req.keywords, "engines": engines, "country": req.country, "result": res},
+                score_name="urls_found",
+                score_value=float(res.get("urls_found") or 0),
+                tags=["search_silo", "research", f"domain:{req.own_domain}"],
+            )
+        except Exception:
+            pass
+        return res
     finally:
         store.close()
 
@@ -437,7 +449,21 @@ def ai_ready(url: str):
 def ai_citations(req: CitationRequest):
     store = store_for(req.own_domain)
     try:
-        return ai_visibility.citation_check(store, reg, req.queries, req.own_domain)
+        res = ai_visibility.citation_check(store, reg, req.queries, req.own_domain)
+        try:
+            from . import langfuse_logger
+            eng = res.get("engines") or {}
+            ans = sum(int((v or {}).get("queries_answered") or 0) for v in eng.values()) if isinstance(eng, dict) else 0
+            langfuse_logger.log_trace_and_score(
+                "search_silo.ai_citations",
+                {"own_domain": req.own_domain, "queries": req.queries, "result": res},
+                score_name="queries_answered",
+                score_value=float(ans),
+                tags=["search_silo", "ai_citations", f"domain:{req.own_domain}"],
+            )
+        except Exception:
+            pass
+        return res
     finally:
         store.close()
 

@@ -264,6 +264,9 @@ $secretCandidates = [ordered]@{
     "SESSION_SECRET_KEY"          = @("OAUTH_STATE_SIGNING_KEY", "seo-silo-session-secret")
     "SEARCH_SILO_DB"              = @("seo-silo-db-dsn")
     "SEARCH_SILO_API_TOKEN"       = @("seo-silo-api-token")
+    "LANGFUSE_HOST"               = @("SEO_LANGFUSE_HOST", "LANGFUSE_HOST")
+    "LANGFUSE_PUBLIC_KEY"         = @("SEO_LANGFUSE_PUBLIC_KEY", "LANGFUSE_PUBLIC_KEY")
+    "LANGFUSE_SECRET_KEY"         = @("SEO_LANGFUSE_SECRET_KEY", "LANGFUSE_SECRET_KEY")
 }
 $secretBindings = [System.Collections.Generic.List[string]]::new()
 foreach ($envName in $secretCandidates.Keys) {

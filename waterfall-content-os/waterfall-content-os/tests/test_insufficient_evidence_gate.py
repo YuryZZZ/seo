@@ -75,3 +75,42 @@ def test_audit_gates_and_no_vertex_in_default_selfcheck():
     assert any("L4-904: INSUFFICIENT_EVIDENCE" in f for f in findings)
     assert any("L4-905: BELOW_MIN_WORDS" in f for f in findings)
     assert all("google/gemini" not in m for m in runner.DEFAULT_SELFCHECK_MODELS)
+
+
+def test_l6_502_blocked_or_research_brief_gate_caps_score():
+    scorer = _load("masterpiece_scorer")
+    base_fields = {
+        "L4-301": "Construction Final Account Dispute UK Guide",
+        "L4-302": "Statutory adjudication timetables and JCT 2024 final account notice mechanics.",
+        "L4-303": "construction-final-account-dispute-uk",
+        "L4-901": _prose(200, "part one"),
+        "L4-902": _prose(200, "part two"),
+        "L4-903": _prose(200, "part three"),
+        "L4-904": _prose(200, "part four"),
+        "L4-905": _prose(200, "part five"),
+        "L4-906": _prose(200, "part six"),
+        "L4-907": {"items": [{"question": "How long?", "answer": "28 days under HGCRA 1996 s.108."}]},
+        "L6-502": {"publish_status": "BLOCKED"},
+    }
+    res_blocked = scorer.score_pipeline_output({"fields": base_fields, "defer_media": True})
+    assert res_blocked["composite_score"] <= 69.9
+    assert res_blocked["tier"] == "BELOW_BAR"
+
+    base_fields_ok = dict(base_fields)
+    base_fields_ok["L6-502"] = {"publish_status": "AWAITING_HUMAN_REVIEW"}
+    res_gate = scorer.score_pipeline_output(
+        {
+            "fields": base_fields_ok,
+            "defer_media": True,
+            "field_metadata": {
+                "L2-901": {
+                    "validation": {
+                        "passed": False,
+                        "errors": [{"rule_id": "RESEARCH_BRIEF_GATE", "canonical_rule_id": "RESEARCH_BRIEF_GATE"}],
+                    }
+                }
+            },
+        }
+    )
+    assert res_gate["composite_score"] <= 69.9
+    assert res_gate["tier"] == "BELOW_BAR"

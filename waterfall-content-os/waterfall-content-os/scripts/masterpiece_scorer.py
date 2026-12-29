@@ -1625,6 +1625,7 @@ def _score_l6_deterministic_and_publish_readiness(
             (l6_501 or {}).get("audit_verdict")
             or (l6_501 or {}).get("overall_verdict")
             or (l6_501 or {}).get("verdict")
+            or (l6_501 or {}).get("status")
             or ""
         )
         .strip()
@@ -1632,19 +1633,31 @@ def _score_l6_deterministic_and_publish_readiness(
         if isinstance(l6_501, dict)
         else ""
     )
-    l6_501_verdict_failed = l6_501_verdict in ("FAIL", "HARD_FAIL", "BLOCKED", "REJECTED")
+    l6_501_failed_items: list[str] = []
+    if isinstance(l6_501, dict) and isinstance(l6_501.get("items"), list):
+        for it in l6_501["items"]:
+            if isinstance(it, dict):
+                ist = str(it.get("status") or it.get("verdict") or "").strip().upper()
+                if ist in ("FAIL", "HARD_FAIL", "BLOCKED", "REJECTED"):
+                    l6_501_failed_items.append(str(it.get("id") or it.get("area") or ist))
+    l6_501_verdict_failed = (
+        l6_501_verdict in ("FAIL", "HARD_FAIL", "BLOCKED", "REJECTED")
+        or bool(l6_501_failed_items)
+    )
     l6_501_ok = bool(l6_501) and not UNRESOLVED_SLOT_RE.search(l6_501_txt) and not l6_501_verdict_failed
     if l6_501_ok:
         earned += 10.0
     else:
+        fail_detail = (
+            f"L6-501 audit_verdict={l6_501_verdict or 'FAIL'}"
+            + (f" (failed_items={l6_501_failed_items})" if l6_501_failed_items else "")
+            if l6_501_verdict_failed
+            else "missing or unhydrated editorial_and_factual_quality_report"
+        )
         failed_nodes.append(
             {
                 "field_id": "L6-501",
-                "reason": (
-                    f"L6-501 audit_verdict={l6_501_verdict}"
-                    if l6_501_verdict_failed
-                    else "missing or unhydrated editorial_and_factual_quality_report"
-                ),
+                "reason": fail_detail,
             }
         )
 
@@ -2163,7 +2176,23 @@ def score_pipeline_output(result_dict: dict[str, Any]) -> dict[str, Any]:
         isinstance(fn, dict) and fn.get("field_id") == "L6-501" and "audit_verdict=" in str(fn.get("reason") or "")
         for fn in (l6_report.get("failed_l6_nodes") or [])
     )
-    if missing_required_l4 or l6_501_failed:
+    l6_502_raw = fields.get("L6-502")
+    l6_502_blocked = (
+        isinstance(l6_502_raw, dict)
+        and str(l6_502_raw.get("publish_status") or "").strip().upper() == "BLOCKED"
+    )
+    gate_failures: list[str] = []
+    for _mfid, _mval in field_metadata.items():
+        if not isinstance(_mval, dict):
+            continue
+        _mv = _mval.get("validation")
+        if isinstance(_mv, dict) and _mv.get("passed") is False:
+            for _err in (_mv.get("errors") or []):
+                if isinstance(_err, dict):
+                    _rid = str(_err.get("canonical_rule_id") or _err.get("rule_id") or "")
+                    if _rid in ("RESEARCH_BRIEF_GATE", "EVIDENCE_GATE"):
+                        gate_failures.append(f"{_mfid}:{_rid}")
+    if missing_required_l4 or l6_501_failed or l6_502_blocked or gate_failures:
         composite = min(composite, 69.9)
         tier = "BELOW_BAR"
     elif composite >= 92.0:

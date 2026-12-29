@@ -2066,6 +2066,8 @@ def render_dynamic_prompt(
             context_by_name.get("research_brief_status")
             or ("LOADED" if isinstance(rb, dict) and rb else "ABSENT")
         )
+        init_in_ctx = context_by_name.get("__initial_inputs__") if isinstance(context_by_name.get("__initial_inputs__"), dict) else {}
+        pre_pub_gsc = _has_honest_pre_publish_gsc_allowance(init_in_ctx, rb if isinstance(rb, dict) else None)
         if isinstance(rb, dict) and rb:
             rb_budget = max(max_chars_per_ref, 12000)
             rb_json = json.dumps(rb, ensure_ascii=False)
@@ -2076,12 +2078,22 @@ def render_dynamic_prompt(
                 meta_clean = {k: v for k, v in rb_meta.items() if v not in (None, "", [])}
                 if meta_clean:
                     meta_str = f"; meta={json.dumps(meta_clean, ensure_ascii=False)}"
+            pre_pub_note = ""
+            if pre_pub_gsc:
+                pre_pub_note = (
+                    "\nPRE-PUBLISH / UNCONNECTED GSC ALLOWANCE (`PRE_PUBLISH_NO_GSC_HISTORY`): "
+                    "This target property has no historical Search Console rows connected yet (and/or optional PAA/related-search/unbound citation providers). "
+                    "Matching `PRE_PUBLISH_NO_FIELD_RUM` on `L6-902` and `PRE_PUBLISH_AWAITING_STORE_EVENTS` on `L6-903`, "
+                    "explicitly state the honest `PRE_PUBLISH_NO_GSC_HISTORY` baseline without fabricating historical clicks/impressions, "
+                    "and synthesize the authoritative generative-AI/SERP visibility strategy from the live SERP, competitor, and grounded citation signals in RESEARCH BRIEF — do NOT emit `INSUFFICIENT_DATA`."
+                )
             extras.append(
                 f"RESEARCH BRIEF (authoritative Search Silo brief; status={rb_status}{meta_str}):\n"
                 f"{rb_json}\n\n"
                 "RESEARCH GROUNDING RULE: Use ONLY facts, SERP results, GSC metrics, competitor benchmarks, "
                 "and citations present in RESEARCH BRIEF above. Do NOT guess or fabricate missing research items; "
-                "if required data is absent or listed under `missing_data`, emit `INSUFFICIENT_DATA` / `INSUFFICIENT_INPUT`."
+                "if required core SERP/competitor data is absent, emit `INSUFFICIENT_DATA` / `INSUFFICIENT_INPUT`."
+                + pre_pub_note
             )
         else:
             extras.append(
@@ -2089,6 +2101,29 @@ def render_dynamic_prompt(
                 "RESEARCH GROUNDING RULE: Do NOT guess, estimate, or fabricate search volume, SERP rankings, "
                 "GSC metrics, or competitor audit data. Emit `INSUFFICIENT_DATA` / `INSUFFICIENT_INPUT` for "
                 "any missing research requirement."
+            )
+
+    if fid_cur == "L6-501":
+        rb_l6 = context_by_name.get("research_brief")
+        init_in_l6 = context_by_name.get("__initial_inputs__") if isinstance(context_by_name.get("__initial_inputs__"), dict) else {}
+        if _has_honest_pre_publish_gsc_allowance(init_in_l6, rb_l6 if isinstance(rb_l6, dict) else None):
+            extras.append(
+                "PRE-PUBLISH GSC & OPTIONAL UNBOUND PROVIDER ALLOWANCE (`PRE_PUBLISH_NO_GSC_HISTORY`): "
+                "An explicit honest `PRE_PUBLISH_NO_GSC_HISTORY` posture (absent historical Search Console rows or optional PAA/related-search/unbound citation providers on a pre-publish/unconnected site) "
+                "is VALID and MUST PASS (matching `PRE_PUBLISH_NO_FIELD_RUM` on `L6-902` and `PRE_PUBLISH_AWAITING_STORE_EVENTS` on `L6-903`), provided no fabricated GSC metrics are claimed."
+            )
+        site_url_l6 = str(init_in_l6.get("site_url") or context_by_id.get("L1-007") or "").strip()
+        if site_url_l6:
+            extras.append(f"VERIFIED TARGET SITE BASE URL (authoritative for JSON-LD and canonical links): {site_url_l6}")
+
+    if fid_cur == "L4-910":
+        init_in_schema = context_by_name.get("__initial_inputs__") if isinstance(context_by_name.get("__initial_inputs__"), dict) else {}
+        site_url_schema = str(init_in_schema.get("site_url") or context_by_id.get("L1-007") or "").strip()
+        if site_url_schema:
+            extras.append(
+                f"VERIFIED PUBLISHER / SITE DOMAIN RULE: Anchor `@id` and `url` strictly to `{site_url_schema}` "
+                "(and the brand named in `overall_site_description`); never attribute the page to a third-party benchmark domain, "
+                "never invent `/terms` URLs not in the brief, omit `primaryImageOfPage` when media is deferred, and omit `Offer.price`/`InStock` when no price is published."
             )
 
     if fid_cur in ("L4-904", "L4-910"):
@@ -2656,20 +2691,61 @@ def _fetch_gcs_brief_bytes(bucket: str, blob_name: str, *, timeout_s: float = 20
         raise
 
 
+HONEST_GSC_PRE_PUBLISH_STATUSES: frozenset[str] = frozenset(
+    {
+        "PRE_PUBLISH_NO_GSC_HISTORY",
+        "PRE_LAUNCH_NO_GSC",
+        "PRE_PUBLISH_UNCONNECTED_GSC",
+    }
+)
+
+
+def _has_honest_pre_publish_gsc_allowance(
+    row_inputs: dict[str, Any] | None, rb: dict[str, Any] | None
+) -> bool:
+    """Return True when row inputs or research_brief explicitly declare a pre-publish / unconnected-GSC site posture."""
+    ri = _extract_brief_inputs(row_inputs)
+    if ri.get("allow_pre_publish_no_gsc") is True:
+        return True
+    if str(ri.get("gsc_telemetry_status") or "").strip().upper() in HONEST_GSC_PRE_PUBLISH_STATUSES:
+        return True
+    if isinstance(rb, dict):
+        if str(rb.get("gsc_telemetry_status") or "").strip().upper() in HONEST_GSC_PRE_PUBLISH_STATUSES:
+            return True
+        own = rb.get("own") if isinstance(rb.get("own"), dict) else {}
+        for k in ("gsc_telemetry_status", "search_console_status"):
+            if str(own.get(k) or "").strip().upper() in HONEST_GSC_PRE_PUBLISH_STATUSES:
+                return True
+    return False
+
+
+def _is_gsc_missing_item(item: Any) -> bool:
+    low = str(item or "").strip().lower()
+    return any(tok in low for tok in ("search console", "search_console", "gsc"))
+
+
 def _extract_brief_inputs(row_inputs: dict[str, Any] | None) -> dict[str, Any]:
     """Normalize either `initial_inputs` or a pipeline `state` dict into brief/evidence lookup fields."""
     if not isinstance(row_inputs, dict):
         return {}
     merged: dict[str, Any] = {}
+    passthrough_keys = (
+        "research_brief_path",
+        "research_brief_sha256",
+        "first_party_evidence",
+        "gsc_telemetry_status",
+        "allow_pre_publish_no_gsc",
+        "site_url",
+    )
     excel_brief = row_inputs.get("excel_base_brief")
     if isinstance(excel_brief, dict):
-        for k in ("research_brief_path", "research_brief_sha256", "first_party_evidence"):
+        for k in passthrough_keys:
             if excel_brief.get(k) not in (None, ""):
                 merged[k] = excel_brief[k]
     fields_map = row_inputs.get("fields")
     if isinstance(fields_map, dict) and isinstance(fields_map.get("L1-000"), dict):
         l1_000 = fields_map["L1-000"]
-        for k in ("research_brief_path", "research_brief_sha256", "first_party_evidence"):
+        for k in passthrough_keys:
             if l1_000.get(k) not in (None, ""):
                 merged.setdefault(k, l1_000[k])
     init_in = row_inputs.get("initial_inputs")
@@ -6100,6 +6176,35 @@ def run_stage(
             )
             state["_langfuse_trace_started"] = True
         lf_client.log_span(trace_id, stage_span_id, stage_spec["node_name"], metadata={"stage_level": stage_level})
+        if (not dry_run) and stage_level == 1 and isinstance(gate_inputs.get("research_brief"), dict) and not state.get("_langfuse_brief_dataset_logged"):
+            rb_doc = gate_inputs["research_brief"]
+            rb_sha = str(raw_brief_inputs.get("research_brief_sha256") or "")
+            try:
+                lf_client.record_improvement_example(
+                    "seo_research_briefs_v1",
+                    {
+                        "keyword": rb_doc.get("keyword") or state.get("keyword"),
+                        "own_domain": rb_doc.get("own_domain"),
+                        "country": rb_doc.get("country"),
+                        "content_type": eff_content_type,
+                        "research_brief_path": raw_brief_inputs.get("research_brief_path"),
+                        "research_brief_sha256": rb_sha,
+                    },
+                    {
+                        "data_completeness": rb_doc.get("data_completeness"),
+                        "missing_data": rb_doc.get("missing_data"),
+                        "benchmark": rb_doc.get("benchmark"),
+                        "gaps": rb_doc.get("gaps"),
+                        "competitors_count": len(rb_doc.get("competitors") or []),
+                        "ai_citations": rb_doc.get("ai_citations"),
+                    },
+                    metadata={"source": "waterfall_l1_intake", "trace_id": trace_id},
+                    source_trace_id=trace_id,
+                    item_id=f"rb-{rb_sha[:24]}" if rb_sha else f"rb-{trace_id}",
+                )
+                state["_langfuse_brief_dataset_logged"] = True
+            except Exception:
+                pass
 
     eff_workers = max(1, int(max_workers if max_workers is not None else (1 if dry_run else 12)))
     eff_repairs = 0 if dry_run else max(0, int(max_repair_attempts))
@@ -6644,6 +6749,38 @@ def run_stage(
                         )
 
                 state.setdefault("field_metadata", {})[fid] = meta
+                if (not dry_run) and lf_safe is not None and (outcome["attempts_used"] > 1 or not val_result["passed"]):
+                    try:
+                        lf_safe.record_improvement_example(
+                            "waterfall_self_healing_repairs_v1",
+                            {
+                                "field_id": fid,
+                                "field_name": fname,
+                                "stage_level": stage_level,
+                                "content_type": eff_content_type,
+                                "keyword": state.get("keyword"),
+                                "model_alias": job["model_cfg"].get("model_alias"),
+                                "primary_model": job["model_cfg"].get("primary_model"),
+                                "attempts_used": int(outcome["attempts_used"]),
+                                "validation_errors": _all_validation_failures(val_result),
+                                "repair_history": meta.get("repair_history", []),
+                            },
+                            {
+                                "passed": bool(val_result["passed"]),
+                                "repaired": bool(outcome["repaired"]),
+                                "final_model": meta.get("final_model") or job["model_cfg"].get("primary_model"),
+                                "output_preview": str(value)[:4000],
+                            },
+                            metadata={
+                                "execution_mode": outcome["exec_mode"],
+                                "trace_id": trace_id,
+                            },
+                            source_trace_id=trace_id,
+                            source_observation_id=f"{stage_span_id}-{fid}",
+                            item_id=f"repair-{trace_id}-{fid}",
+                        )
+                    except Exception:
+                        pass
 
                 if outcome["repaired"]:
                     repaired_fields.append(fid)

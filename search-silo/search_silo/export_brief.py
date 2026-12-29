@@ -531,6 +531,18 @@ def export_briefs(store: Store, own_domain: str, out_dir: str, top_n: int = 10,
         uploaded = _maybe_upload_gcs(own, fname, raw_bytes)
         if brief_path.startswith("gs://") and not uploaded:
             brief_path = os.path.abspath(os.path.join(out_dir, fname))
+        try:
+            from . import langfuse_logger
+            langfuse_logger.record_exported_brief(
+                own,
+                kw,
+                brief,
+                brief_path=brief_path,
+                brief_sha256=digest,
+                gcs_uploaded=bool(uploaded),
+            )
+        except Exception:
+            pass
         index.append({"keyword": kw, "country": brief["country"], "file": fname,
                       "research_brief_path": brief_path, "research_brief_sha256": digest,
                       "gcs_uploaded": bool(uploaded),

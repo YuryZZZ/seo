@@ -1683,6 +1683,25 @@ def run_skeleton_evolution_cycle(
                         f"slots={len(integrity['si_slots_present'])}/{integrity['required_slots_total']} | leak=0"
                     ),
                 )
+                try:
+                    lf_client.record_improvement_example(
+                        "waterfall_council_consensus_v1",
+                        {
+                            "field_id": fid,
+                            "prompt_name": evolved_prompt_name,
+                            "defect_categories": evo["defect_categories"],
+                            "sanitized_failure_reasons": evo["sanitized_failure_reasons"],
+                        },
+                        prompt_payload,
+                        metadata={
+                            "source": "scheduled_self_improve",
+                            "approved": bool(effective_approved),
+                            "approval_score": float(approval_res.get("approval_score", 0.0)),
+                        },
+                        source_trace_id=evo_trace_id,
+                    )
+                except Exception:
+                    pass
                 if persist_to_langfuse and not getattr(lf_client, "dry_run", True):
                     lf_prompt_status = "promoted_live" if effective_approved else "staged_live"
                     if effective_approved and (lf_response or {}).get("ok"):

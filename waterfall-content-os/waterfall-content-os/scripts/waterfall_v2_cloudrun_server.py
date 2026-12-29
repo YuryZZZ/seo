@@ -1905,6 +1905,76 @@ def dispatch_request(
                 }
                 ms_wave = MASTERPIECE_MOD.score_pipeline_output(score_payload)
                 updated_ctx["masterpiece_score"] = ms_wave
+                is_dry_wave = bool(payload.get("dry_run", True)) or bool(updated_ctx.get("dry_run", False))
+                if not is_dry_wave:
+                    try:
+                        lf_mod = _try_load_sibling("wf2_langfuse_client", "langfuse_client_v2.py")
+                        if lf_mod is not None and hasattr(lf_mod, "LangfuseClientV2"):
+                            lfc = lf_mod.LangfuseClientV2(dry_run=False)
+                            if lfc.configured:
+                                tid = str(updated_ctx.get("trace_id") or updated_ctx.get("run_id") or "")
+                                if tid:
+                                    sub_sc = ms_wave.get("sub_scores") or {}
+                                    lfc.record_score(tid, "masterpiece_composite_score", float(ms_wave.get("composite_score") or 0.0), comment=f"tier={ms_wave.get('tier')}")
+                                    lfc.record_score(tid, "l6_readiness_score", float(sub_sc.get("l6_readiness_score") or 0.0))
+                                    lfc.record_score(tid, "human_rhythm_score", float(sub_sc.get("human_rhythm_score") or 0.0))
+                                    lfc.record_score(tid, "explanation_depth_score", float(sub_sc.get("explanation_depth_score") or 0.0))
+                                flds = updated_ctx.get("fields") or {}
+                                l6_diag = ((ms_wave.get("diagnostics") or {}).get("l6_deterministic_and_publish_readiness") or {})
+                                l6_501_ok = bool(l6_diag.get("l6_501_quality_report_ok", False))
+                                l6_502_pub = str((flds.get("L6-502") or {}).get("publish_status") or "") if isinstance(flds.get("L6-502"), dict) else ""
+                                comp_val = float(ms_wave.get("composite_score") or 0.0)
+                                is_gold_eligible = (
+                                    comp_val >= 82.0
+                                    and str(ms_wave.get("tier") or "") in ("MASTERPIECE", "PUBLICATION_READY")
+                                    and not bool(ms_wave.get("missing_required_fields"))
+                                    and l6_501_ok
+                                    and l6_502_pub == "AWAITING_HUMAN_REVIEW"
+                                )
+                                if is_gold_eligible:
+                                    job_id_val = str(payload.get("job_id") or updated_ctx.get("job_id") or "").strip()
+                                    lfc.record_improvement_example(
+                                        "waterfall_gold_runs_v1",
+                                        {
+                                            "job_id": job_id_val or None,
+                                            "content_type": content_type,
+                                            "keyword": updated_ctx.get("keyword"),
+                                            "location": updated_ctx.get("location"),
+                                            "topic": updated_ctx.get("topic"),
+                                            "desired_outcome": updated_ctx.get("desired_outcome"),
+                                            "site_description": updated_ctx.get("site_description"),
+                                            "defer_media": defer_media_wave,
+                                        },
+                                        {
+                                            "composite_score": comp_val,
+                                            "tier": ms_wave.get("tier"),
+                                            "missing_required_fields": ms_wave.get("missing_required_fields"),
+                                            "sub_scores": ms_wave.get("sub_scores"),
+                                            "completed_columns": len(flds),
+                                            "L1-905": flds.get("L1-905"),
+                                            "L4-301": flds.get("L4-301"),
+                                            "L4-302": flds.get("L4-302"),
+                                            "L4-303": flds.get("L4-303"),
+                                            "L4-909": flds.get("L4-909"),
+                                            "L6-501": flds.get("L6-501"),
+                                            "L6-502_publish_status": l6_502_pub,
+                                        },
+                                        metadata={
+                                            "job_id": job_id_val or None,
+                                            "dry_run": False,
+                                            "composite_score": comp_val,
+                                            "tier": ms_wave.get("tier"),
+                                            "l6_501_ok": l6_501_ok,
+                                            "l6_502_publish_status": l6_502_pub,
+                                            "checkpoint_uri": checkpoint_uri,
+                                            "scoring_mode": ms_wave.get("scoring_mode"),
+                                            "trace_id": tid,
+                                        },
+                                        source_trace_id=tid or None,
+                                        item_id=f"gold-{job_id_val or tid}" if (job_id_val or tid) else None,
+                                    )
+                    except Exception:
+                        pass
 
             checkpoint_saved = False
             checkpoint_write_status: str | None = None
