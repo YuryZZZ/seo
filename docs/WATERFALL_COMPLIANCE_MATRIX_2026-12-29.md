@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-29 (Europe/London)  
 **Scope:** first-party README/MD/TXT files used to discuss the SEO Waterfall v4.8 runtime, plus the search-silo pipeline handshake and the production data/contract references.  
-**State:** source tree aligned and verified (TASK-124, 2026-12-29T22:35Z); deployment of the current source tree is blocked because the `leadenrich-a2b9d` linked billing account is closed and Cloud Scheduler returns `BILLING_DISABLED`. Live revision `seo-waterfall-v2-runner-00024-2n2` therefore predates the hybrid contract-input gate, brief-identity, and research-brief freshness changes in the current tree.
+**State:** source tree aligned and verified (TASK-124, 2026-12-29T22:56Z); deployment of the current source tree is blocked because the `leadenrich-a2b9d` linked billing account is closed and Cloud Scheduler returns `BILLING_DISABLED`. Live revision `seo-waterfall-v2-runner-00024-2n2` therefore predates the hybrid contract-input gate, brief-identity, and research-brief freshness changes in the current tree.
 
 ## Decisions applied
 
@@ -16,7 +16,7 @@
 
 | Document | Claim / requirement checked | Resolution | Evidence |
 |---|---|---|---|
-| `README.md` (production top banner) | Live revision, test count, CI gates, production dev path | Updated to live revision `00024-2n2`, `380` tests, current spec `v4.8.17`; production development links moved to the Python runtime/contracts; hybrid policy, research-brief freshness, and deployment caveat added. | README top section; deployment/status links point to `docs/CURRENT_STATUS.md`. |
+| `README.md` (production top banner) | Live revision, test count, CI gates, production dev path | Updated to live revision `00024-2n2`, `381` tests, current spec `v4.8.17`; production development links moved to the Python runtime/contracts; hybrid policy, research-brief freshness, and deployment caveat added. | README top section; deployment/status links point to `docs/CURRENT_STATUS.md`. |
 | `docs/CURRENT_STATUS.md` | Live revision, service inventory, schedules, completion state | Updated waterfall to `00024-2n2`, Search Silo to `00047-gzj`; added supporting manifest services/jobs; added the three 15-minute schedules; recorded the billing-blocked deployment and current verification counts. | `docs/CURRENT_STATUS.md` header, deployment block, schedule block. |
 | `docs/tasks/REVIEW_2026-12-28_waterfall-and-search-silo.md` | Verification counts, spec version, W10/W14 status, scheduler claim | Updated verification counts to `372` waterfall / `191` contract tests; current spec `v4.8.17`; W10 marked hybrid; W14 decided advisory; corrected the paid-probe scheduler claim; added a final verification section and deployment blocker. | Review status tables, W10/W14 rows, scheduler bullet, final verification section. |
 | `waterfall-content-os/waterfall-content-os/infra/gcp/ENTERPRISE_WATERFALL_V2_GCLOUD_ARCH.md` | Live revision, build ID, test count, prompt-approval framing | Updated live revision, removed the stale build ID, `372` tests, five-agent flow marked advisory; added hybrid contract enforcement and current deployment status. | GCP architecture resource table, CI gate section, sections 3/5. |
@@ -33,7 +33,7 @@
 
 | Check | Result |
 |---|---|
-| `python -m pytest waterfall-content-os/waterfall-content-os/tests -q` | **380 passed** (2026-12-29T22:35Z, after TASK-124) |
+| `python -m pytest waterfall-content-os/waterfall-content-os/tests -q` | **381 passed** (2026-12-29T22:56Z, after TASK-124) |
 | `python -m unittest discover -s tests` (from `waterfall-contracts`) | **191 tests, OK (1 skipped)** |
 | `waterfall-contracts/scripts/validate_contracts.py` against `full_enterprise_waterfall_v4_8_audit_clean.json` | **60 passed, 0 failed** |
 | `scripts/claude_validate_waterfall_spec.py full_enterprise_waterfall_v4_8_audit_clean.json` | **27 passed, 0 failed** |
@@ -54,7 +54,7 @@
 
 ## Remaining limits / blockers
 
-1. **Deployment blocked externally:** Cloud Build source upload returned `403` because the GCP billing account for `leadenrich-a2b9d` was reported delinquent. Re-check at 22:30 UTC: project `billingEnabled: true` but billing account `015094-392C87-F3FF6E` is `open=False`; Cloud Scheduler returns `BILLING_DISABLED`, and authenticated runner `GET /health` last returned HTTP `500`. Live revision `00024` does not include the hybrid runtime source; the documented current tree passes 380 waterfall tests and 191 contract tests but has not been deployed.
+1. **Deployment blocked externally:** Cloud Build source upload returned `403` because the GCP billing account for `leadenrich-a2b9d` was reported delinquent. Re-check at 22:30 UTC: project `billingEnabled: true` but billing account `015094-392C87-F3FF6E` is `open=False`; Cloud Scheduler returns `BILLING_DISABLED`, and authenticated runner `GET /health` last returned HTTP `500`. Live revision `00024` does not include the hybrid runtime source; the documented current tree passes 381 waterfall tests and 191 contract tests but has not been deployed.
 
 ## TASK-123 verification-drift closure (2026-12-29T22:14Z)
 
@@ -71,12 +71,12 @@
 5. **Legacy content blueprints:** marked legacy rather than rewritten to the 60-column architecture. The production field library, templates, contracts, and current spec are the authoritative sources.
 6. **Live-only snapshots not re-probed in this pass:** specific build IDs, the 8/14 provider-health snapshot, the `seo-geo-framework` 19/19 smoke result, and individual run timings/scores are historical until the billing block is cleared and they are re-probed. No repository-committed artifact currently reproduces those live claims.
 
-## TASK-124 research-brief freshness closure (2026-12-29T22:35Z)
+## TASK-124 research-brief freshness closure (2026-12-29T22:56Z)
 
 | Check / change | Result |
 |---|---|
 | Brief freshness provenance | `run_enterprise_waterfall_7stage.py` parses `research_brief.generated_at` (ISO-8601 UTC) and reports `FRESH` / `STALE` / `UNKNOWN` / `FUTURE` with a default 30-day limit through both `research_brief_meta.freshness` and `run_pipeline.research_brief_freshness`. |
 | Stale-brief gate | Research-gated columns return `INSUFFICIENT_DATA: research_brief stale: ...` via the existing research gate when a parseable timestamp exceeds `WATERFALL_RESEARCH_BRIEF_MAX_AGE_DAYS` (default 30). Missing/malformed timestamps remain `UNKNOWN` and non-blocking; `WATERFALL_ALLOW_STALE_RESEARCH_BRIEF=true` is the explicit bypass while metadata stays factual. |
-| L1-902 brief-date grounding | The deterministic update-window tag uses `research_brief.generated_at` when present and falls back to runtime `analysis_date`; it records `analysis_date_source` and `research_brief_generated_at`. Prompt layers, evolved-prompt consumption, the 60 columns, and contracts are unchanged. |
-| Tests | New `tests/test_research_brief_freshness.py` **6 passed**; full waterfall suite **380 passed**; contract suite **191 tests OK (1 skipped)**; contract validator **60/0**; independent spec validator **27/0**; all four production specs `--check-only` **0 pending / 0 errors**; related brief/contract suites **43 passed**. |
+| L1-902 brief-date grounding | The deterministic update-window tag uses `research_brief.generated_at` when present and falls back to runtime `analysis_date`. Its `analysis_date` reflects the chosen date and its keys remain within the production L1-902 output schema; the source and brief timestamp are stored on pipeline state and exposed as `run_pipeline` `google_update_window_provenance`. Prompt layers, evolved-prompt consumption, the 60 columns, and contracts are unchanged. |
+| Tests | New `tests/test_research_brief_freshness.py` **7 passed**; full waterfall suite **381 passed**; contract suite **191 tests OK (1 skipped)**; contract validator **60/0**; independent spec validator **27/0**; all four production specs `--check-only` **0 pending / 0 errors**; focused TASK-124/brief/gate suites **34 passed**. |
 | Deployment / live revision | Not deployed: at 22:30 UTC the project reported `billingEnabled: true` but linked account `015094-392C87-F3FF6E` remained `open=False`; live revision remains `seo-waterfall-v2-runner-00024-2n2` (100% traffic). The deployable tree therefore lacks the freshness/L1-902 changes until the account owner restores billing. |

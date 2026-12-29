@@ -53,6 +53,7 @@ FRAMEWORK_RUNNER_PATH = (
 )
 
 FIELD_LIBRARY_PATH = DATA_DIR / "field_library_v2.json"
+CONTRACT_SPEC_PATH = DATA_DIR / "full_v3_clean_60col_production_spec.json"
 TEMPLATES_PATH = DATA_DIR / "content_type_templates_v2.json"
 VALIDATION_RULES_PATH = DATA_DIR / "validation_rules_registry_v2.json"
 MODEL_ROUTING_PATH = DATA_DIR / "model_routing_config_v2.json"
@@ -89,6 +90,7 @@ SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
 
 _BUNDLE_CACHE: dict[str, Any] | None = None
 _CONTRACT_ENFORCER_CACHE: Any | None = None
+_CONTRACT_RUNTIME_ENFORCER_CACHE: Any | None = None
 _FRAMEWORK_MODULE_CACHE: Any | None = None
 
 
@@ -131,6 +133,99 @@ def load_enterprise_bundle(force_reload: bool = False) -> dict[str, Any]:
     }
     _BUNDLE_CACHE = bundle
     return bundle
+
+
+_CONTRACT_COLUMNS_CACHE: dict[str, dict[str, Any]] | None = None
+
+
+def _load_production_contract_columns() -> dict[str, dict[str, Any]]:
+    """Load the production spec's input contracts for hybrid runtime gating."""
+    global _CONTRACT_COLUMNS_CACHE
+    if _CONTRACT_COLUMNS_CACHE is None:
+        spec = json.loads(CONTRACT_SPEC_PATH.read_text(encoding="utf-8"))
+        _CONTRACT_COLUMNS_CACHE = {
+            str(c["field_id"]): c
+            for c in (spec.get("columns") or [])
+            if isinstance(c, dict) and c.get("field_id") and c.get("input_contract")
+        }
+    return _CONTRACT_COLUMNS_CACHE
+
+
+_GSC_ALLOWANCE_REFS = frozenset(
+    {
+        "research_brief.own.search_console",
+        "research_brief.data_completeness.owned_metrics",
+    }
+)
+
+
+def _contract_column_for_gating(
+    field_id: str, column: dict[str, Any], allow_pre_pub_gsc: bool
+) -> dict[str, Any]:
+    """Keep the production contract but treat GSC reads as optional under the documented allowance."""
+    if not (allow_pre_pub_gsc and field_id == "L2-901"):
+        return column
+    adjusted = dict(column)
+    contract = dict(column.get("input_contract") or {})
+    reads: list[dict[str, Any]] = []
+    for read in contract.get("reads") or []:
+        item = dict(read)
+        if item.get("ref") in _GSC_ALLOWANCE_REFS:
+            item["required"] = False
+        reads.append(item)
+    contract["reads"] = reads
+    adjusted["input_contract"] = contract
+    return adjusted
+
+
+def _contract_external_input_missing(
+    field_id: str,
+    column: dict[str, Any],
+    ctx_by_id: dict[str, Any],
+    brief: dict[str, Any] | None,
+    initial_inputs: dict[str, Any] | None,
+) -> list[str]:
+    """Return missing required research/user-input reads from the production contract.
+
+    Upstream row reads remain governed by the existing dependency, research, and
+    evidence gates; this hybrid runtime enforces the external input contract.
+    """
+    runtime_enforcer = _get_contract_runtime_enforcer()
+    if runtime_enforcer is None:
+        return []
+    state = {
+        "fields": dict(ctx_by_id),
+        "research_brief": brief if isinstance(brief, dict) else {},
+        "initial_inputs": initial_inputs if isinstance(initial_inputs, dict) else {},
+    }
+    try:
+        scoped = runtime_enforcer.build_contract_scoped_inputs(field_id, state, column)
+    except Exception:
+        return []
+    missing = [
+        str(ref)
+        for ref in (scoped.get("missing_required") or [])
+        if str(ref).startswith(("research_brief.", "user_input."))
+    ]
+    # A required completeness flag set to false means the input was not
+    # collected, even though the key exists. Avoid treating that as usable.
+    for read in (column.get("input_contract") or {}).get("reads") or []:
+        if not read.get("required"):
+            continue
+        ref = str(read.get("ref") or "")
+        if not ref.startswith("research_brief.data_completeness."):
+            continue
+        value: Any = brief if isinstance(brief, dict) else {}
+        found = True
+        for part in ref.split(".")[1:]:
+            if isinstance(value, dict) and part in value:
+                value = value[part]
+            else:
+                found = False
+                break
+        if found and value is False and ref not in missing:
+            missing.append(ref)
+    return missing
 
 
 def _get_stage_spec(bundle: dict[str, Any], stage_level: int) -> dict[str, Any]:
@@ -320,6 +415,23 @@ def _get_contract_enforcer() -> Any:
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     _CONTRACT_ENFORCER_CACHE = mod
+    return mod
+
+
+def _get_contract_runtime_enforcer() -> Any:
+    """Lazy-load the contract runtime enforcer that understands field-library state."""
+    global _CONTRACT_RUNTIME_ENFORCER_CACHE
+    if _CONTRACT_RUNTIME_ENFORCER_CACHE is not None:
+        return _CONTRACT_RUNTIME_ENFORCER_CACHE
+    path = SCRIPT_DIR / "contract_runtime_enforcer.py"
+    if not path.exists():
+        return None
+    spec = importlib.util.spec_from_file_location("contract_runtime_enforcer", str(path))
+    if spec is None or spec.loader is None:
+        return None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    _CONTRACT_RUNTIME_ENFORCER_CACHE = mod
     return mod
 
 
@@ -2838,6 +2950,212 @@ def _is_gsc_missing_item(item: Any) -> bool:
     return any(tok in low for tok in ("search console", "search_console", "gsc"))
 
 
+def _brief_host(value: Any) -> str:
+    raw = str(value or "").strip().lower()
+    if not raw:
+        return ""
+    if "://" in raw:
+        try:
+            return str(urllib.parse.urlparse(raw).hostname or "").strip().lower()
+        except Exception:
+            return ""
+    return raw.split("/")[0].strip().lower()
+
+
+def _research_brief_identity_error(
+    brief: dict[str, Any] | None,
+    keyword: str | None,
+    site_url: str | None,
+) -> str | None:
+    """Reject a brief that belongs to another keyword or site before research runs."""
+    if not isinstance(brief, dict):
+        return None
+    row_keyword = " ".join(str(keyword or "").strip().lower().split())
+    brief_keyword = " ".join(str(brief.get("keyword") or "").strip().lower().split())
+    if row_keyword and brief_keyword and row_keyword != brief_keyword:
+        return (
+            "INSUFFICIENT_DATA: research_brief keyword "
+            f"'{brief_keyword}' does not match row keyword '{row_keyword}'"
+        )
+    row_host = _brief_host(site_url)
+    brief_domain = (
+        brief.get("own_domain")
+        or brief.get("site_domain")
+        or brief.get("site_base_url")
+        or brief.get("site_url")
+    )
+    if not brief_domain and isinstance(brief.get("own"), dict):
+        brief_domain = brief["own"].get("domain") or brief["own"].get("site_url")
+    brief_host = _brief_host(brief_domain)
+    if row_host and brief_host and row_host != brief_host:
+        return (
+            "INSUFFICIENT_DATA: research_brief site "
+            f"'{brief_host}' does not match row site '{row_host}'"
+        )
+    return None
+
+
+RESEARCH_BRIEF_MAX_AGE_DAYS_DEFAULT = 30
+
+
+def _research_brief_max_age_days() -> int:
+    """Return the configured maximum research-brief age in days (default 30)."""
+    raw = str(os.environ.get("WATERFALL_RESEARCH_BRIEF_MAX_AGE_DAYS") or "").strip()
+    if not raw:
+        return RESEARCH_BRIEF_MAX_AGE_DAYS_DEFAULT
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return RESEARCH_BRIEF_MAX_AGE_DAYS_DEFAULT
+    return max(1, value)
+
+
+def _parse_research_brief_generated_at(value: Any) -> datetime | None:
+    """Parse Search Silo's ISO-8601 ``generated_at`` into a UTC-aware datetime."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    raw = value.strip()
+    if raw.endswith(("Z", "z")):
+        raw = raw[:-1] + "+00:00"
+    parsed: datetime | None = None
+    try:
+        parsed = datetime.fromisoformat(raw)
+    except ValueError:
+        try:
+            parsed = datetime.combine(date.fromisoformat(raw), datetime.min.time())
+        except ValueError:
+            return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def _brief_generated_at_date(brief: dict[str, Any] | None) -> str | None:
+    """Return the UTC ``YYYY-MM-DD`` generation date from a research brief, if any."""
+    if not isinstance(brief, dict):
+        return None
+    parsed = _parse_research_brief_generated_at(brief.get("generated_at"))
+    return parsed.date().isoformat() if parsed is not None else None
+
+
+def _research_brief_freshness(
+    brief: dict[str, Any] | None,
+    *,
+    reference_date: str | date | None = None,
+    max_age_days: int | None = None,
+) -> dict[str, Any]:
+    """Describe research-brief age against a UTC reference date.
+
+    Only a parseable timestamp older than ``max_age_days`` yields ``STALE`` and
+    blocks the research gate. Missing/malformed timestamps are ``UNKNOWN``
+    (legacy briefs keep working), and future timestamps are surfaced as
+    ``FUTURE`` without blocking.
+    """
+    if isinstance(reference_date, datetime):
+        reference_date = reference_date.astimezone(timezone.utc).date()
+    if isinstance(reference_date, date):
+        ref = reference_date
+    else:
+        ref_raw = str(reference_date or "").strip()
+        try:
+            ref = date.fromisoformat(ref_raw[:10]) if ref_raw else datetime.now(timezone.utc).date()
+        except ValueError:
+            ref = datetime.now(timezone.utc).date()
+    limit = _research_brief_max_age_days() if max_age_days is None else max(1, int(max_age_days))
+    raw_generated = brief.get("generated_at") if isinstance(brief, dict) else None
+    generated = _parse_research_brief_generated_at(raw_generated)
+    out: dict[str, Any] = {
+        "generated_at": raw_generated if isinstance(raw_generated, str) and raw_generated.strip() else None,
+        "reference_date": ref.isoformat(),
+        "max_age_days": limit,
+        "age_days": None,
+        "status": "UNKNOWN",
+        "stale": False,
+    }
+    if generated is None:
+        return out
+    age_days = (ref - generated.date()).days
+    out["age_days"] = age_days
+    if age_days < 0:
+        out["status"] = "FUTURE"
+    elif age_days > limit:
+        out["status"] = "STALE"
+        out["stale"] = True
+    else:
+        out["status"] = "FRESH"
+    return out
+
+
+def _research_brief_freshness_error(
+    brief: dict[str, Any] | None,
+    *,
+    reference_date: str | date | None = None,
+    max_age_days: int | None = None,
+) -> str | None:
+    """Return the research-gate reason for a stale brief; explicit bypass keeps metadata factual."""
+    if str(os.environ.get("WATERFALL_ALLOW_STALE_RESEARCH_BRIEF") or "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+    ):
+        return None
+    freshness = _research_brief_freshness(
+        brief,
+        reference_date=reference_date,
+        max_age_days=max_age_days,
+    )
+    if freshness.get("status") != "STALE":
+        return None
+    return (
+        "INSUFFICIENT_DATA: research_brief stale: "
+        f"generated_at={freshness.get('generated_at')} "
+        f"age_days={freshness.get('age_days')} "
+        f"> max_age_days={freshness.get('max_age_days')}"
+    )
+
+
+def _state_research_brief(state: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Best-effort access to an already-resolved research brief on a pipeline state."""
+    if not isinstance(state, dict):
+        return None
+    for key in ("research_brief", "_resolved_research_brief"):
+        candidate = state.get(key)
+        if isinstance(candidate, dict) and candidate:
+            return candidate
+    initial = state.get("initial_inputs")
+    if isinstance(initial, dict) and isinstance(initial.get("research_brief"), dict):
+        return initial["research_brief"]
+    return None
+
+
+def _resolve_update_window_tag(
+    state: dict[str, Any],
+    fallback_date: str | None = None,
+) -> dict[str, Any]:
+    """Build the L1-902 update-window tag from the brief generation date when present.
+
+    Mirrors the v4.8.17 production contract: ``research_brief.generated_at`` is
+    preferred, with the runtime ``analysis_date`` as the documented fallback.
+    The field-library/production prompt split is deliberately left untouched.
+    """
+    fallback = str(
+        fallback_date
+        or state.get("analysis_date")
+        or datetime.now(timezone.utc).date().isoformat()
+    )
+    brief = _state_research_brief(state)
+    generated_date = _brief_generated_at_date(brief)
+    if generated_date:
+        state["google_update_window_analysis_date_source"] = "research_brief.generated_at"
+        state["google_update_window_research_brief_generated_at"] = str(
+            brief.get("generated_at") or ""
+        )
+        return check_google_update_window(generated_date)
+    state["google_update_window_analysis_date_source"] = "runtime_analysis_date"
+    state.pop("google_update_window_research_brief_generated_at", None)
+    return check_google_update_window(fallback)
+
+
 def _extract_brief_inputs(row_inputs: dict[str, Any] | None) -> dict[str, Any]:
     """Normalize either `initial_inputs` or a pipeline `state` dict into brief/evidence lookup fields."""
     if not isinstance(row_inputs, dict):
@@ -3025,6 +3343,8 @@ def check_research_brief_gate(
     row_inputs: dict[str, Any] | None,
     *,
     require_brief: bool = False,
+    reference_date: str | date | None = None,
+    max_age_days: int | None = None,
     gcs_reader: Callable[..., Any] | None = None,
     gcs_client: Any = None,
     gcs_fetch_fn: Callable[[str, str], bytes] | None = None,
@@ -3054,6 +3374,13 @@ def check_research_brief_gate(
         return None
     if require_brief and not rb:
         return "INSUFFICIENT_DATA: research_brief is empty"
+    stale_error = _research_brief_freshness_error(
+        rb,
+        reference_date=reference_date,
+        max_age_days=max_age_days,
+    )
+    if stale_error:
+        return stale_error
     allow_pre_pub_gsc = _has_honest_pre_publish_gsc_allowance(row_inputs, rb)
     missing_raw = rb.get("missing_data") or []
     if isinstance(missing_raw, list) and missing_raw:
@@ -3330,7 +3657,7 @@ def execute_deterministic_tool_node(
     if fid == "L1-902":
         tag = state.get("google_update_window")
         if not isinstance(tag, dict) or not tag:
-            tag = check_google_update_window(analysis_date)
+            tag = _resolve_update_window_tag(state, analysis_date)
             state["google_update_window"] = tag
         return tag
 
@@ -5301,6 +5628,7 @@ def _state_context_maps(state: dict[str, Any] | None) -> tuple[dict[str, Any], d
             "data_completeness": loaded_rb.get("data_completeness"),
             "missing_data": missing_list,
             "missing_data_map": loaded_rb.get("missing_data_map") or {},
+            "freshness": _research_brief_freshness(loaded_rb),
         }
     else:
         ctx_by_name.setdefault("research_brief_status", "ABSENT")
@@ -5969,6 +6297,27 @@ def init_pipeline_state(
             f"Supported: {list(SUPPORTED_CONTENT_TYPES)}"
         )
 
+    # L1-000's production input contract requires user_input.raw_brief. API and
+    # multi-column intakes do not necessarily carry an Excel first-column blob,
+    # so provide the equivalent structured row brief when one was not supplied.
+    if not merged_inputs.get("raw_brief"):
+        if isinstance(excel_base_obj, dict) and excel_base_obj:
+            merged_inputs["raw_brief"] = excel_base_obj
+        elif excel_base_brief not in (None, ""):
+            merged_inputs["raw_brief"] = excel_base_brief
+        else:
+            merged_inputs["raw_brief"] = {
+                "intake_mode": "dynamic_subject_independent",
+                "overall_site_description": site_description,
+                "content_type_profile": content_type,
+                "main_keyword": keyword,
+                "topics": [topic or keyword],
+                "primary_topic": topic or keyword,
+                "desired_outcome": desired_outcome,
+                "target_market": location,
+                "source_notes": source_text,
+            }
+
     eff_date = analysis_date or date.today().isoformat()
     update_tag = check_google_update_window(eff_date)
     now_iso = datetime.now(timezone.utc).isoformat()
@@ -6015,6 +6364,7 @@ def init_pipeline_state(
         allowed_dirs=allowed_dirs,
         defer_offline_gcs=True,
     )
+    state_obj["google_update_window"] = _resolve_update_window_tag(state_obj, eff_date)
     return state_obj
 
 
@@ -6292,9 +6642,22 @@ def run_stage(
 
     # Ensure update window tag is populated if state was constructed externally
     if "google_update_window" not in state or not state["google_update_window"]:
-        eff_date = state.get("analysis_date") or date.today().isoformat()
+        if not isinstance(state.get("research_brief"), dict):
+            _ensure_research_brief_loaded(
+                state,
+                gcs_reader=gcs_reader,
+                gcs_client=gcs_client,
+                gcs_fetch_fn=gcs_fetch_fn,
+                gcs_fetcher=gcs_fetcher,
+                allowed_local_dirs=allowed_local_dirs,
+                allowed_base_dirs=allowed_base_dirs,
+                allowed_dir=allowed_dir,
+                allowed_dirs=allowed_dirs,
+                defer_offline_gcs=True,
+            )
+        eff_date = str(state.get("analysis_date") or date.today().isoformat())
         state["analysis_date"] = eff_date
-        state["google_update_window"] = check_google_update_window(eff_date)
+        state["google_update_window"] = _resolve_update_window_tag(state, eff_date)
 
     stage_spec = _get_stage_spec(bundle, stage_level)
     raw_fields = get_template_stage_fields(eff_content_type, stage_level, bundle)
@@ -6368,6 +6731,31 @@ def run_stage(
         if isinstance(preloaded_rb, dict):
             gate_inputs["research_brief"] = preloaded_rb
             gate_inputs.pop("research_brief_sha256", None)
+
+    loaded_brief_for_gates = (
+        gate_inputs.get("research_brief")
+        if isinstance(gate_inputs.get("research_brief"), dict)
+        else None
+    )
+    initial_inputs_for_contract = (
+        state.get("initial_inputs") if isinstance(state.get("initial_inputs"), dict) else {}
+    )
+    brief_identity_error = _research_brief_identity_error(
+        loaded_brief_for_gates,
+        str(state.get("keyword") or ""),
+        str(
+            initial_inputs_for_contract.get("site_url")
+            or initial_inputs_for_contract.get("site_base_url")
+            or state.get("site_url")
+            or ""
+        ),
+    )
+    allow_pre_pub_gsc = _has_honest_pre_publish_gsc_allowance(
+        gate_inputs, loaded_brief_for_gates
+    )
+    contract_columns_for_gates = (
+        _load_production_contract_columns() if not dry_run else {}
+    )
 
     # Context lookup maps for template rendering
     ctx_by_id, ctx_by_name = _state_context_maps(state)
@@ -6644,7 +7032,7 @@ def run_stage(
 
                 # W2 Research-brief & evidence gates: enforce BEFORE executing gated columns
                 if fid not in pre_gated_outcomes and fid in RESEARCH_GATE_FIELD_IDS:
-                    gate_reason = check_research_brief_gate(
+                    gate_reason = brief_identity_error or check_research_brief_gate(
                         fid,
                         gate_inputs,
                         require_brief=eff_require_brief,
@@ -6729,6 +7117,66 @@ def run_stage(
                             "attempt_history": [],
                             "exec_mode": "evidence_gate_blocked",
                         }
+
+                # Hybrid runtime: enforce the production contract's external
+                # (research-brief / user-input) reads while keeping the richer
+                # field-library prompts and output shapes. Upstream row reads
+                # remain governed by the existing dependency and gate layers.
+                if (
+                    not dry_run
+                    and fid not in pre_gated_outcomes
+                    and contract_columns_for_gates
+                ):
+                    contract_column = contract_columns_for_gates.get(fid)
+                    if contract_column is not None:
+                        candidate = _contract_column_for_gating(
+                            fid, contract_column, allow_pre_pub_gsc
+                        )
+                        missing_contract_inputs = _contract_external_input_missing(
+                            fid,
+                            candidate,
+                            ctx_by_id,
+                            loaded_brief_for_gates,
+                            initial_inputs_for_contract,
+                        )
+                        if not (eff_require_brief or loaded_brief_for_gates is not None):
+                            missing_contract_inputs = [
+                                ref
+                                for ref in missing_contract_inputs
+                                if not str(ref).startswith("research_brief.")
+                            ]
+                        if missing_contract_inputs:
+                            reason = (
+                                "INSUFFICIENT_INPUT: missing required contract reads: "
+                                + ", ".join(missing_contract_inputs[:8])
+                            )
+                            gated_val = _build_insufficient_data_payload(fdef, reason)
+                            exec_modes[fid] = "contract_insufficient_input"
+                            pre_gated_outcomes[fid] = {
+                                "value": gated_val,
+                                "validation": {
+                                    "field_id": fid,
+                                    "field_name": fdef["field_name"],
+                                    "passed": False,
+                                    "hard_fail": False,
+                                    "rules_checked": ["CONTRACT_INPUT_GATE"],
+                                    "errors": [
+                                        {
+                                            "rule_id": "CONTRACT_INPUT_GATE",
+                                            "canonical_rule_id": "CONTRACT_INPUT_GATE",
+                                            "severity": "error",
+                                            "detail": reason,
+                                        }
+                                    ],
+                                    "hard_failures": [],
+                                },
+                                "attempts_used": 0,
+                                "repaired": False,
+                                "final_model_cfg": model_cfg,
+                                "final_prompt": rendered_prompt,
+                                "attempt_history": [],
+                                "exec_mode": "contract_insufficient_input",
+                            }
 
                 parent_span = stage_span_id
                 council_span_id: str | None = None
@@ -7228,6 +7676,8 @@ def run_pipeline(
         allowed_dirs=allowed_dirs,
         defer_offline_gcs=False,
     )
+    if analysis_date:
+        state["google_update_window"] = _resolve_update_window_tag(state, eff_date)
 
     if isinstance(prior_fields, dict) and prior_fields:
         state.setdefault("fields", {}).update(prior_fields)
@@ -7322,6 +7772,15 @@ def run_pipeline(
         "refinement_passes": refinement_passes,
         "analysis_date": state["analysis_date"],
         "google_update_window": state["google_update_window"],
+        "research_brief_freshness": _research_brief_freshness(
+            _state_research_brief(state)
+        ),
+        "google_update_window_provenance": {
+            "analysis_date_source": state.get("google_update_window_analysis_date_source"),
+            "research_brief_generated_at": state.get(
+                "google_update_window_research_brief_generated_at"
+            ),
+        },
         "stages_requested": [start_stage, end_stage],
         "halted_stage": halted_stage,
         "validation_summary": summary,
