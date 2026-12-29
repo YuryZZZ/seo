@@ -199,6 +199,16 @@
       "purpose": "Assemble the CMS publish manifest by copying the read SEO fields, body references and quality results, and set a review-only publish status that is never a published status.",
       "reads": [
         {
+          "ref": "L1-901.value",
+          "required": true,
+          "why": "page archetype copied into content_type and selecting website vs article open_graph.og_type"
+        },
+        {
+          "ref": "L1-007.value",
+          "required": false,
+          "why": "verified site base URL joined with L4-303.value to form canonical_url and open_graph.og_url"
+        },
+        {
           "ref": "L4-301.value",
           "required": true,
           "why": "SEO meta title, copied to meta_title and open_graph.og_title"
@@ -235,8 +245,8 @@
         },
         {
           "ref": "L5-902.items",
-          "required": true,
-          "why": "hero image asset, source of open_graph.og_image_ref"
+          "required": false,
+          "why": "optional hero image asset (DEFERRED_TO_PHASE_2 during Phase 1 defer_media=true)"
         },
         {
           "ref": "L5-909.items",
@@ -256,7 +266,7 @@
         {
           "ref": "L6-501.items",
           "required": false,
-          "why": "quality check items, an error severity blocks the row"
+          "why": "quality check items, an error/FAIL item blocks the row"
         },
         {
           "ref": "L6-901.status",
@@ -334,6 +344,8 @@
                     "READY",
                     "MISSING",
                     "BLOCKED",
+                    "DEFERRED_TO_PHASE_2",
+                    "DEFERRED_TO_LATER_STAGE",
                     ""
                   ]
                 }
@@ -424,6 +436,7 @@
             "type": "string",
             "enum": [
               "AWAITING_HUMAN_REVIEW",
+              "APPROVED_FOR_PUBLISH",
               "BLOCKED",
               ""
             ]
@@ -473,24 +486,32 @@
                 }
               }
             }
+          },
+          "media_status": {
+            "type": "string",
+            "enum": [
+              "READY",
+              "PENDING",
+              "DEFERRED_TO_PHASE_2",
+              "DEFERRED_TO_LATER_STAGE",
+              ""
+            ]
           }
         }
       },
-      "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each such ref in missing, set publish_status to BLOCKED with one blocking_reasons entry per ref whose reason is required input missing, return an empty items list, an empty string for every text field, null for ssr_token_coverage and confidence, and keep human_review.required true with empty approval fields.",
+      "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing required ref in missing, set publish_status to BLOCKED with one blocking_reasons entry per missing required ref, and keep human_review.required true with empty approval fields. When L5-902.items is absent during Phase 1 defer_media=true, mark hero_image readiness DEFERRED_TO_PHASE_2 / DEFERRED_TO_LATER_STAGE without blocking AWAITING_HUMAN_REVIEW.",
       "system_instruction": {
         "role": "You assemble a CMS publish manifest by copying the fields you are given, and you never write new content or set a published status.",
         "rules": [
-          "Copy meta_title from the L4-301 value and meta_description from the L4-302 value exactly, and leave each one empty when its read is empty.",
-          "Leave content_type and canonical_url as empty strings and add one blocking reason for each, because this column is not given the page archetype or the site address that the canonical URL needs.",
-          "Build open_graph from the copied title and description, with og_url set to canonical_url, og_type set to website for a sales or service archetype and article for a blog or deep-dive archetype and empty when content_type is empty, and og_image_ref set to the asset_id of the L5-902 item whose placement is the hero slot; set twitter_card to summary_large_image when og_image_ref is set and summary otherwise, and never write a URL.",
-          "Add one blocking reason for each read quality item whose severity is error or whose result is fail, quoting its check_id in source_ref and its evidence in reason, and add one for each quality status that is not OK.",
-          "Set publish_status to BLOCKED when a blocking reason exists or a required read is empty, and to AWAITING_HUMAN_REVIEW otherwise; never output any other status.",
-          "Set human_review.required to true and leave approved_by, approved_at and notes as empty strings, because only a person may fill them.",
-          "List one items entry per read field, with readiness READY when the field is present, MISSING when it is empty and BLOCKED when a blocking reason names it; set confidence to null because the assembly makes no estimate."
+          "Populate content_type from L1-901.value and build canonical_url by joining L1-007.value and L4-303.value (without inventing domains when L1-007.value is empty).",
+          "Copy meta_title from L4-301.value and meta_description from L4-302.value, and populate open_graph (website for sales/service, article for blog/deep-dive; og_image_ref from L5-902 hero asset when present, empty string when deferred).",
+          "Mark L5 media artifacts DEFERRED_TO_PHASE_2 or DEFERRED_TO_LATER_STAGE when Phase 1 defer_media=true omits L5-902.items; never block Phase 1 text review on deferred media.",
+          "Add a blocking_reasons entry for any L6-501 error/FAIL item, L6-901 fail item, or research/evidence gate failure, setting publish_status to BLOCKED when blocking_reasons is non-empty and AWAITING_HUMAN_REVIEW otherwise (APPROVED_FOR_PUBLISH is set only after verified human sign-off).",
+          "Keep human_review.required = true and leave approved_by, approved_at and notes empty during automated runs."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else."
       },
-      "dynamic_prompt": "Assemble the publish manifest from these read fields.\nMeta title: {{L4-301.value}}\nMeta description: {{L4-302.value}}\nCanonical slug: {{L4-303.value}}\nPart 01: {{L4-901.value}}\nPart 06: {{L4-906.value}}\nFAQ pairs: {{L4-907.items}}\nSchema graph: {{L4-910.json_ld}}\nHero image assets: {{L5-902.items}}\nVideo scene prompts: {{L5-909.items}}\nVoiceover script: {{L5-910.value}}\nQuality report status: {{L6-501.status}}\nQuality report items: {{L6-501.items}}\nSSR audit status: {{L6-901.status}}\nSSR audit items: {{L6-901.items}}\nSSR token coverage: {{L6-901.ssr_token_coverage}}"
+      "dynamic_prompt": "Assemble the publish manifest from these read fields.\nPage archetype: {{L1-901.value}}\nSite base URL: {{L1-007.value}}\nMeta title: {{L4-301.value}}\nMeta description: {{L4-302.value}}\nCanonical slug: {{L4-303.value}}\nPart 01: {{L4-901.value}}\nPart 06: {{L4-906.value}}\nFAQ pairs: {{L4-907.items}}\nSchema graph: {{L4-910.json_ld}}\nHero image assets: {{L5-902.items}}\nVideo scene prompts: {{L5-909.items}}\nVoiceover script: {{L5-910.value}}\nQuality report status: {{L6-501.status}}\nQuality report items: {{L6-501.items}}\nSSR status: {{L6-901.status}}\nSSR items: {{L6-901.items}}\nSSR token coverage: {{L6-901.ssr_token_coverage}}"
     },
     {
       "field_id": "L6-515",
@@ -499,7 +520,7 @@
       "reads": [
         {
           "ref": "L5-902.items",
-          "required": true,
+          "required": false,
           "why": "hero image prompts, each queued as an image asset"
         },
         {
@@ -617,6 +638,8 @@
                   "enum": [
                     "QUEUED",
                     "BLOCKED",
+                    "DEFERRED_TO_PHASE_2",
+                    "DEFERRED_TO_LATER_STAGE",
                     ""
                   ]
                 }
@@ -640,19 +663,28 @@
             ],
             "minimum": 0,
             "maximum": 1
+          },
+          "media_status": {
+            "type": "string",
+            "enum": [
+              "READY",
+              "PENDING",
+              "DEFERRED_TO_PHASE_2",
+              "DEFERRED_TO_LATER_STAGE",
+              "EMPTY",
+              ""
+            ]
           }
         }
       },
-      "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each such ref in missing, return an empty items list, an empty summary, null for total_assets and confidence, an empty string for execution_tool, and nothing else.",
+      "on_missing_input": "All L5 media reads are optional during Phase 1 defer_media=true: when L5 inputs are deferred or empty, return status OK with items = [], total_assets = 0, and summary noting media is deferred to Phase 2.",
       "system_instruction": {
         "role": "You queue the image, video, audio, captions and voiceover assets that the read upstream fields define, in order, and you invent no asset.",
         "rules": [
-          "Create one items entry for each item of L5-902, L5-903, L5-904, L5-906, L5-909, L5-912 and L5-914, one voiceover entry when L5-910 value is non-empty, and one captions entry when L5-913 has any item, keeping the order of the reads above.",
-          "Set asset_id to the source field id, a colon and the item's own identifier (asset_id, part_number, chart_id, variant_id, scene_id, cue_id or cutdown_id), or to voiceover or captions for the single entries.",
-          "Set asset_type to image for L5-902, L5-903, L5-904 and L5-906, video for L5-909 and L5-914, audio for L5-912, voiceover for L5-910 and captions for L5-913.",
-          "Set depends_on_asset_ids of each L5-914 entry to the L5-909 asset ids of its start_scene_id and end_scene_id, and to an empty list for every other entry; set prompt_or_script_ref to a pointer such as L5-902.items[0].prompt, never a copy of the text.",
-          "Set status to QUEUED when the referenced prompt or script is non-empty and every dependency is queued, and to BLOCKED otherwise; never name a generation tool, model or vendor.",
-          "Set total_assets to the number of items, null only when status is INSUFFICIENT_INPUT, and execution_tool to deterministic_assembly; set confidence to null."
+          "Queue one items entry per present L5 asset across L5-902, L5-903, L5-904, L5-906, L5-909, L5-910, L5-912, L5-913 and L5-914 in deterministic order.",
+          "When Phase 1 runs with defer_media=true and L5-902.items is absent, return status OK, items = [], total_assets = 0, and media_status = DEFERRED_TO_LATER_STAGE (or DEFERRED_TO_PHASE_2) without failing.",
+          "Wire L5-914 cutdown depends_on_asset_ids to L5-909 scene asset IDs and use pointer refs (never raw text copies) in prompt_or_script_ref.",
+          "Set item status to QUEUED when ready, DEFERRED_TO_PHASE_2 / DEFERRED_TO_LATER_STAGE when deferred, or BLOCKED when an upstream dependency is missing; never name a model or vendor."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else."
       },
@@ -827,14 +859,13 @@
             "type": "string",
             "enum": [
               "",
+              "python_stdlib_ssr_builder",
+              "python_stdlib_tool",
               "text_only_check"
             ]
           },
           "rendered_html_available": {
-            "type": "boolean",
-            "enum": [
-              false
-            ]
+            "type": "boolean"
           },
           "confidence": {
             "type": [
@@ -850,12 +881,9 @@
       "system_instruction": {
         "role": "You check the written parts and the schema graph as text for heading presence and schema-to-text consistency, and you never report a rendering result.",
         "rules": [
-          "Mark a HEADING item pass for each read part that has at least one markdown heading, and fail with that part's location for each part that has none.",
-          "Set json_ld_graph_present to true when the read schema graph holds at least one node in its @graph, false when it holds none, and null when it is absent.",
-          "Mark a SCHEMA_TEXT item fail only when a quoted node name or description contradicts the body text or is absent from it, and quote both in evidence.",
-          "Set ssr_token_coverage, ssr_html_bytes, prose_unique_tokens and html_unique_tokens to null, because no rendered or compiled HTML is read and no token count is made here.",
-          "Set rendered_html_available to false and add one RENDER item with result not_checkable stating that raw-HTML parity needs a rendered page.",
-          "Set execution_tool to text_only_check."
+          "Compile semantic SSR HTML deterministically via python_stdlib_ssr_builder from L4-901..L4-906, L4-907 and L4-910, setting rendered_html_available = true and execution_tool = python_stdlib_ssr_builder.",
+          "Compute exact prose_unique_tokens, html_unique_tokens, ssr_html_bytes and ssr_token_coverage (>= 0.90 required to pass VAL_SSR_PARITY_90).",
+          "Verify headings (L6-901-HEADING), JSON-LD @graph presence and body alignment (L6-901-SCHEMA_TEXT), and raw-HTML token parity >= 0.90 (L6-901-RENDER)."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else."
       },

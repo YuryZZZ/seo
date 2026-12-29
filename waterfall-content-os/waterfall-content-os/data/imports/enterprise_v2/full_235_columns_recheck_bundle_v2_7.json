@@ -5,9 +5,112 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://waterfall-content-os.internal/schemas/enterprise-waterfall-v4.8-full-production-spec.schema.json",
   "spec_version": "enterprise_waterfall_v4.8_clean_60col_production_spec",
+  "spec_revision": "v4.8.17",
   "architecture_version": "4.8",
   "subject_independent": true,
   "model_decoupling_policy": "All 60 active columns, 5-agent approval flow, Langflow v2 graph, and archetype/vertical playbooks bind strictly to abstract capability_tier & render_tier identifiers. Concrete runtime models are resolved exclusively from top-level external_runtime_routing_config.",
+  "release_revision_manifest": {
+    "spec_revision": "v4.8.17",
+    "released_at_utc": "2026-12-29T11:50:30Z",
+    "target_gcp_project": "${GCP_PROJECT}",
+    "primary_region": "europe-west2",
+    "zero_cross_project_leaks_verified": true,
+    "deployed_cloud_run_revisions": {
+      "seo-waterfall-v2-runner": {
+        "region": "europe-west2",
+        "latest_ready_revision": "seo-waterfall-v2-runner-00016-2nx",
+        "url": "https://seo-waterfall-v2-runner-lbrrkcqwvq-nw.a.run.app"
+      },
+      "seo-waterfall-wave-runner": {
+        "kind": "CloudRunJob",
+        "region": "europe-west2",
+        "image_digest": "sha256:cceb3e2960a3f4d47bb86b979bcb990e975c6d3d3fe626f7d08d93153f54e62a"
+      },
+      "seo-waterfall-db-migrate": {
+        "kind": "CloudRunJob",
+        "region": "europe-west2",
+        "image_tag": "v4-8-11"
+      },
+      "search-silo-api": {
+        "region": "europe-west2",
+        "latest_ready_revision": "search-silo-api-00042-nk9",
+        "url": "https://search-silo-api-lbrrkcqwvq-nw.a.run.app"
+      },
+      "search-silo-jobs": {
+        "kind": "CloudRunJob",
+        "region": "europe-west2",
+        "image_digest": "sha256:a50cb380081c37a2d786349d9d69d414c11fd0fc7f402705f1ac3b06ba28d8b0"
+      },
+      "seo-langfuse": {
+        "region": "europe-west2",
+        "latest_ready_revision": "seo-langfuse-00002-2xr",
+        "url": "https://seo-langfuse-lbrrkcqwvq-nw.a.run.app"
+      },
+      "langflow-v2": {
+        "region": "us-central1",
+        "latest_ready_revision": "langflow-v2-00011-qcv",
+        "url": "https://langflow-v2-lbrrkcqwvq-uc.a.run.app",
+        "five_vendor_council_flow_id": "dc55d95a-8d63-49d7-9d84-b83f5263197e"
+      },
+      "stateless-llm-proxy": {
+        "region": "us-central1",
+        "latest_ready_revision": "stateless-llm-proxy-00004-hx7",
+        "url": "https://stateless-llm-proxy-lbrrkcqwvq-uc.a.run.app"
+      }
+    },
+    "verified_production_benchmark": {
+      "job_id": "live-v4815-finops-01",
+      "trace_id": "wf2-landing_page_sales-1798540340250",
+      "langfuse_gold_item_id": "gold-live-v4815-finops-01",
+      "archetype_id": "landing_page_sales",
+      "waves_passed": "22/22",
+      "completed_columns": "46/46",
+      "total_words_audited": 6449,
+      "l4_904_evidence_words": 1106,
+      "l6_501_failed_items": 0,
+      "l6_502_publish_status": "AWAITING_HUMAN_REVIEW",
+      "composite_score": 99.18,
+      "tier": "MASTERPIECE"
+    },
+    "revision_history": [
+      {
+        "revision": "v4.8.6",
+        "summary": "Draft 2020-12 fragment-free meta-schema, 36 HTTP routes, and 15-minute Cloud Scheduler loop."
+      },
+      {
+        "revision": "v4.8.9",
+        "summary": "Phase 1 content-first defer_media / Phase 2 media_only wave planner and multi-CMS draft pack."
+      },
+      {
+        "revision": "v4.8.10",
+        "summary": "60-column input/output contracts, RESEARCH_BRIEF_GATE SHA-256 provenance, and L4-904 EVIDENCE_GATE."
+      },
+      {
+        "revision": "v4.8.11",
+        "summary": "5-vendor text-only escalation council flow in Langflow v2 and leadenrich-a2b9d project consolidation."
+      },
+      {
+        "revision": "v4.8.13",
+        "summary": "Cloud Run Job wave orchestrator, GCS write backoff, monotonic wave field union, and scorer false-pass caps."
+      },
+      {
+        "revision": "v4.8.14",
+        "summary": "End-to-end seo-langfuse 4-dataset telemetry across search-silo and waterfall-content-os + Vertex 403 API-key fallback."
+      },
+      {
+        "revision": "v4.8.15",
+        "summary": "PRE_PUBLISH_NO_GSC_HISTORY allowance on L2-901/L6-501, non-false-positive L6-502 gate scan, L6-501.items[] fail enforcement, and strict gold-dataset eligibility gate."
+      },
+      {
+        "revision": "v4.8.16",
+        "summary": "Consolidated full production JSON spec with live Cloud Run revision manifest, 4-dataset Langfuse contracts, and verified 99.18 MASTERPIECE benchmark."
+      },
+      {
+        "revision": "v4.8.17",
+        "summary": "Root Draft 2020-12 $defs property bindings, 11-type active 2026 L4-910 @graph + grounded author_bio, deterministic L6-901 SSR builder, Phase 1 defer_media optional L5 reads on L6-502/L6-515, L1-902 updates_catalog.json (+/-7d), L4-911/L5-902/L5-905 image dimensions, Phase 2 L5-908..L5-913 video/TTS/loudness/SRT contracts, vendor-neutral COUNCIL_MODEL_SLOT_1..5, and /v2/provider-circuit-status health-15m."
+      }
+    ]
+  },
   "runtime_and_self_improvement_configurations": {
     "cloud_run_deployment_config": {
       "service_name": "seo-waterfall-v2-runner",
@@ -23,7 +126,7 @@
         "stateless-llm-proxy"
       ],
       "gcp_project": "${GCP_PROJECT}",
-      "target_gcp_project": "leadenrich-a2b9d",
+      "target_gcp_project": "${GCP_PROJECT}",
       "region": "europe-west2",
       "cloud_sql_logical_databases": [
         "seo_waterfall",
@@ -47,7 +150,7 @@
         "job_name": "seo-waterfall-v2-health-15m",
         "schedule": "*/15 * * * *",
         "method": "GET",
-        "route": "/health"
+        "route": "/v2/provider-circuit-status"
       },
       {
         "job_name": "seo-waterfall-v2-optimize-15m",
@@ -167,12 +270,13 @@
       "min_consensus_score": 0.8,
       "min_approval_score": 0.9,
       "vendor_slot_env_bindings": [
-        "COUNCIL_MODEL_CLAUDE",
-        "COUNCIL_MODEL_OPENAI",
-        "COUNCIL_MODEL_VERTEX",
-        "COUNCIL_MODEL_QWEN",
-        "COUNCIL_MODEL_CHINESE_REASONING"
-      ]
+        "COUNCIL_MODEL_SLOT_1_REASONING",
+        "COUNCIL_MODEL_SLOT_2_WRITER",
+        "COUNCIL_MODEL_SLOT_3_JUDGE",
+        "COUNCIL_MODEL_SLOT_4_QWEN",
+        "COUNCIL_MODEL_SLOT_5_EXTRACTOR"
+      ],
+      "claude_excluded_by_default": true
     },
     "wave_planner_and_interlinking_config": {
       "max_llm_cols_per_wave": 4,
@@ -932,6 +1036,12 @@
           },
           "error_message": {
             "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "inactive_reason": {
+            "type": "string"
           }
         }
       },
@@ -1160,6 +1270,39 @@
           }
         }
       }
+    },
+    "properties": {
+      "columns": {
+        "type": "array",
+        "minItems": 60,
+        "maxItems": 60,
+        "items": {
+          "$ref": "#/$defs/ActiveColumnSpec"
+        }
+      },
+      "retired_columns": {
+        "type": "array",
+        "minItems": 176,
+        "maxItems": 176,
+        "items": {
+          "$ref": "#/$defs/RetiredColumnSpec"
+        }
+      },
+      "content_type_templates": {
+        "type": "array",
+        "minItems": 4,
+        "maxItems": 4,
+        "items": {
+          "$ref": "#/$defs/ArchetypeTemplateSpec"
+        }
+      },
+      "validation_rules_registry": {
+        "type": "array",
+        "minItems": 28,
+        "items": {
+          "$ref": "#/$defs/ValidationRuleSpec"
+        }
+      }
     }
   },
   "wiring_verification_audit": {
@@ -1205,7 +1348,7 @@
     "escalation_eligible_columns": 11,
     "columns_with_langfuse_enabled": 60,
     "columns_with_dynamic_prompt_skeleton": 60,
-    "total_nested_left_to_right_row_refs": 260,
+    "total_nested_left_to_right_row_refs": 267,
     "fish_audio_tts_primary": "tts_primary",
     "fish_audio_tts_fallback": "tts_fallback",
     "fish_audio_tts_verified": true,
@@ -1220,7 +1363,8 @@
     "columns_with_insufficient_input_behavior": 60,
     "columns_with_output_contract": 60,
     "columns_with_insufficient_input_template": 60,
-    "counters_recomputed_by": "scripts/export_full_v3_spec_json.py"
+    "counters_recomputed_by": "scripts/export_full_v3_spec_json.py",
+    "total_input_contract_reads": 299
   },
   "database_postgresql_schema": {
     "schema_version": "postgresql-16-enterprise-v4.8",
@@ -2549,15 +2693,9 @@
     "service_name": "seo-waterfall-v2-runner",
     "region": "europe-west2",
     "gcp_project": "${GCP_PROJECT}",
-    "target_gcp_project": "leadenrich-a2b9d",
+    "target_gcp_project": "${GCP_PROJECT}",
     "endpoint_count": 36,
     "cloud_scheduler_jobs": [
-      {
-        "job_name": "seo-waterfall-v2-health-15m",
-        "schedule": "*/15 * * * *",
-        "region": "europe-west2",
-        "oidc_authenticated": true
-      },
       {
         "job_name": "seo-waterfall-v2-optimize-15m",
         "schedule": "*/15 * * * *",
@@ -2577,6 +2715,14 @@
           "dry_run": false,
           "max_evolutions": 2
         }
+      },
+      {
+        "job_name": "seo-waterfall-v2-health-15m",
+        "schedule": "*/15 * * * *",
+        "region": "europe-west2",
+        "oidc_authenticated": true,
+        "method": "GET",
+        "route": "/v2/provider-circuit-status"
       }
     ],
     "endpoints": [
@@ -2639,12 +2785,6 @@
               ]
             }
           }
-        },
-        "cloud_scheduler_binding": {
-          "job_name": "seo-waterfall-v2-health-15m",
-          "schedule": "*/15 * * * *",
-          "region": "europe-west2",
-          "oidc_authenticated": true
         }
       },
       {
@@ -4260,6 +4400,14 @@
               }
             }
           }
+        },
+        "cloud_scheduler_binding": {
+          "job_name": "seo-waterfall-v2-health-15m",
+          "schedule": "*/15 * * * *",
+          "region": "europe-west2",
+          "oidc_authenticated": true,
+          "method": "GET",
+          "route": "/v2/provider-circuit-status"
         }
       },
       {
@@ -6108,7 +6256,9 @@
         "max_excel_cell_chars": 32767,
         "nullable_on_editorial_archetypes": false
       }
-    ]
+    ],
+    "cell_unwraps_envelope_value": true,
+    "envelope_unwrap_rule": "When a column emits a contract envelope {status, missing, value}, workbook export writes the unwrapped value directly into the cell."
   },
   "compiled_deliverables_and_render_job_schemas": {
     "schema_version": "deliverables-and-render-jobs-v4.8",
@@ -9169,7 +9319,8 @@
           "L5-903",
           "L5-905",
           "L5-906"
-        ]
+        ],
+        "provider": "alibaba"
       },
       "qwen-image-3.0-pro": {
         "engine_id": "qwen-image-3.0-pro",
@@ -9209,7 +9360,8 @@
         "best_fit_columns": [
           "L5-903",
           "L5-904"
-        ]
+        ],
+        "provider": "alibaba"
       },
       "wan2.7-image": {
         "engine_id": "wan2.7-image",
@@ -9246,7 +9398,8 @@
         "best_fit_columns": [
           "L5-903",
           "L5-905"
-        ]
+        ],
+        "provider": "alibaba"
       },
       "z-image-turbo": {
         "engine_id": "z-image-turbo",
@@ -9282,7 +9435,8 @@
         },
         "best_fit_columns": [
           "L5-906"
-        ]
+        ],
+        "provider": "alibaba"
       },
       "wan3.0-video": {
         "engine_id": "wan3.0-video",
@@ -9348,7 +9502,8 @@
         "best_fit_columns": [
           "L5-909",
           "L5-914"
-        ]
+        ],
+        "provider": "alibaba"
       },
       "happyhorse-1.1-i2v": {
         "engine_id": "happyhorse-1.1-i2v",
@@ -9408,7 +9563,8 @@
         },
         "best_fit_columns": [
           "L5-909"
-        ]
+        ],
+        "provider": "happyhorse"
       },
       "happyhorse-1.1-r2v": {
         "engine_id": "happyhorse-1.1-r2v",
@@ -9465,7 +9621,8 @@
         "best_fit_columns": [
           "L5-909",
           "L5-914"
-        ]
+        ],
+        "provider": "happyhorse"
       },
       "happyhorse-1.1-t2v": {
         "engine_id": "happyhorse-1.1-t2v",
@@ -9524,7 +9681,8 @@
         },
         "best_fit_columns": [
           "L5-909"
-        ]
+        ],
+        "provider": "happyhorse"
       },
       "s2.1-pro": {
         "engine_id": "s2.1-pro",
@@ -12989,8 +13147,8 @@
         "L1-000"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-000.first_party_evidence}}",
-        "{{row.L1-000.overall_site_description}}"
+        "L1-000.first_party_evidence",
+        "L1-000.overall_site_description"
       ],
       "abstract_tier_binding": {
         "capability_tier": "deterministic_tool_tier",
@@ -13188,8 +13346,8 @@
         "L1-000"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-000.content_type_profile}}",
-        "{{row.L1-000.target_outcome}}"
+        "L1-000.content_type_profile",
+        "L1-000.target_outcome"
       ],
       "abstract_tier_binding": {
         "capability_tier": "deterministic_tool_tier",
@@ -13402,7 +13560,7 @@
         "L1-000"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-000.main_keyword}}"
+        "L1-000.main_keyword"
       ],
       "abstract_tier_binding": {
         "capability_tier": "deterministic_tool_tier",
@@ -13594,10 +13752,10 @@
         "L1-000"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-000.first_party_evidence}}",
-        "{{row.L1-000.main_keyword}}",
-        "{{row.L1-000.target_outcome}}",
-        "{{row.L1-000.topics}}"
+        "L1-000.first_party_evidence",
+        "L1-000.main_keyword",
+        "L1-000.target_outcome",
+        "L1-000.topics"
       ],
       "abstract_tier_binding": {
         "capability_tier": "deterministic_tool_tier",
@@ -13842,7 +14000,7 @@
         "L1-000"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-000.market}}"
+        "L1-000.market"
       ],
       "abstract_tier_binding": {
         "capability_tier": "deterministic_tool_tier",
@@ -14034,7 +14192,7 @@
         "L1-000"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-000.site_url}}"
+        "L1-000.site_url"
       ],
       "abstract_tier_binding": {
         "capability_tier": "deterministic_tool_tier",
@@ -14264,20 +14422,19 @@
         "min_approval_score": 0.9
       },
       "system_instruction": {
-        "role": "You tag whether an analysis date overlaps a search-engine ranking rollout, and you report honestly when no update catalogue is available.",
+        "role": "You tag whether an analysis date overlaps a search-engine ranking rollout using the deterministic updates_catalog.json (+/-7d) window.",
         "rules": [
-          "Take analysis_date as the UTC calendar date of research_brief.generated_at, written YYYY-MM-DD; leave it empty when generated_at is empty.",
-          "Set catalogue_available to true only when an update catalogue is supplied to you in this run; this contract version supplies none.",
-          "When catalogue_available is false, return status INSUFFICIENT_INPUT with \"update_catalogue\" in missing, both overlap flags false, counts null and items empty; never recall rollout dates from memory.",
-          "When catalogue_available is true, match the analysis date only against the supplied catalogue entries; count an entry as overlapping when the analysis date falls inside its date range padded by its window_days, or by 0 when the catalogue gives none; set source to the catalogue matched.",
+          "Resolve analysis_date in YYYY-MM-DD UTC from research_brief.generated_at when present, or the runtime analysis_date otherwise.",
+          "Match analysis_date deterministically against docs/industry_updates_2025_2026/updates_catalog.json using a +/-7 day overlap window (window_days = 7, catalogue_available = true).",
+          "Set source to docs/industry_updates_2025_2026/updates_catalog.json when the bundled catalogue is loaded; return INSUFFICIENT_INPUT only if the catalogue or date is unavailable.",
           "Set has_ranking_update_overlap and suppress_reactive_rewrites to true only when a ranking rollout entry overlaps; count ranking and all overlaps separately."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else.",
-        "objective": "Tag whether the brief's analysis date overlaps a ranking rollout. No update catalogue is a declared input yet, so the column reports INSUFFICIENT_INPUT and never a real overlap answer.",
-        "on_missing_input": "If research_brief.generated_at is null or empty, return status INSUFFICIENT_INPUT, list research_brief.generated_at in missing, and return analysis_date as an empty string. In this contract version no update catalogue is a declared input, so on every run return status INSUFFICIENT_INPUT, list update_catalogue in missing, set catalogue_available to false, return items as an empty array, set window_days, ranking_overlap_count, all_overlap_count, source and confidence to null, and set has_ranking_update_overlap and suppress_reactive_rewrites to false. Those two false values are placeholders, not findings: a downstream column may read them only when this column's status is OK and catalogue_available is true.",
+        "objective": "Tag whether the analysis date overlaps a search-engine ranking rollout using the bundled deterministic docs/industry_updates_2025_2026/updates_catalog.json (+/-7d) window.",
+        "on_missing_input": "When the bundled docs/industry_updates_2025_2026/updates_catalog.json catalogue is loaded, evaluate the +/-7 day overlap window against research_brief.generated_at (or runtime analysis_date when the brief timestamp is absent) and return status OK with catalogue_available true and window_days 7. Return status INSUFFICIENT_INPUT only when neither analysis_date nor updates_catalog.json is available.",
         "contract_version": "1.0"
       },
-      "dynamic_prompt": "Analysis date source (brief generation time): {{research_brief.generated_at}}",
+      "dynamic_prompt": "Analysis date source (brief generation time, +/-7d against bundled updates_catalog.json): {{research_brief.generated_at}}",
       "output_contract": {
         "output_type": "json",
         "json_schema": {
@@ -14530,7 +14687,7 @@
         ],
         "resolved_output_contract_text": "Return ONLY a single valid, machine-parseable JSON object (no markdown fences or commentary, >= 1 key). REQUIRED top-level JSON keys: [summary:string, items:array<object>, analysis_date:string, has_ranking_update_overlap:boolean, suppress_reactive_rewrites:boolean].",
         "contract_version": "1.0",
-        "on_missing_input": "If research_brief.generated_at is null or empty, return status INSUFFICIENT_INPUT, list research_brief.generated_at in missing, and return analysis_date as an empty string. In this contract version no update catalogue is a declared input, so on every run return status INSUFFICIENT_INPUT, list update_catalogue in missing, set catalogue_available to false, return items as an empty array, set window_days, ranking_overlap_count, all_overlap_count, source and confidence to null, and set has_ranking_update_overlap and suppress_reactive_rewrites to false. Those two false values are placeholders, not findings: a downstream column may read them only when this column's status is OK and catalogue_available is true.",
+        "on_missing_input": "When the bundled docs/industry_updates_2025_2026/updates_catalog.json catalogue is loaded, evaluate the +/-7 day overlap window against research_brief.generated_at (or runtime analysis_date when the brief timestamp is absent) and return status OK with catalogue_available true and window_days 7. Return status INSUFFICIENT_INPUT only when neither analysis_date nor updates_catalog.json is available.",
         "insufficient_input_template": {
           "status": "INSUFFICIENT_INPUT",
           "missing": [],
@@ -14569,13 +14726,13 @@
         "reads": [
           {
             "ref": "research_brief.generated_at",
-            "required": true,
-            "why": "the brief generation time, from which the UTC analysis date is taken"
+            "required": false,
+            "why": "optional brief generation timestamp; falls back to runtime analysis_date with bundled updates_catalog.json"
           }
         ],
         "contract_version": "1.0"
       },
-      "insufficient_input_behavior": "If research_brief.generated_at is null or empty, return status INSUFFICIENT_INPUT, list research_brief.generated_at in missing, and return analysis_date as an empty string. In this contract version no update catalogue is a declared input, so on every run return status INSUFFICIENT_INPUT, list update_catalogue in missing, set catalogue_available to false, return items as an empty array, set window_days, ranking_overlap_count, all_overlap_count, source and confidence to null, and set has_ranking_update_overlap and suppress_reactive_rewrites to false. Those two false values are placeholders, not findings: a downstream column may read them only when this column's status is OK and catalogue_available is true.",
+      "insufficient_input_behavior": "When the bundled docs/industry_updates_2025_2026/updates_catalog.json catalogue is loaded, evaluate the +/-7 day overlap window against research_brief.generated_at (or runtime analysis_date when the brief timestamp is absent) and return status OK with catalogue_available true and window_days 7. Return status INSUFFICIENT_INPUT only when neither analysis_date nor updates_catalog.json is available.",
       "insufficient_input_template": {
         "status": "INSUFFICIENT_INPUT",
         "missing": [],
@@ -14593,10 +14750,8 @@
       },
       "insufficient_input": {
         "status": "INSUFFICIENT_INPUT",
-        "on_missing_input": "If research_brief.generated_at is null or empty, return status INSUFFICIENT_INPUT, list research_brief.generated_at in missing, and return analysis_date as an empty string. In this contract version no update catalogue is a declared input, so on every run return status INSUFFICIENT_INPUT, list update_catalogue in missing, set catalogue_available to false, return items as an empty array, set window_days, ranking_overlap_count, all_overlap_count, source and confidence to null, and set has_ranking_update_overlap and suppress_reactive_rewrites to false. Those two false values are placeholders, not findings: a downstream column may read them only when this column's status is OK and catalogue_available is true.",
-        "required_reads": [
-          "research_brief.generated_at"
-        ]
+        "on_missing_input": "When the bundled docs/industry_updates_2025_2026/updates_catalog.json catalogue is loaded, evaluate the +/-7 day overlap window against research_brief.generated_at (or runtime analysis_date when the brief timestamp is absent) and return status OK with catalogue_available true and window_days 7. Return status INSUFFICIENT_INPUT only when neither analysis_date nor updates_catalog.json is available.",
+        "required_reads": []
       }
     },
     {
@@ -14625,13 +14780,13 @@
         "L1-904"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-001.value}}",
-        "{{row.L1-002.value}}",
-        "{{row.L1-901.value}}",
-        "{{row.L1-903.value}}",
-        "{{row.L1-904.desired_outcome}}",
-        "{{row.L1-904.primary_topic}}",
-        "{{row.L1-904.topics}}"
+        "L1-001.value",
+        "L1-002.value",
+        "L1-901.value",
+        "L1-903.value",
+        "L1-904.desired_outcome",
+        "L1-904.primary_topic",
+        "L1-904.topics"
       ],
       "abstract_tier_binding": {
         "capability_tier": "reasoning_tier",
@@ -15008,13 +15163,13 @@
         "L1-905"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-000.market}}",
-        "{{row.L1-000.target_outcome}}",
-        "{{row.L1-905.brand_voice_and_persona}}",
-        "{{row.L1-905.compliance_guardrails}}",
-        "{{row.L1-905.inferred_subject_vertical}}",
-        "{{row.L1-905.is_regulated_ymyl}}",
-        "{{row.L1-905.status}}"
+        "L1-000.market",
+        "L1-000.target_outcome",
+        "L1-905.brand_voice_and_persona",
+        "L1-905.compliance_guardrails",
+        "L1-905.inferred_subject_vertical",
+        "L1-905.is_regulated_ymyl",
+        "L1-905.status"
       ],
       "abstract_tier_binding": {
         "capability_tier": "extractor_tier",
@@ -15379,10 +15534,10 @@
         "L1-905"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-001.value}}",
-        "{{row.L1-002.value}}",
-        "{{row.L1-901.value}}",
-        "{{row.L1-905.adapted_prompt_framing}}"
+        "L1-001.value",
+        "L1-002.value",
+        "L1-901.value",
+        "L1-905.adapted_prompt_framing"
       ],
       "abstract_tier_binding": {
         "capability_tier": "extractor_tier",
@@ -15720,9 +15875,9 @@
         "L1-905"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-001.value}}",
-        "{{row.L1-903.value}}",
-        "{{row.L1-905.adapted_prompt_framing}}"
+        "L1-001.value",
+        "L1-903.value",
+        "L1-905.adapted_prompt_framing"
       ],
       "abstract_tier_binding": {
         "capability_tier": "reasoning_tier",
@@ -16168,11 +16323,11 @@
         "L1-905"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-001.value}}",
-        "{{row.L1-902.catalogue_available}}",
-        "{{row.L1-902.has_ranking_update_overlap}}",
-        "{{row.L1-902.status}}",
-        "{{row.L1-905.adapted_prompt_framing}}"
+        "L1-001.value",
+        "L1-902.catalogue_available",
+        "L1-902.has_ranking_update_overlap",
+        "L1-902.status",
+        "L1-905.adapted_prompt_framing"
       ],
       "abstract_tier_binding": {
         "capability_tier": "extractor_tier",
@@ -16700,8 +16855,8 @@
         "L1-905"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-001.value}}",
-        "{{row.L1-901.value}}"
+        "L1-001.value",
+        "L1-901.value"
       ],
       "abstract_tier_binding": {
         "capability_tier": "reasoning_tier",
@@ -17079,9 +17234,9 @@
         "L1-905"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-001.value}}",
-        "{{row.L1-002.value}}",
-        "{{row.L1-905.compliance_guardrails}}"
+        "L1-001.value",
+        "L1-002.value",
+        "L1-905.compliance_guardrails"
       ],
       "abstract_tier_binding": {
         "capability_tier": "judge_tier",
@@ -17469,7 +17624,7 @@
         "L1-905"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-901.value}}"
+        "L1-901.value"
       ],
       "abstract_tier_binding": {
         "capability_tier": "extractor_tier",
@@ -17846,14 +18001,14 @@
         "L2-902"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-901.value}}",
-        "{{row.L1-905.adapted_prompt_framing}}",
-        "{{row.L1-905.compliance_guardrails}}",
-        "{{row.L2-102.buyer_objections}}",
-        "{{row.L2-102.competitor_gaps}}",
-        "{{row.L2-102.core_entities}}",
-        "{{row.L2-102.proof_opportunities}}",
-        "{{row.L2-902.sub_queries}}"
+        "L1-901.value",
+        "L1-905.adapted_prompt_framing",
+        "L1-905.compliance_guardrails",
+        "L2-102.buyer_objections",
+        "L2-102.competitor_gaps",
+        "L2-102.core_entities",
+        "L2-102.proof_opportunities",
+        "L2-902.sub_queries"
       ],
       "abstract_tier_binding": {
         "capability_tier": "reasoning_tier",
@@ -18345,9 +18500,9 @@
         "L3-901"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.adapted_prompt_framing}}",
-        "{{row.L1-905.compliance_guardrails}}",
-        "{{row.L3-901.items}}"
+        "L1-905.adapted_prompt_framing",
+        "L1-905.compliance_guardrails",
+        "L3-901.items"
       ],
       "abstract_tier_binding": {
         "capability_tier": "reasoning_tier",
@@ -18711,8 +18866,8 @@
         "L3-901"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.adapted_prompt_framing}}",
-        "{{row.L3-901.items}}"
+        "L1-905.adapted_prompt_framing",
+        "L3-901.items"
       ],
       "abstract_tier_binding": {
         "capability_tier": "extractor_tier",
@@ -19025,11 +19180,11 @@
         "L3-901"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-901.value}}",
-        "{{row.L1-905.brand_voice_and_persona}}",
-        "{{row.L1-905.compliance_guardrails}}",
-        "{{row.L3-901.h1_title}}",
-        "{{row.L3-901.items}}"
+        "L1-901.value",
+        "L1-905.brand_voice_and_persona",
+        "L1-905.compliance_guardrails",
+        "L3-901.h1_title",
+        "L3-901.items"
       ],
       "abstract_tier_binding": {
         "capability_tier": "writer_tier",
@@ -19408,12 +19563,12 @@
         "L3-904"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.adapted_prompt_framing}}",
-        "{{row.L1-905.compliance_guardrails}}",
-        "{{row.L3-904.headline}}",
-        "{{row.L3-904.items}}",
-        "{{row.L3-904.primary_cta}}",
-        "{{row.L3-904.secondary_cta}}"
+        "L1-905.adapted_prompt_framing",
+        "L1-905.compliance_guardrails",
+        "L3-904.headline",
+        "L3-904.items",
+        "L3-904.primary_cta",
+        "L3-904.secondary_cta"
       ],
       "abstract_tier_binding": {
         "capability_tier": "writer_tier",
@@ -19887,10 +20042,10 @@
         "L3-901"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-001.value}}",
-        "{{row.L1-905.adapted_prompt_framing}}",
-        "{{row.L1-905.compliance_guardrails}}",
-        "{{row.L3-901.h1_title}}"
+        "L1-001.value",
+        "L1-905.adapted_prompt_framing",
+        "L1-905.compliance_guardrails",
+        "L3-901.h1_title"
       ],
       "abstract_tier_binding": {
         "capability_tier": "extractor_tier",
@@ -20133,11 +20288,11 @@
         "L3-901"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-001.value}}",
-        "{{row.L1-905.adapted_prompt_framing}}",
-        "{{row.L1-905.compliance_guardrails}}",
-        "{{row.L3-901.h1_title}}",
-        "{{row.L3-901.summary}}"
+        "L1-001.value",
+        "L1-905.adapted_prompt_framing",
+        "L1-905.compliance_guardrails",
+        "L3-901.h1_title",
+        "L3-901.summary"
       ],
       "abstract_tier_binding": {
         "capability_tier": "extractor_tier",
@@ -20386,7 +20541,7 @@
         "L1-905"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-001.value}}"
+        "L1-001.value"
       ],
       "abstract_tier_binding": {
         "capability_tier": "extractor_tier",
@@ -20595,12 +20750,12 @@
         "L3-903"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.adapted_prompt_framing}}",
-        "{{row.L1-905.brand_voice_and_persona}}",
-        "{{row.L1-905.compliance_guardrails}}",
-        "{{row.L3-901.items}}",
-        "{{row.L3-902.items}}",
-        "{{row.L3-903.items}}"
+        "L1-905.adapted_prompt_framing",
+        "L1-905.brand_voice_and_persona",
+        "L1-905.compliance_guardrails",
+        "L3-901.items",
+        "L3-902.items",
+        "L3-903.items"
       ],
       "abstract_tier_binding": {
         "capability_tier": "writer_tier",
@@ -20879,12 +21034,12 @@
         "L4-901"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.adapted_prompt_framing}}",
-        "{{row.L1-905.brand_voice_and_persona}}",
-        "{{row.L1-905.compliance_guardrails}}",
-        "{{row.L3-902.items}}",
-        "{{row.L3-903.items}}",
-        "{{row.L4-901.value}}"
+        "L1-905.adapted_prompt_framing",
+        "L1-905.brand_voice_and_persona",
+        "L1-905.compliance_guardrails",
+        "L3-902.items",
+        "L3-903.items",
+        "L4-901.value"
       ],
       "abstract_tier_binding": {
         "capability_tier": "writer_tier",
@@ -21151,11 +21306,11 @@
         "L4-902"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.adapted_prompt_framing}}",
-        "{{row.L1-905.brand_voice_and_persona}}",
-        "{{row.L1-905.compliance_guardrails}}",
-        "{{row.L3-902.items}}",
-        "{{row.L4-902.value}}"
+        "L1-905.adapted_prompt_framing",
+        "L1-905.brand_voice_and_persona",
+        "L1-905.compliance_guardrails",
+        "L3-902.items",
+        "L4-902.value"
       ],
       "abstract_tier_binding": {
         "capability_tier": "writer_tier",
@@ -21417,12 +21572,12 @@
         "L4-903"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-000.first_party_evidence}}",
-        "{{row.L1-905.adapted_prompt_framing}}",
-        "{{row.L1-905.brand_voice_and_persona}}",
-        "{{row.L1-905.compliance_guardrails}}",
-        "{{row.L3-902.items}}",
-        "{{row.L4-903.value}}"
+        "L1-000.first_party_evidence",
+        "L1-905.adapted_prompt_framing",
+        "L1-905.brand_voice_and_persona",
+        "L1-905.compliance_guardrails",
+        "L3-902.items",
+        "L4-903.value"
       ],
       "abstract_tier_binding": {
         "capability_tier": "writer_tier",
@@ -21693,11 +21848,11 @@
         "L4-904"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.adapted_prompt_framing}}",
-        "{{row.L1-905.brand_voice_and_persona}}",
-        "{{row.L1-905.compliance_guardrails}}",
-        "{{row.L3-902.items}}",
-        "{{row.L4-904.value}}"
+        "L1-905.adapted_prompt_framing",
+        "L1-905.brand_voice_and_persona",
+        "L1-905.compliance_guardrails",
+        "L3-902.items",
+        "L4-904.value"
       ],
       "abstract_tier_binding": {
         "capability_tier": "writer_tier",
@@ -21956,10 +22111,10 @@
         "L4-905"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.adapted_prompt_framing}}",
-        "{{row.L1-905.brand_voice_and_persona}}",
-        "{{row.L3-902.items}}",
-        "{{row.L4-905.value}}"
+        "L1-905.adapted_prompt_framing",
+        "L1-905.brand_voice_and_persona",
+        "L3-902.items",
+        "L4-905.value"
       ],
       "abstract_tier_binding": {
         "capability_tier": "writer_tier",
@@ -22207,14 +22362,14 @@
         "L4-906"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.brand_voice_and_persona}}",
-        "{{row.L2-902.items}}",
-        "{{row.L4-901.value}}",
-        "{{row.L4-902.value}}",
-        "{{row.L4-903.value}}",
-        "{{row.L4-904.value}}",
-        "{{row.L4-905.value}}",
-        "{{row.L4-906.value}}"
+        "L1-905.brand_voice_and_persona",
+        "L2-902.items",
+        "L4-901.value",
+        "L4-902.value",
+        "L4-903.value",
+        "L4-904.value",
+        "L4-905.value",
+        "L4-906.value"
       ],
       "abstract_tier_binding": {
         "capability_tier": "writer_tier",
@@ -22588,13 +22743,13 @@
         "L4-906"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.brand_voice_and_persona}}",
-        "{{row.L3-905.cta_ladder}}",
-        "{{row.L3-905.pricing_framing}}",
-        "{{row.L3-905.risk_reversal_guarantee}}",
-        "{{row.L3-905.timeline_promise}}",
-        "{{row.L3-905.value_anchors}}",
-        "{{row.L4-906.value}}"
+        "L1-905.brand_voice_and_persona",
+        "L3-905.cta_ladder",
+        "L3-905.pricing_framing",
+        "L3-905.risk_reversal_guarantee",
+        "L3-905.timeline_promise",
+        "L3-905.value_anchors",
+        "L4-906.value"
       ],
       "abstract_tier_binding": {
         "capability_tier": "writer_tier",
@@ -22931,12 +23086,12 @@
         "L4-906"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L4-901.value}}",
-        "{{row.L4-902.value}}",
-        "{{row.L4-903.value}}",
-        "{{row.L4-904.value}}",
-        "{{row.L4-905.value}}",
-        "{{row.L4-906.value}}"
+        "L4-901.value",
+        "L4-902.value",
+        "L4-903.value",
+        "L4-904.value",
+        "L4-905.value",
+        "L4-906.value"
       ],
       "abstract_tier_binding": {
         "capability_tier": "deterministic_tool_tier",
@@ -23391,8 +23546,11 @@
         "technical_deep_dive"
       ],
       "depends_on": [
+        "L1-000",
         "L1-001",
         "L1-002",
+        "L1-007",
+        "L1-901",
         "L1-903",
         "L1-905",
         "L4-301",
@@ -23400,12 +23558,16 @@
         "L4-901"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-001.value}}",
-        "{{row.L1-002.value}}",
-        "{{row.L1-905.inferred_subject_vertical}}",
-        "{{row.L4-301.value}}",
-        "{{row.L4-303.value}}",
-        "{{row.L4-901.value}}"
+        "L1-000.first_party_evidence",
+        "L1-001.value",
+        "L1-002.value",
+        "L1-007.value",
+        "L1-901.value",
+        "L1-903.value",
+        "L1-905.inferred_subject_vertical",
+        "L4-301.value",
+        "L4-303.value",
+        "L4-901.value"
       ],
       "abstract_tier_binding": {
         "capability_tier": "extractor_tier",
@@ -23446,20 +23608,20 @@
         "min_approval_score": 0.9
       },
       "system_instruction": {
-        "role": "You assemble a linked schema.org graph for one page from the fields it is given and nothing else.",
+        "role": "You assemble a linked active-2026 schema.org @graph for one page strictly from its declared read fields.",
         "rules": [
-          "Emit only WebPage and Article nodes, each with a unique fragment @id such as #webpage or #article, and link them with isPartOf or mainEntityOfPage.",
-          "Fill a property only with a value taken or condensed from a read field, and leave the property out when no read field supplies it.",
-          "Never invent an organization, person, credential, rating, review count, price, address, telephone number or URL; no read field supplies them, so emit no Organization, Person, LocalBusiness, Product, Service or BreadcrumbList node.",
-          "Set author_node to empty strings, author_bio to null and author_evidence_available to false, because the first-party author evidence is not among the read fields.",
-          "Return an empty @graph and list the missing refs when a required read is absent or empty; never emit a retired schema type."
+          "Emit only nodes from the 11-type active 2026 allowlist (Organization, Person, Product, Offer, Service, LocalBusiness, BreadcrumbList, Event, VideoObject, WebPage, Article) with stable fragment @id links; never emit retired FAQPage or HowTo nodes.",
+          "Anchor @id and url values to L1-007.value (or research_brief.own.ranking_url when L1-007.value is empty) and L4-303.value; never fabricate third-party publisher domains or unverified /terms URLs.",
+          "Emit Organization, Service, Product, Offer, LocalBusiness, Person or BreadcrumbList nodes whenever grounded in L1-903.value, L1-901.value and L1-000.first_party_evidence; omit Offer priceCurrency/availability when no price is supplied.",
+          "Populate author_node, author_bio and author_evidence_available = true when L1-000.first_party_evidence or L1-903.value supplies named author or practitioner credentials; otherwise keep author_node empty strings, author_bio null and author_evidence_available false.",
+          "Return an empty @graph and list missing refs when a required read is absent or empty."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else.",
-        "objective": "Build a linked JSON-LD graph for the page from the title, slug, opening part and keyword, using only the active entity types that these reads support.",
+        "objective": "Build a linked active-2026 JSON-LD @graph for the page grounded in the page archetype, site URL, site description, first-party evidence, title, slug, opening part and keyword.",
         "on_missing_input": "If a required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, return an empty summary, an empty @graph and an empty items array, return empty strings in author_node, null for author_bio and confidence, and false for author_evidence_available.",
         "contract_version": "1.0"
       },
-      "dynamic_prompt": "Build the linked graph for this page.\nKeyword: {{row.L1-001.value}}\nMarket: {{row.L1-002.value}}\nVertical: {{row.L1-905.inferred_subject_vertical}}\nTitle: {{row.L4-301.value}}\nSlug: {{row.L4-303.value}}\nOpening part: {{row.L4-901.value}}",
+      "dynamic_prompt": "Build the linked graph for this page.\nKeyword: {{row.L1-001.value}}\nMarket: {{row.L1-002.value}}\nPage archetype: {{row.L1-901.value}}\nSite base URL: {{row.L1-007.value}}\nRanked URL fallback: {{research_brief.own.ranking_url}}\nSite & brand description: {{row.L1-903.value}}\nFirst-party evidence: {{row.L1-000.first_party_evidence}}\nVertical: {{row.L1-905.inferred_subject_vertical}}\nTitle: {{row.L4-301.value}}\nSlug: {{row.L4-303.value}}\nOpening part: {{row.L4-901.value}}",
       "output_contract": {
         "output_type": "json",
         "json_schema": {
@@ -23522,11 +23684,23 @@
                       "@type": {
                         "type": "string",
                         "enum": [
+                          "Organization",
+                          "Person",
+                          "Product",
+                          "Offer",
+                          "Service",
+                          "LocalBusiness",
+                          "BreadcrumbList",
+                          "Event",
+                          "VideoObject",
                           "WebPage",
                           "Article"
                         ]
                       },
                       "@id": {
+                        "type": "string"
+                      },
+                      "url": {
                         "type": "string"
                       },
                       "name": {
@@ -23550,11 +23724,105 @@
                       "contentLocation": {
                         "type": "string"
                       },
+                      "inLanguage": {
+                        "type": "string"
+                      },
+                      "areaServed": {
+                        "type": "string"
+                      },
+                      "serviceType": {
+                        "type": "string"
+                      },
                       "isPartOf": {
                         "type": "string"
                       },
                       "mainEntityOfPage": {
                         "type": "string"
+                      },
+                      "publisher": {
+                        "type": "string"
+                      },
+                      "author": {
+                        "type": "string"
+                      },
+                      "provider": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": "string"
+                      },
+                      "jobTitle": {
+                        "type": "string"
+                      },
+                      "priceCurrency": {
+                        "type": "string"
+                      },
+                      "availability": {
+                        "type": "string"
+                      },
+                      "uploadDate": {
+                        "type": "string"
+                      },
+                      "thumbnailUrl": {
+                        "type": "string"
+                      },
+                      "contentUrl": {
+                        "type": "string"
+                      },
+                      "startDate": {
+                        "type": "string"
+                      },
+                      "location": {
+                        "type": "string"
+                      },
+                      "sameAs": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "knowsAbout": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "citation": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "itemListElement": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "@type",
+                            "position",
+                            "name",
+                            "item"
+                          ],
+                          "properties": {
+                            "@type": {
+                              "type": "string",
+                              "enum": [
+                                "ListItem"
+                              ]
+                            },
+                            "position": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "item": {
+                              "type": "string"
+                            }
+                          }
+                        }
                       }
                     }
                   }
@@ -23575,6 +23843,15 @@
                   "node_type": {
                     "type": "string",
                     "enum": [
+                      "Organization",
+                      "Person",
+                      "Product",
+                      "Offer",
+                      "Service",
+                      "LocalBusiness",
+                      "BreadcrumbList",
+                      "Event",
+                      "VideoObject",
                       "WebPage",
                       "Article"
                     ]
@@ -23687,11 +23964,23 @@
                       "@type": {
                         "type": "string",
                         "enum": [
+                          "Organization",
+                          "Person",
+                          "Product",
+                          "Offer",
+                          "Service",
+                          "LocalBusiness",
+                          "BreadcrumbList",
+                          "Event",
+                          "VideoObject",
                           "WebPage",
                           "Article"
                         ]
                       },
                       "@id": {
+                        "type": "string"
+                      },
+                      "url": {
                         "type": "string"
                       },
                       "name": {
@@ -23715,11 +24004,105 @@
                       "contentLocation": {
                         "type": "string"
                       },
+                      "inLanguage": {
+                        "type": "string"
+                      },
+                      "areaServed": {
+                        "type": "string"
+                      },
+                      "serviceType": {
+                        "type": "string"
+                      },
                       "isPartOf": {
                         "type": "string"
                       },
                       "mainEntityOfPage": {
                         "type": "string"
+                      },
+                      "publisher": {
+                        "type": "string"
+                      },
+                      "author": {
+                        "type": "string"
+                      },
+                      "provider": {
+                        "type": "string"
+                      },
+                      "brand": {
+                        "type": "string"
+                      },
+                      "jobTitle": {
+                        "type": "string"
+                      },
+                      "priceCurrency": {
+                        "type": "string"
+                      },
+                      "availability": {
+                        "type": "string"
+                      },
+                      "uploadDate": {
+                        "type": "string"
+                      },
+                      "thumbnailUrl": {
+                        "type": "string"
+                      },
+                      "contentUrl": {
+                        "type": "string"
+                      },
+                      "startDate": {
+                        "type": "string"
+                      },
+                      "location": {
+                        "type": "string"
+                      },
+                      "sameAs": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "knowsAbout": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "citation": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "itemListElement": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "@type",
+                            "position",
+                            "name",
+                            "item"
+                          ],
+                          "properties": {
+                            "@type": {
+                              "type": "string",
+                              "enum": [
+                                "ListItem"
+                              ]
+                            },
+                            "position": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "item": {
+                              "type": "string"
+                            }
+                          }
+                        }
                       }
                     }
                   }
@@ -23740,6 +24123,15 @@
                   "node_type": {
                     "type": "string",
                     "enum": [
+                      "Organization",
+                      "Person",
+                      "Product",
+                      "Offer",
+                      "Service",
+                      "LocalBusiness",
+                      "BreadcrumbList",
+                      "Event",
+                      "VideoObject",
                       "WebPage",
                       "Article"
                     ]
@@ -23863,27 +24255,52 @@
           {
             "ref": "L1-002.value",
             "required": false,
-            "why": "the market the page addresses, for the content location"
+            "why": "the market the page addresses, for contentLocation and areaServed"
+          },
+          {
+            "ref": "L1-000.first_party_evidence",
+            "required": false,
+            "why": "verified credentials, author bio facts, attestations and benchmarks grounding Organization, Person, Service or Product nodes"
+          },
+          {
+            "ref": "L1-007.value",
+            "required": false,
+            "why": "verified target site base URL anchoring @id and url values"
+          },
+          {
+            "ref": "L1-901.value",
+            "required": false,
+            "why": "page archetype selecting commercial vs editorial primary @graph entities"
+          },
+          {
+            "ref": "L1-903.value",
+            "required": false,
+            "why": "overall site and publisher brand description grounding Organization or LocalBusiness identity"
           },
           {
             "ref": "L1-905.inferred_subject_vertical",
             "required": false,
-            "why": "the vertical that sets the article section"
+            "why": "the vertical that sets the articleSection or serviceType"
           },
           {
             "ref": "L4-301.value",
             "required": true,
-            "why": "the meta title, used as the page name and article headline"
+            "why": "the meta title, used as the page name and headline"
           },
           {
             "ref": "L4-303.value",
             "required": true,
-            "why": "the canonical slug, used as the page identifier"
+            "why": "the canonical slug, used as the page identifier and canonical URL path"
           },
           {
             "ref": "L4-901.value",
             "required": true,
-            "why": "the opening part, used for descriptions"
+            "why": "the opening part, used for grounded descriptions"
+          },
+          {
+            "ref": "research_brief.own.ranking_url",
+            "required": false,
+            "why": "optional existing ranked URL from the research brief when site URL is unset"
           }
         ],
         "contract_version": "1.0"
@@ -23940,12 +24357,12 @@
         "L3-905"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L3-905.core_offer}}",
-        "{{row.L3-905.cta_ladder}}",
-        "{{row.L3-905.pricing_framing}}",
-        "{{row.L3-905.risk_reversal_guarantee}}",
-        "{{row.L3-905.timeline_promise}}",
-        "{{row.L3-905.value_anchors}}"
+        "L3-905.core_offer",
+        "L3-905.cta_ladder",
+        "L3-905.pricing_framing",
+        "L3-905.risk_reversal_guarantee",
+        "L3-905.timeline_promise",
+        "L3-905.value_anchors"
       ],
       "abstract_tier_binding": {
         "capability_tier": "extractor_tier",
@@ -23991,8 +24408,8 @@
           "Write offer_attribute items only from the core_offer, value_anchors, pricing_framing, timeline_promise and risk_reversal_guarantee read fields, and name the source field in source_ref.",
           "Write conversational_qa items with a buyer question in label and a one-sentence answer in value, built only from the read fields.",
           "Write cta_action items from cta_ladder, with the role in label and the call to action in value.",
-          "Set min_product_image_px to 500; set width and height to null, because no read field supplies image dimensions.",
-          "Set handling_cutoff_time and minimum_order_value to null, and set compatible_accessories, substitutes and loyalty_labels to empty arrays, because no read field supplies them.",
+          "Set min_product_image_px >= 500 (target 1024+ px) and set explicit integer width and height >= 500 (e.g. 1200x1200 or 1024x1024) for commercial product/offer feeds, or null when non-applicable.",
+          "Set handling_cutoff_time and minimum_order_value to null unless stated in a read field, and keep compatible_accessories, substitutes and loyalty_labels grounded strictly in read fields.",
           "Do not write a price, cutoff time or minimum order unless a read field states it."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else.",
@@ -24400,10 +24817,10 @@
         "L4-901"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-901.value}}",
-        "{{row.L1-905.brand_voice_and_persona}}",
-        "{{row.L1-905.compliance_guardrails}}",
-        "{{row.L1-905.visual_style_seed}}"
+        "L1-901.value",
+        "L1-905.brand_voice_and_persona",
+        "L1-905.compliance_guardrails",
+        "L1-905.visual_style_seed"
       ],
       "abstract_tier_binding": {
         "capability_tier": "reasoning_tier",
@@ -24755,9 +25172,9 @@
         "L5-901"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.compliance_guardrails}}",
-        "{{row.L4-901.value}}",
-        "{{row.L5-901.items}}"
+        "L1-905.compliance_guardrails",
+        "L4-901.value",
+        "L5-901.items"
       ],
       "abstract_tier_binding": {
         "capability_tier": "extractor_tier",
@@ -24801,16 +25218,15 @@
       "system_instruction": {
         "role": "You are an image prompt writer who turns an opening promise and a locked art direction into hero image prompts.",
         "rules": [
-          "Write exactly three items in this order: a 16:9 item with placement page_header_banner, a 1:1 item with placement square_social_preview, and a 4:5 item with placement card_preview.",
+          "Write three items in order: a 16:9 item with placement page_header_banner (e.g. 1920x1080 or 1536x864), a 1:1 item with placement square_social_preview (1024x1024+), and a 4:5 item with placement card_preview (1024x1280+), each with explicit integer width >= 500 and height >= 500 (target >= 1024 px).",
           "Reuse the palette, lighting and lens tokens of the locked art direction in every prompt.",
-          "Take the subject and action only from the opening promise and add no claim, product or setting it does not state; write none stated in setting when the promise sets no setting.",
-          "Describe camera, lens, composition and lighting in plain visual terms with no camera brand, model or tool name.",
+          "Take the subject and action only from the opening promise and add no claim, product or setting it does not state.",
+          "Describe camera, lens, composition and lighting in plain visual terms with no camera brand, model or vendor name.",
           "Show no text, numbers, logos or lettering in the image, and write alt_text as a plain description of what is visible.",
           "Begin each negative_prompt with Avoid, and include no text and no identifiable real people.",
           "Write asset_id and filename_slug in lowercase letters and hyphens only, unique within the output.",
           "If the opening promise or the art direction is empty, return INSUFFICIENT_INPUT and empty items.",
-          "Write summary as one sentence naming the three placements.",
-          "Set confidence to null unless a read field supports a number."
+          "Write summary as one sentence naming the three placements, and set confidence to null unless supported."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else.",
         "objective": "Write one ready-to-use hero image prompt for each standard aspect ratio, all built from the opening promise and the locked art direction.",
@@ -24920,6 +25336,14 @@
                       "square_social_preview",
                       ""
                     ]
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 500
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 500
                   }
                 }
               }
@@ -25034,6 +25458,14 @@
                       "square_social_preview",
                       ""
                     ]
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 500
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 500
                   }
                 }
               }
@@ -25170,10 +25602,10 @@
         "L5-901"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.compliance_guardrails}}",
-        "{{row.L3-901.items}}",
-        "{{row.L3-902.items}}",
-        "{{row.L5-901.items}}"
+        "L1-905.compliance_guardrails",
+        "L3-901.items",
+        "L3-902.items",
+        "L5-901.items"
       ],
       "abstract_tier_binding": {
         "capability_tier": "extractor_tier",
@@ -25580,9 +26012,9 @@
         "L5-901"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.compliance_guardrails}}",
-        "{{row.L4-904.value}}",
-        "{{row.L5-901.items}}"
+        "L1-905.compliance_guardrails",
+        "L4-904.value",
+        "L5-901.items"
       ],
       "abstract_tier_binding": {
         "capability_tier": "extractor_tier",
@@ -26030,10 +26462,10 @@
         "L5-901"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.compliance_guardrails}}",
-        "{{row.L3-905.core_offer}}",
-        "{{row.L3-905.value_anchors}}",
-        "{{row.L5-901.items}}"
+        "L1-905.compliance_guardrails",
+        "L3-905.core_offer",
+        "L3-905.value_anchors",
+        "L5-901.items"
       ],
       "abstract_tier_binding": {
         "capability_tier": "extractor_tier",
@@ -26077,16 +26509,14 @@
       "system_instruction": {
         "role": "You are an offer gallery art director who plans four narrative shots from an offer and its value anchors.",
         "rules": [
-          "Write four items in this order: core_utility, real_world_context, durability_proof and craftsmanship_close_up, with shot_number 1, 2, 3 and 4.",
-          "Write the third item, the durability proof shot, with shot_role durability_proof only when a value anchor's buyer_benefit states a durability benefit; otherwise write its shot_role as an empty string and leave its other fields empty.",
-          "Show the offer only as the core offer and value anchors describe it; add no feature, price, guarantee or result they do not state.",
+          "Write four items in order: core_utility, real_world_context, durability_proof and craftsmanship_close_up, with shot_number 1, 2, 3 and 4, and explicit integer width >= 500 and height >= 500 (target >= 1024x1024).",
+          "Populate durability_proof only when a value anchor states a durability or reliability benefit; otherwise set shot_role to an empty string.",
+          "Show the offer only as the core offer and value anchors describe it; add no unstated feature, price, guarantee or result.",
           "Show no text, price, guarantee or claim inside any frame.",
-          "Set linked_benefit to the buyer_benefit of one value anchor, copied word for word, or to an empty string when no anchor applies.",
-          "Reuse the locked palette and lighting tokens so the four shots read as one consistent set.",
+          "Set linked_benefit to the buyer_benefit of one value anchor copied verbatim, or an empty string when none applies.",
+          "Reuse the locked palette and lighting tokens so the four shots read as one cohesive set.",
           "Begin every negative_prompt with Avoid, and include no text, no logos and no identifiable real people.",
-          "If the core offer or the art direction is empty, return INSUFFICIENT_INPUT and empty items.",
-          "Write summary as one sentence naming the shots written.",
-          "Set confidence to null unless a read field supports a number."
+          "If the core offer or the art direction is empty, return INSUFFICIENT_INPUT and empty items."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else.",
         "objective": "Plan the four gallery shots (core utility, real-world context, durability proof, close-up craftsmanship) that show the offer in use.",
@@ -26187,6 +26617,14 @@
                   },
                   "alt_text": {
                     "type": "string"
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 500
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 500
                   }
                 }
               }
@@ -26295,6 +26733,14 @@
                   },
                   "alt_text": {
                     "type": "string"
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 500
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 500
                   }
                 }
               }
@@ -26440,10 +26886,10 @@
         "L5-901"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.brand_voice_and_persona}}",
-        "{{row.L1-905.compliance_guardrails}}",
-        "{{row.L4-906.value}}",
-        "{{row.L5-901.items}}"
+        "L1-905.brand_voice_and_persona",
+        "L1-905.compliance_guardrails",
+        "L4-906.value",
+        "L5-901.items"
       ],
       "abstract_tier_binding": {
         "capability_tier": "extractor_tier",
@@ -26867,11 +27313,11 @@
         "L5-901"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-901.value}}",
-        "{{row.L1-905.brand_voice_and_persona}}",
-        "{{row.L1-905.compliance_guardrails}}",
-        "{{row.L4-901.value}}",
-        "{{row.L5-901.items}}"
+        "L1-901.value",
+        "L1-905.brand_voice_and_persona",
+        "L1-905.compliance_guardrails",
+        "L4-901.value",
+        "L5-901.items"
       ],
       "abstract_tier_binding": {
         "capability_tier": "reasoning_tier",
@@ -27282,10 +27728,10 @@
         "L5-907"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.visual_style_seed}}",
-        "{{row.L4-906.value}}",
-        "{{row.L5-907.items}}",
-        "{{row.L5-907.summary}}"
+        "L1-905.visual_style_seed",
+        "L4-906.value",
+        "L5-907.items",
+        "L5-907.summary"
       ],
       "abstract_tier_binding": {
         "capability_tier": "reasoning_tier",
@@ -27328,17 +27774,12 @@
       "system_instruction": {
         "role": "You write a shot-by-shot storyboard for one video from its planned beats.",
         "rules": [
-          "Write one scene for each planned beat in the input, in the same order, with order numbered from 1 and no gaps, and set source_beat_order to that beat's beat_order.",
-          "Write scene_id as the letter S followed by the order number, for example S1 for order 1; scene_ids are unique and never change.",
-          "Copy narration_text exactly from the beat's narration_text, and write narration_ref as L4-901.value when narration_text is not empty, otherwise as an empty string.",
-          "Write visual, on_screen_text and sfx_cue using only wording found in the read fields, and add no fact, figure, name or claim that they do not state.",
-          "Write visual as one full sentence that also serves as an audio description of the picture, and write alt_text as one plain sentence describing what is visible, copied from visual.",
-          "Write duration_seconds, start_seconds and end_seconds as null: no read field states a duration, and this column never derives one.",
-          "Copy cutdown_aspect_ratios from the beat's cutdown_aspect_ratios.",
-          "Place the closing call to action only in the final scene's on_screen_text, and only when the closing part is read.",
-          "Choose transition from its enum, and use an empty string for the first scene.",
-          "Write summary as one sentence describing the whole storyboard.",
-          "Set confidence to null unless a read field supports a number."
+          "Write one scene for each planned beat in order, numbered from 1 with scene_id S1, S2, ... and source_beat_order matching beat_order.",
+          "Copy narration_text verbatim from the beat's narration_text, and set narration_ref to L4-901.value when non-empty.",
+          "Assign each scene an explicit render-valid duration_seconds from [4, 8, 12] seconds (or null only on INSUFFICIENT_INPUT) and compute monotonic cumulative start_seconds and end_seconds across scenes.",
+          "Write visual, on_screen_text and sfx_cue using only facts and wording grounded in the read fields.",
+          "Copy cutdown_aspect_ratios from the beat and place the closing call to action in the final scene on_screen_text when read.",
+          "Choose transition from its enum (empty string on scene 1) and write summary as one sentence describing the storyboard."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else.",
         "objective": "Turn the planned video beats into an ordered shot-by-shot storyboard with on-screen text, narration references and timing.",
@@ -27418,6 +27859,12 @@
                     "type": [
                       "number",
                       "null"
+                    ],
+                    "enum": [
+                      4,
+                      8,
+                      12,
+                      null
                     ]
                   },
                   "transition": {
@@ -27549,6 +27996,12 @@
                     "type": [
                       "number",
                       "null"
+                    ],
+                    "enum": [
+                      4,
+                      8,
+                      12,
+                      null
                     ]
                   },
                   "transition": {
@@ -27719,16 +28172,16 @@
         "L5-908"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.visual_style_seed}}",
-        "{{row.L5-901.items}}",
-        "{{row.L5-908.items}}"
+        "L1-905.visual_style_seed",
+        "L5-901.items",
+        "L5-908.items"
       ],
       "abstract_tier_binding": {
         "capability_tier": "extractor_tier",
         "render_tier": "video_render_tier",
         "is_deterministic_tool": false,
         "temperature": 0.1,
-        "max_tokens": 8192,
+        "max_tokens": 16384,
         "thinking": {
           "enabled": false,
           "budget_tokens": 0,
@@ -27765,14 +28218,11 @@
       "system_instruction": {
         "role": "You write one video generation prompt per storyboard scene, keeping subjects and lighting consistent across the video.",
         "rules": [
-          "Write one items entry for each storyboard scene in the input, in storyboard order, copying scene_id, order and duration_seconds exactly; add or drop no scene.",
-          "Describe subject_action, camera_move and start_frame_prompt using only what the storyboard and the visual read fields state.",
-          "Write lighting_continuity and continuity_lock only from the lighting tokens of the locked art direction, and use the same continuity_lock wording in every entry.",
-          "Write alt_text as one plain sentence describing the visible content of the start frame.",
-          "Write negative_prompt as one sentence that begins with Avoid and lists unwanted on-screen text, distortion and elements the input does not show.",
-          "Use plain descriptive language with no tool names and no stock filler phrases.",
-          "Write summary as one sentence describing the prompt set.",
-          "Set confidence to null unless a read field supports a number."
+          "Write one items entry for each storyboard scene in order, copying scene_id, order and duration_seconds ([4, 8, 12]s) exactly.",
+          "Include an integer continuity_seed (>= 0) shared across related scenes and a full render-ready prompt string alongside start_frame_prompt, subject_action and camera_move.",
+          "Write lighting_continuity and continuity_lock from the locked art direction tokens, keeping continuity_lock consistent across all scenes.",
+          "Write alt_text as one plain sentence describing the visible start frame and negative_prompt beginning with Avoid (no on-screen text or distortion).",
+          "Use plain descriptive visual language with no model or vendor names."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else.",
         "objective": "Expand each storyboard scene into one video generation prompt with a continuity lock and a negative prompt.",
@@ -27854,9 +28304,22 @@
                     "type": [
                       "number",
                       "null"
+                    ],
+                    "enum": [
+                      4,
+                      8,
+                      12,
+                      null
                     ]
                   },
                   "alt_text": {
+                    "type": "string"
+                  },
+                  "continuity_seed": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "prompt": {
                     "type": "string"
                   }
                 }
@@ -27947,9 +28410,22 @@
                     "type": [
                       "number",
                       "null"
+                    ],
+                    "enum": [
+                      4,
+                      8,
+                      12,
+                      null
                     ]
                   },
                   "alt_text": {
+                    "type": "string"
+                  },
+                  "continuity_seed": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "prompt": {
                     "type": "string"
                   }
                 }
@@ -28089,9 +28565,9 @@
         "L5-908"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.brand_voice_and_persona}}",
-        "{{row.L1-905.compliance_guardrails}}",
-        "{{row.L5-908.items}}"
+        "L1-905.brand_voice_and_persona",
+        "L1-905.compliance_guardrails",
+        "L5-908.items"
       ],
       "abstract_tier_binding": {
         "capability_tier": "writer_tier",
@@ -28135,13 +28611,11 @@
       "system_instruction": {
         "role": "You write the spoken narration for a video as one SSML script, scene by scene.",
         "rules": [
-          "Write one speak element that lists the scenes in scene order; for each scene write a mark element whose name is its scene_id, followed by its narration_text.",
-          "Write narration_text exactly as given, with no added words, connecting words, figures, names or calls to action; omit a scene's text when its narration_text is empty, and escape the characters &, < and > as XML entities.",
-          "Place one break element with strength set to medium between consecutive scenes, and write no time attribute.",
-          "Use only the speak, mark, break and emphasis elements, and use emphasis only on words already present in narration_text.",
-          "Speak in the tone of the brand voice read, and keep every sentence within the compliance guardrails read.",
-          "Do not write any of these phrases yourself: in today's, game-changer, unlock, dive into, look no further, at the end of the day, take it to the next level, cutting-edge, seamless, revolutionary.",
-          "Return the SSML string only as value."
+          "Wrap the spoken narration in a single valid <speak>...</speak> SSML root listing scenes in storyboard order, with <mark name=\"S1\"/> at each scene boundary.",
+          "Keep spoken words grounded strictly in each scene's narration_text, escaping &, < and > inside spoken text.",
+          "Insert explicit timed pauses such as <break time=\"350ms\"/> (200ms..1200ms) or strength attributes between scenes/clauses, and allow inline prosody cues such as (pause), (short pause), or (emphatic) where natural.",
+          "Match the brand_voice_and_persona tone and respect all compliance_guardrails with zero banned AI-slop clichés.",
+          "Return the complete SSML script string in value."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else.",
         "objective": "Write the full narration as one SSML script that follows the storyboard scene order and pauses at scene boundaries.",
@@ -28332,8 +28806,8 @@
         "L5-910"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.brand_voice_and_persona}}",
-        "{{row.L5-910.value}}"
+        "L1-905.brand_voice_and_persona",
+        "L5-910.value"
       ],
       "abstract_tier_binding": {
         "capability_tier": "extractor_tier",
@@ -28377,13 +28851,10 @@
       "system_instruction": {
         "role": "You cast narrator voices for a script and describe their delivery in plain attributes.",
         "rules": [
-          "Include one entry with voice_slot primary and one with voice_slot alternate, with the alternate differing in age_range or register.",
-          "Describe every voice only by age_range, register, pace, tone and prosody_tags; never name a real person, a character or a specific voice source.",
-          "Choose pace from the script's sentence lengths: slow when most sentences are long, brisk when most are short, and moderate otherwise; use one enum option.",
-          "Write emotional_arc as the progression of feeling across the script's opening, middle and close, using only points the script states.",
-          "Keep tone consistent with the brand voice read, and do not assume an industry, audience or accent that the inputs do not state.",
-          "Write summary as one sentence naming the primary voice.",
-          "Set confidence to null unless a read field supports a number."
+          "Include one primary and one alternate voice_slot entry differing in age_range or register, never naming a real person or vendor.",
+          "Populate bounded fish_audio_parameters on each entry (reference_id string, prosody_speed 0.85..1.15, prosody_volume -6.0..6.0, temperature 0.5..0.9, top_p 0.6..0.9, chunk_length 150..300, normalize boolean).",
+          "Select pace (slow, moderate, brisk) from script sentence cadence and map emotional_arc across opening, proof and close.",
+          "Keep tone aligned with brand_voice_and_persona without assuming unstated accents or demographics."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else.",
         "objective": "Cast a primary and an alternate narrator voice and describe their prosody in plain attributes.",
@@ -28479,6 +28950,52 @@
                     "type": "array",
                     "items": {
                       "type": "string"
+                    }
+                  },
+                  "fish_audio_parameters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "reference_id",
+                      "prosody_speed",
+                      "prosody_volume",
+                      "temperature",
+                      "top_p",
+                      "chunk_length",
+                      "normalize"
+                    ],
+                    "properties": {
+                      "reference_id": {
+                        "type": "string"
+                      },
+                      "prosody_speed": {
+                        "type": "number",
+                        "minimum": 0.85,
+                        "maximum": 1.15
+                      },
+                      "prosody_volume": {
+                        "type": "number",
+                        "minimum": -6.0,
+                        "maximum": 6.0
+                      },
+                      "temperature": {
+                        "type": "number",
+                        "minimum": 0.5,
+                        "maximum": 0.9
+                      },
+                      "top_p": {
+                        "type": "number",
+                        "minimum": 0.6,
+                        "maximum": 0.9
+                      },
+                      "chunk_length": {
+                        "type": "integer",
+                        "minimum": 150,
+                        "maximum": 300
+                      },
+                      "normalize": {
+                        "type": "boolean"
+                      }
                     }
                   }
                 }
@@ -28580,6 +29097,52 @@
                     "type": "array",
                     "items": {
                       "type": "string"
+                    }
+                  },
+                  "fish_audio_parameters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "reference_id",
+                      "prosody_speed",
+                      "prosody_volume",
+                      "temperature",
+                      "top_p",
+                      "chunk_length",
+                      "normalize"
+                    ],
+                    "properties": {
+                      "reference_id": {
+                        "type": "string"
+                      },
+                      "prosody_speed": {
+                        "type": "number",
+                        "minimum": 0.85,
+                        "maximum": 1.15
+                      },
+                      "prosody_volume": {
+                        "type": "number",
+                        "minimum": -6.0,
+                        "maximum": 6.0
+                      },
+                      "temperature": {
+                        "type": "number",
+                        "minimum": 0.5,
+                        "maximum": 0.9
+                      },
+                      "top_p": {
+                        "type": "number",
+                        "minimum": 0.6,
+                        "maximum": 0.9
+                      },
+                      "chunk_length": {
+                        "type": "integer",
+                        "minimum": 150,
+                        "maximum": 300
+                      },
+                      "normalize": {
+                        "type": "boolean"
+                      }
                     }
                   }
                 }
@@ -28684,9 +29247,9 @@
         "L5-911"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.brand_voice_and_persona}}",
-        "{{row.L5-908.items}}",
-        "{{row.L5-911.items}}"
+        "L1-905.brand_voice_and_persona",
+        "L5-908.items",
+        "L5-911.items"
       ],
       "abstract_tier_binding": {
         "capability_tier": "extractor_tier",
@@ -28730,17 +29293,9 @@
       "system_instruction": {
         "role": "You write the music and sound design spec that sits under a narrated video's storyboard timeline.",
         "rules": [
-          "Write one cue of kind music for each scene in storyboard order, and one cue of kind sfx for each scene whose sfx_cue is not empty, copying that sfx_cue into description.",
-          "Give every cue the scene_id of the scene it sits in, copied exactly, and use no scene_id that the storyboard does not list.",
-          "Copy start_sec and end_sec from that scene's start_seconds and end_seconds, and write null where the storyboard gives null.",
-          "Write sound_caption as the sound in plain words inside square brackets, for example [door closes], for every sfx and music cue.",
-          "Set voiceover_ducking from the primary entry of the voice profile items: strong when its pace is brisk, light when its pace is slow, and moderate otherwise; use the empty string when items is empty.",
-          "Ducking levels are relative only: light keeps the music bed well below the voice, moderate keeps it below, and strong keeps it lowest.",
-          "Describe genre, mood, tempo and instrument_palette in plain words that match the brand voice read, with tempo as one enum option.",
-          "Write music_prompt as one plain-language description of the music bed, with no tool or model names.",
-          "Keep cue descriptions to sounds and timings, and add no narration text, figure or claim.",
-          "Write summary as one sentence describing the sound design as a whole.",
-          "Set confidence to null unless a read field supports a number."
+          "Emit music and sfx cues in storyboard scene order, copying scene_id, start_sec and end_sec from L5-908 scene timings and wrapping sound_caption in square brackets.",
+          "Set mastering targets explicitly: integrated_loudness_lufs = -14.0 (range -16.0..-12.0), true_peak_dbtp = -1.5, and sidechain_ducking_db = -15.0 (range -24.0..-6.0).",
+          "Set voiceover_ducking (light, moderate, strong) from primary voice pace and describe music_bed genre, mood, tempo, instrument_palette and music_prompt with zero vendor or model names."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else.",
         "objective": "Specify the music bed, sound cues and voiceover ducking along the storyboard timeline.",
@@ -28884,6 +29439,32 @@
               ],
               "minimum": 0,
               "maximum": 1
+            },
+            "integrated_loudness_lufs": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": -16.0,
+              "maximum": -12.0
+            },
+            "true_peak_dbtp": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "enum": [
+                -1.5,
+                null
+              ]
+            },
+            "sidechain_ducking_db": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": -24.0,
+              "maximum": -6.0
             }
           }
         },
@@ -29021,6 +29602,32 @@
               ],
               "minimum": 0,
               "maximum": 1
+            },
+            "integrated_loudness_lufs": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": -16.0,
+              "maximum": -12.0
+            },
+            "true_peak_dbtp": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "enum": [
+                -1.5,
+                null
+              ]
+            },
+            "sidechain_ducking_db": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": -24.0,
+              "maximum": -6.0
             }
           }
         },
@@ -29131,11 +29738,13 @@
       ],
       "depends_on": [
         "L1-905",
+        "L5-908",
         "L5-910"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.compliance_guardrails}}",
-        "{{row.L5-910.value}}"
+        "L1-905.compliance_guardrails",
+        "L5-908.items",
+        "L5-910.value"
       ],
       "abstract_tier_binding": {
         "capability_tier": "extractor_tier",
@@ -29178,23 +29787,16 @@
       "system_instruction": {
         "role": "You break a narration script into timed caption cues and chapter markers, and write its video metadata.",
         "rules": [
-          "Copy each caption text word for word from the narration's spoken words, leaving out markup tags, and split those words into caption lines in script order, with index counting from 1.",
-          "Write scene_id as the scene_id of the nearest mark element before the caption, copied exactly, and an empty string before the first mark.",
-          "Set timings_available to true only when a read field supplies timing; none does in this contract, so set it to false.",
-          "Write start and end, and each chapter start, as numbers of seconds only when timings_available is true, and as null otherwise.",
-          "Write srt only when timings_available is true, as numbered cues in HH:MM:SS,mmm --> HH:MM:SS,mmm form; otherwise write an empty string.",
-          "Write chapter titles, the video name and the video description only from words in the narration, and keep each chapter title short.",
-          "Keep the video description within the compliance guardrails read, and add no claim, figure or name that the narration does not state.",
-          "Set @context to https://schema.org and @type to VideoObject.",
-          "Write summary as one sentence describing the caption and chapter set.",
-          "Set confidence to null unless a read field supports a number."
+          "Split spoken words from L5-910.value (stripping SSML/prosody tags) into sequential caption items indexed from 1 with matching scene_id from <mark/> tags.",
+          "When L5-908.items supplies non-null scene start_seconds/end_seconds or duration_seconds, set timings_available = true, assign monotonic numeric start and end seconds on every cue and chapter, and format numbered HH:MM:SS,mmm --> HH:MM:SS,mmm cues in srt; otherwise set timings_available = false, timings to null, and srt to empty string.",
+          "Keep chapter titles and VideoObject (@context https://schema.org, @type VideoObject) name/description strictly within narration facts and compliance_guardrails."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else.",
         "objective": "Split the narration into timed caption cues and chapter markers, and write the video metadata.",
         "on_missing_input": "If a required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, and return an empty summary, empty items and chapters arrays, false for timings_available, an empty srt string, empty strings in video_object_json_ld and null confidence.",
         "contract_version": "1.0"
       },
-      "dynamic_prompt": "Create caption cues, chapter markers and video metadata from this narration script:\n{{row.L5-910.value}}\n\nCompliance guardrails:\n{{row.L1-905.compliance_guardrails}}",
+      "dynamic_prompt": "Create caption cues, chapter markers and video metadata from this narration script:\n{{row.L5-910.value}}\n\nStoryboard scene timings:\n{{row.L5-908.items}}\n\nCompliance guardrails:\n{{row.L1-905.compliance_guardrails}}",
       "output_contract": {
         "output_type": "json",
         "json_schema": {
@@ -29518,7 +30120,12 @@
           {
             "ref": "L5-910.value",
             "required": true,
-            "why": "the narration whose spoken words become the caption lines and whose marks give each scene_id"
+            "why": "the narration script whose spoken words and scene marks form the caption lines"
+          },
+          {
+            "ref": "L5-908.items",
+            "required": false,
+            "why": "storyboard scene start_seconds, end_seconds and duration_seconds anchoring monotonic SRT cue timestamps"
           },
           {
             "ref": "L1-905.compliance_guardrails",
@@ -29576,9 +30183,9 @@
         "L5-910"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.brand_voice_and_persona}}",
-        "{{row.L5-908.items}}",
-        "{{row.L5-910.value}}"
+        "L1-905.brand_voice_and_persona",
+        "L5-908.items",
+        "L5-910.value"
       ],
       "abstract_tier_binding": {
         "capability_tier": "extractor_tier",
@@ -29971,16 +30578,16 @@
         "L4-910"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.compliance_guardrails}}",
-        "{{row.L1-905.is_regulated_ymyl}}",
-        "{{row.L4-901.value}}",
-        "{{row.L4-902.value}}",
-        "{{row.L4-903.value}}",
-        "{{row.L4-904.value}}",
-        "{{row.L4-905.value}}",
-        "{{row.L4-906.value}}",
-        "{{row.L4-907.items}}",
-        "{{row.L4-910.json_ld}}"
+        "L1-905.compliance_guardrails",
+        "L1-905.is_regulated_ymyl",
+        "L4-901.value",
+        "L4-902.value",
+        "L4-903.value",
+        "L4-904.value",
+        "L4-905.value",
+        "L4-906.value",
+        "L4-907.items",
+        "L4-910.json_ld"
       ],
       "abstract_tier_binding": {
         "capability_tier": "judge_tier",
@@ -30427,6 +31034,8 @@
         "technical_deep_dive"
       ],
       "depends_on": [
+        "L1-007",
+        "L1-901",
         "L1-905",
         "L4-301",
         "L4-302",
@@ -30442,21 +31051,23 @@
         "L6-901"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L4-301.value}}",
-        "{{row.L4-302.value}}",
-        "{{row.L4-303.value}}",
-        "{{row.L4-901.value}}",
-        "{{row.L4-906.value}}",
-        "{{row.L4-907.items}}",
-        "{{row.L4-910.json_ld}}",
-        "{{row.L5-902.items}}",
-        "{{row.L5-909.items}}",
-        "{{row.L5-910.value}}",
-        "{{row.L6-501.items}}",
-        "{{row.L6-501.status}}",
-        "{{row.L6-901.items}}",
-        "{{row.L6-901.ssr_token_coverage}}",
-        "{{row.L6-901.status}}"
+        "L1-007.value",
+        "L1-901.value",
+        "L4-301.value",
+        "L4-302.value",
+        "L4-303.value",
+        "L4-901.value",
+        "L4-906.value",
+        "L4-907.items",
+        "L4-910.json_ld",
+        "L5-902.items",
+        "L5-909.items",
+        "L5-910.value",
+        "L6-501.items",
+        "L6-501.status",
+        "L6-901.items",
+        "L6-901.ssr_token_coverage",
+        "L6-901.status"
       ],
       "abstract_tier_binding": {
         "capability_tier": "deterministic_tool_tier",
@@ -30497,20 +31108,18 @@
       "system_instruction": {
         "role": "You assemble a CMS publish manifest by copying the fields you are given, and you never write new content or set a published status.",
         "rules": [
-          "Copy meta_title from the L4-301 value and meta_description from the L4-302 value exactly, and leave each one empty when its read is empty.",
-          "Leave content_type and canonical_url as empty strings and add one blocking reason for each, because this column is not given the page archetype or the site address that the canonical URL needs.",
-          "Build open_graph from the copied title and description, with og_url set to canonical_url, og_type set to website for a sales or service archetype and article for a blog or deep-dive archetype and empty when content_type is empty, and og_image_ref set to the asset_id of the L5-902 item whose placement is the hero slot; set twitter_card to summary_large_image when og_image_ref is set and summary otherwise, and never write a URL.",
-          "Add one blocking reason for each read quality item whose severity is error or whose result is fail, quoting its check_id in source_ref and its evidence in reason, and add one for each quality status that is not OK.",
-          "Set publish_status to BLOCKED when a blocking reason exists or a required read is empty, and to AWAITING_HUMAN_REVIEW otherwise; never output any other status.",
-          "Set human_review.required to true and leave approved_by, approved_at and notes as empty strings, because only a person may fill them.",
-          "List one items entry per read field, with readiness READY when the field is present, MISSING when it is empty and BLOCKED when a blocking reason names it; set confidence to null because the assembly makes no estimate."
+          "Populate content_type from L1-901.value and build canonical_url by joining L1-007.value and L4-303.value (without inventing domains when L1-007.value is empty).",
+          "Copy meta_title from L4-301.value and meta_description from L4-302.value, and populate open_graph (website for sales/service, article for blog/deep-dive; og_image_ref from L5-902 hero asset when present, empty string when deferred).",
+          "Mark L5 media artifacts DEFERRED_TO_PHASE_2 or DEFERRED_TO_LATER_STAGE when Phase 1 defer_media=true omits L5-902.items; never block Phase 1 text review on deferred media.",
+          "Add a blocking_reasons entry for any L6-501 error/FAIL item, L6-901 fail item, or research/evidence gate failure, setting publish_status to BLOCKED when blocking_reasons is non-empty and AWAITING_HUMAN_REVIEW otherwise (APPROVED_FOR_PUBLISH is set only after verified human sign-off).",
+          "Keep human_review.required = true and leave approved_by, approved_at and notes empty during automated runs."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else.",
         "objective": "Assemble the CMS publish manifest by copying the read SEO fields, body references and quality results, and set a review-only publish status that is never a published status.",
-        "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each such ref in missing, set publish_status to BLOCKED with one blocking_reasons entry per ref whose reason is required input missing, return an empty items list, an empty string for every text field, null for ssr_token_coverage and confidence, and keep human_review.required true with empty approval fields.",
+        "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing required ref in missing, set publish_status to BLOCKED with one blocking_reasons entry per missing required ref, and keep human_review.required true with empty approval fields. When L5-902.items is absent during Phase 1 defer_media=true, mark hero_image readiness DEFERRED_TO_PHASE_2 / DEFERRED_TO_LATER_STAGE without blocking AWAITING_HUMAN_REVIEW.",
         "contract_version": "1.0"
       },
-      "dynamic_prompt": "Assemble the publish manifest from these read fields.\nMeta title: {{row.L4-301.value}}\nMeta description: {{row.L4-302.value}}\nCanonical slug: {{row.L4-303.value}}\nPart 01: {{row.L4-901.value}}\nPart 06: {{row.L4-906.value}}\nFAQ pairs: {{row.L4-907.items}}\nSchema graph: {{row.L4-910.json_ld}}\nHero image assets: {{row.L5-902.items}}\nVideo scene prompts: {{row.L5-909.items}}\nVoiceover script: {{row.L5-910.value}}\nQuality report status: {{row.L6-501.status}}\nQuality report items: {{row.L6-501.items}}\nSSR audit status: {{row.L6-901.status}}\nSSR audit items: {{row.L6-901.items}}\nSSR token coverage: {{row.L6-901.ssr_token_coverage}}",
+      "dynamic_prompt": "Assemble the publish manifest from these read fields.\nPage archetype: {{row.L1-901.value}}\nSite base URL: {{row.L1-007.value}}\nMeta title: {{row.L4-301.value}}\nMeta description: {{row.L4-302.value}}\nCanonical slug: {{row.L4-303.value}}\nPart 01: {{row.L4-901.value}}\nPart 06: {{row.L4-906.value}}\nFAQ pairs: {{row.L4-907.items}}\nSchema graph: {{row.L4-910.json_ld}}\nHero image assets: {{row.L5-902.items}}\nVideo scene prompts: {{row.L5-909.items}}\nVoiceover script: {{row.L5-910.value}}\nQuality report status: {{row.L6-501.status}}\nQuality report items: {{row.L6-501.items}}\nSSR status: {{row.L6-901.status}}\nSSR items: {{row.L6-901.items}}\nSSR token coverage: {{row.L6-901.ssr_token_coverage}}",
       "output_contract": {
         "output_type": "json",
         "json_schema": {
@@ -30575,6 +31184,8 @@
                       "READY",
                       "MISSING",
                       "BLOCKED",
+                      "DEFERRED_TO_PHASE_2",
+                      "DEFERRED_TO_LATER_STAGE",
                       ""
                     ]
                   }
@@ -30665,6 +31276,7 @@
               "type": "string",
               "enum": [
                 "AWAITING_HUMAN_REVIEW",
+                "APPROVED_FOR_PUBLISH",
                 "BLOCKED",
                 ""
               ]
@@ -30714,6 +31326,16 @@
                   }
                 }
               }
+            },
+            "media_status": {
+              "type": "string",
+              "enum": [
+                "READY",
+                "PENDING",
+                "DEFERRED_TO_PHASE_2",
+                "DEFERRED_TO_LATER_STAGE",
+                ""
+              ]
             }
           }
         },
@@ -30779,6 +31401,8 @@
                       "READY",
                       "MISSING",
                       "BLOCKED",
+                      "DEFERRED_TO_PHASE_2",
+                      "DEFERRED_TO_LATER_STAGE",
                       ""
                     ]
                   }
@@ -30869,6 +31493,7 @@
               "type": "string",
               "enum": [
                 "AWAITING_HUMAN_REVIEW",
+                "APPROVED_FOR_PUBLISH",
                 "BLOCKED",
                 ""
               ]
@@ -30918,6 +31543,16 @@
                   }
                 }
               }
+            },
+            "media_status": {
+              "type": "string",
+              "enum": [
+                "READY",
+                "PENDING",
+                "DEFERRED_TO_PHASE_2",
+                "DEFERRED_TO_LATER_STAGE",
+                ""
+              ]
             }
           }
         },
@@ -30929,7 +31564,7 @@
         ],
         "resolved_output_contract_text": "Return ONLY a single valid, machine-parseable JSON object (no markdown fences or commentary, >= 1 key). REQUIRED top-level JSON keys: [summary:string, items:array<object>, canonical_url:string, content_type:enum[landing_page_sales|main_service_page|informational_blog|technical_deep_dive], meta_title:string, meta_description:string, execution_tool:string, publish_status:enum[AWAITING_HUMAN_REVIEW|APPROVED_FOR_PUBLISH|BLOCKED]].",
         "contract_version": "1.0",
-        "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each such ref in missing, set publish_status to BLOCKED with one blocking_reasons entry per ref whose reason is required input missing, return an empty items list, an empty string for every text field, null for ssr_token_coverage and confidence, and keep human_review.required true with empty approval fields.",
+        "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing required ref in missing, set publish_status to BLOCKED with one blocking_reasons entry per missing required ref, and keep human_review.required true with empty approval fields. When L5-902.items is absent during Phase 1 defer_media=true, mark hero_image readiness DEFERRED_TO_PHASE_2 / DEFERRED_TO_LATER_STAGE without blocking AWAITING_HUMAN_REVIEW.",
         "insufficient_input_template": {
           "status": "INSUFFICIENT_INPUT",
           "missing": [],
@@ -30981,6 +31616,16 @@
       "input_contract": {
         "reads": [
           {
+            "ref": "L1-901.value",
+            "required": true,
+            "why": "page archetype copied into content_type and selecting website vs article open_graph.og_type"
+          },
+          {
+            "ref": "L1-007.value",
+            "required": false,
+            "why": "verified site base URL joined with L4-303.value to form canonical_url and open_graph.og_url"
+          },
+          {
             "ref": "L4-301.value",
             "required": true,
             "why": "SEO meta title, copied to meta_title and open_graph.og_title"
@@ -31017,8 +31662,8 @@
           },
           {
             "ref": "L5-902.items",
-            "required": true,
-            "why": "hero image asset, source of open_graph.og_image_ref"
+            "required": false,
+            "why": "optional hero image asset (DEFERRED_TO_PHASE_2 during Phase 1 defer_media=true)"
           },
           {
             "ref": "L5-909.items",
@@ -31038,7 +31683,7 @@
           {
             "ref": "L6-501.items",
             "required": false,
-            "why": "quality check items, an error severity blocks the row"
+            "why": "quality check items, an error/FAIL item blocks the row"
           },
           {
             "ref": "L6-901.status",
@@ -31058,7 +31703,7 @@
         ],
         "contract_version": "1.0"
       },
-      "insufficient_input_behavior": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each such ref in missing, set publish_status to BLOCKED with one blocking_reasons entry per ref whose reason is required input missing, return an empty items list, an empty string for every text field, null for ssr_token_coverage and confidence, and keep human_review.required true with empty approval fields.",
+      "insufficient_input_behavior": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing required ref in missing, set publish_status to BLOCKED with one blocking_reasons entry per missing required ref, and keep human_review.required true with empty approval fields. When L5-902.items is absent during Phase 1 defer_media=true, mark hero_image readiness DEFERRED_TO_PHASE_2 / DEFERRED_TO_LATER_STAGE without blocking AWAITING_HUMAN_REVIEW.",
       "insufficient_input_template": {
         "status": "INSUFFICIENT_INPUT",
         "missing": [],
@@ -31090,8 +31735,9 @@
       },
       "insufficient_input": {
         "status": "INSUFFICIENT_INPUT",
-        "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each such ref in missing, set publish_status to BLOCKED with one blocking_reasons entry per ref whose reason is required input missing, return an empty items list, an empty string for every text field, null for ssr_token_coverage and confidence, and keep human_review.required true with empty approval fields.",
+        "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing required ref in missing, set publish_status to BLOCKED with one blocking_reasons entry per missing required ref, and keep human_review.required true with empty approval fields. When L5-902.items is absent during Phase 1 defer_media=true, mark hero_image readiness DEFERRED_TO_PHASE_2 / DEFERRED_TO_LATER_STAGE without blocking AWAITING_HUMAN_REVIEW.",
         "required_reads": [
+          "L1-901.value",
           "L4-301.value",
           "L4-302.value",
           "L4-303.value",
@@ -31099,7 +31745,6 @@
           "L4-906.value",
           "L4-907.items",
           "L4-910.json_ld",
-          "L5-902.items",
           "L6-501.status",
           "L6-901.status"
         ]
@@ -31145,15 +31790,15 @@
         "L5-914"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L5-902.items}}",
-        "{{row.L5-903.items}}",
-        "{{row.L5-904.items}}",
-        "{{row.L5-906.items}}",
-        "{{row.L5-909.items}}",
-        "{{row.L5-910.value}}",
-        "{{row.L5-912.items}}",
-        "{{row.L5-913.items}}",
-        "{{row.L5-914.items}}"
+        "L5-902.items",
+        "L5-903.items",
+        "L5-904.items",
+        "L5-906.items",
+        "L5-909.items",
+        "L5-910.value",
+        "L5-912.items",
+        "L5-913.items",
+        "L5-914.items"
       ],
       "abstract_tier_binding": {
         "capability_tier": "deterministic_tool_tier",
@@ -31194,16 +31839,14 @@
       "system_instruction": {
         "role": "You queue the image, video, audio, captions and voiceover assets that the read upstream fields define, in order, and you invent no asset.",
         "rules": [
-          "Create one items entry for each item of L5-902, L5-903, L5-904, L5-906, L5-909, L5-912 and L5-914, one voiceover entry when L5-910 value is non-empty, and one captions entry when L5-913 has any item, keeping the order of the reads above.",
-          "Set asset_id to the source field id, a colon and the item's own identifier (asset_id, part_number, chart_id, variant_id, scene_id, cue_id or cutdown_id), or to voiceover or captions for the single entries.",
-          "Set asset_type to image for L5-902, L5-903, L5-904 and L5-906, video for L5-909 and L5-914, audio for L5-912, voiceover for L5-910 and captions for L5-913.",
-          "Set depends_on_asset_ids of each L5-914 entry to the L5-909 asset ids of its start_scene_id and end_scene_id, and to an empty list for every other entry; set prompt_or_script_ref to a pointer such as L5-902.items[0].prompt, never a copy of the text.",
-          "Set status to QUEUED when the referenced prompt or script is non-empty and every dependency is queued, and to BLOCKED otherwise; never name a generation tool, model or vendor.",
-          "Set total_assets to the number of items, null only when status is INSUFFICIENT_INPUT, and execution_tool to deterministic_assembly; set confidence to null."
+          "Queue one items entry per present L5 asset across L5-902, L5-903, L5-904, L5-906, L5-909, L5-910, L5-912, L5-913 and L5-914 in deterministic order.",
+          "When Phase 1 runs with defer_media=true and L5-902.items is absent, return status OK, items = [], total_assets = 0, and media_status = DEFERRED_TO_LATER_STAGE (or DEFERRED_TO_PHASE_2) without failing.",
+          "Wire L5-914 cutdown depends_on_asset_ids to L5-909 scene asset IDs and use pointer refs (never raw text copies) in prompt_or_script_ref.",
+          "Set item status to QUEUED when ready, DEFERRED_TO_PHASE_2 / DEFERRED_TO_LATER_STAGE when deferred, or BLOCKED when an upstream dependency is missing; never name a model or vendor."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else.",
         "objective": "Queue each image, video, audio, captions and voiceover asset that the read upstream items define, in order, with its dependencies and a queued or blocked status.",
-        "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each such ref in missing, return an empty items list, an empty summary, null for total_assets and confidence, an empty string for execution_tool, and nothing else.",
+        "on_missing_input": "All L5 media reads are optional during Phase 1 defer_media=true: when L5 inputs are deferred or empty, return status OK with items = [], total_assets = 0, and summary noting media is deferred to Phase 2.",
         "contract_version": "1.0"
       },
       "dynamic_prompt": "Queue the assets defined by these upstream fields, in order.\nHero image prompts: {{row.L5-902.items}}\nEditorial illustration prompts: {{row.L5-903.items}}\nInfographic chart specs: {{row.L5-904.items}}\nSocial thumbnail variants: {{row.L5-906.items}}\nVideo scene prompts: {{row.L5-909.items}}\nVoiceover script: {{row.L5-910.value}}\nMusic and sound cues: {{row.L5-912.items}}\nCaption cues: {{row.L5-913.items}}\nShort-form cutdowns: {{row.L5-914.items}}",
@@ -31285,6 +31928,8 @@
                     "enum": [
                       "QUEUED",
                       "BLOCKED",
+                      "DEFERRED_TO_PHASE_2",
+                      "DEFERRED_TO_LATER_STAGE",
                       ""
                     ]
                   }
@@ -31308,6 +31953,17 @@
               ],
               "minimum": 0,
               "maximum": 1
+            },
+            "media_status": {
+              "type": "string",
+              "enum": [
+                "READY",
+                "PENDING",
+                "DEFERRED_TO_PHASE_2",
+                "DEFERRED_TO_LATER_STAGE",
+                "EMPTY",
+                ""
+              ]
             }
           }
         },
@@ -31387,6 +32043,8 @@
                     "enum": [
                       "QUEUED",
                       "BLOCKED",
+                      "DEFERRED_TO_PHASE_2",
+                      "DEFERRED_TO_LATER_STAGE",
                       ""
                     ]
                   }
@@ -31410,6 +32068,17 @@
               ],
               "minimum": 0,
               "maximum": 1
+            },
+            "media_status": {
+              "type": "string",
+              "enum": [
+                "READY",
+                "PENDING",
+                "DEFERRED_TO_PHASE_2",
+                "DEFERRED_TO_LATER_STAGE",
+                "EMPTY",
+                ""
+              ]
             }
           }
         },
@@ -31421,7 +32090,7 @@
         ],
         "resolved_output_contract_text": "Return ONLY a single valid, machine-parseable JSON object (no markdown fences or commentary, >= 1 key). REQUIRED top-level JSON keys: [summary:string, items:array<object>, total_assets:integer, execution_tool:string].",
         "contract_version": "1.0",
-        "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each such ref in missing, return an empty items list, an empty summary, null for total_assets and confidence, an empty string for execution_tool, and nothing else.",
+        "on_missing_input": "All L5 media reads are optional during Phase 1 defer_media=true: when L5 inputs are deferred or empty, return status OK with items = [], total_assets = 0, and summary noting media is deferred to Phase 2.",
         "insufficient_input_template": {
           "status": "INSUFFICIENT_INPUT",
           "missing": [],
@@ -31454,7 +32123,7 @@
         "reads": [
           {
             "ref": "L5-902.items",
-            "required": true,
+            "required": false,
             "why": "hero image prompts, each queued as an image asset"
           },
           {
@@ -31500,7 +32169,7 @@
         ],
         "contract_version": "1.0"
       },
-      "insufficient_input_behavior": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each such ref in missing, return an empty items list, an empty summary, null for total_assets and confidence, an empty string for execution_tool, and nothing else.",
+      "insufficient_input_behavior": "All L5 media reads are optional during Phase 1 defer_media=true: when L5 inputs are deferred or empty, return status OK with items = [], total_assets = 0, and summary noting media is deferred to Phase 2.",
       "insufficient_input_template": {
         "status": "INSUFFICIENT_INPUT",
         "missing": [],
@@ -31512,10 +32181,8 @@
       },
       "insufficient_input": {
         "status": "INSUFFICIENT_INPUT",
-        "on_missing_input": "If any required read is absent or empty, return status INSUFFICIENT_INPUT, list each such ref in missing, return an empty items list, an empty summary, null for total_assets and confidence, an empty string for execution_tool, and nothing else.",
-        "required_reads": [
-          "L5-902.items"
-        ]
+        "on_missing_input": "All L5 media reads are optional during Phase 1 defer_media=true: when L5 inputs are deferred or empty, return status OK with items = [], total_assets = 0, and summary noting media is deferred to Phase 2.",
+        "required_reads": []
       },
       "media_columns_covered": [
         "L5-902",
@@ -31562,14 +32229,14 @@
         "L4-910"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L4-901.value}}",
-        "{{row.L4-902.value}}",
-        "{{row.L4-903.value}}",
-        "{{row.L4-904.value}}",
-        "{{row.L4-905.value}}",
-        "{{row.L4-906.value}}",
-        "{{row.L4-907.items}}",
-        "{{row.L4-910.json_ld}}"
+        "L4-901.value",
+        "L4-902.value",
+        "L4-903.value",
+        "L4-904.value",
+        "L4-905.value",
+        "L4-906.value",
+        "L4-907.items",
+        "L4-910.json_ld"
       ],
       "abstract_tier_binding": {
         "capability_tier": "deterministic_tool_tier",
@@ -31610,12 +32277,9 @@
       "system_instruction": {
         "role": "You check the written parts and the schema graph as text for heading presence and schema-to-text consistency, and you never report a rendering result.",
         "rules": [
-          "Mark a HEADING item pass for each read part that has at least one markdown heading, and fail with that part's location for each part that has none.",
-          "Set json_ld_graph_present to true when the read schema graph holds at least one node in its @graph, false when it holds none, and null when it is absent.",
-          "Mark a SCHEMA_TEXT item fail only when a quoted node name or description contradicts the body text or is absent from it, and quote both in evidence.",
-          "Set ssr_token_coverage, ssr_html_bytes, prose_unique_tokens and html_unique_tokens to null, because no rendered or compiled HTML is read and no token count is made here.",
-          "Set rendered_html_available to false and add one RENDER item with result not_checkable stating that raw-HTML parity needs a rendered page.",
-          "Set execution_tool to text_only_check."
+          "Compile semantic SSR HTML deterministically via python_stdlib_ssr_builder from L4-901..L4-906, L4-907 and L4-910, setting rendered_html_available = true and execution_tool = python_stdlib_ssr_builder.",
+          "Compute exact prose_unique_tokens, html_unique_tokens, ssr_html_bytes and ssr_token_coverage (>= 0.90 required to pass VAL_SSR_PARITY_90).",
+          "Verify headings (L6-901-HEADING), JSON-LD @graph presence and body alignment (L6-901-SCHEMA_TEXT), and raw-HTML token parity >= 0.90 (L6-901-RENDER)."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else.",
         "objective": "Check the written parts and the schema graph as text for heading presence and schema-to-text consistency, without claiming any rendering result.",
@@ -31750,14 +32414,13 @@
               "type": "string",
               "enum": [
                 "",
+                "python_stdlib_ssr_builder",
+                "python_stdlib_tool",
                 "text_only_check"
               ]
             },
             "rendered_html_available": {
-              "type": "boolean",
-              "enum": [
-                false
-              ]
+              "type": "boolean"
             },
             "confidence": {
               "type": [
@@ -31894,14 +32557,13 @@
               "type": "string",
               "enum": [
                 "",
+                "python_stdlib_ssr_builder",
+                "python_stdlib_tool",
                 "text_only_check"
               ]
             },
             "rendered_html_available": {
-              "type": "boolean",
-              "enum": [
-                false
-              ]
+              "type": "boolean"
             },
             "confidence": {
               "type": [
@@ -32063,9 +32725,9 @@
         "L6-901"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-007.value}}",
-        "{{row.L6-901.rendered_html_available}}",
-        "{{row.L6-901.ssr_html_bytes}}"
+        "L1-007.value",
+        "L6-901.rendered_html_available",
+        "L6-901.ssr_html_bytes"
       ],
       "abstract_tier_binding": {
         "capability_tier": "deterministic_tool_tier",
@@ -32516,7 +33178,7 @@
         "L2-904"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L2-904.items}}"
+        "L2-904.items"
       ],
       "abstract_tier_binding": {
         "capability_tier": "deterministic_tool_tier",
@@ -32925,7 +33587,7 @@
         "L4-911"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L4-911.items}}"
+        "L4-911.items"
       ],
       "abstract_tier_binding": {
         "capability_tier": "extractor_tier",
@@ -33286,13 +33948,13 @@
         "L5-914"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.brand_voice_and_persona}}",
-        "{{row.L1-905.compliance_guardrails}}",
-        "{{row.L4-901.value}}",
-        "{{row.L4-904.value}}",
-        "{{row.L4-906.value}}",
-        "{{row.L5-906.items}}",
-        "{{row.L5-914.items}}"
+        "L1-905.brand_voice_and_persona",
+        "L1-905.compliance_guardrails",
+        "L4-901.value",
+        "L4-904.value",
+        "L4-906.value",
+        "L5-906.items",
+        "L5-914.items"
       ],
       "abstract_tier_binding": {
         "capability_tier": "writer_tier",
@@ -33636,10 +34298,10 @@
         "L4-907"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.compliance_guardrails}}",
-        "{{row.L2-902.items}}",
-        "{{row.L3-903.items}}",
-        "{{row.L4-907.items}}"
+        "L1-905.compliance_guardrails",
+        "L2-902.items",
+        "L3-903.items",
+        "L4-907.items"
       ],
       "abstract_tier_binding": {
         "capability_tier": "reasoning_tier",
@@ -34009,12 +34671,12 @@
         "L6-502"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-902.items}}",
-        "{{row.L1-902.suppress_reactive_rewrites}}",
-        "{{row.L2-901.ctr_risk_notes}}",
-        "{{row.L2-901.items}}",
-        "{{row.L6-502.human_review.approved_by}}",
-        "{{row.L6-502.status}}"
+        "L1-902.items",
+        "L1-902.suppress_reactive_rewrites",
+        "L2-901.ctr_risk_notes",
+        "L2-901.items",
+        "L6-502.human_review.approved_by",
+        "L6-502.status"
       ],
       "abstract_tier_binding": {
         "capability_tier": "extractor_tier",
@@ -34377,13 +35039,13 @@
         "L6-502"
       ],
       "upstream_left_to_right_tokens": [
-        "{{row.L1-905.compliance_guardrails}}",
-        "{{row.L1-905.is_regulated_ymyl}}",
-        "{{row.L4-301.value}}",
-        "{{row.L6-501.items}}",
-        "{{row.L6-502.meta_title}}",
-        "{{row.L6-502.publish_status}}",
-        "{{row.L6-502.status}}"
+        "L1-905.compliance_guardrails",
+        "L1-905.is_regulated_ymyl",
+        "L4-301.value",
+        "L6-501.items",
+        "L6-502.meta_title",
+        "L6-502.publish_status",
+        "L6-502.status"
       ],
       "abstract_tier_binding": {
         "capability_tier": "extractor_tier",
@@ -46433,7 +47095,7 @@
     ],
     "columns_with_contract": 60,
     "columns_without_contract": 0,
-    "field_level_refs": 291,
+    "field_level_refs": 299,
     "whole_column_refs_remaining": 0
   }
 }

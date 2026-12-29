@@ -28,6 +28,7 @@
 /results/
 /scripts/*
 !/scripts/patch_and_validate_waterfall_v4_8_spec.py
+!/scripts/patch_and_validate_waterfall_v4_8_17_spec.py
 !/scripts/claude_validate_waterfall_spec.py
 /search-silo/*
 !/search-silo/deploy-leadenrich.ps1

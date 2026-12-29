@@ -3,15 +3,20 @@ substitutions:
   _REGION: europe-west2  # Canonical Cloud Run / Cloud SQL / Artifact Registry region
   _SERVICE_NAME: seo-waterfall-v2-runner
   _ARTIFACT_REPO: seo-waterfall
-  _TAG: v4-8-15
+  _TAG: v4-8-17
   _DATABASE_URL_SECRET: seo-waterfall-db-dsn
+  # Vertex AI project override (leave blank to resolve strictly from PROJECT_ID / leadenrich-a2b9d).
+  _VERTEX_PROJECT: ""
   _LLM_PROXY_URL: direct://in-project
-  _DEPLETED_MODELS: glm-5.3-flash,dola-seed-2.0-lite
-  _REASONING_FALLBACK_MODELS: qwen3.8-max-token-plan,glm-5.4,glm-5.3,qwen3.6-plus-token-plan,deepseek-reasoner,kimi-k2.5
-  _WRITER_FALLBACK_MODELS: qwen3.8-max-token-plan,glm-5.4,glm-5.3,qwen3.6-plus-token-plan,deepseek-chat,kimi-k2.5
-  _JUDGE_FALLBACK_MODELS: glm-5.4,qwen3.8-max-token-plan,deepseek-reasoner,glm-5.3,qwen3.6-plus-token-plan
-  _EXTRACTOR_FALLBACK_MODELS: qwen3.8-flash-token-plan,qwen3.6-plus-token-plan,deepseek-chat,kimi-k2.5
-  _EMERGENCY_FALLBACK_MODELS: qwen3.8-flash-token-plan,glm-5.4,deepseek-chat
+  # Keep every non-Claude provider configured. Healthy providers are tried first,
+  # while Qwen/Kimi/OpenAI/dola routes stay in the fallback chains and live
+  # self-checks trip per-provider circuit breakers dynamically at runtime.
+  _DEPLETED_MODELS: ""
+  _REASONING_FALLBACK_MODELS: glm-5.4,deepseek-reasoner,glm-5.3,qwen3.8-max-token-plan,qwen3.6-plus-token-plan,kimi-k2.5
+  _WRITER_FALLBACK_MODELS: glm-5.4,deepseek-chat,glm-5.3,qwen3.8-max-token-plan,qwen3.6-plus-token-plan,kimi-k2.5
+  _JUDGE_FALLBACK_MODELS: glm-5.4,deepseek-reasoner,glm-5.3,qwen3.8-max-token-plan,qwen3.6-plus-token-plan
+  _EXTRACTOR_FALLBACK_MODELS: glm-5.4,deepseek-chat,glm-5.3,qwen3.8-flash-token-plan,qwen3.6-plus-token-plan,kimi-k2.5
+  _EMERGENCY_FALLBACK_MODELS: glm-5.4,deepseek-chat,qwen3.8-flash-token-plan,qwen3.8-max-token-plan,qwen3.6-plus-token-plan,kimi-k2.5,dola-seed-2.0-lite,gpt-4.1-mini
   _CLOUDSQL_INSTANCE: costs-and-contracts
   _SECRET_BINDINGS: ANTHROPIC_API_KEY=ANTHROPIC_API_KEY:latest,OPENAI_API_KEY=OPENAI_API_KEY:latest,QWEN_TOKEN_PLAN_API_KEY=QWEN_TOKEN_PLAN_API_KEY:latest,QWEN_API_KEY=QWEN_API_KEY:latest,DEEPSEEK_API_KEY=DEEPSEEK_API_KEY:latest,MINIMAX_API_KEY=MINIMAX_API_KEY:latest,ZAI_API_KEY=ZAI_API_KEY:latest,MOONSHOT_API_KEY=MOONSHOT_API_KEY:latest,BYTEPLUS_API_KEY=BYTEPLUS_API_KEY:latest,LANGFUSE_HOST=SEO_LANGFUSE_HOST:latest,LANGFUSE_PUBLIC_KEY=SEO_LANGFUSE_PUBLIC_KEY:latest,LANGFUSE_SECRET_KEY=SEO_LANGFUSE_SECRET_KEY:latest
 
@@ -31,6 +36,11 @@ steps:
         echo "=== Structural dry-run validation (not live LLM approval; use --live for LLM gate): run_5agent_prompt_approval.py ==="
         python waterfall-content-os/waterfall-content-os/scripts/run_5agent_prompt_approval.py --dry-run
         python scripts/patch_and_validate_waterfall_v4_8_spec.py --check-only
+        if [ -f full_enterprise_waterfall_v4_8_17_complete_review.json ]; then
+          python scripts/patch_and_validate_waterfall_v4_8_17_spec.py --input full_enterprise_waterfall_v4_8_17_complete_review.json --check-only
+        else
+          python scripts/patch_and_validate_waterfall_v4_8_17_spec.py --input full_enterprise_waterfall_v4_8_audit_clean.json --check-only
+        fi
         python waterfall-contracts/scripts/validate_contracts.py \
           --spec full_enterprise_waterfall_v4_8_audit_clean.json \
           --contracts waterfall-contracts/contracts
@@ -75,7 +85,7 @@ steps:
       - --cpu=2
       - --timeout=3600
       - --set-cloudsql-instances=${PROJECT_ID}:${_REGION}:${_CLOUDSQL_INSTANCE}
-      - --set-env-vars=^@^GCP_PROJECT=${PROJECT_ID}@GCP_REGION=${_REGION}@VERTEX_PROJECT=${PROJECT_ID}@VERTEX_LOCATION=global@LLM_PROXY_URL=${_LLM_PROXY_URL}@LLM_PROXY_CALLER_SERVICE=${_SERVICE_NAME}@DEPLETED_MODELS=${_DEPLETED_MODELS}@GCS_ASSETS_BUCKET=${PROJECT_ID}-seo-waterfall-v2-assets@GCS_BRIEF_BUCKET=${PROJECT_ID}-search-silo-briefs@WATERFALL_REASONING_FALLBACK_MODELS=${_REASONING_FALLBACK_MODELS}@WATERFALL_WRITER_FALLBACK_MODELS=${_WRITER_FALLBACK_MODELS}@WATERFALL_JUDGE_FALLBACK_MODELS=${_JUDGE_FALLBACK_MODELS}@WATERFALL_EXTRACTOR_FALLBACK_MODELS=${_EXTRACTOR_FALLBACK_MODELS}@WATERFALL_EMERGENCY_FALLBACK_MODELS=${_EMERGENCY_FALLBACK_MODELS}
+      - --set-env-vars=^@^GCP_PROJECT=${PROJECT_ID}@GCP_REGION=${_REGION}@VERTEX_PROJECT=${_VERTEX_PROJECT}@VERTEX_LOCATION=global@LLM_PROXY_URL=${_LLM_PROXY_URL}@LLM_PROXY_CALLER_SERVICE=${_SERVICE_NAME}@DEPLETED_MODELS=${_DEPLETED_MODELS}@GCS_ASSETS_BUCKET=${PROJECT_ID}-seo-waterfall-v2-assets@GCS_BRIEF_BUCKET=${PROJECT_ID}-search-silo-briefs@WATERFALL_REASONING_FALLBACK_MODELS=${_REASONING_FALLBACK_MODELS}@WATERFALL_WRITER_FALLBACK_MODELS=${_WRITER_FALLBACK_MODELS}@WATERFALL_JUDGE_FALLBACK_MODELS=${_JUDGE_FALLBACK_MODELS}@WATERFALL_EXTRACTOR_FALLBACK_MODELS=${_EXTRACTOR_FALLBACK_MODELS}@WATERFALL_EMERGENCY_FALLBACK_MODELS=${_EMERGENCY_FALLBACK_MODELS}
       - --set-secrets=${_SECRET_BINDINGS},DATABASE_URL=${_DATABASE_URL_SECRET}:latest
 
 images:

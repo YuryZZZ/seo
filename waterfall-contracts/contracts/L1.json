@@ -475,12 +475,12 @@
     {
       "field_id": "L1-902",
       "field_name": "google_update_window_tag",
-      "purpose": "Tag whether the brief's analysis date overlaps a ranking rollout. No update catalogue is a declared input yet, so the column reports INSUFFICIENT_INPUT and never a real overlap answer.",
+      "purpose": "Tag whether the analysis date overlaps a search-engine ranking rollout using the bundled deterministic docs/industry_updates_2025_2026/updates_catalog.json (+/-7d) window.",
       "reads": [
         {
           "ref": "research_brief.generated_at",
-          "required": true,
-          "why": "the brief generation time, from which the UTC analysis date is taken"
+          "required": false,
+          "why": "optional brief generation timestamp; falls back to runtime analysis_date with bundled updates_catalog.json"
         }
       ],
       "output_schema": {
@@ -602,19 +602,18 @@
           }
         }
       },
-      "on_missing_input": "If research_brief.generated_at is null or empty, return status INSUFFICIENT_INPUT, list research_brief.generated_at in missing, and return analysis_date as an empty string. In this contract version no update catalogue is a declared input, so on every run return status INSUFFICIENT_INPUT, list update_catalogue in missing, set catalogue_available to false, return items as an empty array, set window_days, ranking_overlap_count, all_overlap_count, source and confidence to null, and set has_ranking_update_overlap and suppress_reactive_rewrites to false. Those two false values are placeholders, not findings: a downstream column may read them only when this column's status is OK and catalogue_available is true.",
+      "on_missing_input": "When the bundled docs/industry_updates_2025_2026/updates_catalog.json catalogue is loaded, evaluate the +/-7 day overlap window against research_brief.generated_at (or runtime analysis_date when the brief timestamp is absent) and return status OK with catalogue_available true and window_days 7. Return status INSUFFICIENT_INPUT only when neither analysis_date nor updates_catalog.json is available.",
       "system_instruction": {
-        "role": "You tag whether an analysis date overlaps a search-engine ranking rollout, and you report honestly when no update catalogue is available.",
+        "role": "You tag whether an analysis date overlaps a search-engine ranking rollout using the deterministic updates_catalog.json (+/-7d) window.",
         "rules": [
-          "Take analysis_date as the UTC calendar date of research_brief.generated_at, written YYYY-MM-DD; leave it empty when generated_at is empty.",
-          "Set catalogue_available to true only when an update catalogue is supplied to you in this run; this contract version supplies none.",
-          "When catalogue_available is false, return status INSUFFICIENT_INPUT with \"update_catalogue\" in missing, both overlap flags false, counts null and items empty; never recall rollout dates from memory.",
-          "When catalogue_available is true, match the analysis date only against the supplied catalogue entries; count an entry as overlapping when the analysis date falls inside its date range padded by its window_days, or by 0 when the catalogue gives none; set source to the catalogue matched.",
+          "Resolve analysis_date in YYYY-MM-DD UTC from research_brief.generated_at when present, or the runtime analysis_date otherwise.",
+          "Match analysis_date deterministically against docs/industry_updates_2025_2026/updates_catalog.json using a +/-7 day overlap window (window_days = 7, catalogue_available = true).",
+          "Set source to docs/industry_updates_2025_2026/updates_catalog.json when the bundled catalogue is loaded; return INSUFFICIENT_INPUT only if the catalogue or date is unavailable.",
           "Set has_ranking_update_overlap and suppress_reactive_rewrites to true only when a ranking rollout entry overlaps; count ranking and all overlaps separately."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else."
       },
-      "dynamic_prompt": "Analysis date source (brief generation time): {{research_brief.generated_at}}"
+      "dynamic_prompt": "Analysis date source (brief generation time, +/-7d against bundled updates_catalog.json): {{research_brief.generated_at}}"
     },
     {
       "field_id": "L1-905",

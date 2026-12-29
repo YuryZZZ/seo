@@ -199,43 +199,72 @@ def _field_name_for(field: dict[str, Any], by_id: dict[str, dict[str, Any]]) -> 
     return re.sub(r"[^a-zA-Z0-9_]+", "_", fid).strip("_").lower() or "field"
 
 
+_SLOT_ENV_ALIAS_MAP: dict[str, tuple[str, ...]] = {
+    "claude": ("COUNCIL_MODEL_SLOT_1_REASONING", "COUNCIL_MODEL_CLAUDE"),
+    "openai": ("COUNCIL_MODEL_SLOT_2_WRITER", "COUNCIL_MODEL_OPENAI"),
+    "vertex_gemini": ("COUNCIL_MODEL_SLOT_3_JUDGE", "COUNCIL_MODEL_GEMINI", "COUNCIL_MODEL_VERTEX"),
+    "qwen_token_plan": ("COUNCIL_MODEL_SLOT_4_QWEN", "COUNCIL_MODEL_QWEN"),
+    "chinese_llm": ("COUNCIL_MODEL_SLOT_5_EXTRACTOR", "COUNCIL_MODEL_CHINESE_REASONING", "COUNCIL_MODEL_CHINESE"),
+}
+
+
 def resolve_slot_candidates(slot: dict[str, Any], env: dict[str, str] | None = None) -> dict[str, Any]:
     env_map = env if env is not None else os.environ
     key = str(slot.get("env_model_key", ""))
-    primary = str(env_map.get(key) or slot.get("primary_model") or "").strip()
+    slot_id = str(slot.get("slot_id") or "")
+    candidate_env_keys: list[str] = []
+    if key:
+        candidate_env_keys.append(key)
+    for alias in (slot.get("legacy_env_model_keys") or []):
+        alias_s = str(alias).strip()
+        if alias_s and alias_s not in candidate_env_keys:
+            candidate_env_keys.append(alias_s)
+    for alias in _SLOT_ENV_ALIAS_MAP.get(slot_id, ()):
+        if alias not in candidate_env_keys:
+            candidate_env_keys.append(alias)
+
+    env_override = ""
+    matched_env_key = ""
+    for env_k in candidate_env_keys:
+        raw_val = str(env_map.get(env_k) or "").strip()
+        if raw_val:
+            env_override = raw_val
+            matched_env_key = env_k
+            break
+
+    primary = str(env_override or slot.get("primary_model") or "").strip()
     fallbacks = [str(x).strip() for x in (slot.get("fallback_models") or []) if str(x).strip()]
     resolved = [primary] + [m for m in fallbacks if m and m != primary]
     return {
         "slot_id": slot.get("slot_id"),
         "env_model_key": key,
+        "matched_env_key": matched_env_key or None,
         "primary": resolved[0] if resolved else "",
         "candidates": resolved[:3],
-        "from_env": bool(env_map.get(key)),
+        "from_env": bool(env_override),
         "fallback_count": max(0, len(resolved) - 1),
     }
+
+
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from council_v2.consensus_runtime_patch import (
+    discover_live_proxy_models,
+    extract_balanced_json_object,
+    filter_live_candidates_for_slot,
+    invoke_proxy_chat_with_retry,
+    resolve_proxy_endpoint_and_key,
+)
 
 
 def parse_json_response(raw: str) -> dict[str, Any]:
     if isinstance(raw, dict):
         return raw
-    text = str(raw or "").strip()
-    if text.startswith("```"):
-        text = re.sub(r"^```[a-zA-Z0-9_-]*\s*", "", text)
-        text = re.sub(r"\s*```$", "", text)
-    try:
-        val = json.loads(text)
-        return val if isinstance(val, dict) else {"proposal": val}
-    except Exception:
-        pass
-    start = text.find("{")
-    end = text.rfind("}")
-    if start >= 0 and end > start:
-        try:
-            val = json.loads(text[start : end + 1])
-            return val if isinstance(val, dict) else {"proposal": val}
-        except Exception:
-            pass
-    return {"raw_text": text}
+    parsed = extract_balanced_json_object(str(raw or ""))
+    if parsed:
+        return parsed
+    return {"raw_text": str(raw or "").strip()}
 
 
 def _normalize_proxy_url(base: str) -> str:
@@ -260,86 +289,35 @@ def invoke_proxy_llm(
     timeout: int = 90,
     attempts: int = 3,
 ) -> dict[str, Any]:
-    base = (
-        proxy_url
-        or os.getenv("LLM_PROXY_URL")
-        or os.getenv("COUNCIL_LLM_PROXY_URL")
-        or os.getenv("STATELESS_LLM_PROXY_URL")
-        or ""
-    ).strip()
-    if not base:
-        raise RuntimeError("LLM proxy URL not configured")
-    if base.lower().startswith("direct"):
+    if proxy_url and proxy_url.strip().lower().startswith("direct"):
         raise RuntimeError("direct proxy mode not supported in standalone consensus runner")
-    url = _normalize_proxy_url(base)
-    key = (
-        api_key
-        or os.getenv("LLM_PROXY_API_KEY")
-        or os.getenv("COUNCIL_LLM_PROXY_API_KEY")
-        or os.getenv("STATELESS_LLM_PROXY_API_KEY")
-        or ""
-    ).split(",")[0].strip()
-    caller = os.getenv("LLM_PROXY_CALLER_SERVICE") or os.getenv("K_SERVICE") or "seo-waterfall-v2-runner"
-    thinking_enabled = str(thinking or "").lower() not in ("", "off", "none", "disabled")
-    payload: dict[str, Any] = {
-        "model": model_id,
-        "temperature": temperature,
-        "max_tokens": max_tokens,
-        "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ],
+    env_override = dict(os.environ)
+    if proxy_url:
+        env_override["LLM_PROXY_URL"] = proxy_url
+    if api_key:
+        env_override["LLM_PROXY_API_KEY"] = api_key
+    chat_url, _, resolved_key = resolve_proxy_endpoint_and_key(env_override)
+    if not chat_url:
+        raise RuntimeError("LLM proxy URL not configured")
+    res = invoke_proxy_chat_with_retry(
+        chat_url=chat_url,
+        api_key=resolved_key,
+        model_id=model_id,
+        system_prompt=system_prompt,
+        user_prompt=user_prompt,
+        temperature=temperature,
+        max_tokens=max_tokens,
+        thinking=thinking,
+        timeout=float(timeout),
+        max_attempts=attempts,
+        unthrottled=True,
+    )
+    return {
+        "content": str(res.get("content", "")),
+        "latency_ms": int(res.get("latency_ms", 0)),
+        "model": str(res.get("model_used") or model_id),
+        "usage": res.get("usage") or {},
     }
-    if not thinking_enabled:
-        payload["thinking"] = {"type": "disabled"}
-
-    last_err: Exception | None = None
-    for attempt in range(attempts):
-        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        headers = {"Content-Type": "application/json", "X-Caller-Service": caller}
-        if key:
-            headers["Authorization"] = f"Bearer {key}"
-        req = urllib.request.Request(url, data=body, headers=headers, method="POST")
-        try:
-            t0 = time.time()
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                raw = resp.read().decode("utf-8", errors="replace")
-            latency_ms = int((time.time() - t0) * 1000)
-            data = json.loads(raw)
-            content = ""
-            if isinstance(data, dict):
-                choices = data.get("choices")
-                if isinstance(choices, list) and choices:
-                    msg = choices[0].get("message", {})
-                    if isinstance(msg, dict):
-                        content = msg.get("content", "") or ""
-                if not content and isinstance(data.get("content"), list):
-                    content = "".join(
-                        str(b.get("text", "")) for b in data["content"] if isinstance(b, dict)
-                    )
-                if not content and "output" in data:
-                    content = data["output"] if isinstance(data["output"], str) else json.dumps(data["output"], ensure_ascii=False)
-                if not content:
-                    content = json.dumps(data, ensure_ascii=False)
-            return {"content": str(content), "latency_ms": latency_ms, "model": model_id}
-        except urllib.error.HTTPError as exc:
-            err_body = ""
-            try:
-                err_body = exc.read().decode("utf-8", errors="replace")[:400]
-            except Exception:
-                pass
-            last_err = RuntimeError(f"HTTP {exc.code}: {err_body}")
-            if exc.code == 400 and "thinking" in payload:
-                payload.pop("thinking", None)
-                continue
-            if exc.code not in (429, 500, 502, 503, 504):
-                raise last_err
-        except Exception as exc:
-            last_err = exc
-        if attempt < attempts - 1:
-            delay = min(8.0, (1.5 ** (attempt + 1)) + random.uniform(0.1, 0.6))
-            time.sleep(delay)
-    raise RuntimeError(f"LLM proxy call failed after {attempts} attempts: {last_err}")
 
 
 def build_slot_prompt(
@@ -702,6 +680,12 @@ def run_s1_independent_research(
 
         try:
             cands = env_res["candidates"] or [model_id]
+            if llm_invoker is invoke_proxy_llm:
+                _, models_url, resolved_key = resolve_proxy_endpoint_and_key()
+                if models_url:
+                    avail = discover_live_proxy_models(models_url, resolved_key)
+                    if avail:
+                        cands = filter_live_candidates_for_slot(slot, avail) or cands
             last_exc: Exception | None = None
             resp = None
             used_model = model_id
@@ -819,15 +803,32 @@ def run_s2_cross_critique(
             continue
         try:
             res = resolve_slot_candidates(slot)
-            model_id = (res["candidates"] or [res["primary"]])[0]
-            resp = llm_invoker(
-                model_id=model_id,
-                system_prompt=sys_p,
-                user_prompt=user_p,
-                temperature=float(slot.get("temperature", 0.2)),
-                max_tokens=int(slot.get("max_tokens", 2048)),
-                thinking=str(slot.get("thinking", "medium")),
-            )
+            cands = res["candidates"] or [res["primary"]]
+            if llm_invoker is invoke_proxy_llm:
+                _, models_url, resolved_key = resolve_proxy_endpoint_and_key()
+                if models_url:
+                    avail = discover_live_proxy_models(models_url, resolved_key)
+                    if avail:
+                        cands = filter_live_candidates_for_slot(slot, avail) or cands
+            resp = None
+            model_id = cands[0] if cands else ""
+            last_exc: Exception | None = None
+            for cand in cands:
+                try:
+                    model_id = cand
+                    resp = llm_invoker(
+                        model_id=cand,
+                        system_prompt=sys_p,
+                        user_prompt=user_p,
+                        temperature=float(slot.get("temperature", 0.2)),
+                        max_tokens=int(slot.get("max_tokens", 2048)),
+                        thinking=str(slot.get("thinking", "medium")),
+                    )
+                    break
+                except Exception as exc:
+                    last_exc = exc
+            if resp is None:
+                raise last_exc or RuntimeError(f"All critique candidates failed for slot {slot_id}")
             parsed = parse_json_response(resp.get("content", resp) if isinstance(resp, dict) else resp)
             score = parsed.get("score", 0.8)
             try:

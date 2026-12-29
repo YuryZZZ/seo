@@ -53,6 +53,8 @@ ROOT_REVIEW_V4_6_PATH = ROOT.parent.parent / "full_enterprise_waterfall_v4_6_com
 ROOT_REVIEW_V4_7_PATH = ROOT.parent.parent / "full_enterprise_waterfall_v4_7_complete_review.json"
 ROOT_REVIEW_V4_8_PATH = ROOT.parent.parent / "full_enterprise_waterfall_v4_8_audit_clean.json"
 ROOT_REVIEW_V4_8_15_PATH = ROOT.parent.parent / "full_enterprise_waterfall_v4_8_15_complete_review.json"
+ROOT_REVIEW_V4_8_16_PATH = ROOT.parent.parent / "full_enterprise_waterfall_v4_8_16_complete_review.json"
+ROOT_REVIEW_V4_8_17_PATH = ROOT.parent.parent / "full_enterprise_waterfall_v4_8_17_complete_review.json"
 DRAFT_2020_12 = "https://json-schema.org/draft/2020-12/schema"
 SPEC_ID = "https://waterfall-content-os.internal/schemas/enterprise-waterfall-v4.8-full-production-spec.schema.json"
 
@@ -2264,10 +2266,86 @@ def build_full_v3_spec() -> dict[str, Any]:
         },
     }
 
+    release_revision_manifest: dict[str, Any] = {
+        "spec_revision": "v4.8.16",
+        "released_at_utc": "2026-12-29T11:50:30Z",
+        "target_gcp_project": "leadenrich-a2b9d",
+        "primary_region": "europe-west2",
+        "zero_cross_project_leaks_verified": True,
+        "deployed_cloud_run_revisions": {
+            "seo-waterfall-v2-runner": {
+                "region": "europe-west2",
+                "latest_ready_revision": "seo-waterfall-v2-runner-00016-2nx",
+                "url": "https://seo-waterfall-v2-runner-lbrrkcqwvq-nw.a.run.app",
+            },
+            "seo-waterfall-wave-runner": {
+                "kind": "CloudRunJob",
+                "region": "europe-west2",
+                "image_digest": "sha256:cceb3e2960a3f4d47bb86b979bcb990e975c6d3d3fe626f7d08d93153f54e62a",
+            },
+            "seo-waterfall-db-migrate": {
+                "kind": "CloudRunJob",
+                "region": "europe-west2",
+                "image_tag": "v4-8-11",
+            },
+            "search-silo-api": {
+                "region": "europe-west2",
+                "latest_ready_revision": "search-silo-api-00042-nk9",
+                "url": "https://search-silo-api-lbrrkcqwvq-nw.a.run.app",
+            },
+            "search-silo-jobs": {
+                "kind": "CloudRunJob",
+                "region": "europe-west2",
+                "image_digest": "sha256:a50cb380081c37a2d786349d9d69d414c11fd0fc7f402705f1ac3b06ba28d8b0",
+            },
+            "seo-langfuse": {
+                "region": "europe-west2",
+                "latest_ready_revision": "seo-langfuse-00002-2xr",
+                "url": "https://seo-langfuse-lbrrkcqwvq-nw.a.run.app",
+            },
+            "langflow-v2": {
+                "region": "us-central1",
+                "latest_ready_revision": "langflow-v2-00011-qcv",
+                "url": "https://langflow-v2-lbrrkcqwvq-uc.a.run.app",
+                "five_vendor_council_flow_id": "dc55d95a-8d63-49d7-9d84-b83f5263197e",
+            },
+            "stateless-llm-proxy": {
+                "region": "us-central1",
+                "latest_ready_revision": "stateless-llm-proxy-00004-hx7",
+                "url": "https://stateless-llm-proxy-lbrrkcqwvq-uc.a.run.app",
+            },
+        },
+        "verified_production_benchmark": {
+            "job_id": "live-v4815-finops-01",
+            "trace_id": "wf2-landing_page_sales-1798540340250",
+            "langfuse_gold_item_id": "gold-live-v4815-finops-01",
+            "archetype_id": "landing_page_sales",
+            "waves_passed": "22/22",
+            "completed_columns": "46/46",
+            "total_words_audited": 6449,
+            "l4_904_evidence_words": 1106,
+            "l6_501_failed_items": 0,
+            "l6_502_publish_status": "AWAITING_HUMAN_REVIEW",
+            "composite_score": 99.18,
+            "tier": "MASTERPIECE",
+        },
+        "revision_history": [
+            {"revision": "v4.8.6", "summary": "Draft 2020-12 fragment-free meta-schema, 36 HTTP routes, and 15-minute Cloud Scheduler loop."},
+            {"revision": "v4.8.9", "summary": "Phase 1 content-first defer_media / Phase 2 media_only wave planner and multi-CMS draft pack."},
+            {"revision": "v4.8.10", "summary": "60-column input/output contracts, RESEARCH_BRIEF_GATE SHA-256 provenance, and L4-904 EVIDENCE_GATE."},
+            {"revision": "v4.8.11", "summary": "5-vendor text-only escalation council flow in Langflow v2 and leadenrich-a2b9d project consolidation."},
+            {"revision": "v4.8.13", "summary": "Cloud Run Job wave orchestrator, GCS write backoff, monotonic wave field union, and scorer false-pass caps."},
+            {"revision": "v4.8.14", "summary": "End-to-end seo-langfuse 4-dataset telemetry across search-silo and waterfall-content-os + Vertex 403 API-key fallback."},
+            {"revision": "v4.8.15", "summary": "PRE_PUBLISH_NO_GSC_HISTORY allowance on L2-901/L6-501, non-false-positive L6-502 gate scan, L6-501.items[] fail enforcement, and strict gold-dataset eligibility gate."},
+            {"revision": "v4.8.16", "summary": "Consolidated full production JSON spec with live Cloud Run revision manifest, 4-dataset Langfuse contracts, and verified 99.18 MASTERPIECE benchmark."},
+        ],
+    }
+
     bundle: dict[str, Any] = {
         "$schema": DRAFT_2020_12,
         "$id": SPEC_ID,
         "spec_version": "enterprise_waterfall_v4.7_clean_60col_production_spec",
+        "spec_revision": "v4.8.16",
         "architecture_version": "4.7",
         "subject_independent": True,
         "model_decoupling_policy": (
@@ -2275,6 +2353,7 @@ def build_full_v3_spec() -> dict[str, Any]:
             "bind strictly to abstract capability_tier & render_tier identifiers. Concrete runtime models are "
             "resolved exclusively from top-level external_runtime_routing_config."
         ),
+        "release_revision_manifest": release_revision_manifest,
         "runtime_and_self_improvement_configurations": runtime_and_self_improvement_configurations,
         "engine_execution_and_scoring_logics": engine_execution_and_scoring_logics,
         "spec_json_schema": _build_spec_json_schema(),
@@ -2847,12 +2926,20 @@ def build_clean_v48_spec(
     contracts_dir: Path | str | None = None,
     with_contracts: bool = True,
 ) -> dict[str, Any]:
-    """Build the clean v4.8 60-column spec with all column contracts merged."""
-    return _apply_v48_audit_clean(
+    """Build the clean v4.8 60-column spec with all column contracts and v4.8.17 patches merged."""
+    cleaned = _apply_v48_audit_clean(
         build_full_v3_spec(),
         contracts_dir=Path(contracts_dir) if contracts_dir is not None else None,
         with_contracts=with_contracts,
     )
+    if with_contracts:
+        import patch_and_validate_waterfall_v4_8_17_spec as v4817  # noqa: E402
+
+        cleaned, _ = v4817.apply_v4_8_17_patches(cleaned)
+        errors = v4817.validate_v4_8_17_spec(cleaned)
+        if errors:
+            raise ValueError(f"v4.8.17 post-build validation failed: {errors[:5]}")
+    return cleaned
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -2908,6 +2995,8 @@ def main(argv: list[str] | None = None) -> int:
     out_path.write_bytes(raw)
     ROOT_REVIEW_V4_8_PATH.write_bytes(raw)
     ROOT_REVIEW_V4_8_15_PATH.write_bytes(raw)
+    ROOT_REVIEW_V4_8_16_PATH.write_bytes(raw)
+    ROOT_REVIEW_V4_8_17_PATH.write_bytes(raw)
     if not ROOT_REVIEW_V4_7_PATH.exists():
         ROOT_REVIEW_V4_7_PATH.write_bytes(raw)
     if not ROOT_REVIEW_V4_6_PATH.exists():

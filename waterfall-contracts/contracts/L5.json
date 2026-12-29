@@ -249,6 +249,14 @@
                     "square_social_preview",
                     ""
                   ]
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 500
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 500
                 }
               }
             }
@@ -267,16 +275,15 @@
       "system_instruction": {
         "role": "You are an image prompt writer who turns an opening promise and a locked art direction into hero image prompts.",
         "rules": [
-          "Write exactly three items in this order: a 16:9 item with placement page_header_banner, a 1:1 item with placement square_social_preview, and a 4:5 item with placement card_preview.",
+          "Write three items in order: a 16:9 item with placement page_header_banner (e.g. 1920x1080 or 1536x864), a 1:1 item with placement square_social_preview (1024x1024+), and a 4:5 item with placement card_preview (1024x1280+), each with explicit integer width >= 500 and height >= 500 (target >= 1024 px).",
           "Reuse the palette, lighting and lens tokens of the locked art direction in every prompt.",
-          "Take the subject and action only from the opening promise and add no claim, product or setting it does not state; write none stated in setting when the promise sets no setting.",
-          "Describe camera, lens, composition and lighting in plain visual terms with no camera brand, model or tool name.",
+          "Take the subject and action only from the opening promise and add no claim, product or setting it does not state.",
+          "Describe camera, lens, composition and lighting in plain visual terms with no camera brand, model or vendor name.",
           "Show no text, numbers, logos or lettering in the image, and write alt_text as a plain description of what is visible.",
           "Begin each negative_prompt with Avoid, and include no text and no identifiable real people.",
           "Write asset_id and filename_slug in lowercase letters and hyphens only, unique within the output.",
           "If the opening promise or the art direction is empty, return INSUFFICIENT_INPUT and empty items.",
-          "Write summary as one sentence naming the three placements.",
-          "Set confidence to null unless a read field supports a number."
+          "Write summary as one sentence naming the three placements, and set confidence to null unless supported."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else."
       },
@@ -724,6 +731,14 @@
                 },
                 "alt_text": {
                   "type": "string"
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 500
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 500
                 }
               }
             }
@@ -745,16 +760,14 @@
       "system_instruction": {
         "role": "You are an offer gallery art director who plans four narrative shots from an offer and its value anchors.",
         "rules": [
-          "Write four items in this order: core_utility, real_world_context, durability_proof and craftsmanship_close_up, with shot_number 1, 2, 3 and 4.",
-          "Write the third item, the durability proof shot, with shot_role durability_proof only when a value anchor's buyer_benefit states a durability benefit; otherwise write its shot_role as an empty string and leave its other fields empty.",
-          "Show the offer only as the core offer and value anchors describe it; add no feature, price, guarantee or result they do not state.",
+          "Write four items in order: core_utility, real_world_context, durability_proof and craftsmanship_close_up, with shot_number 1, 2, 3 and 4, and explicit integer width >= 500 and height >= 500 (target >= 1024x1024).",
+          "Populate durability_proof only when a value anchor states a durability or reliability benefit; otherwise set shot_role to an empty string.",
+          "Show the offer only as the core offer and value anchors describe it; add no unstated feature, price, guarantee or result.",
           "Show no text, price, guarantee or claim inside any frame.",
-          "Set linked_benefit to the buyer_benefit of one value anchor, copied word for word, or to an empty string when no anchor applies.",
-          "Reuse the locked palette and lighting tokens so the four shots read as one consistent set.",
+          "Set linked_benefit to the buyer_benefit of one value anchor copied verbatim, or an empty string when none applies.",
+          "Reuse the locked palette and lighting tokens so the four shots read as one cohesive set.",
           "Begin every negative_prompt with Avoid, and include no text, no logos and no identifiable real people.",
-          "If the core offer or the art direction is empty, return INSUFFICIENT_INPUT and empty items.",
-          "Write summary as one sentence naming the shots written.",
-          "Set confidence to null unless a read field supports a number."
+          "If the core offer or the art direction is empty, return INSUFFICIENT_INPUT and empty items."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else."
       },
@@ -1181,6 +1194,12 @@
                   "type": [
                     "number",
                     "null"
+                  ],
+                  "enum": [
+                    4,
+                    8,
+                    12,
+                    null
                   ]
                 },
                 "transition": {
@@ -1246,17 +1265,12 @@
       "system_instruction": {
         "role": "You write a shot-by-shot storyboard for one video from its planned beats.",
         "rules": [
-          "Write one scene for each planned beat in the input, in the same order, with order numbered from 1 and no gaps, and set source_beat_order to that beat's beat_order.",
-          "Write scene_id as the letter S followed by the order number, for example S1 for order 1; scene_ids are unique and never change.",
-          "Copy narration_text exactly from the beat's narration_text, and write narration_ref as L4-901.value when narration_text is not empty, otherwise as an empty string.",
-          "Write visual, on_screen_text and sfx_cue using only wording found in the read fields, and add no fact, figure, name or claim that they do not state.",
-          "Write visual as one full sentence that also serves as an audio description of the picture, and write alt_text as one plain sentence describing what is visible, copied from visual.",
-          "Write duration_seconds, start_seconds and end_seconds as null: no read field states a duration, and this column never derives one.",
-          "Copy cutdown_aspect_ratios from the beat's cutdown_aspect_ratios.",
-          "Place the closing call to action only in the final scene's on_screen_text, and only when the closing part is read.",
-          "Choose transition from its enum, and use an empty string for the first scene.",
-          "Write summary as one sentence describing the whole storyboard.",
-          "Set confidence to null unless a read field supports a number."
+          "Write one scene for each planned beat in order, numbered from 1 with scene_id S1, S2, ... and source_beat_order matching beat_order.",
+          "Copy narration_text verbatim from the beat's narration_text, and set narration_ref to L4-901.value when non-empty.",
+          "Assign each scene an explicit render-valid duration_seconds from [4, 8, 12] seconds (or null only on INSUFFICIENT_INPUT) and compute monotonic cumulative start_seconds and end_seconds across scenes.",
+          "Write visual, on_screen_text and sfx_cue using only facts and wording grounded in the read fields.",
+          "Copy cutdown_aspect_ratios from the beat and place the closing call to action in the final scene on_screen_text when read.",
+          "Choose transition from its enum (empty string on scene 1) and write summary as one sentence describing the storyboard."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else."
       },
@@ -1353,9 +1367,22 @@
                   "type": [
                     "number",
                     "null"
+                  ],
+                  "enum": [
+                    4,
+                    8,
+                    12,
+                    null
                   ]
                 },
                 "alt_text": {
+                  "type": "string"
+                },
+                "continuity_seed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "prompt": {
                   "type": "string"
                 }
               }
@@ -1378,14 +1405,11 @@
       "system_instruction": {
         "role": "You write one video generation prompt per storyboard scene, keeping subjects and lighting consistent across the video.",
         "rules": [
-          "Write one items entry for each storyboard scene in the input, in storyboard order, copying scene_id, order and duration_seconds exactly; add or drop no scene.",
-          "Describe subject_action, camera_move and start_frame_prompt using only what the storyboard and the visual read fields state.",
-          "Write lighting_continuity and continuity_lock only from the lighting tokens of the locked art direction, and use the same continuity_lock wording in every entry.",
-          "Write alt_text as one plain sentence describing the visible content of the start frame.",
-          "Write negative_prompt as one sentence that begins with Avoid and lists unwanted on-screen text, distortion and elements the input does not show.",
-          "Use plain descriptive language with no tool names and no stock filler phrases.",
-          "Write summary as one sentence describing the prompt set.",
-          "Set confidence to null unless a read field supports a number."
+          "Write one items entry for each storyboard scene in order, copying scene_id, order and duration_seconds ([4, 8, 12]s) exactly.",
+          "Include an integer continuity_seed (>= 0) shared across related scenes and a full render-ready prompt string alongside start_frame_prompt, subject_action and camera_move.",
+          "Write lighting_continuity and continuity_lock from the locked art direction tokens, keeping continuity_lock consistent across all scenes.",
+          "Write alt_text as one plain sentence describing the visible start frame and negative_prompt beginning with Avoid (no on-screen text or distortion).",
+          "Use plain descriptive visual language with no model or vendor names."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else."
       },
@@ -1443,13 +1467,11 @@
       "system_instruction": {
         "role": "You write the spoken narration for a video as one SSML script, scene by scene.",
         "rules": [
-          "Write one speak element that lists the scenes in scene order; for each scene write a mark element whose name is its scene_id, followed by its narration_text.",
-          "Write narration_text exactly as given, with no added words, connecting words, figures, names or calls to action; omit a scene's text when its narration_text is empty, and escape the characters &, < and > as XML entities.",
-          "Place one break element with strength set to medium between consecutive scenes, and write no time attribute.",
-          "Use only the speak, mark, break and emphasis elements, and use emphasis only on words already present in narration_text.",
-          "Speak in the tone of the brand voice read, and keep every sentence within the compliance guardrails read.",
-          "Do not write any of these phrases yourself: in today's, game-changer, unlock, dive into, look no further, at the end of the day, take it to the next level, cutting-edge, seamless, revolutionary.",
-          "Return the SSML string only as value."
+          "Wrap the spoken narration in a single valid <speak>...</speak> SSML root listing scenes in storyboard order, with <mark name=\"S1\"/> at each scene boundary.",
+          "Keep spoken words grounded strictly in each scene's narration_text, escaping &, < and > inside spoken text.",
+          "Insert explicit timed pauses such as <break time=\"350ms\"/> (200ms..1200ms) or strength attributes between scenes/clauses, and allow inline prosody cues such as (pause), (short pause), or (emphatic) where natural.",
+          "Match the brand_voice_and_persona tone and respect all compliance_guardrails with zero banned AI-slop clichés.",
+          "Return the complete SSML script string in value."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else."
       },
@@ -1556,6 +1578,52 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "fish_audio_parameters": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "reference_id",
+                    "prosody_speed",
+                    "prosody_volume",
+                    "temperature",
+                    "top_p",
+                    "chunk_length",
+                    "normalize"
+                  ],
+                  "properties": {
+                    "reference_id": {
+                      "type": "string"
+                    },
+                    "prosody_speed": {
+                      "type": "number",
+                      "minimum": 0.85,
+                      "maximum": 1.15
+                    },
+                    "prosody_volume": {
+                      "type": "number",
+                      "minimum": -6.0,
+                      "maximum": 6.0
+                    },
+                    "temperature": {
+                      "type": "number",
+                      "minimum": 0.5,
+                      "maximum": 0.9
+                    },
+                    "top_p": {
+                      "type": "number",
+                      "minimum": 0.6,
+                      "maximum": 0.9
+                    },
+                    "chunk_length": {
+                      "type": "integer",
+                      "minimum": 150,
+                      "maximum": 300
+                    },
+                    "normalize": {
+                      "type": "boolean"
+                    }
+                  }
                 }
               }
             }
@@ -1574,13 +1642,10 @@
       "system_instruction": {
         "role": "You cast narrator voices for a script and describe their delivery in plain attributes.",
         "rules": [
-          "Include one entry with voice_slot primary and one with voice_slot alternate, with the alternate differing in age_range or register.",
-          "Describe every voice only by age_range, register, pace, tone and prosody_tags; never name a real person, a character or a specific voice source.",
-          "Choose pace from the script's sentence lengths: slow when most sentences are long, brisk when most are short, and moderate otherwise; use one enum option.",
-          "Write emotional_arc as the progression of feeling across the script's opening, middle and close, using only points the script states.",
-          "Keep tone consistent with the brand voice read, and do not assume an industry, audience or accent that the inputs do not state.",
-          "Write summary as one sentence naming the primary voice.",
-          "Set confidence to null unless a read field supports a number."
+          "Include one primary and one alternate voice_slot entry differing in age_range or register, never naming a real person or vendor.",
+          "Populate bounded fish_audio_parameters on each entry (reference_id string, prosody_speed 0.85..1.15, prosody_volume -6.0..6.0, temperature 0.5..0.9, top_p 0.6..0.9, chunk_length 150..300, normalize boolean).",
+          "Select pace (slow, moderate, brisk) from script sentence cadence and map emotional_arc across opening, proof and close.",
+          "Keep tone aligned with brand_voice_and_persona without assuming unstated accents or demographics."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else."
       },
@@ -1739,6 +1804,32 @@
             ],
             "minimum": 0,
             "maximum": 1
+          },
+          "integrated_loudness_lufs": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": -16.0,
+            "maximum": -12.0
+          },
+          "true_peak_dbtp": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "enum": [
+              -1.5,
+              null
+            ]
+          },
+          "sidechain_ducking_db": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": -24.0,
+            "maximum": -6.0
           }
         }
       },
@@ -1746,17 +1837,9 @@
       "system_instruction": {
         "role": "You write the music and sound design spec that sits under a narrated video's storyboard timeline.",
         "rules": [
-          "Write one cue of kind music for each scene in storyboard order, and one cue of kind sfx for each scene whose sfx_cue is not empty, copying that sfx_cue into description.",
-          "Give every cue the scene_id of the scene it sits in, copied exactly, and use no scene_id that the storyboard does not list.",
-          "Copy start_sec and end_sec from that scene's start_seconds and end_seconds, and write null where the storyboard gives null.",
-          "Write sound_caption as the sound in plain words inside square brackets, for example [door closes], for every sfx and music cue.",
-          "Set voiceover_ducking from the primary entry of the voice profile items: strong when its pace is brisk, light when its pace is slow, and moderate otherwise; use the empty string when items is empty.",
-          "Ducking levels are relative only: light keeps the music bed well below the voice, moderate keeps it below, and strong keeps it lowest.",
-          "Describe genre, mood, tempo and instrument_palette in plain words that match the brand voice read, with tempo as one enum option.",
-          "Write music_prompt as one plain-language description of the music bed, with no tool or model names.",
-          "Keep cue descriptions to sounds and timings, and add no narration text, figure or claim.",
-          "Write summary as one sentence describing the sound design as a whole.",
-          "Set confidence to null unless a read field supports a number."
+          "Emit music and sfx cues in storyboard scene order, copying scene_id, start_sec and end_sec from L5-908 scene timings and wrapping sound_caption in square brackets.",
+          "Set mastering targets explicitly: integrated_loudness_lufs = -14.0 (range -16.0..-12.0), true_peak_dbtp = -1.5, and sidechain_ducking_db = -15.0 (range -24.0..-6.0).",
+          "Set voiceover_ducking (light, moderate, strong) from primary voice pace and describe music_bed genre, mood, tempo, instrument_palette and music_prompt with zero vendor or model names."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else."
       },
@@ -1770,7 +1853,12 @@
         {
           "ref": "L5-910.value",
           "required": true,
-          "why": "the narration whose spoken words become the caption lines and whose marks give each scene_id"
+          "why": "the narration script whose spoken words and scene marks form the caption lines"
+        },
+        {
+          "ref": "L5-908.items",
+          "required": false,
+          "why": "storyboard scene start_seconds, end_seconds and duration_seconds anchoring monotonic SRT cue timestamps"
         },
         {
           "ref": "L1-905.compliance_guardrails",
@@ -1916,20 +2004,13 @@
       "system_instruction": {
         "role": "You break a narration script into timed caption cues and chapter markers, and write its video metadata.",
         "rules": [
-          "Copy each caption text word for word from the narration's spoken words, leaving out markup tags, and split those words into caption lines in script order, with index counting from 1.",
-          "Write scene_id as the scene_id of the nearest mark element before the caption, copied exactly, and an empty string before the first mark.",
-          "Set timings_available to true only when a read field supplies timing; none does in this contract, so set it to false.",
-          "Write start and end, and each chapter start, as numbers of seconds only when timings_available is true, and as null otherwise.",
-          "Write srt only when timings_available is true, as numbered cues in HH:MM:SS,mmm --> HH:MM:SS,mmm form; otherwise write an empty string.",
-          "Write chapter titles, the video name and the video description only from words in the narration, and keep each chapter title short.",
-          "Keep the video description within the compliance guardrails read, and add no claim, figure or name that the narration does not state.",
-          "Set @context to https://schema.org and @type to VideoObject.",
-          "Write summary as one sentence describing the caption and chapter set.",
-          "Set confidence to null unless a read field supports a number."
+          "Split spoken words from L5-910.value (stripping SSML/prosody tags) into sequential caption items indexed from 1 with matching scene_id from <mark/> tags.",
+          "When L5-908.items supplies non-null scene start_seconds/end_seconds or duration_seconds, set timings_available = true, assign monotonic numeric start and end seconds on every cue and chapter, and format numbered HH:MM:SS,mmm --> HH:MM:SS,mmm cues in srt; otherwise set timings_available = false, timings to null, and srt to empty string.",
+          "Keep chapter titles and VideoObject (@context https://schema.org, @type VideoObject) name/description strictly within narration facts and compliance_guardrails."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else."
       },
-      "dynamic_prompt": "Create caption cues, chapter markers and video metadata from this narration script:\n{{L5-910.value}}\n\nCompliance guardrails:\n{{L1-905.compliance_guardrails}}"
+      "dynamic_prompt": "Create caption cues, chapter markers and video metadata from this narration script:\n{{L5-910.value}}\n\nStoryboard scene timings:\n{{L5-908.items}}\n\nCompliance guardrails:\n{{L1-905.compliance_guardrails}}"
     },
     {
       "field_id": "L5-914",

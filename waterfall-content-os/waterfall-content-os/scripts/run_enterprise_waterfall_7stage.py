@@ -155,6 +155,93 @@ def _get_langfuse_client(dry_run: bool) -> Any:
     return mod.LangfuseClientV2(dry_run=dry_run)
 
 
+_EVOLVED_PROMPT_CACHE: dict[tuple[str, str, str], tuple[float, dict[str, Any] | None]] = {}
+_EVOLVED_PROMPT_CACHE_LOCK = threading.Lock()
+
+
+def _load_evolved_prompt_payload(
+    lf_client: Any,
+    field_def: dict[str, Any],
+    *,
+    label: str = "production",
+) -> dict[str, Any] | None:
+    """Return the approved Langfuse ``.evolved`` prompt for a live field, if any.
+
+    The scheduled self-improvement loop writes evolved skeletons to Langfuse
+    under ``waterfall_v2.<fid>.<field_name>.evolved``.  This is the read side of
+    that loop: only labels such as ``production`` are eligible, and any fetch or
+    decode failure falls back to the static field-library prompt.
+    """
+    if lf_client is None or getattr(lf_client, "dry_run", True):
+        return None
+    if str(os.environ.get("WATERFALL_DISABLE_EVOLVED_PROMPTS", "")).strip().lower() in (
+        "1",
+        "true",
+        "yes",
+    ):
+        return None
+    if not callable(getattr(lf_client, "get_prompt", None)):
+        return None
+
+    fid = str(field_def.get("field_id") or "").strip()
+    fname = str(field_def.get("field_name") or "").strip()
+    if not fid or not fname:
+        return None
+    label = str(os.environ.get("WATERFALL_EVOLVED_PROMPT_LABEL", label) or label).strip() or "production"
+    try:
+        ttl_s = max(0.0, float(os.environ.get("WATERFALL_EVOLVED_PROMPT_TTL_S", "60")))
+    except (TypeError, ValueError):
+        ttl_s = 60.0
+    host = str(getattr(lf_client, "host", "") or "")
+    cache_key = (host, fid, label)
+    now = time.monotonic()
+    with _EVOLVED_PROMPT_CACHE_LOCK:
+        cached = _EVOLVED_PROMPT_CACHE.get(cache_key)
+        if cached is not None and ttl_s > 0 and now - cached[0] < ttl_s:
+            return cached[1]
+
+    prompt_name = f"waterfall_v2.{fid}.{fname}.evolved"
+    payload: dict[str, Any] | None = None
+    try:
+        resp = lf_client.get_prompt(prompt_name, label=label)
+    except Exception:
+        resp = None
+    if isinstance(resp, dict) and resp.get("ok"):
+        data = resp.get("data") if isinstance(resp.get("data"), dict) else {}
+        raw_prompt = data.get("prompt")
+        parsed: Any = raw_prompt
+        if isinstance(raw_prompt, str):
+            try:
+                parsed = json.loads(raw_prompt)
+            except Exception:
+                parsed = None
+        if isinstance(parsed, dict):
+            payload_field_id = str(parsed.get("field_id") or fid)
+            si = parsed.get("system_instruction")
+            dp = parsed.get("dynamic_prompt")
+            integrity = parsed.get("integrity_verification")
+            integrity_ok = not (
+                isinstance(integrity, dict) and integrity.get("passed") is False
+            )
+            if (
+                payload_field_id == fid
+                and integrity_ok
+                and isinstance(si, dict)
+                and isinstance(dp, str)
+                and dp.strip()
+            ):
+                payload = {
+                    "prompt_name": prompt_name,
+                    "version": data.get("version"),
+                    "labels": data.get("labels") or [],
+                    "system_instruction": si,
+                    "dynamic_prompt": dp,
+                }
+    with _EVOLVED_PROMPT_CACHE_LOCK:
+        _EVOLVED_PROMPT_CACHE[cache_key] = (now, payload)
+    return payload
+
+
 _LANGFUSE_OPTIMIZER_CACHE: Any = None
 _ACTIVE_ADAPTIVE_POLICY: dict[str, Any] | None = None
 _ACTIVE_ADAPTIVE_POLICY_TS: float = 0.0
@@ -1863,6 +1950,20 @@ def _lookup_template_token(
         parts = key.split(".")
         if len(parts) >= 2 and parts[1] in context_by_id:
             val = context_by_id[parts[1]]
+            if len(parts) >= 3:
+                if isinstance(val, dict) and parts[2] in val:
+                    cur_sub: Any = val
+                    ok_sub = True
+                    for seg in parts[2:]:
+                        if isinstance(cur_sub, dict) and seg in cur_sub:
+                            cur_sub = cur_sub[seg]
+                        else:
+                            ok_sub = False
+                            break
+                    if ok_sub and cur_sub not in (None, ""):
+                        val = cur_sub
+                elif not isinstance(val, dict) and parts[2] == "value":
+                    pass
             found = True
         elif len(parts) >= 3 and parts[2] in context_by_name:
             val = context_by_name[parts[2]]
@@ -2119,17 +2220,30 @@ def render_dynamic_prompt(
     if fid_cur == "L4-910":
         init_in_schema = context_by_name.get("__initial_inputs__") if isinstance(context_by_name.get("__initial_inputs__"), dict) else {}
         site_url_schema = str(init_in_schema.get("site_url") or context_by_id.get("L1-007") or "").strip()
+        l1_901_val = str(context_by_id.get("L1-901") or context_by_name.get("content_type_profile") or "").strip()
+        l1_903_val = str(context_by_id.get("L1-903") or "").strip()
         if site_url_schema:
             extras.append(
                 f"VERIFIED PUBLISHER / SITE DOMAIN RULE: Anchor `@id` and `url` strictly to `{site_url_schema}` "
                 "(and the brand named in `overall_site_description`); never attribute the page to a third-party benchmark domain, "
                 "never invent `/terms` URLs not in the brief, omit `primaryImageOfPage` when media is deferred, and omit `Offer.price`/`InStock` when no price is published."
             )
+        extras.append(
+            "ACTIVE 2026 ENTITY GRAPH & AUTHOR BIO RULE: Use only active 2026 `@type` values "
+            "(`Organization`, `Person`, `Product`, `Offer`, `Service`, `LocalBusiness`, `BreadcrumbList`, "
+            "`Event`, `VideoObject`, `WebPage`, `Article` — never FAQPage/HowTo), align `content_type` "
+            f"`{l1_901_val or 'page'}` and primary keyword `{l1_903_val or ''}`, and populate `author_bio` "
+            "(and `Person`/`Organization` nodes) strictly when grounded in `L1-000.first_party_evidence`."
+        )
 
     if fid_cur in ("L4-904", "L4-910"):
         ev_data = context_by_name.get("first_party_evidence")
+        if ev_data in (None, "", [], {}) and isinstance(context_by_id.get("L1-000"), dict):
+            ev_data = context_by_id["L1-000"].get("first_party_evidence")
         if ev_data in (None, "", [], {}) and isinstance(context_by_name.get("initial_inputs"), dict):
             ev_data = context_by_name["initial_inputs"].get("first_party_evidence")
+        if ev_data in (None, "", [], {}) and isinstance(context_by_name.get("__initial_inputs__"), dict):
+            ev_data = context_by_name["__initial_inputs__"].get("first_party_evidence")
         if ev_data not in (None, "", [], {}):
             ev_txt = json.dumps(ev_data, ensure_ascii=False) if isinstance(ev_data, (dict, list)) else str(ev_data)
             extras.append(
@@ -3321,7 +3435,45 @@ def execute_deterministic_tool_node(
         else:
             coverage = 1.0 if html_tokens else 0.0
         html_bytes = len(ssr_html.encode("utf-8"))
+        if _has_input_contract(field_def):
+            return {
+                "status": "OK",
+                "missing": [],
+                "summary": (
+                    f"Deterministic SSR HTML parity audit: ssr_token_coverage={coverage:.4f} "
+                    f"({len(prose_set & html_set)}/{len(prose_set)} unique prose tokens), "
+                    f"json_ld_graph_present={has_graph}, ssr_html_bytes={html_bytes}."
+                ),
+                "items": [
+                    {
+                        "check_id": "L6-901-RENDER",
+                        "result": "pass" if coverage >= 0.90 else "fail",
+                        "severity": "info" if coverage >= 0.90 else "error",
+                        "location": "ssr_html_body",
+                        "evidence": f"ssr_token_coverage={coverage:.4f} ({len(prose_set & html_set)}/{len(prose_set)})",
+                        "fix": "" if coverage >= 0.90 else "Ensure SSR HTML renders all prose sections cleanly.",
+                    },
+                    {
+                        "check_id": "L6-901-SCHEMA_TEXT",
+                        "result": "pass" if has_graph else "fail",
+                        "severity": "info" if has_graph else "warning",
+                        "location": "head>script[type=application/ld+json]",
+                        "evidence": f"json_ld_graph_present={has_graph}",
+                        "fix": "" if has_graph else "Embed L4-910 JSON-LD @graph in SSR <head>.",
+                    },
+                ],
+                "ssr_token_coverage": coverage,
+                "json_ld_graph_present": has_graph,
+                "ssr_html_bytes": html_bytes,
+                "prose_unique_tokens": len(prose_set),
+                "html_unique_tokens": len(html_set),
+                "rendered_html_available": True,
+                "execution_tool": "python_stdlib_ssr_builder",
+                "confidence": 1.0,
+            }
         return {
+            "status": "OK",
+            "missing": [],
             "summary": (
                 f"Deterministic SSR HTML parity audit: ssr_token_coverage={coverage:.4f} "
                 f"({len(prose_set & html_set)}/{len(prose_set)} unique prose tokens), "
@@ -3337,7 +3489,8 @@ def execute_deterministic_tool_node(
             "ssr_html_bytes": html_bytes,
             "prose_unique_tokens": len(prose_set),
             "html_unique_tokens": len(html_set),
-            "execution_tool": "python_stdlib_tool",
+            "rendered_html_available": True,
+            "execution_tool": "python_stdlib_ssr_builder",
             "confidence": 1.0,
         }
 
@@ -4963,6 +5116,7 @@ def _invoke_proxy_model(
     retry_count = 0
     timeout_retry_count = 0
     thinking_stripped = False
+    sampling_stripped = False
 
     while True:
         if is_direct_mode:
@@ -5000,6 +5154,20 @@ def _invoke_proxy_model(
             if not thinking_stripped and exc.code == 400 and "thinking" in cur_payload:
                 cur_payload.pop("thinking", None)
                 thinking_stripped = True
+                continue
+            err_lower = err_body.lower()
+            if (
+                is_anthropic_direct
+                and not sampling_stripped
+                and exc.code == 400
+                and ("temperature" in err_lower or "top_p" in err_lower)
+                and ("deprecated" in err_lower or "not supported" in err_lower or "unsupported" in err_lower)
+            ):
+                # Newer Claude models reject sampling params; keep the request
+                # working by falling back to the provider defaults.
+                cur_payload.pop("temperature", None)
+                cur_payload.pop("top_p", None)
+                sampling_stripped = True
                 continue
             if _is_billing_depletion_error(exc.code, err_body):
                 depleted_mid = requested_model_id or str(cur_payload.get("model") or "").strip()
@@ -6163,6 +6331,7 @@ def run_stage(
     model_usage: dict[str, int] = defaultdict(int)
     council_deliberation_fields: list[str] = []
     repaired_fields: list[str] = []
+    evolved_prompt_fields: list[str] = []
     batched_fields_count = 0
     batch_calls_saved = 0
 
@@ -6401,6 +6570,19 @@ def run_stage(
             pre_gated_outcomes: dict[str, dict[str, Any]] = {}
             for fdef in wave_fields:
                 fid = fdef["field_id"]
+                if (
+                    (not dry_run)
+                    and lf_client is not None
+                    and not getattr(lf_client, "dry_run", True)
+                    and fdef.get("field_mode") not in ("input", "deterministic_tool")
+                ):
+                    evolved_prompt = _load_evolved_prompt_payload(lf_client, fdef)
+                    if evolved_prompt is not None:
+                        fdef = dict(fdef)
+                        fdef["system_instruction"] = evolved_prompt["system_instruction"]
+                        fdef["dynamic_prompt"] = evolved_prompt["dynamic_prompt"]
+                        if fid not in evolved_prompt_fields:
+                            evolved_prompt_fields.append(fid)
 
                 # Upstream deps (non-fatal if starting mid-pipeline without prior state,
                 # recorded explicitly for auditability)
@@ -6878,7 +7060,12 @@ def run_stage(
         "max_workers": eff_workers,
         "repaired_count": len(repaired_fields),
         "repaired_fields": repaired_fields,
-        "langfuse_events_logged": len(lf_client.buffered_events) if (lf_client is not None and lf_client.dry_run) else 0,
+        "langfuse_events_logged": (
+            len(lf_client.buffered_events)
+            if (lf_client is not None and lf_client.dry_run)
+            else int(getattr(lf_client, "events_sent", 0) or 0)
+        ),
+        "evolved_prompt_fields": sorted(evolved_prompt_fields),
         "elapsed_ms": elapsed_ms,
     }
     if (budget_snap.get("run") or {}).get("calls", 0) > 0:

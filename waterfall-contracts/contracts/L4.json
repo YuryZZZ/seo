@@ -1104,7 +1104,7 @@
     {
       "field_id": "L4-910",
       "field_name": "entity_schema_graph_2026",
-      "purpose": "Build a linked JSON-LD graph for the page from the title, slug, opening part and keyword, using only the active entity types that these reads support.",
+      "purpose": "Build a linked active-2026 JSON-LD @graph for the page grounded in the page archetype, site URL, site description, first-party evidence, title, slug, opening part and keyword.",
       "reads": [
         {
           "ref": "L1-001.value",
@@ -1114,27 +1114,52 @@
         {
           "ref": "L1-002.value",
           "required": false,
-          "why": "the market the page addresses, for the content location"
+          "why": "the market the page addresses, for contentLocation and areaServed"
+        },
+        {
+          "ref": "L1-000.first_party_evidence",
+          "required": false,
+          "why": "verified credentials, author bio facts, attestations and benchmarks grounding Organization, Person, Service or Product nodes"
+        },
+        {
+          "ref": "L1-007.value",
+          "required": false,
+          "why": "verified target site base URL anchoring @id and url values"
+        },
+        {
+          "ref": "L1-901.value",
+          "required": false,
+          "why": "page archetype selecting commercial vs editorial primary @graph entities"
+        },
+        {
+          "ref": "L1-903.value",
+          "required": false,
+          "why": "overall site and publisher brand description grounding Organization or LocalBusiness identity"
         },
         {
           "ref": "L1-905.inferred_subject_vertical",
           "required": false,
-          "why": "the vertical that sets the article section"
+          "why": "the vertical that sets the articleSection or serviceType"
         },
         {
           "ref": "L4-301.value",
           "required": true,
-          "why": "the meta title, used as the page name and article headline"
+          "why": "the meta title, used as the page name and headline"
         },
         {
           "ref": "L4-303.value",
           "required": true,
-          "why": "the canonical slug, used as the page identifier"
+          "why": "the canonical slug, used as the page identifier and canonical URL path"
         },
         {
           "ref": "L4-901.value",
           "required": true,
-          "why": "the opening part, used for descriptions"
+          "why": "the opening part, used for grounded descriptions"
+        },
+        {
+          "ref": "research_brief.own.ranking_url",
+          "required": false,
+          "why": "optional existing ranked URL from the research brief when site URL is unset"
         }
       ],
       "output_schema": {
@@ -1195,11 +1220,23 @@
                     "@type": {
                       "type": "string",
                       "enum": [
+                        "Organization",
+                        "Person",
+                        "Product",
+                        "Offer",
+                        "Service",
+                        "LocalBusiness",
+                        "BreadcrumbList",
+                        "Event",
+                        "VideoObject",
                         "WebPage",
                         "Article"
                       ]
                     },
                     "@id": {
+                      "type": "string"
+                    },
+                    "url": {
                       "type": "string"
                     },
                     "name": {
@@ -1223,11 +1260,105 @@
                     "contentLocation": {
                       "type": "string"
                     },
+                    "inLanguage": {
+                      "type": "string"
+                    },
+                    "areaServed": {
+                      "type": "string"
+                    },
+                    "serviceType": {
+                      "type": "string"
+                    },
                     "isPartOf": {
                       "type": "string"
                     },
                     "mainEntityOfPage": {
                       "type": "string"
+                    },
+                    "publisher": {
+                      "type": "string"
+                    },
+                    "author": {
+                      "type": "string"
+                    },
+                    "provider": {
+                      "type": "string"
+                    },
+                    "brand": {
+                      "type": "string"
+                    },
+                    "jobTitle": {
+                      "type": "string"
+                    },
+                    "priceCurrency": {
+                      "type": "string"
+                    },
+                    "availability": {
+                      "type": "string"
+                    },
+                    "uploadDate": {
+                      "type": "string"
+                    },
+                    "thumbnailUrl": {
+                      "type": "string"
+                    },
+                    "contentUrl": {
+                      "type": "string"
+                    },
+                    "startDate": {
+                      "type": "string"
+                    },
+                    "location": {
+                      "type": "string"
+                    },
+                    "sameAs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "knowsAbout": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "citation": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "itemListElement": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "@type",
+                          "position",
+                          "name",
+                          "item"
+                        ],
+                        "properties": {
+                          "@type": {
+                            "type": "string",
+                            "enum": [
+                              "ListItem"
+                            ]
+                          },
+                          "position": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "item": {
+                            "type": "string"
+                          }
+                        }
+                      }
                     }
                   }
                 }
@@ -1248,6 +1379,15 @@
                 "node_type": {
                   "type": "string",
                   "enum": [
+                    "Organization",
+                    "Person",
+                    "Product",
+                    "Offer",
+                    "Service",
+                    "LocalBusiness",
+                    "BreadcrumbList",
+                    "Event",
+                    "VideoObject",
                     "WebPage",
                     "Article"
                   ]
@@ -1302,17 +1442,17 @@
       },
       "on_missing_input": "If a required read is absent or empty, return status INSUFFICIENT_INPUT, list each missing ref in missing, return an empty summary, an empty @graph and an empty items array, return empty strings in author_node, null for author_bio and confidence, and false for author_evidence_available.",
       "system_instruction": {
-        "role": "You assemble a linked schema.org graph for one page from the fields it is given and nothing else.",
+        "role": "You assemble a linked active-2026 schema.org @graph for one page strictly from its declared read fields.",
         "rules": [
-          "Emit only WebPage and Article nodes, each with a unique fragment @id such as #webpage or #article, and link them with isPartOf or mainEntityOfPage.",
-          "Fill a property only with a value taken or condensed from a read field, and leave the property out when no read field supplies it.",
-          "Never invent an organization, person, credential, rating, review count, price, address, telephone number or URL; no read field supplies them, so emit no Organization, Person, LocalBusiness, Product, Service or BreadcrumbList node.",
-          "Set author_node to empty strings, author_bio to null and author_evidence_available to false, because the first-party author evidence is not among the read fields.",
-          "Return an empty @graph and list the missing refs when a required read is absent or empty; never emit a retired schema type."
+          "Emit only nodes from the 11-type active 2026 allowlist (Organization, Person, Product, Offer, Service, LocalBusiness, BreadcrumbList, Event, VideoObject, WebPage, Article) with stable fragment @id links; never emit retired FAQPage or HowTo nodes.",
+          "Anchor @id and url values to L1-007.value (or research_brief.own.ranking_url when L1-007.value is empty) and L4-303.value; never fabricate third-party publisher domains or unverified /terms URLs.",
+          "Emit Organization, Service, Product, Offer, LocalBusiness, Person or BreadcrumbList nodes whenever grounded in L1-903.value, L1-901.value and L1-000.first_party_evidence; omit Offer priceCurrency/availability when no price is supplied.",
+          "Populate author_node, author_bio and author_evidence_available = true when L1-000.first_party_evidence or L1-903.value supplies named author or practitioner credentials; otherwise keep author_node empty strings, author_bio null and author_evidence_available false.",
+          "Return an empty @graph and list missing refs when a required read is absent or empty."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else."
       },
-      "dynamic_prompt": "Build the linked graph for this page.\nKeyword: {{L1-001.value}}\nMarket: {{L1-002.value}}\nVertical: {{L1-905.inferred_subject_vertical}}\nTitle: {{L4-301.value}}\nSlug: {{L4-303.value}}\nOpening part: {{L4-901.value}}"
+      "dynamic_prompt": "Build the linked graph for this page.\nKeyword: {{L1-001.value}}\nMarket: {{L1-002.value}}\nPage archetype: {{L1-901.value}}\nSite base URL: {{L1-007.value}}\nRanked URL fallback: {{research_brief.own.ranking_url}}\nSite & brand description: {{L1-903.value}}\nFirst-party evidence: {{L1-000.first_party_evidence}}\nVertical: {{L1-905.inferred_subject_vertical}}\nTitle: {{L4-301.value}}\nSlug: {{L4-303.value}}\nOpening part: {{L4-901.value}}"
     },
     {
       "field_id": "L4-911",
@@ -1485,8 +1625,8 @@
           "Write offer_attribute items only from the core_offer, value_anchors, pricing_framing, timeline_promise and risk_reversal_guarantee read fields, and name the source field in source_ref.",
           "Write conversational_qa items with a buyer question in label and a one-sentence answer in value, built only from the read fields.",
           "Write cta_action items from cta_ladder, with the role in label and the call to action in value.",
-          "Set min_product_image_px to 500; set width and height to null, because no read field supplies image dimensions.",
-          "Set handling_cutoff_time and minimum_order_value to null, and set compatible_accessories, substitutes and loyalty_labels to empty arrays, because no read field supplies them.",
+          "Set min_product_image_px >= 500 (target 1024+ px) and set explicit integer width and height >= 500 (e.g. 1200x1200 or 1024x1024) for commercial product/offer feeds, or null when non-applicable.",
+          "Set handling_cutoff_time and minimum_order_value to null unless stated in a read field, and keep compatible_accessories, substitutes and loyalty_labels grounded strictly in read fields.",
           "Do not write a price, cutoff time or minimum order unless a read field states it."
         ],
         "output_rule": "Return one JSON object matching output_schema and nothing else."
