@@ -10,7 +10,7 @@ from .providers.ai_gemini import GeminiGrounded
 from .providers.ai_openai import OpenAIWebSearch
 from .providers.authority import OpenPageRank
 from .providers.backlinks import DataForSeoBacklinks
-from .providers.keyword_volume import DataForSeoKeywords, GoogleAdsKeywordPlanner
+from .providers.keyword_volume import DataForSeoKeywords, GoogleAdsKeywordPlanner, KeywordsEverywhere
 from .providers.bing import BingWebmaster, IndexNow
 from .providers.google_public import ChromeUXReport, KnowledgeGraph, PageSpeedInsights
 from .providers.gsc import GoogleSearchConsole
@@ -49,15 +49,16 @@ class Registry:
         self.features = SerpApiFeatures()
         self.ads_keywords = GoogleAdsKeywordPlanner()
         self.dfs_keywords = DataForSeoKeywords()
+        self.ke_keywords = KeywordsEverywhere()
 
     def all(self) -> list[Any]:
         return [self.gsc, self.bing, self.serper, self.serpapi, self.brave, self.ddg,
                 self.psi, self.crux, self.kg, self.opr, self.indexnow, self.perplexity, self.openai, self.gemini,
-                self.ads_keywords, self.dfs_keywords, self.backlinks, self.features]
+                self.ads_keywords, self.ke_keywords, self.dfs_keywords, self.backlinks, self.features]
 
     def volume_provider(self):
-        """First configured search-volume source, or None. Google's own planner is preferred."""
-        for prov in (self.ads_keywords, self.dfs_keywords):
+        """First configured search-volume source, or None. Google's planner, then Keywords Everywhere, then DataForSEO."""
+        for prov in (self.ads_keywords, self.ke_keywords, self.dfs_keywords):
             if prov.is_configured():
                 return prov
         return None

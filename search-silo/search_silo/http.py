@@ -207,6 +207,7 @@ def request_json(
     params: dict[str, Any] | None = None,
     headers: dict[str, str] | None = None,
     json_body: Any = None,
+    raw_body: bytes | None = None,
     timeout: float = 30.0,
     retries: int = 2,
     retry_post: bool = False,
@@ -218,7 +219,7 @@ def request_json(
         url = f"{url}{'&' if '?' in url else '?'}{urllib.parse.urlencode(clean)}"
     hdrs = {"Accept": "application/json", "User-Agent": "search-silo/0.1"}
     hdrs.update(headers or {})
-    body = None
+    body = raw_body
     if json_body is not None:
         body = json.dumps(json_body).encode("utf-8")
         hdrs["Content-Type"] = "application/json"

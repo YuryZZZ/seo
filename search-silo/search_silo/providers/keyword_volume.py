@@ -332,3 +332,106 @@ def _month(value: Any) -> int | None:
     if text.isdigit():
         return int(text)
     return _MONTH_NAMES.get(text)
+
+
+KEYWORDS_EVERYWHERE_URL = "https://api.keywordseverywhere.com/v1/get_keyword_data"
+KEYWORDS_EVERYWHERE_MAX_KEYWORDS = 100
+_KE_CURRENCY = {"gb": "gbp", "us": "usd", "ie": "eur", "au": "aud", "ca": "cad", "de": "eur", "fr": "eur", "es": "eur"}
+
+
+class KeywordsEverywhere(Provider):
+    name = "keywords_everywhere"
+    engine = "google"
+    kind = "keyword_volume"
+    required_env = ["KEYWORDS_EVERYWHERE_API_KEY"]
+    capabilities = ["search_volume"]
+    notes = (
+        "Keywords Everywhere REST API (POST /v1/get_keyword_data). "
+        "Returns monthly search volume, CPC, competition score, and 12-month trend "
+        "at a fraction of DataForSEO cost."
+    )
+
+    min_seconds_between_batches = 0.5
+
+    def volumes(self, keywords: list[str], country: str = "gb", language: str = "en") -> list[dict]:
+        """Rows only. Raises ProviderError when every batch failed; partial rows are returned."""
+        rows, batch_count, failures = self._collect(keywords, country, language)
+        if failures and len(failures) == batch_count:
+            raise failures[0][2]
+        return rows
+
+    def volumes_detailed(self, keywords: list[str], country: str = "gb", language: str = "en") -> dict:
+        rows, batch_count, failures = self._collect(keywords, country, language)
+        return _detailed(rows, batch_count, failures)
+
+    def _collect(self, keywords: list[str], country: str, language: str):
+        del language  # Keywords Everywhere scopes by country + dataSource=gkp
+        self.require()
+        cc = (country or "gb").strip().lower()
+        currency = _KE_CURRENCY.get(cc, "usd")
+        kws = _clean(keywords)
+        if not kws:
+            return [], 0, []
+        key = self.env("KEYWORDS_EVERYWHERE_API_KEY")
+        headers = {
+            "Authorization": f"Bearer {key}",
+            "Accept": "application/json",
+            "Content-Type": "application/x-www-form-urlencoded",
+        }
+        batches = _batches(kws, KEYWORDS_EVERYWHERE_MAX_KEYWORDS)
+
+        def fetch(batch: list[str]) -> list[dict]:
+            import urllib.parse
+            params: list[tuple[str, str]] = [
+                ("dataSource", "gkp"),
+                ("country", cc),
+                ("currency", currency),
+            ]
+            for kw in batch:
+                params.append(("kw[]", kw))
+            form_body = urllib.parse.urlencode(params).encode("utf-8")
+            data = request_json(
+                self.name,
+                "POST",
+                KEYWORDS_EVERYWHERE_URL,
+                headers=headers,
+                raw_body=form_body,
+            )
+            out: list[dict] = []
+            for item in data.get("data") or []:
+                if not isinstance(item, dict) or item.get("keyword") is None:
+                    continue
+                out.append(self._normalise(item))
+            return out
+
+        rows, failures = _run_batches(batches, fetch, self.min_seconds_between_batches)
+        return rows, len(batches), failures
+
+    def _normalise(self, item: dict) -> dict:
+        cpc_obj = item.get("cpc")
+        cpc_val: float | None = None
+        if isinstance(cpc_obj, dict) and cpc_obj.get("value") not in (None, ""):
+            try:
+                cpc_val = float(cpc_obj["value"])
+            except (TypeError, ValueError):
+                cpc_val = None
+        elif isinstance(cpc_obj, (int, float)):
+            cpc_val = float(cpc_obj)
+        monthly = []
+        for m in item.get("trend") or []:
+            if not isinstance(m, dict):
+                continue
+            month = _month(m.get("month"))
+            searches = _int_or_none(m.get("value"))
+            year = _int_or_none(m.get("year"))
+            if year is None or month is None or searches is None:
+                continue
+            monthly.append({"year": year, "month": month, "searches": searches})
+        return {
+            "keyword": str(item["keyword"]),
+            "avg_monthly_searches": _int_or_none(item.get("vol")),
+            "competition": item.get("competition"),
+            "cpc": cpc_val,
+            "monthly": monthly,
+            "source": self.name,
+        }
