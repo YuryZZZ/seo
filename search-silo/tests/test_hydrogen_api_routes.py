@@ -595,6 +595,54 @@ class TestSiloManagementRoutes(ApiRoutesTestBase):
         self.assertEqual(list(results.keys()), ["ddg"])
         self.assertEqual(results["ddg"]["status"], "pass")
 
+    def test_silo_providers_test_validates_and_normalizes_only(self):
+        calls = []
+
+        def fake_transport(m, u, h, b, t):
+            calls.append(u)
+            return (
+                200,
+                json.dumps({"Heading": "Python", "AbstractText": "A language", "RelatedTopics": []}).encode(),
+            )
+
+        http.TRANSPORT = fake_transport
+
+        # Mixed-case / padded provider names are normalized before selection.
+        r_norm = self.client.post(
+            "/silo/providers/test",
+            headers=AUTH,
+            json={"only": [" DDG "], "include_paid": False},
+        )
+        self.assertEqual(r_norm.status_code, 200, r_norm.text)
+        results = r_norm.json()["results"]
+        self.assertEqual(list(results.keys()), ["ddg"])
+        self.assertEqual(results["ddg"]["status"], "pass")
+        self.assertEqual(len(calls), 1)
+
+        # Unknown names return 422 before any outbound provider check runs.
+        before_bad = len(calls)
+        for bad_only in (["nosuch"], ["ddg", "openai", "perplexity", "bogus"]):
+            r_bad = self.client.post(
+                "/silo/providers/test",
+                headers=AUTH,
+                json={"only": bad_only, "include_paid": False},
+            )
+            self.assertEqual(r_bad.status_code, 422, f"{bad_only}: {r_bad.text}")
+            self.assertIn("unknown provider", r_bad.json()["detail"])
+        self.assertEqual(len(calls), before_bad)
+
+        # Empty / blank / retired-only selections return 200 with no checks executed.
+        before_empty = len(calls)
+        for empty_only in ([], ["  "], ["openai", "perplexity"], [" OpenAI ", " perplexity "]):
+            r_empty = self.client.post(
+                "/silo/providers/test",
+                headers=AUTH,
+                json={"only": empty_only, "include_paid": False},
+            )
+            self.assertEqual(r_empty.status_code, 200, f"{empty_only}: {r_empty.text}")
+            self.assertEqual(r_empty.json()["results"], {})
+        self.assertEqual(len(calls), before_empty)
+
     def test_silo_models_fallback_and_refresh(self):
         self.assertEqual(self.client.get("/silo/models").status_code, 401)
 

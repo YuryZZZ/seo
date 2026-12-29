@@ -660,6 +660,9 @@ class TestStudioPreloadAndBriefsUi(unittest.TestCase):
             '["opr", "pagerank"]',
             '["gsc", "search_console"]',
             '["bing", "bing"]',
+            '["ads_keywords", "google_ads_keyword_planner"]',
+            '["dfs_keywords", "dataforseo_keywords"]',
+            '["features", "serpapi_features"]',
         ):
             self.assertIn(pair, self.script)
 
@@ -677,7 +680,7 @@ class TestStudioPreloadAndBriefsUi(unittest.TestCase):
         assert m_aliases is not None and m_fn is not None
         check_js = (
             f"{m_aliases.group(0)}\n"
-            "let LAST_SELFCHECK = { results: { fastapi_llm: {}, gemini: {}, langfuse: {}, langflow: {}, ddg: {}, psi: {}, kg: {}, opr: {}, gsc: {}, bing: {} } };\n"
+            "let LAST_SELFCHECK = { results: { fastapi_llm: {}, gemini: {}, langfuse: {}, langflow: {}, ddg: {}, psi: {}, kg: {}, opr: {}, gsc: {}, bing: {}, ads_keywords: {}, dfs_keywords: {}, features: {}, serpapi: {} } };\n"
             f"{m_fn.group(0)}\n"
             "const cases = {\n"
             '  "fastapi_frontier_llm_fleet": "fastapi_llm",\n'
@@ -690,6 +693,10 @@ class TestStudioPreloadAndBriefsUi(unittest.TestCase):
             '  "open_pagerank": "opr",\n'
             '  "search_console": "gsc",\n'
             '  "bing_webmaster": "bing",\n'
+            '  "google_ads_keyword_planner": "ads_keywords",\n'
+            '  "dataforseo_keywords": "dfs_keywords",\n'
+            '  "serpapi_features": "features",\n'
+            '  "serpapi": "serpapi",\n'
             '  "unknown_provider": ""\n'
             "};\n"
             "for (const [k, v] of Object.entries(cases)) {\n"

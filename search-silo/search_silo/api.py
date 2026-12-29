@@ -1574,10 +1574,17 @@ def silo_list_frontier_models(refresh: bool = False):
 def silo_test_providers(req: ProviderTestRequest):
     _sync_vault_if_present()
     if req.only is not None:
-        selected = [x for x in req.only if x not in _RETIRED_ATTRS]
+        selected = []
+        for raw in req.only:
+            name = raw.strip().lower()
+            if name and name not in _RETIRED_ATTRS:
+                selected.append(name)
     else:
         selected = [n for n in selfcheck.CHECK_NAMES if n not in _RETIRED_ATTRS]
-    return selfcheck.run_checks(reg, only=selected, include_paid=req.include_paid)
+    try:
+        return selfcheck.run_checks(reg, only=selected, include_paid=req.include_paid)
+    except ValueError as exc:
+        raise HTTPException(422, _sanitize_error_text(str(exc)))
 
 
 @api.post("/silo/budgets")
