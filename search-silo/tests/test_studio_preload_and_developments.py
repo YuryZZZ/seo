@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -327,6 +328,253 @@ class TestDevelopmentsPayloadAndApi(unittest.TestCase):
         self.assertEqual(pack_other["site_domain"], "example.com")
         self.assertIn("developments", pack_other)
         self.assertIsNone(pack_other["developments"])
+
+    def test_build_site_developments_malformed_pack_resilient(self):
+        # None pack
+        dev_none = api_module.build_site_developments(PRESET_DOMAIN, None)
+        self.assertIsNotNone(dev_none)
+        assert dev_none is not None
+        self.assertTrue(dev_none["available"])
+        self.assertEqual(dev_none["summary"]["briefs_count"], 0)
+        self.assertFalse(dev_none["summary"]["has_silo_map"])
+        self.assertFalse(dev_none["silo_map_summary"]["available"])
+        self.assertEqual(dev_none["summary"]["generated_pages_count"], 0)
+
+        # Malformed nested DB rows mixed with one valid row
+        malformed_pack = {
+            "silo_map": ["not-a-dict"],
+            "content_briefs": [
+                123,
+                "bad-entry",
+                {"keyword": "bad-subfields", "brief": "bad", "geo_2027": "bad"},
+                {"keyword": "bad-subfields-2", "brief": ["bad"], "geo_2027": [1, 2]},
+                {
+                    "keyword": "bad-completeness",
+                    "brief": {
+                        "schema_version": "4.8",
+                        "data_completeness": "bad",
+                        "missing_data": 123,
+                        "serp": "bad",
+                        "competitors": 7,
+                        "ai_citations": "bad",
+                    },
+                    "geo_2027": {"standard": "v2"},
+                },
+                {
+                    "keyword": "valid kw",
+                    "slug": "valid-kw",
+                    "country": "gb",
+                    "updated_at": "2026-12-29T00:00:00Z",
+                    "brief": {
+                        "schema_version": "4.8",
+                        "data_completeness": {"serp": True, "competitor_pages": True},
+                        "missing_data": ["gap-1", 2],
+                        "serp": {"engines": {"google": {"ok": True}}},
+                        "competitors": [{}, {}],
+                        "ai_citations": {"chatgpt": {"cited": True}},
+                    },
+                    "geo_2027": {"standard": "v2"},
+                },
+            ],
+            "generated_pages": 123,
+            "leaderboard": [
+                123,
+                "bad",
+                {"domain": "a.com", "is_own": True},
+                {"domain": "b.com"},
+            ],
+            "ai_citation_report": {
+                "engines": {
+                    "chatgpt": {"queries": "N/A", "own_cited_in": "12.5", "most_cited_domains": 42},
+                    "broken": 123,
+                    "gemini": {
+                        "queries": "10",
+                        "own_cited_in": 2,
+                        "most_cited_domains": [
+                            123,
+                            {"domain": PRESET_DOMAIN, "queries_cited_in": {"bad": 1}, "is_own": True},
+                        ],
+                    },
+                    "claude": {
+                        "queries": None,
+                        "own_cited_in": True,
+                        "most_cited_domains": [
+                            {"domain": "comp.co.uk", "queries_cited_in": "3.9", "is_own": False}
+                        ],
+                    },
+                }
+            },
+        }
+        dev = api_module.build_site_developments(PRESET_DOMAIN, malformed_pack)
+        self.assertIsNotNone(dev)
+        assert dev is not None
+        self.assertTrue(dev["available"])
+        s = dev["summary"]
+        self.assertEqual(s["briefs_count"], 4)
+        self.assertEqual(s["briefs_with_v4_8"], 2)
+        self.assertEqual(s["briefs_with_geo_2027"], 2)
+        self.assertFalse(s["has_silo_map"])
+        self.assertFalse(dev["silo_map_summary"]["available"])
+        self.assertEqual(s["generated_pages_count"], 0)
+        self.assertEqual(s["leaderboard_domains_count"], 4)
+        self.assertEqual(s["ai_citation_engines_count"], 4)
+
+        lr = dev["live_research_completeness"]
+        self.assertEqual(lr["total_briefs"], 4)
+        self.assertEqual(lr["briefs_with_serp"], 1)
+        self.assertEqual(lr["briefs_with_competitor_pages"], 1)
+        self.assertEqual(lr["briefs_with_owned_metrics"], 0)
+        self.assertEqual(lr["briefs_with_ai_citations"], 0)
+        self.assertEqual(lr["missing_data_unique_count"], 2)
+        self.assertEqual(lr["missing_data_items"], ["gap-1", "2"])
+
+        # Every brief summary row has dict data_completeness even for malformed rows
+        for row in dev["briefs_summary"]:
+            self.assertIsInstance(row["data_completeness"], dict)
+        valid_row = dev["briefs_summary"][-1]
+        self.assertEqual(valid_row["keyword"], "valid kw")
+        self.assertEqual(valid_row["serp_engines"], ["google"])
+        self.assertEqual(valid_row["competitor_count"], 2)
+        self.assertEqual(valid_row["ai_citation_engines"], ["chatgpt"])
+
+        # Leaderboard skips non-dict entries safely
+        self.assertEqual(len(dev["leaderboard_summary"]["top_domains"]), 2)
+        self.assertEqual(dev["leaderboard_summary"]["top_domains"][0]["domain"], "a.com")
+        self.assertTrue(dev["leaderboard_summary"]["top_domains"][0]["is_own"])
+
+        # AI citations coerce numeric strings / bools / None / dicts safely
+        ai = dev["ai_citation_summary"]
+        self.assertEqual(ai["engines"], ["broken", "chatgpt", "claude", "gemini"])
+        self.assertEqual(ai["total_queries"], 10)
+        self.assertEqual(ai["own_cited_in"], 15)
+        self.assertEqual(ai["own_citation_share"], 1.5)
+        top = {d["domain"]: d for d in ai["top_cited_domains"]}
+        self.assertEqual(top["comp.co.uk"]["queries_cited_in"], 3)
+        self.assertEqual(top[PRESET_DOMAIN]["queries_cited_in"], 0)
+        self.assertTrue(top[PRESET_DOMAIN]["is_own"])
+
+        # Non-dict silo_map with truthy dict, non-list fields everywhere else
+        dev2 = api_module.build_site_developments(
+            PRESET_DOMAIN,
+            {
+                "silo_map": {"summary": "bad", "silos": {"not": "list"}},
+                "content_briefs": 123,
+                "generated_pages": 123,
+                "leaderboard": {"bad": 1},
+                "ai_citation_report": {"engines": "bad"},
+            },
+        )
+        self.assertIsNotNone(dev2)
+        assert dev2 is not None
+        self.assertTrue(dev2["summary"]["has_silo_map"])
+        self.assertTrue(dev2["silo_map_summary"]["available"])
+        self.assertEqual(dev2["silo_map_summary"]["services"], [])
+        self.assertIsNone(dev2["silo_map_summary"]["total_pages"])
+        self.assertEqual(dev2["summary"]["briefs_count"], 0)
+        self.assertEqual(dev2["summary"]["generated_pages_count"], 0)
+        self.assertEqual(dev2["summary"]["leaderboard_domains_count"], 0)
+        self.assertEqual(dev2["ai_citation_summary"]["engines"], [])
+        self.assertIsNone(dev2["ai_citation_summary"]["own_citation_share"])
+
+    def test_developments_and_content_pack_endpoints_tolerate_malformed_data(self):
+        class _FakeStore:
+            def close(self):
+                pass
+
+            def latest_silo_map(self, dom):
+                return {"db_id": "s1", "summary": "bad", "silos": {"not": "list"}}
+
+            def list_content_briefs(self, dom, country=None):
+                return [
+                    123,
+                    "bad",
+                    {
+                        "keyword": "k",
+                        "brief": {
+                            "schema_version": "4.8",
+                            "data_completeness": "bad",
+                            "missing_data": 5,
+                            "serp": "bad",
+                            "competitors": 9,
+                        },
+                        "geo_2027": ["bad"],
+                    },
+                ]
+
+            def list_generated_pages(self, dom):
+                return 123
+
+        headers = {"X-Silo-Token": TOKEN}
+        with (
+            patch.object(api_module, "store_for", return_value=_FakeStore()),
+            patch.object(
+                api_module.competitors,
+                "leaderboard",
+                return_value=[123, "bad", {"domain": PRESET_DOMAIN, "is_own": True}],
+            ),
+            patch.object(
+                api_module.ai_visibility,
+                "citation_report",
+                return_value={
+                    "engines": {
+                        "chatgpt": {
+                            "queries": "N/A",
+                            "own_cited_in": "2",
+                            "most_cited_domains": [
+                                {
+                                    "domain": PRESET_DOMAIN,
+                                    "queries_cited_in": {"bad": 1},
+                                    "is_own": True,
+                                }
+                            ],
+                        }
+                    }
+                },
+            ),
+        ):
+            r_dev = self.client.get(f"/silo/site/{PRESET_DOMAIN}/developments", headers=headers)
+            self.assertEqual(r_dev.status_code, 200)
+            body = r_dev.json()
+            self.assertEqual(body["site_domain"], PRESET_DOMAIN)
+            self.assertTrue(body["available"])
+            self.assertEqual(body["developments"]["summary"]["briefs_count"], 1)
+            self.assertEqual(body["developments"]["summary"]["generated_pages_count"], 0)
+
+            r_pack = self.client.get(f"/silo/site/{PRESET_DOMAIN}/content-pack", headers=headers)
+            self.assertEqual(r_pack.status_code, 200)
+            pack = r_pack.json()
+            self.assertEqual(pack["site_domain"], PRESET_DOMAIN)
+            self.assertTrue(pack["developments"]["available"])
+            self.assertIsNotNone(pack["silo_map"])
+
+        # Also tolerate non-list provider/store return values in both endpoints
+        class _ScalarStore:
+            def close(self):
+                pass
+
+            def latest_silo_map(self, dom):
+                return ["not-a-dict"]
+
+            def list_content_briefs(self, dom, country=None):
+                return 123
+
+            def list_generated_pages(self, dom):
+                return "bad"
+
+        with (
+            patch.object(api_module, "store_for", return_value=_ScalarStore()),
+            patch.object(api_module.competitors, "leaderboard", return_value={"bad": 1}),
+            patch.object(api_module.ai_visibility, "citation_report", return_value="bad"),
+        ):
+            r_dev2 = self.client.get(f"/silo/site/{PRESET_DOMAIN}/developments", headers=headers)
+            self.assertEqual(r_dev2.status_code, 200)
+            self.assertTrue(r_dev2.json()["available"])
+
+            r_pack2 = self.client.get(f"/silo/site/{PRESET_DOMAIN}/content-pack", headers=headers)
+            self.assertEqual(r_pack2.status_code, 200)
+            pack2 = r_pack2.json()
+            self.assertTrue(pack2["developments"]["available"])
+            self.assertEqual(pack2["leaderboard"], [])
 
 
 class TestStudioPreloadAndBriefsUi(unittest.TestCase):

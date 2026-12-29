@@ -164,6 +164,26 @@ def _is_costs_contracts_domain(dom: str) -> bool:
     return str(dom or "").lower() == COSTS_CONTRACTS_DOMAIN
 
 
+def _as_dict(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _as_list(value: Any) -> list[Any]:
+    return value if isinstance(value, list) else []
+
+
+def _safe_int(value: Any) -> int:
+    if isinstance(value, bool):
+        return int(value)
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        try:
+            return int(float(value))
+        except (TypeError, ValueError, OverflowError):
+            return 0
+
+
 def build_site_developments(dom: str, pack: dict[str, Any]) -> Optional[dict[str, Any]]:
     """Curated read-only Costs & Contracts research/developments summary.
 
@@ -173,14 +193,16 @@ def build_site_developments(dom: str, pack: dict[str, Any]) -> Optional[dict[str
     """
     if not _is_costs_contracts_domain(dom):
         return None
-    silo_map = pack.get("silo_map") or {}
-    briefs = pack.get("content_briefs") or []
-    leaderboard = pack.get("leaderboard") or []
-    citation_report = pack.get("ai_citation_report") or {}
+    pack_dict = _as_dict(pack)
+    silo_map = _as_dict(pack_dict.get("silo_map"))
+    briefs = _as_list(pack_dict.get("content_briefs"))
+    leaderboard = _as_list(pack_dict.get("leaderboard"))
+    citation_report = _as_dict(pack_dict.get("ai_citation_report"))
+    generated_pages_count = len(_as_list(pack_dict.get("generated_pages")))
 
-    silo_summary = silo_map.get("summary") or {}
+    silo_summary = _as_dict(silo_map.get("summary"))
     services: list[str] = []
-    for silo in silo_map.get("silos") or []:
+    for silo in _as_list(silo_map.get("silos")):
         if isinstance(silo, dict) and silo.get("service"):
             services.append(str(silo["service"]))
 
@@ -193,25 +215,25 @@ def build_site_developments(dom: str, pack: dict[str, Any]) -> Optional[dict[str
     for row in briefs:
         if not isinstance(row, dict):
             continue
-        brief = row.get("brief") or {}
-        geo = row.get("geo_2027") or {}
+        brief = _as_dict(row.get("brief"))
+        geo = _as_dict(row.get("geo_2027"))
         schema_ver = brief.get("schema_version")
         if str(schema_ver or "") == "4.8":
             with_v48 += 1
         has_geo = bool(geo)
         if has_geo:
             with_geo_2027 += 1
-        dc = brief.get("data_completeness") or {}
+        dc = _as_dict(brief.get("data_completeness"))
         for key in completeness_counts:
             if dc.get(key):
                 completeness_counts[key] += 1
-        for item in brief.get("missing_data") or []:
+        for item in _as_list(brief.get("missing_data")):
             s_item = str(item)
             if s_item not in seen_missing:
                 seen_missing.add(s_item)
                 if len(missing_data_items) < 25:
                     missing_data_items.append(s_item)
-        serp_obj = brief.get("serp") or {}
+        serp_obj = _as_dict(brief.get("serp"))
         serp_engines = serp_obj.get("engines")
         ai_cites = brief.get("ai_citations")
         brief_summaries.append({
@@ -224,7 +246,7 @@ def build_site_developments(dom: str, pack: dict[str, Any]) -> Optional[dict[str
             "geo_standard": geo.get("standard") if has_geo else None,
             "data_completeness": dc,
             "serp_engines": sorted(serp_engines.keys()) if isinstance(serp_engines, dict) else [],
-            "competitor_count": len(brief.get("competitors") or []),
+            "competitor_count": len(_as_list(brief.get("competitors"))),
             "ai_citation_engines": sorted(ai_cites.keys()) if isinstance(ai_cites, dict) else [],
         })
 
@@ -250,16 +272,16 @@ def build_site_developments(dom: str, pack: dict[str, Any]) -> Optional[dict[str
     cited_counter: dict[str, int] = {}
     own_flags: dict[str, bool] = {}
     for engine in ai_engines:
-        e_data = engines_obj.get(engine) or {}
-        if not isinstance(e_data, dict):
+        e_data = _as_dict(engines_obj.get(engine))
+        if not e_data:
             continue
-        total_queries += int(e_data.get("queries") or 0)
-        own_cited_in += int(e_data.get("own_cited_in") or 0)
-        for item in e_data.get("most_cited_domains") or []:
+        total_queries += _safe_int(e_data.get("queries"))
+        own_cited_in += _safe_int(e_data.get("own_cited_in"))
+        for item in _as_list(e_data.get("most_cited_domains")):
             if not isinstance(item, dict) or not item.get("domain"):
                 continue
             d_name = str(item["domain"])
-            cited_counter[d_name] = cited_counter.get(d_name, 0) + int(item.get("queries_cited_in") or 0)
+            cited_counter[d_name] = cited_counter.get(d_name, 0) + _safe_int(item.get("queries_cited_in"))
             if item.get("is_own"):
                 own_flags[d_name] = True
     own_share = round(own_cited_in / total_queries, 3) if total_queries else None
@@ -275,13 +297,13 @@ def build_site_developments(dom: str, pack: dict[str, Any]) -> Optional[dict[str
             "briefs_count": len(brief_summaries),
             "briefs_with_v4_8": with_v48,
             "briefs_with_geo_2027": with_geo_2027,
-            "has_silo_map": bool(pack.get("silo_map")),
-            "generated_pages_count": len(pack.get("generated_pages") or []),
+            "has_silo_map": bool(silo_map),
+            "generated_pages_count": generated_pages_count,
             "leaderboard_domains_count": len(leaderboard),
             "ai_citation_engines_count": len(ai_engines),
         },
         "silo_map_summary": {
-            "available": bool(pack.get("silo_map")),
+            "available": bool(silo_map),
             "db_id": silo_map.get("db_id"),
             "services": services,
             "services_count": silo_summary.get("services_count"),
@@ -1610,7 +1632,7 @@ def site_content_pack(own_domain: str, country: Optional[str] = Query(None, max_
             "silo_map": store.latest_silo_map(dom),
             "content_briefs": store.list_content_briefs(dom, country=country),
             "generated_pages": store.list_generated_pages(dom),
-            "leaderboard": competitors.leaderboard(store, dom, country=country)[:20],
+            "leaderboard": _as_list(competitors.leaderboard(store, dom, country=country))[:20],
             "ai_citation_report": ai_visibility.citation_report(store, dom),
         }
         pack["developments"] = build_site_developments(dom, pack)
@@ -1618,9 +1640,9 @@ def site_content_pack(own_domain: str, country: Optional[str] = Query(None, max_
             name="search-silo.content_pack",
             input_data={"site_domain": dom, "country": country},
             output_data={
-                "briefs": len(pack["content_briefs"]),
-                "generated_pages": len(pack["generated_pages"]),
-                "has_silo_map": pack["silo_map"] is not None,
+                "briefs": len(_as_list(pack.get("content_briefs"))),
+                "generated_pages": len(_as_list(pack.get("generated_pages"))),
+                "has_silo_map": bool(pack.get("silo_map")),
                 "has_developments": pack["developments"] is not None,
             },
         )
@@ -1641,7 +1663,7 @@ def site_developments(own_domain: str, country: Optional[str] = Query(None, max_
             "silo_map": store.latest_silo_map(dom),
             "content_briefs": store.list_content_briefs(dom, country=country),
             "generated_pages": store.list_generated_pages(dom),
-            "leaderboard": competitors.leaderboard(store, dom, country=country)[:20],
+            "leaderboard": _as_list(competitors.leaderboard(store, dom, country=country))[:20],
             "ai_citation_report": ai_visibility.citation_report(store, dom),
         }
         dev = build_site_developments(dom, pack)
