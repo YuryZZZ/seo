@@ -1,8 +1,9 @@
 """Zero-dependency Langfuse v2 trace, score, and dataset recorder for search-silo.
 
 Fail-open by design: telemetry never blocks or fails a crawl, citation check, or brief export.
-Reads LANGFUSE_HOST (or SEO_LANGFUSE_HOST), LANGFUSE_PUBLIC_KEY (or SEO_LANGFUSE_PUBLIC_KEY),
-and LANGFUSE_SECRET_KEY (or SEO_LANGFUSE_SECRET_KEY). Never logs or prints secret values.
+Reads LANGFUSE_HOST / LANGFUSE_BASE_URL (or SEO_LANGFUSE_HOST / SEO_LANGFUSE_BASE_URL),
+LANGFUSE_PUBLIC_KEY (or SEO_LANGFUSE_PUBLIC_KEY), and LANGFUSE_SECRET_KEY
+(or SEO_LANGFUSE_SECRET_KEY). Never logs or prints secret values.
 """
 from __future__ import annotations
 
@@ -10,10 +11,15 @@ import base64
 from datetime import datetime, timezone
 import hashlib
 import json
+import logging
 import os
 from typing import Any
 import urllib.request
 import uuid
+
+from . import http, langfuse_tracer
+
+logger = logging.getLogger(__name__)
 
 RESEARCH_DATASET_NAME = "seo_research_briefs_v1"
 _ENSURED_DATASETS: set[str] = set()
@@ -23,10 +29,23 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+def _first_env(*names: str) -> str:
+    for name in names:
+        value = (os.environ.get(name) or "").strip()
+        if value:
+            return value
+    return ""
+
+
 def _cfg() -> tuple[str, str, str]:
-    host = (os.environ.get("LANGFUSE_HOST") or os.environ.get("SEO_LANGFUSE_HOST") or "").strip().rstrip("/")
-    pk = (os.environ.get("LANGFUSE_PUBLIC_KEY") or os.environ.get("SEO_LANGFUSE_PUBLIC_KEY") or "").strip()
-    sk = (os.environ.get("LANGFUSE_SECRET_KEY") or os.environ.get("SEO_LANGFUSE_SECRET_KEY") or "").strip()
+    host = _first_env(
+        "LANGFUSE_HOST",
+        "LANGFUSE_BASE_URL",
+        "SEO_LANGFUSE_HOST",
+        "SEO_LANGFUSE_BASE_URL",
+    ).rstrip("/")
+    pk = _first_env("LANGFUSE_PUBLIC_KEY", "SEO_LANGFUSE_PUBLIC_KEY")
+    sk = _first_env("LANGFUSE_SECRET_KEY", "SEO_LANGFUSE_SECRET_KEY")
     return host, pk, sk
 
 
@@ -39,9 +58,15 @@ def _post(path: str, payload: dict[str, Any], timeout: float = 6.0) -> bool:
     host, pk, sk = _cfg()
     if not (host and pk and sk):
         return False
+    try:
+        validated_host = langfuse_tracer.validate_langfuse_url(host).rstrip("/")
+    except Exception:
+        # Never include the URL/exception text: it may embed credentials or hostile input.
+        logger.warning("Langfuse logging skipped: untrusted or invalid LANGFUSE_HOST.")
+        return False
     tok = base64.b64encode(f"{pk}:{sk}".encode("utf-8")).decode("ascii")
     req = urllib.request.Request(
-        f"{host}{path}",
+        f"{validated_host}{path}",
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
         method="POST",
         headers={
@@ -51,9 +76,10 @@ def _post(path: str, payload: dict[str, Any], timeout: float = 6.0) -> bool:
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
+        with http.no_redirect_urlopen(req, timeout=timeout) as resp:
             return 200 <= int(resp.status) < 300
     except Exception:
+        logger.warning("Langfuse logging request failed or redirected; skipped.")
         return False
 
 

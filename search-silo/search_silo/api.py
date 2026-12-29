@@ -34,6 +34,7 @@ from . import (
     http,
     jobs,
     langfuse_tracer,
+    prompt_approval,
     report_html,
     selfcheck,
     silo_mapper,
@@ -71,6 +72,260 @@ _VALID_HOST_RE = re.compile(
 )
 OAUTH_STATE_COOKIE = "silo_oauth_state"
 OAUTH_STATE_TTL_S = 900
+
+COSTS_CONTRACTS_DOMAIN = "costs-and-contracts-30591337479.europe-west2.run.app"
+COSTS_CONTRACTS_SITE = {
+    "domain": COSTS_CONTRACTS_DOMAIN,
+    "brand": "Costs & Contracts",
+    "country": "gb",
+    "language": "en",
+    "service": "UK Construction Adjudication",
+}
+COSTS_CONTRACTS_GCS_BRIEFS_PREFIX = (
+    "gs://leadenrich-a2b9d-search-silo-briefs/costs-and-contracts-30591337479.europe-west2.run.app/"
+)
+COSTS_CONTRACTS_ROADMAP = (
+    {
+        "step": 1,
+        "name": "canonical_knowledge_graph",
+        "summary": "Canonical knowledge graph layer (service -> cost -> contract clause -> risk -> SLA -> pages).",
+    },
+    {
+        "step": 2,
+        "name": "service_structure_depth",
+        "summary": "10-section service structure depth: overview, pricing, contract_terms, compliance, risk, sla, implementation, roi, faq, comparison.",
+    },
+    {
+        "step": 3,
+        "name": "topic_subtopic_quality_scale",
+        "summary": "Upgraded topic/subtopic quality and scale across the repository architecture baseline.",
+    },
+    {
+        "step": 4,
+        "name": "clause_level_contract_research_pack",
+        "summary": "Clause-level contract research pack.",
+    },
+    {
+        "step": 5,
+        "name": "cost_intelligence_model",
+        "summary": "Cost intelligence model and scenario projections.",
+    },
+    {
+        "step": 6,
+        "name": "full_crosslink_architecture",
+        "summary": "Full cross-link architecture across services, clauses, costs, and pages.",
+    },
+    {
+        "step": 7,
+        "name": "coverage_gap_report",
+        "summary": "Machine-readable coverage gap report.",
+    },
+    {
+        "step": 8,
+        "name": "production_bundles",
+        "summary": "Export production bundles (site_map, service_topic_keyword_map, page_blueprints).",
+    },
+)
+COSTS_CONTRACTS_DOCUMENTED_ARTIFACTS = {
+    "docs": (
+        "docs/COSTS_CONTRACTS_SITE_STRUCTURE.md",
+        "docs/COSTS_CONTRACTS_SITE_STRUCTURE_100k.md",
+        "docs/FULL_SCALE_COSTS_CONTRACTS_RESEARCH_LOG.md",
+    ),
+    "scripts": (
+        "scripts/build_full_scale_cost_contracts.py",
+        "scripts/build_costs_contracts_implementation_exports.py",
+        "scripts/build_costs_contracts_rollout_plan.py",
+        "scripts/generate_costs_contracts_drafts.py",
+        "scripts/generate_costs_contracts_framework.py",
+        "scripts/validate_costs_contracts_outputs.py",
+        "scripts/create_costs_contracts_subfolder.py",
+    ),
+    "source": (
+        "src/full_scale_cost_contracts.py",
+    ),
+    "documented_outputs": (
+        "output/full_scale/knowledge_graph.json",
+        "output/full_scale/service_structure_map.json",
+        "output/full_scale/topic_subtopic_keyword_index.json",
+        "output/full_scale/contract_clause_research_pack.json",
+        "output/full_scale/cost_intelligence_model.json",
+        "output/full_scale/crosslink_architecture.json",
+        "output/full_scale/coverage_gap_report.json",
+        "output/full_scale/production_exports/site_map.json",
+        "output/full_scale/production_exports/service_topic_keyword_map.json",
+        "output/full_scale/production_exports/page_blueprints.json",
+        "output/full_scale/summary.json",
+    ),
+}
+
+
+def _is_costs_contracts_domain(dom: str) -> bool:
+    return str(dom or "").lower() == COSTS_CONTRACTS_DOMAIN
+
+
+def build_site_developments(dom: str, pack: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """Curated read-only Costs & Contracts research/developments summary.
+
+    Returns None for other sites. Performs no filesystem reads, outbound calls, or
+    secret access; DB facts come from the site content pack and repo paths are
+    documented relative references from the recorded research log.
+    """
+    if not _is_costs_contracts_domain(dom):
+        return None
+    silo_map = pack.get("silo_map") or {}
+    briefs = pack.get("content_briefs") or []
+    leaderboard = pack.get("leaderboard") or []
+    citation_report = pack.get("ai_citation_report") or {}
+
+    silo_summary = silo_map.get("summary") or {}
+    services: list[str] = []
+    for silo in silo_map.get("silos") or []:
+        if isinstance(silo, dict) and silo.get("service"):
+            services.append(str(silo["service"]))
+
+    brief_summaries: list[dict[str, Any]] = []
+    completeness_counts = {"serp": 0, "competitor_pages": 0, "owned_metrics": 0, "ai_citations": 0}
+    missing_data_items: list[str] = []
+    seen_missing: set[str] = set()
+    with_v48 = 0
+    with_geo_2027 = 0
+    for row in briefs:
+        if not isinstance(row, dict):
+            continue
+        brief = row.get("brief") or {}
+        geo = row.get("geo_2027") or {}
+        schema_ver = brief.get("schema_version")
+        if str(schema_ver or "") == "4.8":
+            with_v48 += 1
+        has_geo = bool(geo)
+        if has_geo:
+            with_geo_2027 += 1
+        dc = brief.get("data_completeness") or {}
+        for key in completeness_counts:
+            if dc.get(key):
+                completeness_counts[key] += 1
+        for item in brief.get("missing_data") or []:
+            s_item = str(item)
+            if s_item not in seen_missing:
+                seen_missing.add(s_item)
+                if len(missing_data_items) < 25:
+                    missing_data_items.append(s_item)
+        serp_obj = brief.get("serp") or {}
+        serp_engines = serp_obj.get("engines")
+        ai_cites = brief.get("ai_citations")
+        brief_summaries.append({
+            "keyword": row.get("keyword"),
+            "slug": row.get("slug"),
+            "country": row.get("country"),
+            "updated_at": row.get("updated_at"),
+            "brief_schema_version": schema_ver,
+            "has_geo_2027": has_geo,
+            "geo_standard": geo.get("standard") if has_geo else None,
+            "data_completeness": dc,
+            "serp_engines": sorted(serp_engines.keys()) if isinstance(serp_engines, dict) else [],
+            "competitor_count": len(brief.get("competitors") or []),
+            "ai_citation_engines": sorted(ai_cites.keys()) if isinstance(ai_cites, dict) else [],
+        })
+
+    lb_top: list[dict[str, Any]] = []
+    for row in leaderboard[:10]:
+        if not isinstance(row, dict):
+            continue
+        lb_top.append({
+            "domain": row.get("domain"),
+            "is_own": bool(row.get("is_own")),
+            "keywords_ranked": row.get("keywords_ranked"),
+            "appearances": row.get("appearances"),
+            "top3": row.get("top3"),
+            "avg_position": row.get("avg_position"),
+            "visibility": row.get("visibility"),
+        })
+
+    engines_raw = citation_report.get("engines") if isinstance(citation_report, dict) else {}
+    engines_obj = engines_raw if isinstance(engines_raw, dict) else {}
+    ai_engines = sorted(engines_obj.keys())
+    total_queries = 0
+    own_cited_in = 0
+    cited_counter: dict[str, int] = {}
+    own_flags: dict[str, bool] = {}
+    for engine in ai_engines:
+        e_data = engines_obj.get(engine) or {}
+        if not isinstance(e_data, dict):
+            continue
+        total_queries += int(e_data.get("queries") or 0)
+        own_cited_in += int(e_data.get("own_cited_in") or 0)
+        for item in e_data.get("most_cited_domains") or []:
+            if not isinstance(item, dict) or not item.get("domain"):
+                continue
+            d_name = str(item["domain"])
+            cited_counter[d_name] = cited_counter.get(d_name, 0) + int(item.get("queries_cited_in") or 0)
+            if item.get("is_own"):
+                own_flags[d_name] = True
+    own_share = round(own_cited_in / total_queries, 3) if total_queries else None
+    top_cited = [
+        {"domain": d_name, "queries_cited_in": count, "is_own": bool(own_flags.get(d_name, False))}
+        for d_name, count in sorted(cited_counter.items(), key=lambda kv: (-kv[1], kv[0]))[:10]
+    ]
+
+    return {
+        "available": True,
+        "site": dict(COSTS_CONTRACTS_SITE),
+        "summary": {
+            "briefs_count": len(brief_summaries),
+            "briefs_with_v4_8": with_v48,
+            "briefs_with_geo_2027": with_geo_2027,
+            "has_silo_map": bool(pack.get("silo_map")),
+            "generated_pages_count": len(pack.get("generated_pages") or []),
+            "leaderboard_domains_count": len(leaderboard),
+            "ai_citation_engines_count": len(ai_engines),
+        },
+        "silo_map_summary": {
+            "available": bool(pack.get("silo_map")),
+            "db_id": silo_map.get("db_id"),
+            "services": services,
+            "services_count": silo_summary.get("services_count"),
+            "total_pages": silo_summary.get("total_pages"),
+            "total_keywords_mapped": silo_summary.get("total_keywords_mapped"),
+            "live_research_enabled": silo_summary.get("live_research_enabled"),
+        },
+        "briefs_summary": brief_summaries,
+        "live_research_completeness": {
+            "total_briefs": len(brief_summaries),
+            "briefs_with_serp": completeness_counts["serp"],
+            "briefs_with_competitor_pages": completeness_counts["competitor_pages"],
+            "briefs_with_owned_metrics": completeness_counts["owned_metrics"],
+            "briefs_with_ai_citations": completeness_counts["ai_citations"],
+            "missing_data_unique_count": len(seen_missing),
+            "missing_data_items": missing_data_items,
+        },
+        "leaderboard_summary": {
+            "total_domains": len(leaderboard),
+            "top_domains": lb_top,
+        },
+        "ai_citation_summary": {
+            "engines": ai_engines,
+            "total_queries": total_queries,
+            "own_cited_in": own_cited_in,
+            "own_citation_share": own_share,
+            "top_cited_domains": top_cited,
+        },
+        "roadmap": [dict(step) for step in COSTS_CONTRACTS_ROADMAP],
+        "documented_baseline": {
+            "research_log_generated_utc": "2026-03-03",
+            "cli_command": "framework-costs-contracts-full-scale",
+            "gcs_content_briefs_prefix": COSTS_CONTRACTS_GCS_BRIEFS_PREFIX,
+            "artifact_count": len(COSTS_CONTRACTS_DOCUMENTED_ARTIFACTS["documented_outputs"]),
+            "docs": list(COSTS_CONTRACTS_DOCUMENTED_ARTIFACTS["docs"]),
+            "scripts": list(COSTS_CONTRACTS_DOCUMENTED_ARTIFACTS["scripts"]),
+            "source": list(COSTS_CONTRACTS_DOCUMENTED_ARTIFACTS["source"]),
+            "documented_outputs": list(COSTS_CONTRACTS_DOCUMENTED_ARTIFACTS["documented_outputs"]),
+        },
+        "sources_note": (
+            "Curated read-only summary of completed Costs & Contracts research and DB content-pack data. "
+            "No live paid API calls or runtime filesystem reads are performed; repository paths are documented relative references."
+        ),
+    }
 
 
 def _session_email(request: Request) -> str | None:
@@ -1327,6 +1582,7 @@ def site_content_pack(own_domain: str, country: Optional[str] = Query(None, max_
             "leaderboard": competitors.leaderboard(store, dom, country=country)[:20],
             "ai_citation_report": ai_visibility.citation_report(store, dom),
         }
+        pack["developments"] = build_site_developments(dom, pack)
         langfuse_tracer.record_trace(
             name="search-silo.content_pack",
             input_data={"site_domain": dom, "country": country},
@@ -1334,9 +1590,35 @@ def site_content_pack(own_domain: str, country: Optional[str] = Query(None, max_
                 "briefs": len(pack["content_briefs"]),
                 "generated_pages": len(pack["generated_pages"]),
                 "has_silo_map": pack["silo_map"] is not None,
+                "has_developments": pack["developments"] is not None,
             },
         )
         return pack
+    finally:
+        store.close()
+
+
+@api.get("/silo/site/{own_domain}/developments")
+def site_developments(own_domain: str, country: Optional[str] = Query(None, max_length=8)):
+    """Curated read-only developments/research summary for completed sites
+    (currently Costs & Contracts)."""
+    store = store_for(own_domain)
+    try:
+        dom = checked_domain(own_domain)
+        pack = {
+            "site_domain": dom,
+            "silo_map": store.latest_silo_map(dom),
+            "content_briefs": store.list_content_briefs(dom, country=country),
+            "generated_pages": store.list_generated_pages(dom),
+            "leaderboard": competitors.leaderboard(store, dom, country=country)[:20],
+            "ai_citation_report": ai_visibility.citation_report(store, dom),
+        }
+        dev = build_site_developments(dom, pack)
+        return {
+            "site_domain": dom,
+            "available": dev is not None,
+            "developments": dev,
+        }
     finally:
         store.close()
 
@@ -1406,6 +1688,12 @@ def generate_silo_page(req: GeneratePageRequest):
     persisting Markdown + clean 2027 JSON-LD into site_generated_pages."""
     _sync_vault_if_present()
     dom = checked_domain(req.own_domain)
+    approval = prompt_approval.evaluate_generation_approval()
+    if approval.get("blocked"):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Prompt approval required: {approval.get('summary') or 'unapproved prompts'}",
+        )
     flow_id = (req.flow_id or os.getenv("DEFAULT_LANGFLOW_FLOW_ID") or "").strip() or None
     store = store_for(dom)
     try:
@@ -1475,7 +1763,17 @@ def generate_silo_page(req: GeneratePageRequest):
             name="search-silo.generate_page",
             input_data={"site_domain": dom, "slug": req.slug, "keyword": req.keyword, "flow_id": flow_id, "model": chosen_model},
             output_data={"chars": len(markdown_body), "backend": backend},
-            metadata={"langflow_version": "1.14.1", "model": chosen_model, "standard": "SEO-GEO-2027"},
+            metadata={
+                "langflow_version": "1.14.1",
+                "model": chosen_model,
+                "standard": "SEO-GEO-2027",
+                "prompt_approval": {
+                    "mode": approval.get("mode"),
+                    "status": approval.get("status"),
+                    "approved": approval.get("approved"),
+                    "source": approval.get("source"),
+                },
+            },
         )
         page_id = store.save_generated_page(
             site_domain=dom,
@@ -1497,6 +1795,7 @@ def generate_silo_page(req: GeneratePageRequest):
             "backend": backend,
             "flow_id": flow_id,
             "langfuse_trace_id": trace_id,
+            "prompt_approval": approval,
             "markdown_body": markdown_body,
             "jsonld": jsonld,
         }

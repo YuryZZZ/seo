@@ -163,6 +163,7 @@
         <button type="button" class="tab" role="tab" aria-selected="false" data-view="keywords">Keyword Competitiveness</button>
         <button type="button" class="tab" role="tab" aria-selected="false" data-view="schema">2027 JSON-LD Templates</button>
         <button type="button" class="tab" role="tab" aria-selected="false" data-view="pages">Generated Content Pages</button>
+        <button type="button" class="tab" role="tab" aria-selected="false" data-view="briefs">Briefs &amp; Developments</button>
         <button type="button" class="tab" role="tab" aria-selected="false" data-view="connections">Connections, Popup Auth &amp; Budgets</button>
         <button type="button" class="tab" role="tab" aria-selected="false" data-view="raw">Full Reusable JSON</button>
       </div>
@@ -173,12 +174,66 @@
 
 <script>
 let LAST_MAP = null;
+let LAST_PACK = null;
 let GENERATED_PAGES = [];
+let CONTENT_BRIEFS = [];
+let LEADERBOARD = [];
+let AI_CITATION_REPORT = null;
+let DEVELOPMENTS = null;
 let PROVIDERS_STATE = null;
 let LAST_SELFCHECK = null;
 let UI_CONFIG = {};
 let ACTIVE_VIEW = "tree";
+let MANUAL_DOMAIN_ENTERED = false;
+let AUTO_PRELOAD_ATTEMPTED = false;
+const PRESET_SITE = {
+  domain: "costs-and-contracts-30591337479.europe-west2.run.app",
+  brand: "Costs & Contracts",
+  country: "gb",
+  services: "UK Construction Adjudication"
+};
+const SELFCHECK_KEY_ALIASES = [
+  ["fastapi_llm", "fastapi_frontier"],
+  ["gemini", "gemini_grounded"],
+  ["langfuse", "langfuse_tracing"],
+  ["langflow", "langflow_v1_14_1"],
+  ["ddg", "duckduckgo"],
+  ["psi", "pagespeed"],
+  ["kg", "knowledge"],
+  ["opr", "pagerank"],
+  ["gsc", "search_console"],
+  ["bing", "bing"]
+];
 const $ = id => document.getElementById(id);
+
+function isPresetDomain(val) {
+  return String(val || "").trim().toLowerCase() === PRESET_SITE.domain;
+}
+
+function applyPresetSite() {
+  if (MANUAL_DOMAIN_ENTERED) return;
+  if (!$("domain").value.trim()) $("domain").value = PRESET_SITE.domain;
+  if (!$("brand").value.trim()) $("brand").value = PRESET_SITE.brand;
+  if (!$("services").value.trim()) $("services").value = PRESET_SITE.services;
+  if ($("country").value !== PRESET_SITE.country) $("country").value = PRESET_SITE.country;
+}
+
+async function maybeAutoLoadPreset() {
+  if (AUTO_PRELOAD_ATTEMPTED || LAST_PACK || MANUAL_DOMAIN_ENTERED) return;
+  const cur = $("domain").value.trim();
+  if (cur && !isPresetDomain(cur)) {
+    MANUAL_DOMAIN_ENTERED = true;
+    return;
+  }
+  applyPresetSite();
+  const hasAuth = (UI_CONFIG && UI_CONFIG.authenticated) || !!$("token").value.trim();
+  if (!hasAuth) {
+    $("build-status").textContent = "Costs & Contracts preset ready — sign in or paste a token to auto-load the saved Cloud SQL research pack.";
+    return;
+  }
+  AUTO_PRELOAD_ATTEMPTED = true;
+  await loadSitePack();
+}
 
 try { localStorage.removeItem("silo_token"); } catch (e) {}
 const savedTok = sessionStorage.getItem("silo_token") || "";
@@ -194,6 +249,10 @@ function persistToken() {
   }
 }
 $("token").addEventListener("change", persistToken);
+$("domain").addEventListener("input", () => {
+  const v = $("domain").value.trim();
+  MANUAL_DOMAIN_ENTERED = !!(v && !isPresetDomain(v));
+});
 $("logout-link").addEventListener("click", () => {
   try { localStorage.removeItem("silo_token"); } catch (e) {}
   try { sessionStorage.removeItem("silo_token"); } catch (e) {}
@@ -202,7 +261,8 @@ $("btn-save-tok").addEventListener("click", async () => {
   persistToken();
   await loadFastapiModels();
   await loadProvidersState();
-  if (ACTIVE_VIEW === "connections") renderView();
+  await maybeAutoLoadPreset();
+  if (ACTIVE_VIEW === "connections" || ACTIVE_VIEW === "briefs") renderView();
 });
 
 function headers() {
@@ -289,10 +349,14 @@ async function refreshUiConfig() {
       $("inline-cb-uri").textContent = cfg.callback_urls.google;
     }
     if (cfg.authenticated || $("token").value.trim()) {
-      loadFastapiModels();
+      await loadFastapiModels();
+      await maybeAutoLoadPreset();
+    } else {
+      applyPresetSite();
     }
   } catch (e) {}
 }
+applyPresetSite();
 refreshUiConfig();
 
 function openPopupWindow(url) {
@@ -315,7 +379,8 @@ window.addEventListener("message", async (ev) => {
     await refreshUiConfig();
     await loadFastapiModels();
     await loadProvidersState();
-    if (ACTIVE_VIEW === "connections") renderView();
+    await maybeAutoLoadPreset();
+    if (ACTIVE_VIEW === "connections" || ACTIVE_VIEW === "briefs") renderView();
   } else {
     addMsg("bot", `Popup authentication notice (${d.service || d.family || "oauth"}): ${d.error || "cancelled"}`);
   }
@@ -375,18 +440,28 @@ async function loadSitePack() {
   try {
     const res = await fetch(`/silo/site/${encodeURIComponent(dom)}/content-pack`, { headers: headers() });
     const data = await readJsonResponse(res, "Failed");
-    if (data.silo_map) {
-      LAST_MAP = data.silo_map;
+    LAST_PACK = data;
+    LAST_MAP = data.silo_map || null;
+    GENERATED_PAGES = data.generated_pages || [];
+    CONTENT_BRIEFS = data.content_briefs || [];
+    LEADERBOARD = data.leaderboard || [];
+    AI_CITATION_REPORT = data.ai_citation_report || null;
+    DEVELOPMENTS = data.developments || null;
+    if (LAST_MAP || LAST_PACK) {
       $("btn-download").disabled = false;
     }
-    GENERATED_PAGES = data.generated_pages || [];
-    $("build-status").textContent = `Loaded ${dom}: ${data.silo_map ? "Silo Map #" + data.silo_map.db_id : "no map yet"}, ${(data.content_briefs || []).length} briefs, ${GENERATED_PAGES.length} generated pages.`;
+    $("build-status").textContent = `Loaded ${dom}: ${LAST_MAP ? "Silo Map #" + LAST_MAP.db_id : "no map yet"}, ${CONTENT_BRIEFS.length} briefs, ${LEADERBOARD.length} leaderboard domains, ${GENERATED_PAGES.length} generated pages${DEVELOPMENTS && DEVELOPMENTS.available ? " | development summary ready" : ""}.`;
     renderView();
   } catch (e) {
     $("build-status").textContent = "Load error: " + e.message;
   }
 }
-$("btn-load-site").addEventListener("click", loadSitePack);
+$("btn-load-site").addEventListener("click", async () => {
+  const v = $("domain").value.trim();
+  if (v && !isPresetDomain(v)) MANUAL_DOMAIN_ENTERED = true;
+  AUTO_PRELOAD_ATTEMPTED = true;
+  await loadSitePack();
+});
 
 window.generatePageForNode = async function(service, title, slug, keyword) {
   const dom = $("domain").value.trim() || (LAST_MAP && LAST_MAP.site && LAST_MAP.site.own_domain) || "costs-and-contracts.co.uk";
@@ -519,6 +594,205 @@ window.updateBudgetCap = async function() {
   }
 };
 
+function fmtVal(v) {
+  return v == null || v === "" ? "-" : String(v);
+}
+
+function fmtPct(v) {
+  if (typeof v === "number" && Number.isFinite(v)) {
+    return (v * 100).toFixed(1) + "%";
+  }
+  return fmtVal(v);
+}
+
+function resolveSelfcheckKey(providerName) {
+  const name = String(providerName || "").toLowerCase();
+  const results = (LAST_SELFCHECK && LAST_SELFCHECK.results) || {};
+  const match = SELFCHECK_KEY_ALIASES.find(pair => name.includes(pair[1]));
+  if (match) return match[0];
+  const exact = Object.keys(results).find(k => name.includes(k));
+  return exact || "";
+}
+
+function renderDevelopmentsPanel() {
+  if (!DEVELOPMENTS || !DEVELOPMENTS.available) {
+    return `<div class="silo-box"><h3>Completed Research &amp; Developments</h3><p class="muted">No curated development summary is available for this domain yet.</p></div>`;
+  }
+  const site = DEVELOPMENTS.site || {};
+  const sm = DEVELOPMENTS.summary || {};
+  const siloSum = DEVELOPMENTS.silo_map_summary || {};
+  const comp = DEVELOPMENTS.live_research_completeness || {};
+  const base = DEVELOPMENTS.documented_baseline || {};
+  const roadmap = DEVELOPMENTS.roadmap || [];
+  const servicesList = (siloSum.services || []).map(s => `<span class="pill">${escapeHtml(s)}</span>`).join("");
+  const missingList = (comp.missing_data_items || []).length
+    ? `<ul>${comp.missing_data_items.map(m => `<li>${escapeHtml(m)}</li>`).join("")}</ul>`
+    : `<p class="muted">No missing data recorded.</p>`;
+  const pathList = (title, arr) => (arr && arr.length)
+    ? `<div style="margin-top:6px"><strong>${escapeHtml(title)}</strong><ul>${arr.map(p => `<li><code>${escapeHtml(p)}</code></li>`).join("")}</ul></div>`
+    : "";
+  const roadmapRows = roadmap.map(step =>
+    `<tr><td>${escapeHtml(step.step)}</td><td><code>${escapeHtml(step.name)}</code></td><td>${escapeHtml(step.summary)}</td></tr>`
+  ).join("");
+  return `<div class="silo-box">
+    <h3>Costs &amp; Contracts &mdash; Completed Research &amp; Developments</h3>
+    <div style="margin-bottom:6px">
+      <span class="pill">Domain: ${escapeHtml(site.domain)}</span>
+      <span class="pill">Brand: ${escapeHtml(site.brand)}</span>
+      <span class="pill">Country: ${escapeHtml(site.country)}</span>
+      <span class="pill">Language: ${escapeHtml(site.language)}</span>
+      <span class="pill">Service: ${escapeHtml(site.service)}</span>
+    </div>
+    <div style="margin-bottom:8px">
+      <span class="pill ok">Briefs: ${escapeHtml(fmtVal(sm.briefs_count))}</span>
+      <span class="pill ok">Brief v4.8: ${escapeHtml(fmtVal(sm.briefs_with_v4_8))}</span>
+      <span class="pill ok">GEO 2027: ${escapeHtml(fmtVal(sm.briefs_with_geo_2027))}</span>
+      <span class="pill">Silo Map: ${escapeHtml(sm.has_silo_map ? "Yes" : "No")}</span>
+      <span class="pill">Generated Pages: ${escapeHtml(fmtVal(sm.generated_pages_count))}</span>
+      <span class="pill">Leaderboard Domains: ${escapeHtml(fmtVal(sm.leaderboard_domains_count))}</span>
+      <span class="pill">AI Engines: ${escapeHtml(fmtVal(sm.ai_citation_engines_count))}</span>
+    </div>
+    <div class="two-col">
+      <div class="silo-box" style="margin-bottom:0">
+        <strong>Silo Map Summary</strong>
+        <p class="muted">DB ID: #${escapeHtml(fmtVal(siloSum.db_id))} | Services: ${escapeHtml(fmtVal(siloSum.services_count))} | Pages: ${escapeHtml(fmtVal(siloSum.total_pages))} | Keywords: ${escapeHtml(fmtVal(siloSum.total_keywords_mapped))} | Live research: ${escapeHtml(siloSum.live_research_enabled === true ? "Yes" : siloSum.live_research_enabled === false ? "No" : "-")}</p>
+        <div>${servicesList || `<span class="muted">No mapped services.</span>`}</div>
+      </div>
+      <div class="silo-box" style="margin-bottom:0">
+        <strong>Live Research Source Completeness</strong>
+        <p class="muted">Total briefs: ${escapeHtml(fmtVal(comp.total_briefs))} | SERP: ${escapeHtml(fmtVal(comp.briefs_with_serp))} | Competitor pages: ${escapeHtml(fmtVal(comp.briefs_with_competitor_pages))} | Owned metrics: ${escapeHtml(fmtVal(comp.briefs_with_owned_metrics))} | AI citations: ${escapeHtml(fmtVal(comp.briefs_with_ai_citations))} | Unique missing items: ${escapeHtml(fmtVal(comp.missing_data_unique_count))}</p>
+        ${missingList}
+      </div>
+    </div>
+    <div class="silo-box" style="margin-top:10px">
+      <strong>Documented Baseline &amp; Export Artifacts</strong>
+      <p class="muted">Research log: ${escapeHtml(fmtVal(base.research_log_generated_utc))} | CLI: <code>${escapeHtml(fmtVal(base.cli_command))}</code> | Documented outputs: ${escapeHtml(fmtVal(base.artifact_count))} | GCS prefix: <code>${escapeHtml(fmtVal(base.gcs_content_briefs_prefix))}</code></p>
+      ${pathList("Documentation", base.docs)}
+      ${pathList("Scripts", base.scripts)}
+      ${pathList("Source", base.source)}
+      ${pathList("Documented Outputs", base.documented_outputs)}
+    </div>
+    <div class="silo-box" style="margin-top:10px;margin-bottom:0">
+      <strong>Costs &amp; Contracts Roadmap</strong>
+      <table style="margin-top:6px"><thead><tr><th>Step</th><th>Milestone</th><th>Summary</th></tr></thead><tbody>${roadmapRows}</tbody></table>
+    </div>
+    ${DEVELOPMENTS.sources_note ? `<p class="muted" style="margin-top:8px">${escapeHtml(DEVELOPMENTS.sources_note)}</p>` : ""}
+  </div>`;
+}
+
+function renderLeaderboardAndCitations() {
+  const lbRows = (LEADERBOARD || []).map(row => `<tr>
+    <td><strong>${escapeHtml(row.domain)}</strong>${row.is_own ? ` <span class="pill ok">Own</span>` : ""}</td>
+    <td>${escapeHtml(fmtVal(row.keywords_ranked))}</td>
+    <td>${escapeHtml(fmtVal(row.appearances))}</td>
+    <td>${escapeHtml(fmtVal(row.top3))}</td>
+    <td>${escapeHtml(fmtVal(row.avg_position))}</td>
+    <td>${escapeHtml(fmtPct(row.visibility))}</td>
+  </tr>`).join("") || `<tr><td colspan="6" class="muted">No competitor leaderboard entries loaded.</td></tr>`;
+  const reportEngines = (AI_CITATION_REPORT && AI_CITATION_REPORT.engines) || {};
+  const engineRows = Object.entries(reportEngines).map(([engine, info]) => {
+    const data = info || {};
+    const topDomains = (data.most_cited_domains || []).map(d =>
+      `<li><strong>${escapeHtml(d.domain)}</strong>${d.is_own ? ` <span class="pill ok">Own</span>` : ""} <span class="muted">(${escapeHtml(fmtVal(d.queries_cited_in))} queries)</span></li>`
+    ).join("") || `<li class="muted">No cited domains recorded.</li>`;
+    return `<tr>
+      <td><strong>${escapeHtml(engine)}</strong></td>
+      <td>${escapeHtml(fmtVal(data.queries))}</td>
+      <td>${escapeHtml(fmtVal(data.own_cited_in))}</td>
+      <td>${escapeHtml(fmtPct(data.own_citation_share))}</td>
+      <td>${escapeHtml(fmtVal(data.queries_without_own_citation))}</td>
+      <td><ul style="margin:0;padding-left:16px">${topDomains}</ul></td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="6" class="muted">No AI citation report loaded.</td></tr>`;
+  return `<div class="two-col">
+    <div class="silo-box">
+      <h3>Competitor Visibility Leaderboard</h3>
+      <table><thead><tr><th>Domain</th><th>Keywords Ranked</th><th>Appearances</th><th>Top 3</th><th>Avg Position</th><th>Visibility</th></tr></thead><tbody>${lbRows}</tbody></table>
+    </div>
+    <div class="silo-box">
+      <h3>AI Citation Report</h3>
+      <table><thead><tr><th>Engine</th><th>Queries</th><th>Own Cited</th><th>Own Share</th><th>Without Own</th><th>Most Cited Domains</th></tr></thead><tbody>${engineRows}</tbody></table>
+      ${AI_CITATION_REPORT && AI_CITATION_REPORT.note ? `<p class="muted" style="margin-top:8px">${escapeHtml(AI_CITATION_REPORT.note)}</p>` : ""}
+    </div>
+  </div>`;
+}
+
+function renderBriefsSection() {
+  if (!CONTENT_BRIEFS.length) {
+    return `<div class="silo-box"><h3>2027 Content Briefs &amp; GEO Readiness</h3><p class="muted">No saved content briefs loaded for this site yet.</p></div>`;
+  }
+  const defaultService = (DEVELOPMENTS && DEVELOPMENTS.site && DEVELOPMENTS.site.service) || PRESET_SITE.services;
+  const blocks = CONTENT_BRIEFS.map(item => {
+    const b = item.brief || {};
+    const g = item.geo_2027 || {};
+    const dc = b.data_completeness || {};
+    const serp = b.serp || {};
+    const competitors = b.competitors || [];
+    const aiCites = b.ai_citations || {};
+    const engines = Object.keys(serp.engines || {});
+    const paa = serp.people_also_ask || [];
+    const related = serp.related_searches || [];
+    const dcPill = (label, flag) => `<span class="pill ${flag ? "ok" : "warn"}">${escapeHtml(label)}: ${escapeHtml(flag ? "yes" : "no")}</span>`;
+    const compRows = competitors.map(c => `<tr>
+      <td>${escapeHtml(c.domain)}</td>
+      <td>${escapeHtml(fmtVal(c.best_position))}</td>
+      <td>${escapeHtml(fmtVal(c.word_count))}</td>
+      <td>${escapeHtml(fmtVal(c.h2_count))}</td>
+      <td>${escapeHtml((c.schema_types || []).join(", ") || "-")}</td>
+      <td>${escapeHtml(fmtVal(c.has_author))}</td>
+    </tr>`).join("") || `<tr><td colspan="6" class="muted">No competitor pages recorded.</td></tr>`;
+    const aiCiteRows = Object.entries(aiCites).map(([engine, info]) => {
+      const cite = info || {};
+      return `<li><strong>${escapeHtml(engine)}</strong>: <span class="pill ${cite.own_cited ? "ok" : "warn"}">${cite.own_cited ? "Own cited" : "Not cited"}</span> <span class="muted">Cited domains: ${escapeHtml((cite.cited_domains || []).join(", ") || "-")}</span></li>`;
+    }).join("");
+    const missing = b.missing_data || [];
+    return `<div class="silo-box">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
+        <div>
+          <h3>${escapeHtml(item.keyword || b.keyword || "")}</h3>
+          <div>
+            <span class="pill">Slug: ${escapeHtml(item.slug || b.slug || "")}</span>
+            <span class="pill">Country: ${escapeHtml(item.country || "")}</span>
+            <span class="pill">Updated: ${escapeHtml(item.updated_at || "")}</span>
+            <span class="pill">Schema: ${escapeHtml(fmtVal(b.schema_version))}</span>
+          </div>
+        </div>
+        <button type="button" class="sec sm" data-action="generate-page" data-service="${escapeHtml(defaultService)}" data-title="${escapeHtml(item.keyword || "")}" data-slug="${escapeHtml(item.slug || "")}" data-keyword="${escapeHtml(item.keyword || "")}">Generate 2027 Page</button>
+      </div>
+      <div style="margin-top:8px">
+        ${dcPill("SERP", dc.serp)}
+        ${dcPill("Competitor pages", dc.competitor_pages)}
+        ${dcPill("Owned metrics", dc.owned_metrics)}
+        ${dcPill("AI citations", dc.ai_citations)}
+      </div>
+      <p class="muted" style="margin-top:8px"><strong>SERP:</strong> Engines: ${escapeHtml(engines.join(", ") || "-")} | People Also Ask: ${escapeHtml(paa.slice(0, 5).join("; ") || "-")} | Related: ${escapeHtml(related.slice(0, 5).join(", ") || "-")}</p>
+      <table style="margin-top:6px"><thead><tr><th>Competitor Domain</th><th>Best Pos</th><th>Words</th><th>H2s</th><th>Schema Types</th><th>Author</th></tr></thead><tbody>${compRows}</tbody></table>
+      <div style="margin-top:8px"><strong>AI Citations by Engine</strong><ul style="margin:6px 0 0 16px">${aiCiteRows || `<li class="muted">No AI citations recorded.</li>`}</ul></div>
+      <div style="margin-top:8px">
+        <strong>GEO 2027 Packet</strong>
+        <div style="margin-top:4px">
+          <span class="pill">Standard: ${escapeHtml(fmtVal(g.standard))}</span>
+          <span class="pill">Query Fan-out Lattice: ${escapeHtml(fmtVal(g.query_fanout_lattice))}</span>
+          <span class="pill">Passage Extractability: ${escapeHtml(fmtVal(g.passage_extractability))}</span>
+          <span class="pill">Information Gain: ${escapeHtml(fmtVal(g.information_gain))}</span>
+          <span class="pill">AI Mention vs Citation: ${escapeHtml(fmtVal(g.ai_mention_vs_citation))}</span>
+          <span class="pill">Core Web Vitals: ${escapeHtml(fmtVal(g.core_web_vitals))}</span>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:8px"><strong>Missing Data:</strong> ${escapeHtml(missing.join("; ") || "none")}</p>
+      <details style="margin-top:8px"><summary class="muted" style="cursor:pointer">Collapsible Brief &amp; GEO 2027 JSON</summary>
+        <pre>${escapeHtml(JSON.stringify({ brief: b, geo_2027: g || null }, null, 2))}</pre>
+      </details>
+    </div>`;
+  }).join("");
+  return `<div class="silo-box"><h3>2027 Content Briefs &amp; GEO Readiness (${escapeHtml(CONTENT_BRIEFS.length)})</h3><p class="muted">Saved v4.8 research briefs, SERP/competitor snapshots, AI citation visibility, and GEO 2027 packets.</p></div>${blocks}`;
+}
+
+function renderBriefsView() {
+  const out = $("view-out");
+  out.innerHTML = renderDevelopmentsPanel() + renderLeaderboardAndCitations() + renderBriefsSection();
+}
+
 function renderConnectionsView() {
   const out = $("view-out");
   if (!PROVIDERS_STATE) {
@@ -546,9 +820,9 @@ function renderConnectionsView() {
 
   const provRows = (st.providers || []).map(p => {
     const pill = p.configured ? `<span class="pill ok">Configured</span>` : `<span class="pill skipped">Missing: ${escapeHtml((p.missing || []).join(", "))}</span>`;
-    const checkKey = Object.keys((LAST_SELFCHECK && LAST_SELFCHECK.results) || {}).find(k => p.name.includes(k) || (k === "ddg" && p.name.includes("duckduckgo")) || (k === "psi" && p.name.includes("pagespeed")) || (k === "kg" && p.name.includes("knowledge")) || (k === "opr" && p.name.includes("pagerank")) || (k === "gsc" && p.name.includes("search_console")));
-    const sc = checkKey ? LAST_SELFCHECK.results[checkKey] : null;
-    const scHtml = sc ? `<span class="pill ${escapeHtml(sc.status)}">${escapeHtml(sc.status.toUpperCase())}</span> <span class="muted">${escapeHtml((sc.problems && sc.problems[0]) || sc.note || "")}</span>` : `<span class="muted">&mdash;</span>`;
+    const checkKey = resolveSelfcheckKey(p.name);
+    const sc = (checkKey && LAST_SELFCHECK && LAST_SELFCHECK.results) ? LAST_SELFCHECK.results[checkKey] : null;
+    const scHtml = sc ? `<span class="pill ${escapeHtml(String(sc.status || "").toLowerCase())}">${escapeHtml(String(sc.status || "").toUpperCase())}</span> <span class="muted">${escapeHtml((sc.problems && sc.problems[0]) || sc.note || "")}</span>` : `<span class="muted">&mdash;</span>`;
     return `<tr><td><strong>${escapeHtml(p.name)}</strong></td><td>${pill}</td><td>${scHtml}</td><td class="muted">${escapeHtml(p.notes || "")}</td></tr>`;
   }).join("");
 
@@ -660,21 +934,21 @@ function renderView() {
     renderPagesView();
     return;
   }
-  if (!LAST_MAP) {
-    out.innerHTML = `<p class="muted">No silo map generated yet. Add one or more services on the left and click <strong>Generate Full 2027 Silo Map</strong>.</p>`;
+  if (ACTIVE_VIEW === "briefs") {
+    renderBriefsView();
     return;
   }
   if (ACTIVE_VIEW === "raw") {
-    out.innerHTML = "<pre>" + escapeHtml(JSON.stringify(LAST_MAP, null, 2)) + "</pre>";
+    out.innerHTML = "<pre>" + escapeHtml(JSON.stringify(LAST_PACK || LAST_MAP || {}, null, 2)) + "</pre>";
     return;
   }
-  if (ACTIVE_VIEW === "schema") {
+  if (ACTIVE_VIEW === "schema" && LAST_MAP) {
     out.innerHTML = LAST_MAP.silos.map(s =>
       `<div class="silo-box"><h3>${escapeHtml(s.service)} &mdash; Reusable 2027 JSON-LD</h3><pre>${escapeHtml(JSON.stringify(s.jsonld_templates, null, 2))}</pre></div>`
     ).join("");
     return;
   }
-  if (ACTIVE_VIEW === "keywords") {
+  if (ACTIVE_VIEW === "keywords" && LAST_MAP) {
     const rows = LAST_MAP.keyword_competitiveness_matrix.map(k => {
       const c = k.competitiveness || {};
       const band = c.band || "unmeasured";
@@ -682,6 +956,14 @@ function renderView() {
       return `<tr><td>${escapeHtml(k.service)}</td><td><strong>${escapeHtml(k.keyword)}</strong></td><td>${escapeHtml(k.intent)}</td><td><span class="pill ${escapeHtml(band)}">${escapeHtml(score)}</span></td><td><code>${escapeHtml(k.target_slug)}</code></td></tr>`;
     }).join("");
     out.innerHTML = `<table><thead><tr><th>Service</th><th>Primary Keyword</th><th>Intent</th><th>Competitiveness</th><th>Target URL</th></tr></thead><tbody>${rows}</tbody></table>`;
+    return;
+  }
+  if (!LAST_MAP) {
+    if (CONTENT_BRIEFS.length || LEADERBOARD.length || (AI_CITATION_REPORT && Object.keys(AI_CITATION_REPORT.engines || {}).length) || (DEVELOPMENTS && DEVELOPMENTS.available)) {
+      renderBriefsView();
+      return;
+    }
+    out.innerHTML = `<p class="muted">No silo map generated yet. Add one or more services on the left and click <strong>Generate Full 2027 Silo Map</strong>.</p>`;
     return;
   }
   // Tree view
@@ -749,6 +1031,9 @@ document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", a
   if (ACTIVE_VIEW === "connections") {
     await loadProvidersState();
   }
+  if (ACTIVE_VIEW === "briefs" && !LAST_PACK && !MANUAL_DOMAIN_ENTERED) {
+    await maybeAutoLoadPreset();
+  }
   renderView();
 }));
 
@@ -772,9 +1057,14 @@ $("btn-build").addEventListener("click", async () => {
     });
     const data = await readJsonResponse(res, "Request failed");
     LAST_MAP = data;
+    LAST_PACK = null;
+    CONTENT_BRIEFS = [];
+    LEADERBOARD = [];
+    AI_CITATION_REPORT = null;
+    DEVELOPMENTS = null;
     $("btn-download").disabled = false;
     $("build-status").textContent = `Saved Silo Map #${data.db_id}: ${data.summary.services_count} silo(s), ${data.summary.total_pages} pages, ${data.summary.total_keywords_mapped} keywords.`;
-    if (ACTIVE_VIEW === "connections" || ACTIVE_VIEW === "pages") {
+    if (ACTIVE_VIEW === "connections" || ACTIVE_VIEW === "pages" || ACTIVE_VIEW === "briefs") {
       setActiveTab("tree");
     }
     renderView();
@@ -787,11 +1077,12 @@ $("btn-build").addEventListener("click", async () => {
 });
 
 $("btn-download").addEventListener("click", () => {
-  if (!LAST_MAP) return;
-  const blob = new Blob([JSON.stringify(LAST_MAP, null, 2)], { type: "application/json" });
+  const payload = LAST_MAP || LAST_PACK;
+  if (!payload) return;
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "silo-map-2027.json";
+  a.download = LAST_MAP ? "silo-map-2027.json" : "silo-content-pack-2027.json";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 });

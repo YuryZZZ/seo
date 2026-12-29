@@ -18,11 +18,14 @@ KEYS = ["SERPER_API_KEY", "SERPAPI_KEY", "BRAVE_SEARCH_API_KEY", "BING_WEBMASTER
         "GOOGLE_ADS_DEVELOPER_TOKEN", "GOOGLE_ADS_CUSTOMER_ID", "GOOGLE_ADS_LOGIN_CUSTOMER_ID",
         "GOOGLE_ADS_API_VERSION", "PERPLEXITY_MODEL", "OPENAI_SEARCH_MODEL", "GEMINI_SEARCH_MODEL",
         "STATELESS_LLM_PROXY_API_KEY", "STATELESS_LLM_PROXY_URL", "LANGFLOW_URL", "LANGFLOW_API_KEY",
-        "DEFAULT_LANGFLOW_FLOW_ID"]
+        "DEFAULT_LANGFLOW_FLOW_ID",
+        "LANGFUSE_HOST", "LANGFUSE_BASE_URL", "SEO_LANGFUSE_HOST", "SEO_LANGFUSE_BASE_URL",
+        "LANGFUSE_PUBLIC_KEY", "SEO_LANGFUSE_PUBLIC_KEY",
+        "LANGFUSE_SECRET_KEY", "SEO_LANGFUSE_SECRET_KEY"]
 
 KEYED = ["brave", "serper", "serpapi", "features", "psi", "crux", "kg", "opr", "bing", "indexnow",
          "perplexity", "openai", "gemini", "ads_keywords", "dfs_keywords", "backlinks",
-         "fastapi_llm", "langflow"]
+         "fastapi_llm", "langflow", "langfuse"]
 
 DDG_OK = {"Heading": "Python (programming language)", "AbstractText": "Python is a programming language.",
           "RelatedTopics": [{"Text": "Monty Python"}]}

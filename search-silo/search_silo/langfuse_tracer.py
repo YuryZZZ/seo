@@ -1,9 +1,9 @@
 """Lightweight, stdlib-only Langfuse REST tracer for search-silo.
 
-Reads standard Langfuse environment variables:
-  - LANGFUSE_HOST (or LANGFUSE_BASE_URL), e.g. https://cloud.langfuse.com or self-hosted Cloud Run URL
-  - LANGFUSE_PUBLIC_KEY
-  - LANGFUSE_SECRET_KEY
+Reads Langfuse environment variables (first non-empty alias wins):
+  - host: LANGFUSE_HOST, LANGFUSE_BASE_URL, SEO_LANGFUSE_HOST, SEO_LANGFUSE_BASE_URL
+  - public key: LANGFUSE_PUBLIC_KEY, SEO_LANGFUSE_PUBLIC_KEY
+  - secret key: LANGFUSE_SECRET_KEY, SEO_LANGFUSE_SECRET_KEY
 
 Never blocks or fails user requests if Langfuse is unconfigured or unreachable.
 """
@@ -100,15 +100,35 @@ def _is_trusted_host(host_url: str) -> bool:
     try:
         validate_langfuse_url(clean)
         return True
-    except ValueError as exc:
-        logger.warning("Rejected untrusted Langfuse host %r: %s", clean, exc)
+    except ValueError:
+        # Never echo the raw URL: invalid URLs may embed userinfo or key material.
+        host_only = (urllib.parse.urlsplit(clean).hostname or "").lower().rstrip(".")
+        logger.warning("Rejected untrusted Langfuse host: %s", host_only or "<invalid>")
         return False
 
 
+_HOST_ENV_VARS = ("LANGFUSE_HOST", "LANGFUSE_BASE_URL", "SEO_LANGFUSE_HOST", "SEO_LANGFUSE_BASE_URL")
+_PUBLIC_KEY_ENV_VARS = ("LANGFUSE_PUBLIC_KEY", "SEO_LANGFUSE_PUBLIC_KEY")
+_SECRET_KEY_ENV_VARS = ("LANGFUSE_SECRET_KEY", "SEO_LANGFUSE_SECRET_KEY")
+
+
+def _first_env(*names: str) -> str:
+    for name in names:
+        value = (os.getenv(name) or "").strip()
+        if value:
+            return value
+    return ""
+
+
+def _read_config() -> tuple[str, str, str]:
+    host = _first_env(*_HOST_ENV_VARS).rstrip("/")
+    pub = _first_env(*_PUBLIC_KEY_ENV_VARS)
+    sec = _first_env(*_SECRET_KEY_ENV_VARS)
+    return host, pub, sec
+
+
 def config() -> dict[str, Any]:
-    host = (os.getenv("LANGFUSE_HOST") or os.getenv("LANGFUSE_BASE_URL") or "").strip().rstrip("/")
-    pub = (os.getenv("LANGFUSE_PUBLIC_KEY") or "").strip()
-    sec = (os.getenv("LANGFUSE_SECRET_KEY") or "").strip()
+    host, pub, sec = _read_config()
     trusted = _is_trusted_host(host)
     return {
         "enabled": bool(trusted and pub and sec),
@@ -149,9 +169,7 @@ def record_trace(
     async_send: bool = True,
 ) -> str | None:
     """Emit a Langfuse trace event via /api/public/ingestion. Returns trace_id if enabled."""
-    host = (os.getenv("LANGFUSE_HOST") or os.getenv("LANGFUSE_BASE_URL") or "").strip().rstrip("/")
-    pub = (os.getenv("LANGFUSE_PUBLIC_KEY") or "").strip()
-    sec = (os.getenv("LANGFUSE_SECRET_KEY") or "").strip()
+    host, pub, sec = _read_config()
     if not (host and pub and sec and _is_trusted_host(host)):
         return None
     trace_id = str(uuid.uuid4())

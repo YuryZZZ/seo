@@ -15,6 +15,7 @@ to a database. IndexNow is never called because submitting URLs is not read-only
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import sys
@@ -23,7 +24,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable
 
-from . import envfile, fastapi_llm
+from . import envfile, fastapi_llm, langfuse_tracer
 from .errors import NotConfigured, ProviderError
 from .http import redact, request_json, validate_credential_endpoint_url
 from .registry import Registry
@@ -281,6 +282,17 @@ def _v_langflow(value: Any) -> list[str]:
     return []
 
 
+def _v_langfuse(value: Any) -> list[str]:
+    if not isinstance(value, dict):
+        return [f"expected dict, got {type(value).__name__}"]
+    data = value.get("data")
+    if not isinstance(data, list):
+        return ["missing or non-list 'data' field"]
+    if not data:
+        return [WARN_PREFIX + "no Langfuse projects visible for these credentials"]
+    return [f"project {i}: not a mapping" for i, item in enumerate(data) if not isinstance(item, dict)]
+
+
 # ---------------------------------------------------------------- calls that need care
 
 def _call_crux(reg: Any) -> Any:
@@ -335,10 +347,56 @@ def _call_langflow(_reg: Any) -> Any:
     )
     api_key = (os.getenv("LANGFLOW_API_KEY") or "").strip()
     headers = {"x-api-key": api_key} if api_key else None
-    data = request_json("langflow", "GET", f"{base}/health", headers=headers, timeout=20.0)
+    try:
+        data = request_json("langflow", "GET", f"{base}/health", headers=headers, timeout=20.0)
+    except ProviderError as exc:
+        if exc.status == 403:
+            raise ProviderError(
+                "langflow",
+                403,
+                "forbidden: service is likely protected by Cloud Run IAM invoker auth "
+                "(requires roles/run/invoker and a Google identity token; x-api-key is not sufficient)",
+            ) from None
+        raise
     if not (os.getenv("DEFAULT_LANGFLOW_FLOW_ID") or "").strip():
         return Observation(data, "DEFAULT_LANGFLOW_FLOW_ID is unset")
     return data
+
+
+def _langfuse_missing() -> list[str]:
+    host, pub, sec = langfuse_tracer._read_config()
+    miss: list[str] = []
+    if not host:
+        miss.append("LANGFUSE_HOST")
+    if not pub:
+        miss.append("LANGFUSE_PUBLIC_KEY")
+    if not sec:
+        miss.append("LANGFUSE_SECRET_KEY")
+    return miss
+
+
+def _call_langfuse(_reg: Any) -> Any:
+    host, pub, sec = langfuse_tracer._read_config()
+    missing = _langfuse_missing()
+    if missing:
+        raise NotConfigured("langfuse", missing)
+    try:
+        base = langfuse_tracer.validate_langfuse_url(host)
+    except ValueError:
+        raise ValueError("Invalid or untrusted Langfuse host; must be https on an allowlisted host") from None
+    token = base64.b64encode(f"{pub}:{sec}".encode("utf-8")).decode("ascii")
+    try:
+        return request_json(
+            "langfuse", "GET", f"{base}/api/public/projects",
+            headers={"Authorization": f"Basic {token}"},
+            timeout=20.0,
+        )
+    except ProviderError as exc:
+        if exc.status is not None and 300 <= exc.status < 400:
+            raise ProviderError("langfuse", exc.status, "redirect refused; Langfuse endpoint must not redirect") from None
+        if exc.status in (401, 403):
+            raise ProviderError("langfuse", exc.status, "authentication failed; check Langfuse host and key pairing") from None
+        raise ProviderError("langfuse", exc.status, "Langfuse /api/public/projects request failed") from None
 
 
 class _EnvProbe:
@@ -366,9 +424,23 @@ class _FastapiLlmProbe:
         return miss
 
 
+class _LangfuseProbe:
+    """Configuration check matching langfuse_tracer env aliases."""
+
+    required_env = [
+        "LANGFUSE_HOST", "LANGFUSE_BASE_URL", "SEO_LANGFUSE_HOST", "SEO_LANGFUSE_BASE_URL",
+        "LANGFUSE_PUBLIC_KEY", "SEO_LANGFUSE_PUBLIC_KEY",
+        "LANGFUSE_SECRET_KEY", "SEO_LANGFUSE_SECRET_KEY",
+    ]
+
+    def missing(self) -> list[str]:
+        return _langfuse_missing()
+
+
 _EXTRA_PROBES: dict[str, Any] = {
     "fastapi_llm": _FastapiLlmProbe(),
     "langflow": _EnvProbe(["LANGFLOW_URL"], secret_env=["LANGFLOW_URL", "LANGFLOW_API_KEY"]),
+    "langfuse": _LangfuseProbe(),
 }
 
 
@@ -410,6 +482,7 @@ CHECKS: list[Check] = [
           lambda r: r.backlinks.summary("wikipedia.org"), _v_backlinks),
     Check("fastapi_llm", "FastAPI Frontier LLM Proxy", "free", _call_fastapi_llm, _v_fastapi_llm),
     Check("langflow", "Langflow v1.14.1", "free", _call_langflow, _v_langflow),
+    Check("langfuse", "Langfuse", "free", _call_langfuse, _v_langfuse),
 ]
 
 CHECK_NAMES = [c.attr for c in CHECKS]
@@ -570,8 +643,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.free_only:
         print("free-only: paid and quota-consuming calls are skipped.", file=sys.stderr)
     else:
-        paid = sum(1 for c in selected
-                   if c.call is not None and c.cost != "free" and not getattr(reg, c.attr).missing())
+        paid = 0
+        for c in selected:
+            if c.call is None or c.cost == "free":
+                continue
+            prov = getattr(reg, c.attr, None) or _EXTRA_PROBES.get(c.attr)
+            if prov is not None and not prov.missing():
+                paid += 1
         print(f"{paid} configured provider(s) will make paid or quota-consuming calls "
               f"(use --free-only to skip them).", file=sys.stderr)
 
