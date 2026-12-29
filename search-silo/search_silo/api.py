@@ -1589,10 +1589,14 @@ def silo_test_providers(req: ProviderTestRequest):
 
 @api.post("/silo/budgets")
 def silo_set_budget(req: BudgetCapRequest):
-    dom = checked_domain(req.site_domain) if req.site_domain.strip() else ""
+    raw_domain = (req.site_domain or "").strip()
+    dom = checked_domain(raw_domain) if raw_domain else ""
+    provider = req.provider.strip().lower()
+    if len(provider) < 2:
+        raise HTTPException(422, "provider is required")
     store = store_for(dom) if dom else _vault_store()
     try:
-        return store.set_daily_budget_cap(req.provider.strip().lower(), req.daily_cap, site_domain=dom)
+        return store.set_daily_budget_cap(provider, req.daily_cap, site_domain=dom)
     finally:
         store.close()
 
@@ -1600,11 +1604,13 @@ def silo_set_budget(req: BudgetCapRequest):
 @api.post("/silo/map")
 def create_silo_map(req: SiloMapRequest):
     _sync_vault_if_present()
-    store = store_for(req.own_domain) if req.own_domain.strip() else _vault_store()
+    raw_domain = (req.own_domain or "").strip()
+    dom = checked_domain(raw_domain) if raw_domain else ""
+    store = store_for(dom) if dom else _vault_store()
     try:
         silo_map = silo_mapper.build_silo_map(
             services=req.services,
-            own_domain=req.own_domain,
+            own_domain=dom,
             brand_name=req.brand_name,
             country=req.country,
             language=req.language,
@@ -1613,10 +1619,10 @@ def create_silo_map(req: SiloMapRequest):
             store=store,
             reg=reg,
         )
-        silo_map["db_id"] = store.save_silo_map(req.own_domain, req.brand_name, req.country, silo_map)
+        silo_map["db_id"] = store.save_silo_map(dom, req.brand_name, req.country, silo_map)
         trace_id = langfuse_tracer.record_trace(
             name="search-silo.silo_map",
-            input_data={"services": req.services, "own_domain": req.own_domain, "country": req.country, "live": req.live_research},
+            input_data={"services": req.services, "own_domain": dom, "country": req.country, "live": req.live_research},
             output_data={"db_id": silo_map["db_id"], "summary": silo_map["summary"]},
             metadata={"project": os.getenv("GCP_PROJECT") or os.getenv("GOOGLE_CLOUD_PROJECT") or ""},
         )
@@ -1634,6 +1640,7 @@ def site_content_pack(own_domain: str, country: Optional[str] = Query(None, max_
     store = store_for(own_domain)
     try:
         dom = checked_domain(own_domain)
+        country = (country or "").strip().lower() or None
         pack = {
             "site_domain": dom,
             "silo_map": store.latest_silo_map(dom),
@@ -1665,6 +1672,7 @@ def site_developments(own_domain: str, country: Optional[str] = Query(None, max_
     store = store_for(own_domain)
     try:
         dom = checked_domain(own_domain)
+        country = (country or "").strip().lower() or None
         pack = {
             "site_domain": dom,
             "silo_map": store.latest_silo_map(dom),

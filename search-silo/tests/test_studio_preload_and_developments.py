@@ -14,6 +14,8 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from search_silo import api as api_module
+from search_silo.models import SerpItem, SerpResponse
+from search_silo.store import Store
 
 ROOT = Path(__file__).resolve().parents[1]
 STUDIO_HTML_PATH = ROOT / "search_silo" / "web" / "studio.html"
@@ -328,6 +330,104 @@ class TestDevelopmentsPayloadAndApi(unittest.TestCase):
         self.assertEqual(pack_other["site_domain"], "example.com")
         self.assertIn("developments", pack_other)
         self.assertIsNone(pack_other["developments"])
+
+    def test_content_pack_and_developments_normalize_country_query(self):
+        headers = {"X-Silo-Token": TOKEN}
+        store = Store(
+            api_module.jobs.db_path_for(self.db_path, PRESET_DOMAIN),
+            site_domain=PRESET_DOMAIN,
+        )
+        try:
+            store.save_content_brief(
+                PRESET_DOMAIN,
+                "roofing",
+                "gb",
+                "roofing",
+                {"schema_version": "4.8"},
+                {"schema_version": "geo-2027"},
+            )
+            store.save_content_brief(
+                PRESET_DOMAIN,
+                "fences",
+                "us",
+                "fences",
+                {"schema_version": "4.8"},
+                {"schema_version": "geo-2027"},
+            )
+            store.save_serp(
+                SerpResponse(
+                    engine="google",
+                    provider="serper",
+                    query="roofing",
+                    status="ok",
+                    items=[SerpItem(position=1, title="Roof", url="https://example.org/roof")],
+                ),
+                "gb",
+                site_domain=PRESET_DOMAIN,
+            )
+        finally:
+            store.close()
+
+        for params in (None, {"country": ""}, {"country": "   "}):
+            r_pack = self.client.get(
+                f"/silo/site/{PRESET_DOMAIN}/content-pack",
+                headers=headers,
+                params=params,
+            )
+            self.assertEqual(r_pack.status_code, 200, r_pack.text)
+            pack = r_pack.json()
+            self.assertEqual({b["keyword"] for b in pack["content_briefs"]}, {"roofing", "fences"})
+            self.assertEqual(len(pack["leaderboard"]), 1)
+
+            r_dev = self.client.get(
+                f"/silo/site/{PRESET_DOMAIN}/developments",
+                headers=headers,
+                params=params,
+            )
+            self.assertEqual(r_dev.status_code, 200, r_dev.text)
+            summary = r_dev.json()["developments"]["summary"]
+            self.assertEqual(summary["briefs_count"], 2)
+            self.assertEqual(summary["leaderboard_domains_count"], 1)
+
+        for params in ({"country": "GB"}, {"country": " gb "}):
+            r_pack = self.client.get(
+                f"/silo/site/{PRESET_DOMAIN}/content-pack",
+                headers=headers,
+                params=params,
+            )
+            self.assertEqual(r_pack.status_code, 200, r_pack.text)
+            pack = r_pack.json()
+            self.assertEqual({b["keyword"] for b in pack["content_briefs"]}, {"roofing"})
+            self.assertEqual(len(pack["leaderboard"]), 1)
+
+            r_dev = self.client.get(
+                f"/silo/site/{PRESET_DOMAIN}/developments",
+                headers=headers,
+                params=params,
+            )
+            self.assertEqual(r_dev.status_code, 200, r_dev.text)
+            summary = r_dev.json()["developments"]["summary"]
+            self.assertEqual(summary["briefs_count"], 1)
+            self.assertEqual(summary["leaderboard_domains_count"], 1)
+
+        r_us = self.client.get(
+            f"/silo/site/{PRESET_DOMAIN}/content-pack",
+            headers=headers,
+            params={"country": "us"},
+        )
+        self.assertEqual(r_us.status_code, 200, r_us.text)
+        self.assertEqual({b["keyword"] for b in r_us.json()["content_briefs"]}, {"fences"})
+        self.assertEqual(len(r_us.json()["leaderboard"]), 0)
+
+        r_us_dev = self.client.get(
+            f"/silo/site/{PRESET_DOMAIN}/developments",
+            headers=headers,
+            params={"country": "us"},
+        )
+        self.assertEqual(r_us_dev.status_code, 200, r_us_dev.text)
+        us_summary = r_us_dev.json()["developments"]["summary"]
+        self.assertEqual(us_summary["briefs_count"], 1)
+        self.assertEqual(us_summary["leaderboard_domains_count"], 0)
 
     def test_build_site_developments_malformed_pack_resilient(self):
         # None pack

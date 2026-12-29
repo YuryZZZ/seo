@@ -72,6 +72,38 @@ class SiloMapperAndStudioTests(unittest.TestCase):
                 self.assertEqual(pack["site_domain"], "smileclinic.co.uk")
                 self.assertEqual(pack["silo_map"]["db_id"], body["db_id"])
 
+                # Blank and padded own_domain values are normalized before building/persisting
+                r_blank = client.post(
+                    "/silo/map",
+                    headers={"Authorization": "Bearer test-tok"},
+                    json={"services": ["Dental Implants"], "own_domain": "   ", "brand_name": "Blank Domain", "country": "gb"},
+                )
+                self.assertEqual(r_blank.status_code, 200, r_blank.text)
+                self.assertIsNotNone(r_blank.json()["db_id"])
+
+                r_padded = client.post(
+                    "/silo/map",
+                    headers={"Authorization": "Bearer test-tok"},
+                    json={"services": ["Dental Implants"], "own_domain": "  padded.example  ", "brand_name": "Padded Domain", "country": "gb"},
+                )
+                self.assertEqual(r_padded.status_code, 200, r_padded.text)
+                self.assertIsNotNone(r_padded.json()["db_id"])
+
+                vault = api._vault_store()
+                try:
+                    vault_domains = [r["site_domain"] for r in vault.db.execute("SELECT site_domain FROM site_silo_maps ORDER BY id")]
+                finally:
+                    vault.close()
+                self.assertIn("default", vault_domains)
+                self.assertFalse(any(d != d.strip() for d in vault_domains))
+
+                padded_store = api.store_for("padded.example")
+                try:
+                    padded_domains = [r["site_domain"] for r in padded_store.db.execute("SELECT site_domain FROM site_silo_maps ORDER BY id")]
+                finally:
+                    padded_store.close()
+                self.assertEqual(padded_domains, ["padded.example"])
+
                 with patch.object(
                     silo_mapper, "trigger_langflow",
                     return_value={"outputs": [{"outputs": [{"results": {"message": {"text": "Flow ran ok"}}}]}]},

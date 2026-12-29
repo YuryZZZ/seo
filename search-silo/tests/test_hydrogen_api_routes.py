@@ -689,6 +689,14 @@ class TestSiloManagementRoutes(ApiRoutesTestBase):
             ).status_code,
             422,
         )
+        self.assertEqual(
+            self.client.post(
+                "/silo/budgets",
+                headers=AUTH,
+                json={"provider": "  ", "daily_cap": 10},
+            ).status_code,
+            422,
+        )
 
         r_site = self.client.post(
             "/silo/budgets",
@@ -699,6 +707,16 @@ class TestSiloManagementRoutes(ApiRoutesTestBase):
         self.assertEqual(r_site.json()["provider"], "brave")
         self.assertEqual(r_site.json()["daily_cap"], 42)
         self.assertEqual(r_site.json()["site_domain"], "acme.example")
+
+        r_padded = self.client.post(
+            "/silo/budgets",
+            headers=AUTH,
+            json={"provider": "  BRAVE ", "daily_cap": 11, "site_domain": " acme.example "},
+        )
+        self.assertEqual(r_padded.status_code, 200, r_padded.text)
+        self.assertEqual(r_padded.json()["provider"], "brave")
+        self.assertEqual(r_padded.json()["daily_cap"], 11)
+        self.assertEqual(r_padded.json()["site_domain"], "acme.example")
 
         r_glob = self.client.post(
             "/silo/budgets",
