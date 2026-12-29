@@ -1,0 +1,4 @@
+search_silo.db
+*.db
+__pycache__/
+.env

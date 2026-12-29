@@ -10,14 +10,15 @@ Every step reports one honest status:
 
 Steps always run in the order of STEP_ORDER, whatever order the config lists them in.
 
-Note: the database has no site column on SERP snapshots or keywords. Research from every
-site in one file lands in the same pool, and export_briefs exports every keyword that has
-a SERP snapshot in the database. Use separate database files per site if that matters.
+Note: all tenant tables (keywords, serp_snapshots, serp_features, ai_answers, keyword_volumes,
+job_runs) are partitioned by site_domain so a shared PostgreSQL or SQLite database stays
+isolated per site.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import re
 import sys
@@ -165,14 +166,25 @@ def _keywords(site: dict[str, Any], store: Store) -> list[str]:
     top = int(site.get("use_search_console_queries") or 0)
     gsc_site = site.get("search_console_site")
     if top > 0 and gsc_site:
-        latest = ("(SELECT {col} FROM owned_metrics WHERE site=? AND source='gsc' "
-                  "ORDER BY pulled_at DESC, id DESC LIMIT 1)")
-        rows = store.query(
-            "SELECT query FROM owned_metrics WHERE site=? AND source='gsc' "
-            "AND query IS NOT NULL AND query<>'' "
-            f"AND start_date={latest.format(col='start_date')} AND end_date={latest.format(col='end_date')} "
-            "GROUP BY query ORDER BY SUM(impressions) DESC LIMIT ?",
-            (gsc_site, gsc_site, gsc_site, top))
+        sdom = store.scope_domain()
+        if sdom:
+            latest = ("(SELECT {col} FROM owned_metrics WHERE site=? AND site_domain=? AND source='gsc' "
+                      "ORDER BY pulled_at DESC, id DESC LIMIT 1)")
+            rows = store.query(
+                "SELECT query FROM owned_metrics WHERE site=? AND site_domain=? AND source='gsc' "
+                "AND query IS NOT NULL AND query<>'' "
+                f"AND start_date={latest.format(col='start_date')} AND end_date={latest.format(col='end_date')} "
+                "GROUP BY query ORDER BY SUM(impressions) DESC LIMIT ?",
+                (gsc_site, sdom, gsc_site, sdom, gsc_site, sdom, top))
+        else:
+            latest = ("(SELECT {col} FROM owned_metrics WHERE site=? AND source='gsc' "
+                      "ORDER BY pulled_at DESC, id DESC LIMIT 1)")
+            rows = store.query(
+                "SELECT query FROM owned_metrics WHERE site=? AND source='gsc' "
+                "AND query IS NOT NULL AND query<>'' "
+                f"AND start_date={latest.format(col='start_date')} AND end_date={latest.format(col='end_date')} "
+                "GROUP BY query ORDER BY SUM(impressions) DESC LIMIT ?",
+                (gsc_site, gsc_site, gsc_site, top))
         kws += [r["query"] for r in rows]
     seen: set[str] = set()
     out: list[str] = []
@@ -202,7 +214,8 @@ def _step_import_gsc(site: dict[str, Any], store: Store, reg: Registry, briefs_d
     s, e = start.isoformat(), end.isoformat()
     rows = reg.gsc.search_analytics(gsc_site, s, e)
     saved = store.save_owned(gsc_site, "gsc", rows, s, e)
-    store.add_keywords([r.keys.get("query", "") for r in rows], site["country"], "gsc")
+    store.add_keywords([r.keys.get("query", "") for r in rows], site["country"], "gsc",
+                       site_domain=store.site_domain or None)
     ai_rows = reg.gsc.search_analytics(gsc_site, s, e, generative_ai=True)
     ai_saved = store.save_owned(gsc_site, "gsc_ai", ai_rows, s, e)
     return "ok", f"{saved} rows, {ai_saved} generative AI rows", \
@@ -235,7 +248,8 @@ def _step_research(site: dict[str, Any], store: Store, reg: Registry, briefs_dir
         return "skipped", "no keywords", {}
     engines = [e for e in site["engines"] if e in ENGINES]
     res = competitors.research(store, reg, kws, site["domain"], engines, country=site["country"],
-                               lang=site["language"], top_n=site["top_n"])
+                               lang=site["language"], top_n=site["top_n"],
+                               site_domain=store.site_domain or None)
     # serp_status keys look like "google:ok"; count each status across engines and keywords.
     counts: Counter[str] = Counter()
     for key, n in res["serp_status"].items():
@@ -272,7 +286,8 @@ def _step_volumes(site: dict[str, Any], store: Store, reg: Registry, briefs_dir:
     kws = _keywords_for(site, store, ctx)
     if not kws:
         return "skipped", "no keywords", {}
-    res = competitors.fetch_volumes(store, reg, kws, country=site["country"], language=site["language"])
+    res = competitors.fetch_volumes(store, reg, kws, country=site["country"], language=site["language"],
+                                    site_domain=store.site_domain or None)
     return _from_status(res, f"volumes for {res.get('returned')} of {res.get('requested')} keywords "
                              f"from {res.get('source')}")
 
@@ -281,7 +296,8 @@ def _step_serp_features(site: dict[str, Any], store: Store, reg: Registry, brief
     kws = _keywords_for(site, store, ctx)
     if not kws:
         return "skipped", "no keywords", {}
-    res = competitors.fetch_serp_features(store, reg, kws, site["domain"], country=site["country"], lang=site["language"])
+    res = competitors.fetch_serp_features(store, reg, kws, site["domain"], country=site["country"],
+                                          lang=site["language"], site_domain=store.site_domain or None)
     detail = (f"{res.get('checked')} keywords checked, {res.get('with_ai_overview')} with an AI Overview, "
               f"{res.get('own_cited_in_ai_overview')} citing {site['domain']}")
     if res.get("errors") and res.get("status") == "ok":
@@ -291,7 +307,8 @@ def _step_serp_features(site: dict[str, Any], store: Store, reg: Registry, brief
 
 def _step_backlinks(site: dict[str, Any], store: Store, reg: Registry, briefs_dir: str, ctx: dict[str, int]) -> StepResult:
     # Runs after research: the competing domains come from the SERP leaderboard that research builds.
-    res = competitors.fetch_backlinks(store, reg, site["domain"], top=site.get("backlinks_top", 20))
+    res = competitors.fetch_backlinks(store, reg, site["domain"], top=site.get("backlinks_top", 20),
+                                      site_domain=store.site_domain or None)
     if res["domains_requested"] and res["saved"] == 0 and res["failed"]:
         return "error", str(res["failed"][0].get("error") or "every backlink request failed")[:DETAIL_MAX], res
     return "ok", f"backlink totals for {res['saved']} of {res['domains_requested']} domains", res
@@ -329,7 +346,8 @@ def _step_export_briefs(site: dict[str, Any], store: Store, reg: Registry, brief
     if not kws:
         return "skipped", "no keywords", {}
     out_dir = os.path.join(briefs_dir, site["domain"])
-    res = export_brief.export_briefs(store, site["domain"], out_dir, site["top_n"])
+    res = export_brief.export_briefs(store, site["domain"], out_dir, site["top_n"],
+                                     site_domain=store.site_domain or None)
     result = {"out_dir": out_dir, "briefs": res["briefs"], "complete": res["complete"]}
     if res["briefs"] == 0:
         return "skipped", "no SERP snapshots in the database yet; run research first", result
@@ -375,8 +393,10 @@ def db_path_for(db: str | None, domain: str) -> str:
     """One database file per site, so one site's keywords and results never mix with another's.
     "data/silo.db" becomes "data/silo.example.com.db"; a "{domain}" placeholder is also honoured.
     PostgreSQL DSNs (postgresql:// / postgres://) are returned unchanged unless "{domain}" is present."""
-    base = db or os.getenv("SEARCH_SILO_DB") or "search_silo.db"
-    if base.strip().lower().startswith(("postgres://", "postgresql://")):
+    base = (db or "").strip() or (os.getenv("SEARCH_SILO_DB") or "").strip() or "search_silo.db"
+    if base == ":memory:":
+        return base
+    if base.lower().startswith(("postgres://", "postgresql://")):
         return base.replace("{domain}", domain) if "{domain}" in base else base
     if "{domain}" in base:
         return base.replace("{domain}", domain)
@@ -416,6 +436,99 @@ def _norm_domain(value: str) -> str:
     return domain_of(value.strip())
 
 
+def ensure_job_runs_table(store: Store) -> None:
+    """Ensure the job_runs queue table and its status/site_domain index exist on SQLite or PostgreSQL."""
+    if store.is_postgres:
+        store._exec(
+            "CREATE TABLE IF NOT EXISTS job_runs ("
+            "id BIGSERIAL PRIMARY KEY, "
+            "site_domain TEXT NOT NULL DEFAULT '', "
+            "steps_json TEXT NOT NULL DEFAULT '[]', "
+            "status TEXT NOT NULL DEFAULT 'queued', "
+            "detail TEXT, "
+            "created_at TIMESTAMPTZ NOT NULL DEFAULT now(), "
+            "started_at TIMESTAMPTZ, "
+            "finished_at TIMESTAMPTZ)"
+        )
+        store._exec("ALTER TABLE job_runs ADD COLUMN IF NOT EXISTS site_domain TEXT NOT NULL DEFAULT ''")
+        store._exec("ALTER TABLE job_runs ADD COLUMN IF NOT EXISTS steps_json TEXT NOT NULL DEFAULT '[]'")
+    else:
+        store._exec(
+            "CREATE TABLE IF NOT EXISTS job_runs ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "site_domain TEXT NOT NULL DEFAULT '', "
+            "steps_json TEXT NOT NULL DEFAULT '[]', "
+            "status TEXT NOT NULL DEFAULT 'queued', "
+            "detail TEXT, "
+            "created_at TEXT NOT NULL DEFAULT (datetime('now')), "
+            "started_at TEXT, "
+            "finished_at TEXT)"
+        )
+        cols = {r["name"] for r in store.query("PRAGMA table_info(job_runs)")}
+        if "site_domain" not in cols:
+            store._exec("ALTER TABLE job_runs ADD COLUMN site_domain TEXT NOT NULL DEFAULT ''")
+        if "steps_json" not in cols:
+            store._exec("ALTER TABLE job_runs ADD COLUMN steps_json TEXT NOT NULL DEFAULT '[]'")
+    store._exec("CREATE INDEX IF NOT EXISTS ix_job_runs_status ON job_runs(status, site_domain)")
+    store.db.commit()
+
+
+def poll_queue(config: dict[str, Any], only_domain: str | None = None) -> dict[str, Any]:
+    """Poll Cloud SQL / SQLite job_runs for queued jobs with 0 external API calls."""
+    cfg = validate_config(config)
+    sites = cfg["sites"]
+    if only_domain:
+        target = _norm_domain(only_domain)
+        sites = [s for s in sites if _norm_domain(s["domain"]) == target]
+        if not sites:
+            raise ValueError(f"no site with domain {only_domain!r}")
+
+    queued = 0
+    seen_ids: set[tuple[str, Any]] = set()
+    errors: list[dict[str, str]] = []
+    for site_cfg in sites:
+        dom = _norm_domain(site_cfg["domain"])
+        db_target = db_path_for(cfg["db"], site_cfg["domain"])
+        store: Store | None = None
+        try:
+            store = Store(db_target, site_domain=dom)
+            ensure_job_runs_table(store)
+            rows = store.queued_jobs(limit=10)
+            for row in rows:
+                key = (db_target, row["id"])
+                if key not in seen_ids:
+                    seen_ids.add(key)
+                    queued += 1
+        except Exception as exc:
+            logging.getLogger(__name__).exception("poll-queue DB error for %s: %s", dom, exc)
+            errors.append({
+                "domain": dom,
+                "detail": (str(exc) or type(exc).__name__)[:DETAIL_MAX],
+            })
+        finally:
+            if store is not None:
+                try:
+                    store.close()
+                except Exception:
+                    pass
+
+    if errors:
+        return {
+            "status": "error",
+            "queued_jobs": queued,
+            "external_api_calls": 0,
+            "sites_checked": len(sites),
+            "detail": errors[0]["detail"],
+            "errors": errors,
+        }
+    return {
+        "status": "idle" if queued == 0 else "queued",
+        "queued_jobs": queued,
+        "external_api_calls": 0,
+        "sites_checked": len(sites),
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     _, argv = envfile.startup(argv)     # first: providers read the environment
     p = argparse.ArgumentParser(prog="search-silo-jobs", description="Run the SEO data jobs from a sites config.",
@@ -431,22 +544,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.poll_queue:
         try:
             config = load_config(args.config)
-            queued = 0
-            for site_cfg in config["sites"]:
-                store = Store(db_path_for(config["db"], site_cfg["domain"]))
-                try:
-                    rows = store.query("SELECT id FROM job_runs WHERE status='queued' LIMIT 10")
-                    queued += len(rows)
-                except Exception:
-                    pass
-                finally:
-                    store.close()
-            print(json.dumps({"status": "idle" if queued == 0 else "queued", "queued_jobs": queued,
-                              "external_api_calls": 0}, indent=2))
-            return 0
+            res = poll_queue(config, only_domain=args.only_domain)
         except (OSError, ValueError) as exc:
-            print(json.dumps({"status": "error", "detail": str(exc)}, indent=2))
+            print(json.dumps({"status": "error", "queued_jobs": 0, "external_api_calls": 0, "detail": str(exc)}, indent=2))
             return 2
+        print(json.dumps(res, indent=2))
+        return 1 if res["status"] == "error" else 0
 
     steps: list[str] | None = None
     if args.steps is not None:

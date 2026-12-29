@@ -102,7 +102,7 @@ def allowed_by_robots(url: str) -> bool:
             code, text, _ = _default_fetch(root + "/robots.txt", timeout=10.0)
             if code == 200:
                 rp = urllib.robotparser.RobotFileParser()
-                rp.parse(text.splitlines())
+                rp.parse(text.lstrip("\ufeff").splitlines())
             elif code >= 500:
                 reachable = False
         except UnsafeUrl:
@@ -381,6 +381,9 @@ def audit_url(url: str) -> dict[str, Any]:
         if not allowed_by_robots(url):
             return {**base, "status": "blocked_by_robots"}
         code, html, final = FETCH(url)
+        if final and final != url and not allowed_by_robots(final):
+            X_ROBOTS.pop(final, None)
+            return {**base, "status": "blocked_by_robots", "status_code": code, "final_url": final}
     except UnsafeUrl as exc:
         return {**base, "status": "blocked_unsafe_url", "detail": str(exc)[:200]}
     except Exception as exc:

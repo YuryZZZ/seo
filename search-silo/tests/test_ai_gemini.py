@@ -10,7 +10,7 @@ from search_silo import http
 from search_silo.errors import NotConfigured, ProviderError
 from search_silo.providers.ai_gemini import GeminiGrounded
 
-KEYS = ["GEMINI_API_KEY", "GEMINI_SEARCH_MODEL"]
+KEYS = ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_SEARCH_MODEL", "VERTEX_PROJECT", "VERTEX_LOCATION"]
 SECRET = "test-gemini-key-123"
 
 
@@ -120,6 +120,38 @@ class TestGeminiGrounded(Base):
         with self.assertRaises(ProviderError) as cm:
             GeminiGrounded().ask("q?")
         self.assertEqual(cm.exception.status, 403)
+
+    def test_vertex_403_falls_back_to_google_api_key(self):
+        os.environ["VERTEX_PROJECT"] = "leadenrich-a2b9d"
+        os.environ["GOOGLE_API_KEY"] = SECRET
+        self.fake.routes["aiplatform.googleapis.com"] = (403, {"error": {"message": "policy"}})
+        self.fake.routes["generativelanguage.googleapis.com"] = (200, GROUNDED)
+        from search_silo import auth
+        orig_tok = auth.google_access_token
+        auth.google_access_token = lambda scopes: "fake-adc-tok"
+        try:
+            out = GeminiGrounded().ask("who won euro 2024")
+        finally:
+            auth.google_access_token = orig_tok
+        self.assertEqual(out["answer"],
+                         "Spain won Euro 2024, defeating England in the final. The final was played in Berlin.")
+        self.assertEqual(len(self.fake.calls), 2)
+        self.assertIn("aiplatform.googleapis.com", self.fake.calls[0]["url"])
+        self.assertIn("generativelanguage.googleapis.com", self.fake.calls[1]["url"])
+
+    def test_vertex_403_without_api_key_reports_missing_data(self):
+        os.environ["VERTEX_PROJECT"] = "leadenrich-a2b9d"
+        self.fake.routes["aiplatform.googleapis.com"] = (403, {"error": {"message": "policy"}})
+        from search_silo import auth
+        orig_tok = auth.google_access_token
+        auth.google_access_token = lambda scopes: "fake-adc-tok"
+        try:
+            with self.assertRaises(ProviderError) as cm:
+                GeminiGrounded().ask("q?")
+        finally:
+            auth.google_access_token = orig_tok
+        self.assertEqual(cm.exception.status, 403)
+        self.assertIn("missing_data", str(cm.exception))
 
 
 if __name__ == "__main__":

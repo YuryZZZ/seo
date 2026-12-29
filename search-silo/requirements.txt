@@ -1,0 +1,7 @@
+# Core runs on the Python standard library alone.
+google-auth>=2.30      # Search Console keyless auth (ADC / service account)
+requests>=2.31         # used by google-auth's token refresh
+fastapi>=0.110         # optional: HTTP API
+uvicorn>=0.29          # optional: HTTP API
+psycopg[binary]>=3.2   # optional: PostgreSQL / Cloud SQL store backend
+cryptography>=42.0     # Fernet encryption for Cloud SQL credential vault

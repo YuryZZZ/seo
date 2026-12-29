@@ -51,15 +51,17 @@
   code { background:#080d1a; padding:2px 6px; border-radius:5px; color:#ffd479; font-size:11.5px; }
   ul.sub-list { list-style:none; padding-left:0; margin:10px 0 0; }
   ul.sub-list li { padding:8px 10px; border-top:1px solid #1a2645; display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+  .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 </style>
 </head>
 <body>
 <header>
   <h1>Search Silo Studio &mdash; Enterprise 2027 SEO/GEO &amp; Langflow 1.14.1</h1>
   <div class="badges">
-    <button id="btn-gmail-popup" class="sm ok-btn" type="button">Sign in with Gmail (Popup)</button>
+    <button id="btn-gmail-popup" class="sm ok-btn" type="button">Sign in with Google (Choose Any Email)</button>
     <span class="badge ok" id="user-badge" style="display:none"></span>
-    <span class="badge ok" id="vertex-badge">Vertex AI: gemini-4-neon (Keyless)</span>
+    <span class="badge ok" id="vertex-badge">Vertex AI: gemini-4-carbon (Keyless)</span>
     <span class="badge" id="lf-badge">Langflow v1.14.1</span>
     <span class="badge" id="langfuse-badge">Langfuse: Ready</span>
     <span class="badge" id="project-badge">SEO-GEO-2027</span>
@@ -67,14 +69,14 @@
   </div>
 </header>
 
-<div class="grid">
+<main class="grid">
   <div>
     <div class="card">
       <h2>1. Target Site &amp; Services</h2>
       <div id="token-box">
-        <label for="token">Access Token (X-Silo-Token — or sign in via Gmail Popup)</label>
+        <label for="token">Sign in via top-right <strong>Sign in with Google (Choose Any Email)</strong> popup, or paste machine X-Silo-Token:</label>
         <div class="row" style="margin-top:4px">
-          <input id="token" type="password" placeholder="Paste SEARCH_SILO_API_TOKEN once" style="flex:1">
+          <input id="token" type="password" placeholder="Optional machine token (not needed after Google Popup Sign-In)" style="flex:1">
           <button id="btn-save-tok" class="sec sm" type="button">Connect</button>
         </div>
       </div>
@@ -98,14 +100,42 @@
       <label for="services">Services (one per line)</label>
       <textarea id="services" placeholder="Construction Adjudication&#10;JCT Contract Review&#10;Final Account Dispute Resolution"></textarea>
       <div class="row">
-        <button id="btn-build" style="flex:1">Generate Full 2027 Silo Map</button>
-        <button id="btn-download" class="sec" disabled>Export JSON</button>
+        <button id="btn-build" type="button" style="flex:1">Generate Full 2027 Silo Map</button>
+        <button id="btn-download" type="button" class="sec" disabled>Export JSON</button>
       </div>
-      <p class="muted" id="build-status" style="margin-top:8px"></p>
+      <p class="muted" id="build-status" role="status" aria-live="polite" style="margin-top:8px"></p>
     </div>
 
     <div class="card">
-      <h2>2. Langflow 1.14.1 + Keyless Vertex AI</h2>
+      <h2>2. Langflow 1.14.1 &amp; FastAPI Frontier LLM Fleet</h2>
+      <label for="llm-model">Active Frontier AI Model (FastAPI Proxy + Keyless Vertex AI)</label>
+      <select id="llm-model">
+        <optgroup label="Top-Level Flagship Models (Deep Reasoning &amp; Pillar Architecture)">
+          <option value="gemini-4-carbon">gemini-4-carbon (Vertex AI Top + Google Search Grounded)</option>
+          <option value="gemini-4-neon">gemini-4-neon (Vertex AI Top + Google Search Grounded)</option>
+          <option value="gemini-4-argon">gemini-4-argon (Vertex AI Top + Google Search Grounded)</option>
+          <option value="claude-opus-5-5">claude-opus-5-5 (Anthropic Top — 128k unthrottled)</option>
+          <option value="deepseek-v4-pro">deepseek-v4-pro (DeepSeek Top — 384k unthrottled)</option>
+          <option value="glm-5.4">glm-5.4 (Zhipu GLM 5.4 Top — 131k unthrottled)</option>
+          <option value="glm-5.3">glm-5.3 (Zhipu GLM 5.3 — 131k unthrottled)</option>
+          <option value="kimi-k3.1-pro">kimi-k3.1-pro (Moonshot Kimi Top — 1M context)</option>
+          <option value="gpt-6.2-astra">gpt-6.2-astra (OpenAI Top — 128k unthrottled)</option>
+          <option value="qwen4-max">qwen4-max (Qwen 4 Max Top — unthrottled)</option>
+        </optgroup>
+        <optgroup label="Fast / Cheaper Flash &amp; Lite Models (High-Speed Bulk Silo Pages)">
+          <option value="gemini-4-hydrogen">gemini-4-hydrogen (Vertex AI Gemini 4 Flash + Grounded)</option>
+          <option value="deepseek-v4.1-flash">deepseek-v4.1-flash (DeepSeek Flash — 384k unthrottled)</option>
+          <option value="glm-5.3-flash">glm-5.3-flash (GLM 5.3 Flash — 131k unthrottled)</option>
+          <option value="glm-5.3-flashx">glm-5.3-flashx (GLM 5.3 Ultra-Fast FlashX)</option>
+          <option value="claude-sonnet-5-5">claude-sonnet-5-5 (Anthropic Fast — 128k unthrottled)</option>
+          <option value="claude-fable-5-2">claude-fable-5-2 (Anthropic Fast Drafting)</option>
+          <option value="dola-seed-2.0-lite">dola-seed-2.0-lite (Seed 2.0 Lite — Low Cost)</option>
+          <option value="dola-seed-2.0-mini">dola-seed-2.0-mini (Seed 2.0 Mini — Ultra-Low Cost)</option>
+          <option value="kimi-k3.1-pro-highspeed">kimi-k3.1-pro-highspeed (Kimi Highspeed)</option>
+          <option value="gpt-6.2-sol">gpt-6.2-sol (OpenAI Fast Tier)</option>
+          <option value="qwen3.8-flash">qwen3.8-flash (Qwen Flash Tier)</option>
+        </optgroup>
+      </select>
       <label for="flow-id">Dedicated Langflow 1.14.1 Flow ID</label>
       <input id="flow-id" type="text" placeholder="Dedicated Langflow 1.14 flow UUID">
       <div class="row">
@@ -117,28 +147,29 @@
   <div>
     <div class="card">
       <h2>Silo Research &amp; Competitor Strategy Chat (Langflow 1.14.1 + Cloud SQL Context)</h2>
-      <div class="chat-log" id="chat-log">
-        <div class="msg bot">Welcome to Enterprise Search Silo Studio (100% Cloud-Hosted). Enter your services on the left to build a reusable 2027 Silo Map enriched across all connected SEO APIs, generate full competitor-beating pages via Langflow 1.14.1 on Keyless Vertex AI (gemini-4-neon), or open "Connections, Popup Auth &amp; Budgets" to connect additional tools via browser popup.</div>
+      <div class="chat-log" id="chat-log" role="log" aria-live="polite" aria-label="Silo Research and Competitor Strategy Chat">
+        <div class="msg bot">Welcome to Enterprise Search Silo Studio (100% Cloud-Hosted). Enter your services on the left to build a reusable 2027 Silo Map enriched across all connected SEO APIs, generate full competitor-beating pages via Langflow 1.14.1 on Keyless Vertex AI (gemini-4-carbon), or open "Connections, Popup Auth &amp; Budgets" to connect additional tools via browser popup.</div>
       </div>
       <div class="row">
-        <input id="chat-input" type="text" placeholder="Ask about topics, subtopics, competitor gaps, 2027 JSON-LD, or run Langflow 1.14.1..." style="flex:1">
-        <button id="btn-send">Send</button>
+        <label for="chat-input" class="sr-only">Chat message</label>
+        <input id="chat-input" type="text" aria-label="Chat message" placeholder="Ask about topics, subtopics, competitor gaps, 2027 JSON-LD, or run Langflow 1.14.1..." style="flex:1">
+        <button id="btn-send" type="button">Send</button>
       </div>
     </div>
 
     <div class="card">
-      <div class="tabs">
-        <button class="tab active" data-view="tree">Silo Map &amp; Topics</button>
-        <button class="tab" data-view="keywords">Keyword Competitiveness</button>
-        <button class="tab" data-view="schema">2027 JSON-LD Templates</button>
-        <button class="tab" data-view="pages">Generated Content Pages</button>
-        <button class="tab" data-view="connections">Connections, Popup Auth &amp; Budgets</button>
-        <button class="tab" data-view="raw">Full Reusable JSON</button>
+      <div class="tabs" role="tablist" aria-label="Studio Workspace Views">
+        <button type="button" class="tab active" role="tab" aria-selected="true" data-view="tree">Silo Map &amp; Topics</button>
+        <button type="button" class="tab" role="tab" aria-selected="false" data-view="keywords">Keyword Competitiveness</button>
+        <button type="button" class="tab" role="tab" aria-selected="false" data-view="schema">2027 JSON-LD Templates</button>
+        <button type="button" class="tab" role="tab" aria-selected="false" data-view="pages">Generated Content Pages</button>
+        <button type="button" class="tab" role="tab" aria-selected="false" data-view="connections">Connections, Popup Auth &amp; Budgets</button>
+        <button type="button" class="tab" role="tab" aria-selected="false" data-view="raw">Full Reusable JSON</button>
       </div>
-      <div id="view-out"><p class="muted">No silo map loaded yet. Enter services on the left and click <strong>Generate Full 2027 Silo Map</strong>, or switch to <strong>Connections, Popup Auth &amp; Budgets</strong> to manage APIs &amp; browser popup sign-ins.</p></div>
+      <div id="view-out" role="tabpanel" aria-live="polite"><p class="muted">No silo map loaded yet. Enter services on the left and click <strong>Generate Full 2027 Silo Map</strong>, or switch to <strong>Connections, Popup Auth &amp; Budgets</strong> to manage APIs &amp; browser popup sign-ins.</p></div>
     </div>
   </div>
-</div>
+</main>
 
 <script>
 let LAST_MAP = null;
@@ -149,19 +180,27 @@ let UI_CONFIG = {};
 let ACTIVE_VIEW = "tree";
 const $ = id => document.getElementById(id);
 
-const savedTok = localStorage.getItem("silo_token") || sessionStorage.getItem("silo_token") || "";
+try { localStorage.removeItem("silo_token"); } catch (e) {}
+const savedTok = sessionStorage.getItem("silo_token") || "";
 if (savedTok) $("token").value = savedTok;
 
 function persistToken() {
   const val = $("token").value.trim();
+  try { localStorage.removeItem("silo_token"); } catch (e) {}
   if (val) {
-    localStorage.setItem("silo_token", val);
     sessionStorage.setItem("silo_token", val);
+  } else {
+    sessionStorage.removeItem("silo_token");
   }
 }
 $("token").addEventListener("change", persistToken);
+$("logout-link").addEventListener("click", () => {
+  try { localStorage.removeItem("silo_token"); } catch (e) {}
+  try { sessionStorage.removeItem("silo_token"); } catch (e) {}
+});
 $("btn-save-tok").addEventListener("click", async () => {
   persistToken();
+  await loadFastapiModels();
   await loadProvidersState();
   if (ACTIVE_VIEW === "connections") renderView();
 });
@@ -179,6 +218,28 @@ function escapeHtml(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 }
 
+async function readJsonResponse(res, fallbackMsg) {
+  if (!res.ok) {
+    const raw = await res.text().catch(() => "");
+    let detail = "";
+    try {
+      const errBody = raw ? JSON.parse(raw) : null;
+      detail = (errBody && (errBody.detail || errBody.error || errBody.message)) || "";
+    } catch (e) {}
+    throw new Error(detail || raw.slice(0, 240) || `${fallbackMsg} (${res.status})`);
+  }
+  return await res.json();
+}
+
+function setActiveTab(viewName) {
+  ACTIVE_VIEW = viewName;
+  document.querySelectorAll(".tab").forEach(b => {
+    const isActive = b.dataset.view === viewName;
+    b.classList.toggle("active", isActive);
+    b.setAttribute("aria-selected", isActive ? "true" : "false");
+  });
+}
+
 function addMsg(role, text) {
   const div = document.createElement("div");
   div.className = "msg " + role;
@@ -190,6 +251,7 @@ function addMsg(role, text) {
 async function refreshUiConfig() {
   try {
     const r = await fetch("/ui/config");
+    if (!r.ok) return;
     const cfg = await r.json();
     UI_CONFIG = cfg;
     if (cfg.authenticated && cfg.user_email) {
@@ -202,6 +264,7 @@ async function refreshUiConfig() {
       $("user-badge").style.display = "none";
       $("logout-link").style.display = "none";
       $("btn-gmail-popup").style.display = "inline-block";
+      $("token-box").style.display = "block";
     }
     if (cfg.vertex_model) {
       $("vertex-badge").textContent = `Vertex AI: ${cfg.vertex_model} (Keyless)`;
@@ -221,6 +284,12 @@ async function refreshUiConfig() {
     }
     if (cfg.project) {
       $("project-badge").textContent = cfg.project;
+    }
+    if (cfg.callback_urls && cfg.callback_urls.google && $("inline-cb-uri")) {
+      $("inline-cb-uri").textContent = cfg.callback_urls.google;
+    }
+    if (cfg.authenticated || $("token").value.trim()) {
+      loadFastapiModels();
     }
   } catch (e) {}
 }
@@ -244,12 +313,47 @@ window.addEventListener("message", async (ev) => {
   if (d.ok) {
     addMsg("bot", `Popup authentication succeeded for ${d.service}${d.email ? " (" + d.email + ")" : ""}.`);
     await refreshUiConfig();
+    await loadFastapiModels();
     await loadProvidersState();
     if (ACTIVE_VIEW === "connections") renderView();
   } else {
     addMsg("bot", `Popup authentication notice (${d.service || d.family || "oauth"}): ${d.error || "cancelled"}`);
   }
 });
+
+async function loadFastapiModels() {
+  try {
+    const res = await fetch("/silo/models", { headers: headers() });
+    if (!res.ok) return;
+    const data = await res.json();
+    const sel = $("llm-model");
+    const cur = sel.value || "gemini-4-carbon";
+    const topList = data.top_models || [];
+    const flashList = data.flash_models || [];
+    const pinned = new Set([...topList, ...flashList]);
+    const extra = (data.models || []).filter(m => !pinned.has(m));
+    const fmt = (m, tier) => {
+      const via = m.startsWith("gemini-4-") ? "Keyless Vertex AI + Grounded" : "FastAPI";
+      return `<option value="${escapeHtml(m)}">${escapeHtml(m)} (${via} — ${tier})</option>`;
+    };
+    let html = "";
+    if (topList.length) {
+      html += `<optgroup label="Top-Level Flagship Models (${topList.length})">` + topList.map(m => fmt(m, "Top Flagship")).join("") + `</optgroup>`;
+    }
+    if (flashList.length) {
+      html += `<optgroup label="Fast / Cheaper Flash & Lite Models (${flashList.length})">` + flashList.map(m => fmt(m, "Flash / Low-Cost")).join("") + `</optgroup>`;
+    }
+    if (extra.length) {
+      html += `<optgroup label="All Other FastAPI Proxy Models (${extra.length})">` + extra.map(m => fmt(m, "Extended")).join("") + `</optgroup>`;
+    }
+    if (html) {
+      sel.innerHTML = html;
+      sel.value = cur;
+      if (!sel.value) sel.value = "gemini-4-carbon";
+      $("vertex-badge").textContent = `AI Fleet: ${topList.length} Top + ${flashList.length} Flash (${data.count} Total)`;
+    }
+  } catch (e) {}
+}
 
 async function loadProvidersState() {
   try {
@@ -270,8 +374,7 @@ async function loadSitePack() {
   $("build-status").textContent = `Loading Cloud SQL data for ${dom}...`;
   try {
     const res = await fetch(`/silo/site/${encodeURIComponent(dom)}/content-pack`, { headers: headers() });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "Failed (" + res.status + ")");
+    const data = await readJsonResponse(res, "Failed");
     if (data.silo_map) {
       LAST_MAP = data.silo_map;
       $("btn-download").disabled = false;
@@ -287,9 +390,10 @@ $("btn-load-site").addEventListener("click", loadSitePack);
 
 window.generatePageForNode = async function(service, title, slug, keyword) {
   const dom = $("domain").value.trim() || (LAST_MAP && LAST_MAP.site && LAST_MAP.site.own_domain) || "costs-and-contracts.co.uk";
+  const mdl = $("llm-model").value || "gemini-4-carbon";
   $("domain").value = dom;
-  addMsg("user", `Generate 2027 competitor-beating page for "${title}" (${slug}) targeting "${keyword}" via Langflow 1.14.1`);
-  $("build-status").textContent = `Generating 2027 page for ${slug} via Langflow 1.14.1 (Vertex AI gemini-4-neon)...`;
+  addMsg("user", `Generate 2027 competitor-beating page for "${title}" (${slug}) targeting "${keyword}" via Langflow 1.14.1 (${mdl})`);
+  $("build-status").textContent = `Generating 2027 page for ${slug} via Langflow 1.14.1 (${mdl})...`;
   try {
     const res = await fetch("/silo/generate-page", {
       method: "POST",
@@ -301,16 +405,16 @@ window.generatePageForNode = async function(service, title, slug, keyword) {
         slug: slug,
         keyword: keyword,
         country: $("country").value,
-        flow_id: $("flow-id").value.trim() || null
+        flow_id: $("flow-id").value.trim() || null,
+        model: mdl
       })
     });
-    const page = await res.json();
-    if (!res.ok) throw new Error(page.detail || "Page generation failed (" + res.status + ")");
+    const page = await readJsonResponse(res, "Page generation failed");
     GENERATED_PAGES.unshift(page);
-    $("build-status").textContent = `Saved generated page #${page.id} (${page.slug}) to Cloud SQL.`;
-    addMsg("bot", `Generated & saved page #${page.id} for ${page.slug} via ${page.backend} (${page.markdown_body.length} chars). Switching to Generated Content Pages tab.`);
-    document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.view === "pages"));
-    ACTIVE_VIEW = "pages";
+    const fbNote = page.fallback_reason ? ` (Langflow fallback: ${page.fallback_reason})` : "";
+    $("build-status").textContent = `Saved generated page #${page.id} (${page.slug}) to Cloud SQL.${fbNote}`;
+    addMsg("bot", `Generated & saved page #${page.id} for ${page.slug} via ${page.backend} (${page.markdown_body.length} chars).${fbNote} Switching to Generated Content Pages tab.`);
+    setActiveTab("pages");
     renderView();
   } catch (e) {
     $("build-status").textContent = "Generation error: " + e.message;
@@ -329,8 +433,7 @@ window.startServicePopup = async function(service) {
       headers: headers(),
       body: JSON.stringify({ service })
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "Failed to start OAuth popup");
+    const data = await readJsonResponse(res, "Failed to start OAuth popup");
     openPopupWindow(data.url);
   } catch (e) {
     alert("Popup OAuth setup needed: " + e.message);
@@ -341,65 +444,78 @@ window.saveOAuthClient = async function(family) {
   const cid = $(`oauth-cid-${family}`).value.trim();
   const csec = $(`oauth-csec-${family}`).value.trim();
   if (!cid || !csec) { alert("Enter both Client ID and Client Secret."); return; }
-  const res = await fetch("/silo/providers/oauth-client", {
-    method: "POST",
-    headers: headers(),
-    body: JSON.stringify({ family, client_id: cid, client_secret: csec })
-  });
-  const data = await res.json();
-  if (!res.ok) { alert("Error: " + (data.detail || res.status)); return; }
-  $(`oauth-csec-${family}`).value = "";
-  await loadProvidersState();
-  renderView();
+  try {
+    const res = await fetch("/silo/providers/oauth-client", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ family, client_id: cid, client_secret: csec })
+    });
+    await readJsonResponse(res, "Failed to save OAuth client");
+    $(`oauth-csec-${family}`).value = "";
+    await loadProvidersState();
+    renderView();
+  } catch (e) {
+    alert("Error saving OAuth client: " + e.message);
+  }
 };
 
 window.saveVaultKey = async function() {
   const k = $("vault-key-name").value;
   const v = $("vault-key-val").value.trim();
   if (!k || !v) { alert("Select a key name and enter its value."); return; }
-  const res = await fetch("/silo/providers/keys", {
-    method: "POST",
-    headers: headers(),
-    body: JSON.stringify({ keys: { [k]: v } })
-  });
-  const data = await res.json();
-  if (!res.ok) { alert("Error: " + (data.detail || res.status)); return; }
-  $("vault-key-val").value = "";
-  await loadProvidersState();
-  renderView();
+  try {
+    const res = await fetch("/silo/providers/keys", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ keys: { [k]: v } })
+    });
+    await readJsonResponse(res, "Failed to save vault key");
+    $("vault-key-val").value = "";
+    await loadProvidersState();
+    renderView();
+  } catch (e) {
+    alert("Error saving vault key: " + e.message);
+  }
 };
 
 window.runLiveSelfcheck = async function(includePaid) {
   const btn = $("btn-selfcheck");
-  if (btn) { btn.disabled = true; btn.textContent = "Testing live providers..."; }
+  const allBtns = Array.from(document.querySelectorAll('#view-out button[data-action="run-selfcheck"]'));
+  allBtns.forEach(b => { b.disabled = true; });
+  if (btn) { btn.textContent = "Testing live providers..."; }
   try {
     const res = await fetch("/silo/providers/test", {
       method: "POST",
       headers: headers(),
       body: JSON.stringify({ include_paid: !!includePaid })
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "Selfcheck failed (" + res.status + ")");
+    const data = await readJsonResponse(res, "Selfcheck failed");
     LAST_SELFCHECK = data;
     await loadProvidersState();
     renderView();
   } catch (e) {
     alert("Self-check error: " + e.message);
+  } finally {
+    allBtns.forEach(b => { b.disabled = false; });
+    if (btn) { btn.textContent = "Test Free APIs"; }
   }
 };
 
 window.updateBudgetCap = async function() {
   const prov = $("budget-prov").value.trim();
   const cap = parseInt($("budget-cap").value, 10);
-  if (!prov || Number.isNaN(cap)) return;
-  const res = await fetch("/silo/budgets", {
-    method: "POST",
-    headers: headers(),
-    body: JSON.stringify({ provider: prov, daily_cap: cap, site_domain: $("domain").value.trim() })
-  });
-  if (res.ok) {
+  if (!prov || Number.isNaN(cap)) { alert("Select a provider and enter a valid daily cap."); return; }
+  try {
+    const res = await fetch("/silo/budgets", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ provider: prov, daily_cap: cap, site_domain: $("domain").value.trim() })
+    });
+    await readJsonResponse(res, "Failed to update budget cap");
     await loadProvidersState();
     renderView();
+  } catch (e) {
+    alert("Error updating budget cap: " + e.message);
   }
 };
 
@@ -407,7 +523,7 @@ function renderConnectionsView() {
   const out = $("view-out");
   if (!PROVIDERS_STATE) {
     out.innerHTML = `<div class="silo-box"><h3>Sign In Required to Manage Cloud Connections</h3>
-      <p class="muted">Click <strong>Sign in with Gmail (Popup)</strong> in the top header, or paste your <code>SEARCH_SILO_API_TOKEN</code> on the left and click <strong>Connect</strong>.</p></div>`;
+      <p class="muted">Click <strong>Sign in with Google (Choose Any Email)</strong> in the top header, or paste your <code>SEARCH_SILO_API_TOKEN</code> on the left and click <strong>Connect</strong>.</p></div>`;
     return;
   }
   const st = PROVIDERS_STATE;
@@ -419,7 +535,7 @@ function renderConnectionsView() {
     return `<div class="silo-box" style="margin-bottom:8px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
         <div><strong>${escapeHtml(info.title)}</strong><br><span class="muted">OAuth 2.0 (${escapeHtml(info.family)})</span></div>
-        <div>${badge} <button class="sm" onclick="startServicePopup('${escapeHtml(svc)}')">Authenticate via Popup</button></div>
+        <div>${badge} <button type="button" class="sm" data-action="start-service-popup" data-service="${escapeHtml(svc)}">Authenticate via Popup</button></div>
       </div>
     </div>`;
   }).join("");
@@ -438,11 +554,11 @@ function renderConnectionsView() {
   }).join("");
 
   const budgetRows = (st.budgets_today || []).map(b =>
-    `<tr><td>${escapeHtml(b.site_domain)}</td><td><strong>${escapeHtml(b.provider)}</strong></td><td>${b.calls_used} / ${b.daily_cap}</td><td class="muted">${escapeHtml(b.day_utc)}</td></tr>`
-  ).join("") || `<tr><td colspan="4" class="muted">No paid API calls consumed yet today (defaults active: Brave 500/day, Tavily 500/day, Vertex Gemini 500/day).</td></tr>`;
+    `<tr><td>${escapeHtml(b.site_domain)}</td><td><strong>${escapeHtml(b.provider)}</strong></td><td>${escapeHtml(b.calls_used)} / ${escapeHtml(b.daily_cap)}</td><td class="muted">${escapeHtml(b.day_utc)}</td></tr>`
+  ).join("") || `<tr><td colspan="4" class="muted">No paid API calls consumed yet today (defaults active: Brave 500/day, Serper 500/day, Vertex Gemini 500/day).</td></tr>`;
 
   const budgetProvOpts = Object.keys(st.default_budget_caps || {}).map(p =>
-    `<option value="${escapeHtml(p)}">${escapeHtml(p)} (default ${st.default_budget_caps[p]}/day)</option>`
+    `<option value="${escapeHtml(p)}">${escapeHtml(p)} (default ${escapeHtml(st.default_budget_caps[p])}/day)</option>`
   ).join("");
 
   out.innerHTML = `
@@ -454,16 +570,20 @@ function renderConnectionsView() {
         <div class="silo-box" style="margin-bottom:0">
           <strong>Google Web OAuth Client (${st.oauth_clients.google.configured ? "Configured via " + escapeHtml(st.oauth_clients.google.source) : "Not set"})</strong>
           <p class="muted">Authorized Redirect URI:<br><code>${escapeHtml(cbGoogle)}</code></p>
+          <label for="oauth-cid-google" class="sr-only">Google Web Client ID</label>
           <input id="oauth-cid-google" type="text" placeholder="Google Web Client ID (.apps.googleusercontent.com)" style="margin-bottom:6px">
+          <label for="oauth-csec-google" class="sr-only">Google Web Client Secret</label>
           <input id="oauth-csec-google" type="password" placeholder="Google Web Client Secret" style="margin-bottom:6px">
-          <button class="sec sm" onclick="saveOAuthClient('google')">Save Google OAuth Client to Cloud SQL</button>
+          <button type="button" class="sec sm" data-action="save-oauth-client" data-family="google">Save Google OAuth Client to Cloud SQL</button>
         </div>
         <div class="silo-box" style="margin-bottom:0">
           <strong>Microsoft / Bing OAuth Client (${st.oauth_clients.bing.configured ? "Configured via " + escapeHtml(st.oauth_clients.bing.source) : "Not set"})</strong>
           <p class="muted">Authorized Redirect URI:<br><code>${escapeHtml(cbBing)}</code></p>
+          <label for="oauth-cid-bing" class="sr-only">Bing / Azure Client ID</label>
           <input id="oauth-cid-bing" type="text" placeholder="Bing / Azure Client ID" style="margin-bottom:6px">
+          <label for="oauth-csec-bing" class="sr-only">Bing / Azure Client Secret</label>
           <input id="oauth-csec-bing" type="password" placeholder="Bing / Azure Client Secret" style="margin-bottom:6px">
-          <button class="sec sm" onclick="saveOAuthClient('bing')">Save Bing OAuth Client to Cloud SQL</button>
+          <button type="button" class="sec sm" data-action="save-oauth-client" data-family="bing">Save Bing OAuth Client to Cloud SQL</button>
         </div>
       </div>
     </div>
@@ -472,8 +592,8 @@ function renderConnectionsView() {
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
         <h3 style="margin:0">2. Enterprise SEO &amp; AI Providers Live Status</h3>
         <div>
-          <button id="btn-selfcheck" class="sec sm" onclick="runLiveSelfcheck(false)">Test Free APIs</button>
-          <button class="sm" onclick="runLiveSelfcheck(true)">Run Full Live Self-Check (All Connected APIs)</button>
+          <button type="button" id="btn-selfcheck" class="sec sm" data-action="run-selfcheck" data-include-paid="false">Test Free APIs</button>
+          <button type="button" class="sm" data-action="run-selfcheck" data-include-paid="true">Run Full Live Self-Check (All Connected APIs)</button>
         </div>
       </div>
       <table style="margin-top:8px"><thead><tr><th>Provider</th><th>Credential State</th><th>Live Verification</th><th>Role</th></tr></thead><tbody>${provRows}</tbody></table>
@@ -482,20 +602,22 @@ function renderConnectionsView() {
     <div class="two-col">
       <div class="silo-box">
         <h3>3. Encrypted Cloud SQL Key Vault (Fernet AES)</h3>
-        <p class="muted">Add or rotate enterprise API keys (Serper, SerpApi, DataForSEO, Open PageRank, Langfuse, Tavily, Brave). Keys are Fernet-encrypted in Cloud SQL <code>cloud_credentials</code> and never written to disk.</p>
-        <label>Provider Key Name</label>
+        <p class="muted">Add or rotate enterprise API keys (Serper, SerpApi, DataForSEO, Open PageRank, Langfuse, Brave, Google Ads). Keys are Fernet-encrypted in Cloud SQL <code>cloud_credentials</code> and never written to disk.</p>
+        <label for="vault-key-name">Provider Key Name</label>
         <select id="vault-key-name">${keyOpts}</select>
-        <label>Secret Value</label>
+        <label for="vault-key-val">Secret Value</label>
         <input id="vault-key-val" type="password" placeholder="Paste API key or token">
-        <div class="row"><button class="sm" onclick="saveVaultKey()">Encrypt &amp; Save to Cloud SQL</button></div>
+        <div class="row"><button type="button" class="sm" data-action="save-vault-key">Encrypt &amp; Save to Cloud SQL</button></div>
       </div>
       <div class="silo-box">
         <h3>4. Daily API Budget Guardrails (UTC)</h3>
         <table><thead><tr><th>Scope</th><th>Provider</th><th>Used / Cap</th><th>Day</th></tr></thead><tbody>${budgetRows}</tbody></table>
         <div class="row" style="margin-top:10px">
-          <select id="budget-prov" style="flex:1">${budgetProvOpts}</select>
-          <input id="budget-cap" type="number" value="500" min="0" max="100000" style="width:105px">
-          <button class="sec sm" onclick="updateBudgetCap()">Set Cap</button>
+          <label for="budget-prov" class="sr-only">Budget Provider</label>
+          <select id="budget-prov" aria-label="Budget Provider" style="flex:1">${budgetProvOpts}</select>
+          <label for="budget-cap" class="sr-only">Daily Call Cap</label>
+          <input id="budget-cap" type="number" aria-label="Daily Call Cap" value="500" min="0" max="100000" style="width:105px">
+          <button type="button" class="sec sm" data-action="update-budget-cap">Set Cap</button>
         </div>
       </div>
     </div>`;
@@ -510,7 +632,7 @@ function renderPagesView() {
   out.innerHTML = GENERATED_PAGES.map(p => `
     <div class="silo-box">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-        <h3>#${p.id} &mdash; ${escapeHtml(p.title)}</h3>
+        <h3>#${escapeHtml(p.id)} &mdash; ${escapeHtml(p.title)}</h3>
         <div>
           <span class="pill ok">Slug: ${escapeHtml(p.slug)}</span>
           <span class="pill">KW: ${escapeHtml(p.keyword)}</span>
@@ -567,7 +689,9 @@ function renderView() {
     const provs = (p.providers_used || []).map(pr => `<span class="pill ok">${escapeHtml(pr)}</span>`).join("");
     const kg = (p.knowledge_graph_entities || []).length ? `<p class="muted">Knowledge Graph Entities: ${escapeHtml(p.knowledge_graph_entities.map(e => e.name).join(", "))}</p>` : "";
     const serp = (p.live_serp_top_domains || []).length ? `<p class="muted">Multi-Engine SERP Leaders: ${escapeHtml(p.live_serp_top_domains.slice(0,6).join(", "))}</p>` : "";
-    const ai = (p.live_ai_cited_domains || []).length ? `<p class="muted">Vertex AI Grounded Citations: ${escapeHtml(p.live_ai_cited_domains.slice(0,6).join(", "))}</p>` : "";
+    const ai = (p.live_ai_cited_domains || []).length ? `<p class="muted">Frontier AI Ecosystem Citations: ${escapeHtml(p.live_ai_cited_domains.slice(0,8).join(", "))}</p>` : "";
+    const byModelEntries = Object.entries(p.ai_citations_by_model || {});
+    const byModel = byModelEntries.length ? `<p class="muted">Citations by Model: ${byModelEntries.map(([m, ds]) => `<strong>${escapeHtml(m)}</strong>: ${escapeHtml((ds || []).slice(0,3).join(", "))}`).join(" | ")}</p>` : "";
 
     const subs = s.subtopics.map(st => `
       <li>
@@ -575,7 +699,7 @@ function renderView() {
           <strong>${escapeHtml(st.title)}</strong> <span class="pill">${escapeHtml(st.intent)}</span> <code>${escapeHtml(st.slug)}</code><br>
           <span class="muted">KW: ${escapeHtml(st.primary_keyword)} | Fan-out: ${escapeHtml((st.query_fanout || []).slice(0,2).join(" • "))}</span>
         </div>
-        <button class="sec sm" onclick='generatePageForNode(${JSON.stringify(s.service)}, ${JSON.stringify(st.title)}, ${JSON.stringify(st.slug)}, ${JSON.stringify(st.primary_keyword)})'>Generate 2027 Page</button>
+        <button type="button" class="sec sm" data-action="generate-page" data-service="${escapeHtml(s.service)}" data-title="${escapeHtml(st.title)}" data-slug="${escapeHtml(st.slug)}" data-keyword="${escapeHtml(st.primary_keyword)}">Generate 2027 Page</button>
       </li>`).join("");
 
     return `<div class="silo-box">
@@ -584,18 +708,40 @@ function renderView() {
           <h3>${escapeHtml(p.title)}</h3>
           <div><span class="pill">Pillar: ${escapeHtml(p.slug)}</span><span class="pill ${escapeHtml(band)}">${escapeHtml(scoreText)}</span>${provs}</div>
         </div>
-        <button class="sm" onclick='generatePageForNode(${JSON.stringify(s.service)}, ${JSON.stringify(p.title)}, ${JSON.stringify(p.slug)}, ${JSON.stringify(p.primary_keyword)})'>Generate Pillar Page (Langflow 1.14)</button>
+        <button type="button" class="sm" data-action="generate-page" data-service="${escapeHtml(s.service)}" data-title="${escapeHtml(p.title)}" data-slug="${escapeHtml(p.slug)}" data-keyword="${escapeHtml(p.primary_keyword)}">Generate Pillar Page (Langflow 1.14)</button>
       </div>
-      ${serp}${ai}${kg}
+      ${serp}${ai}${byModel}${kg}
       <ul class="sub-list">${subs}</ul>
     </div>`;
   }).join("");
 }
 
+$("view-out").addEventListener("click", (ev) => {
+  const btn = ev.target.closest("button[data-action]");
+  if (!btn || !$("view-out").contains(btn)) return;
+  const action = btn.dataset.action;
+  if (action === "generate-page") {
+    generatePageForNode(
+      btn.dataset.service || "",
+      btn.dataset.title || "",
+      btn.dataset.slug || "",
+      btn.dataset.keyword || ""
+    );
+  } else if (action === "start-service-popup") {
+    startServicePopup(btn.dataset.service || "");
+  } else if (action === "save-oauth-client") {
+    saveOAuthClient(btn.dataset.family || "");
+  } else if (action === "run-selfcheck") {
+    runLiveSelfcheck(btn.dataset.includePaid === "true");
+  } else if (action === "save-vault-key") {
+    saveVaultKey();
+  } else if (action === "update-budget-cap") {
+    updateBudgetCap();
+  }
+});
+
 document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", async () => {
-  document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
-  btn.classList.add("active");
-  ACTIVE_VIEW = btn.dataset.view;
+  setActiveTab(btn.dataset.view);
   if (ACTIVE_VIEW === "connections") {
     await loadProvidersState();
   }
@@ -620,14 +766,12 @@ $("btn-build").addEventListener("click", async () => {
         live_research: $("live").value === "true"
       })
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "Request failed (" + res.status + ")");
+    const data = await readJsonResponse(res, "Request failed");
     LAST_MAP = data;
     $("btn-download").disabled = false;
     $("build-status").textContent = `Saved Silo Map #${data.db_id}: ${data.summary.services_count} silo(s), ${data.summary.total_pages} pages, ${data.summary.total_keywords_mapped} keywords.`;
     if (ACTIVE_VIEW === "connections" || ACTIVE_VIEW === "pages") {
-      ACTIVE_VIEW = "tree";
-      document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.view === "tree"));
+      setActiveTab("tree");
     }
     renderView();
     addMsg("bot", `Built & persisted 2027 Silo Map #${data.db_id} for ${services.join(", ")}: ${data.summary.total_pages} pages mapped with clean 2027 JSON-LD, internal links, and fan-out queries.`);
@@ -663,12 +807,13 @@ async function sendChat() {
         message: text,
         own_domain: $("domain").value.trim() || null,
         flow_id: $("flow-id").value.trim() || null,
+        model: $("llm-model").value || "gemini-4-carbon",
         silo_context: LAST_MAP ? { summary: LAST_MAP.summary, site: LAST_MAP.site, services: LAST_MAP.silos.map(s => s.service) } : null
       })
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "Chat failed (" + res.status + ")");
-    addMsg("bot", data.reply || JSON.stringify(data, null, 2));
+    const data = await readJsonResponse(res, "Chat failed");
+    const fbNote = data.fallback_reason ? `\n\n[Langflow fallback (${data.backend || "fallback"}): ${data.fallback_reason}]` : "";
+    addMsg("bot", (data.reply || JSON.stringify(data, null, 2)) + fbNote);
   } catch (e) {
     addMsg("bot", "Error: " + e.message);
   } finally {

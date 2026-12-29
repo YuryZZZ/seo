@@ -1,0 +1,234 @@
+"""Competitor research: collect SERPs, measure the pages that rank, store everything,
+then report where the own site stands against the pages that actually rank."""
+from __future__ import annotations
+
+import json
+import statistics
+import time
+from collections import Counter, defaultdict
+from typing import Any, Callable
+
+from .page_audit import audit_url, domain_of
+from .registry import Registry
+from .store import AUDIT_COLS, Store
+
+SLEEP: Callable[[float], None] = time.sleep
+COMPARE = ["word_count", "h2_count", "h3_count", "images", "internal_links", "external_links",
+           "tables", "lists", "videos"]
+
+
+def research(store: Store, reg: Registry, keywords: list[str], own_domain: str,
+             engines: list[str], country: str = "gb", lang: str = "en", top_n: int = 10,
+             audit: bool = True, page_speed: bool = False, delay_s: float = 1.0,
+             site_domain: str | None = None) -> dict[str, Any]:
+    own_domain = domain_of(own_domain)
+    store.add_keywords(keywords, country, "research", site_domain=site_domain)
+    serp_status: Counter[str] = Counter()
+    urls: dict[str, None] = {}
+    for kw in keywords:
+        for engine in engines:
+            resp = reg.serp(kw, engine, count=top_n, country=country, lang=lang)
+            store.save_serp(resp, country, site_domain=site_domain)
+            serp_status[f"{engine}:{resp.status}"] += 1
+            for it in resp.items:
+                if it.url and (it.position <= top_n or domain_of(it.url) == own_domain):
+                    urls[it.url] = None
+    audits: Counter[str] = Counter()
+    if audit:
+        last_hit: dict[str, float] = {}
+        for url in urls:
+            if store.audited_recently(url):
+                audits["cached"] += 1
+                continue
+            d = domain_of(url)
+            if d in last_hit and delay_s:
+                SLEEP(delay_s)
+            last_hit[d] = time.time()
+            result = audit_url(url)
+            store.save_audit(result)
+            audits[result["status"]] += 1
+    speed: Counter[str] = Counter()
+    if page_speed:
+        for url in urls:
+            try:
+                store.save_page_speed(reg.psi.run(url))
+                speed["ok"] += 1
+            except Exception as exc:          # recorded, never invented
+                speed[type(exc).__name__] += 1
+    authority = "skipped"
+    domains = sorted({domain_of(u) for u in urls} | {own_domain})
+    if reg.opr.is_configured():
+        try:
+            for r in reg.opr.ranks(domains):
+                store.save_domain_metric(r["domain"], "open_pagerank", "page_rank_decimal", r["page_rank_decimal"])
+            authority = "ok"
+        except Exception as exc:
+            authority = f"error: {exc}"
+    else:
+        authority = "not_configured"
+    return {"keywords": len(keywords), "engines": engines, "serp_status": dict(serp_status),
+            "urls_found": len(urls), "domains_found": len(domains), "audits": dict(audits),
+            "page_speed": dict(speed), "authority": authority}
+
+
+def _latest_results(store: Store, country: str | None = None,
+                    site_domain: str | None = None) -> list[dict[str, Any]]:
+    """Result rows of the latest ok snapshot per (keyword, country, engine).
+    With country given, only snapshots for that country are used."""
+    ids = store.latest_snapshot_ids(site_domain=site_domain, country=country)
+    if not ids:
+        return []
+    marks = ",".join("?" * len(ids))
+    rows = store.query(
+        f"SELECT s.keyword, s.engine, s.country, r.position, r.url, r.domain, r.title FROM serp_results r "
+        f"JOIN serp_snapshots s ON s.id = r.snapshot_id WHERE s.id IN ({marks})", tuple(ids))
+    if country is None:
+        return rows
+    return [r for r in rows if r["country"] == country]
+
+
+def _latest_audit(store: Store, url: str) -> dict[str, Any] | None:
+    rows = store.query("SELECT data_json FROM page_audits WHERE url=? AND status='ok' ORDER BY id DESC LIMIT 1", (url,))
+    return json.loads(rows[0]["data_json"]) if rows else None
+
+
+def leaderboard(store: Store, own_domain: str, top_n: int = 10, country: str | None = None,
+                site_domain: str | None = None) -> list[dict[str, Any]]:
+    own_domain = domain_of(own_domain)
+    agg: dict[str, dict[str, Any]] = defaultdict(lambda: {"positions": [], "keywords": set()})
+    for r in _latest_results(store, country, site_domain=site_domain):
+        if r["position"] <= top_n:
+            agg[r["domain"]]["positions"].append(r["position"])
+            agg[r["domain"]]["keywords"].add(r["keyword"])
+    auth = {r["domain"]: r["value"] for r in store.query(
+        "SELECT domain, value FROM domain_metrics WHERE source='open_pagerank' ORDER BY fetched_at")}
+    refdom = {r["domain"]: r["value"] for r in store.query(
+        "SELECT domain, value FROM domain_metrics WHERE source='dataforseo_backlinks' "
+        "AND metric='referring_domains' ORDER BY fetched_at")}
+    out = []
+    for d, a in agg.items():
+        pos = a["positions"]
+        out.append({"domain": d, "is_own": d == own_domain, "keywords_ranked": len(a["keywords"]),
+                    "appearances": len(pos), "top3": sum(1 for p in pos if p <= 3),
+                    "avg_position": round(statistics.mean(pos), 2),
+                    "visibility": round(sum(1 / p for p in pos), 3),
+                    "open_pagerank": auth.get(d), "referring_domains": refdom.get(d)})
+    return sorted(out, key=lambda x: -x["visibility"])
+
+
+def keyword_gaps(store: Store, own_domain: str, top_n: int = 10, country: str | None = None,
+                 site_domain: str | None = None) -> list[dict[str, Any]]:
+    """For each (keyword, country): where the own site ranks, what the ranking pages look like,
+    and which measured attributes the own page falls short on. Countries are never merged:
+    the same keyword researched for two countries gives two entries. With country given,
+    only that country is used."""
+    own_domain = domain_of(own_domain)
+    by_kw: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    for r in _latest_results(store, country, site_domain=site_domain):
+        by_kw[(r["keyword"], r["country"])].append(r)
+    report = []
+    for (kw, ctry), rows in sorted(by_kw.items()):
+        own_rows = [r for r in rows if r["domain"] == own_domain]
+        own_pos = {r["engine"]: r["position"] for r in sorted(own_rows, key=lambda x: -x["position"])}
+        comp_urls = list(dict.fromkeys(r["url"] for r in sorted(rows, key=lambda x: x["position"])
+                                       if r["domain"] != own_domain and r["position"] <= top_n))
+        comp = [a for a in (_latest_audit(store, u) for u in comp_urls) if a]
+        entry: dict[str, Any] = {"keyword": kw, "country": ctry, "own_positions": own_pos,
+                                 "competitor_pages_measured": len(comp), "benchmark": {}, "gaps": []}
+        if not comp:
+            entry["note"] = "no competitor pages measured yet"
+            report.append(entry)
+            continue
+        bench = {m: statistics.median([a.get(m) or 0 for a in comp]) for m in COMPARE}
+        schema_freq = Counter(t for a in comp for t in a.get("schema_types", []))
+        common_schema = sorted(t for t, n in schema_freq.items() if n / len(comp) >= 0.5)
+        bench.update({"common_schema_types": common_schema,
+                      "share_with_author": round(sum(1 for a in comp if a.get("has_author")) / len(comp), 2),
+                      "share_with_dates": round(sum(1 for a in comp if a.get("date_modified") or a.get("date_published")) / len(comp), 2)})
+        entry["benchmark"] = bench
+        own_url = min(own_rows, key=lambda x: x["position"])["url"] if own_rows else None
+        own = _latest_audit(store, own_url) if own_url else None
+        if not own_rows:
+            entry["gaps"].append({"issue": "not_ranking", "detail": f"own site absent from top {top_n} on every engine checked"})
+        if own:
+            entry["own_url"] = own_url
+            for m in COMPARE:
+                if bench[m] and (own.get(m) or 0) < 0.8 * bench[m]:
+                    entry["gaps"].append({"issue": m, "own": own.get(m) or 0, "competitor_median": bench[m]})
+            missing = [t for t in common_schema if t not in own.get("schema_types", [])]
+            if missing:
+                entry["gaps"].append({"issue": "schema_types_missing", "detail": missing})
+            if bench["share_with_author"] >= 0.5 and not own.get("has_author"):
+                entry["gaps"].append({"issue": "no_author_markup"})
+        elif own_rows:
+            entry["note"] = "own page ranks but has not been measured"
+        report.append(entry)
+    return report
+
+
+def full_report(store: Store, own_domain: str, top_n: int = 10, country: str | None = None,
+                site_domain: str | None = None) -> dict[str, Any]:
+    board = leaderboard(store, own_domain, top_n, country, site_domain=site_domain)
+    return {"own_domain": domain_of(own_domain), "top_n": top_n, "country": country,
+            "data_caveat": ("Benchmarks describe pages that rank; matching them does not by itself "
+                            "produce a ranking. Link authority and real-user signals are not in page audits."),
+            "leaderboard": board[:50],
+            "keyword_gaps": keyword_gaps(store, own_domain, top_n, country, site_domain=site_domain)}
+
+
+def fetch_backlinks(store: Store, reg: Registry, own_domain: str, top: int = 20,
+                    site_domain: str | None = None) -> dict[str, Any]:
+    """Real backlink totals for the own site and the top competing domains on the leaderboard."""
+    own = domain_of(own_domain)
+    domains = list(dict.fromkeys([own] + [r["domain"] for r in leaderboard(store, own, site_domain=site_domain)[:top]]))
+    out = reg.backlinks.summaries(domains)
+    for r in out["results"]:
+        for metric in ("backlinks", "referring_domains", "referring_main_domains", "rank", "spam_score"):
+            if r.get(metric) is not None:
+                store.save_domain_metric(r["domain"], "dataforseo_backlinks", metric, float(r[metric]))
+    return {"domains_requested": len(domains), "saved": len(out["results"]), "failed": out["failed"]}
+
+
+def fetch_volumes(store: Store, reg: Registry, keywords: list[str] | None = None,
+                  country: str = "gb", language: str = "en",
+                  site_domain: str | None = None) -> dict[str, Any]:
+    """Real monthly search volumes for the given keywords (default: every keyword in the DB)."""
+    prov = reg.volume_provider()
+    if prov is None:
+        return {"status": "not_configured",
+                "detail": "set Google Ads (GOOGLE_ADS_DEVELOPER_TOKEN, GOOGLE_ADS_CUSTOMER_ID) or DataForSEO credentials"}
+    raw = keywords or store.all_keywords(country, site_domain=site_domain)
+    # De-duplicate on the cleaned, lower-cased form so counts match what is stored.
+    kws = list(dict.fromkeys(" ".join(str(k).split()).lower() for k in raw if str(k).strip()))
+    if not kws:
+        return {"status": "skipped", "detail": "no keywords"}
+    rows = prov.volumes(kws, country=country, language=language)
+    store.save_volumes(rows, country, site_domain=site_domain)
+    covered = {" ".join(str(r["keyword"]).split()).lower() for r in rows} & set(kws)
+    return {"status": "ok", "source": prov.name, "requested": len(kws), "returned": len(covered),
+            "without_volume_data": max(0, len(kws) - len(covered))}
+
+
+def fetch_serp_features(store: Store, reg: Registry, keywords: list[str], own_domain: str,
+                        country: str = "gb", lang: str = "en",
+                        site_domain: str | None = None) -> dict[str, Any]:
+    """Per keyword: does Google show an AI Overview, who does it cite, who holds the featured snippet."""
+    done = errors = with_ai = own_cited = 0
+    for kw in keywords:
+        try:
+            f = reg.features.features(kw, own_domain=own_domain, country=country, lang=lang)
+        except Exception as exc:
+            errors += 1
+            last_error = f"{type(exc).__name__}: {exc}"[:300]
+            if type(exc).__name__ == "NotConfigured":
+                return {"status": "not_configured", "detail": str(exc)}
+            continue
+        store.save_serp_features(f, country, site_domain=site_domain)
+        done += 1
+        with_ai += int(bool(f["ai_overview"]["present"]))
+        own_cited += int(bool(f["ai_overview"].get("own_cited")))
+    out = {"status": "ok" if done else "error", "keywords": len(keywords), "checked": done, "errors": errors,
+           "with_ai_overview": with_ai, "own_cited_in_ai_overview": own_cited}
+    if errors:
+        out["last_error"] = last_error
+    return out

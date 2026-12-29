@@ -70,12 +70,30 @@ def check_llms_txt(site: str) -> dict[str, Any]:
     return out
 
 
+_USER_AGENT_RE = re.compile(
+    r"^[ \t]*user-agent[ \t]*:[ \t]*([^\s#]+)[ \t]*(?:#.*)?$",
+    re.IGNORECASE,
+)
+
+
+def _named_user_agents(lines: list[str]) -> set[str]:
+    """Return lowercased User-agent tokens explicitly named on whole lines in robots.txt."""
+    named: set[str] = set()
+    for line in lines:
+        m = _USER_AGENT_RE.match(line)
+        if m:
+            named.add(m.group(1).lower())
+    return named
+
+
 def ai_crawler_access(site: str, path: str = "/") -> dict[str, Any]:
     """Read the site's robots.txt and report which AI crawlers may fetch `path`, plus /llms.txt."""
     root = _root(site)
     llms = check_llms_txt(root)
     try:
         code, text, _ = page_audit.FETCH(root + "/robots.txt")
+    except page_audit.UnsafeUrl as exc:
+        return {"site": root, "status": "blocked_unsafe_url", "detail": str(exc)[:200], "llms_txt": llms}
     except Exception as exc:
         return {"site": root, "status": "fetch_error", "detail": str(exc)[:200], "llms_txt": llms}
     if code == 404 or (code == 200 and not text.strip()):
@@ -84,14 +102,15 @@ def ai_crawler_access(site: str, path: str = "/") -> dict[str, Any]:
                 "blocked_user": [], "blocked_training": [], "sitemaps": [], "llms_txt": llms}
     if code != 200:
         return {"site": root, "status": "http_error", "status_code": code, "llms_txt": llms}
+    lines = text.lstrip("\ufeff").splitlines()
     rp = urllib.robotparser.RobotFileParser()
-    rp.parse(text.splitlines())
-    lower = text.lower()
+    rp.parse(lines)
+    named = _named_user_agents(lines)
     rows = []
     for bot, operator, role in AI_BOTS:
         rows.append({"bot": bot, "operator": operator, "role": role,
                      "allowed": rp.can_fetch(bot, root + path),
-                     "named_in_robots": f"user-agent: {bot.lower()}" in lower})
+                     "named_in_robots": bot.lower() in named})
     blocked = lambda role: [r["bot"] for r in rows if r["role"] == role and not r["allowed"]]
     return {"site": root, "status": "ok", "bots": rows, "blocked_search": blocked("search"),
             "blocked_user": blocked("user"), "blocked_training": blocked("training"),
@@ -230,11 +249,18 @@ def citation_check(store: Store, reg: Registry, queries: list[str], own_domain: 
     return summary
 
 
-def citation_report(store: Store, own_domain: str) -> dict[str, Any]:
+def citation_report(store: Store, own_domain: str, site_domain: str | None = None) -> dict[str, Any]:
     own = domain_of(own_domain)
-    rows = store.query(
-        "SELECT a.engine, a.query, c.domain, c.position FROM ai_citations c JOIN ai_answers a ON a.id = c.answer_id "
-        "WHERE a.id IN (SELECT MAX(id) FROM ai_answers WHERE status='ok' GROUP BY engine, query)")
+    sdom = store.scope_domain(site_domain)
+    if sdom:
+        rows = store.query(
+            "SELECT a.engine, a.query, c.domain, c.position FROM ai_citations c JOIN ai_answers a ON a.id = c.answer_id "
+            "WHERE a.id IN (SELECT MAX(id) FROM ai_answers WHERE status='ok' AND site_domain=? GROUP BY engine, query)",
+            (sdom,))
+    else:
+        rows = store.query(
+            "SELECT a.engine, a.query, c.domain, c.position FROM ai_citations c JOIN ai_answers a ON a.id = c.answer_id "
+            "WHERE a.id IN (SELECT MAX(id) FROM ai_answers WHERE status='ok' GROUP BY engine, query)")
     out: dict[str, Any] = {}
     for engine in sorted({r["engine"] for r in rows}):
         er = [r for r in rows if r["engine"] == engine]

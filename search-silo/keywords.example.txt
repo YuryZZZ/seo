@@ -1,0 +1,4 @@
+# One keyword or question per line for the site you are researching.
+# Best source: `python -m search_silo import-gsc --site ...`, then read real queries from the DB.
+example keyword one
+example question two

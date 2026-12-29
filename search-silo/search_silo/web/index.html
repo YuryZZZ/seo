@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="silo-token" content="{{TOKEN}}">
+<title>Search Silo</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div class="shell">
+  <nav aria-label="Main">
+    <p class="brand">Search Silo</p>
+    <button type="button" data-tab="connections">Connections</button>
+    <button type="button" data-tab="sites">Sites</button>
+    <button type="button" data-tab="runs">Runs</button>
+    <button type="button" data-tab="report">Report</button>
+    <button type="button" class="quit" id="quit">Quit</button>
+  </nav>
+  <main id="main" tabindex="-1"></main>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="/app.js"></script>
+</body>
+</html>

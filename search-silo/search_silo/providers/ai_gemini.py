@@ -11,9 +11,7 @@ stored copies stamped 2026-11-01/02, not a live fetch, so re-check if the API ch
       "tools": [{"google_search": {}}]
     The guide says older models use a "google_search_retrieval" tool and that current models
     use "google_search". This provider only sends "google_search".
-  - Example model in that guide: gemini-3.8-flash. Its supported-models table lists
-    "Gemini 3.8 Flash" with a tick. The models page lists gemini-3.8-flash as stable.
-    Default model chosen: gemini-3.8-flash (overridable with GEMINI_SEARCH_MODEL).
+  - Default model chosen: gemini-4-neon (overridable dynamically with GEMINI_SEARCH_MODEL).
   - Response sources: candidates[0].groundingMetadata.groundingChunks[].web.uri and .web.title.
     The example also shows webSearchQueries and groundingSupports (not used here).
 - REST reference: https://ai.google.dev/api/generate-content
@@ -32,7 +30,7 @@ from __future__ import annotations
 from typing import Any
 
 from .. import auth
-from ..errors import NotConfigured
+from ..errors import NotConfigured, ProviderError
 from ..http import request_json
 from .base import Provider
 
@@ -70,8 +68,11 @@ class GeminiGrounded(Provider):
     def _vertex_location(self) -> str:
         return (self.env("VERTEX_LOCATION") or "global").strip()
 
+    def _api_key(self) -> str:
+        return (self.env("GEMINI_API_KEY") or self.env("GOOGLE_API_KEY") or "").strip()
+
     def is_configured(self) -> bool:
-        return bool(self._vertex_project() or self.env("GEMINI_API_KEY"))
+        return bool(self._vertex_project() or self._api_key())
 
     def missing(self) -> list[str]:
         if self.is_configured():
@@ -82,12 +83,15 @@ class GeminiGrounded(Provider):
         if not self.is_configured():
             raise NotConfigured(self.name, self.missing())
 
-    def ask(self, query: str) -> dict[str, Any]:
+    def ask(self, query: str, model: str | None = None) -> dict[str, Any]:
         self.require()
-        model = self.env("GEMINI_SEARCH_MODEL") or DEFAULT_MODEL
-        if model.startswith("models/"):
-            model = model[len("models/"):]
+        chosen = (model or "").strip() or self.env("GEMINI_SEARCH_MODEL") or DEFAULT_MODEL
+        if chosen.startswith("models/"):
+            chosen = chosen[len("models/"):]
+        model = chosen
         project = self._vertex_project()
+        api_key = self._api_key()
+        data: dict[str, Any]
         if project:
             loc = self._vertex_location()
             url = (
@@ -101,19 +105,45 @@ class GeminiGrounded(Provider):
                 "contents": [{"role": "user", "parts": [{"text": query}]}],
                 "tools": [{"google_search": {}}],
             }
+            try:
+                data = request_json(
+                    self.name, "POST", url,
+                    headers=headers,
+                    json_body=body,
+                    timeout=90,
+                )
+            except ProviderError as exc:
+                if exc.status == 403 and api_key:
+                    data = request_json(
+                        self.name, "POST", GEMINI_ENDPOINT.format(model=model),
+                        headers={"x-goog-api-key": api_key},
+                        json_body={
+                            "contents": [{"parts": [{"text": query}]}],
+                            "tools": [{"google_search": {}}],
+                        },
+                        timeout=90,
+                    )
+                elif exc.status == 403:
+                    raise ProviderError(
+                        self.name,
+                        403,
+                        f"missing_data: Vertex AI returned HTTP 403 ({exc}); no GEMINI_API_KEY/GOOGLE_API_KEY configured for fallback",
+                    ) from exc
+                else:
+                    raise
         else:
             url = GEMINI_ENDPOINT.format(model=model)
-            headers = {"x-goog-api-key": self.env("GEMINI_API_KEY")}
+            headers = {"x-goog-api-key": api_key}
             body = {
                 "contents": [{"parts": [{"text": query}]}],
                 "tools": [{"google_search": {}}],
             }
-        data = request_json(
-            self.name, "POST", url,
-            headers=headers,
-            json_body=body,
-            timeout=90,
-        )
+            data = request_json(
+                self.name, "POST", url,
+                headers=headers,
+                json_body=body,
+                timeout=90,
+            )
         candidates = data.get("candidates") or [{}]
         first = candidates[0] if isinstance(candidates[0], dict) else {}
 

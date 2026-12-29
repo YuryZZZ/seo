@@ -1,0 +1,27 @@
+{
+  "db": "search_silo.db",
+  "briefs_dir": "briefs",
+  "sites": [
+    {
+      "domain": "example.com",
+      "search_console_site": "sc-domain:example.com",
+      "bing_site": "https://example.com/",
+      "country": "gb",
+      "language": "en",
+      "engines": ["google", "bing"],
+      "keywords": ["loft conversion london", "loft conversion cost"],
+      "use_search_console_queries": 50,
+      "steps": ["import_gsc", "import_bing", "site_audit", "research", "ai_access", "ai_citations", "export_briefs"],
+      "site_audit_limit": 200,
+      "top_n": 10,
+      "gsc_days": 90
+    },
+    {
+      "domain": "example.org",
+      "keywords_file": "keywords.example.txt",
+      "engines": ["google"],
+      "steps": ["research", "ai_access", "export_briefs"],
+      "top_n": 10
+    }
+  ]
+}

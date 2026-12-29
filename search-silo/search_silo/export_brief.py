@@ -12,7 +12,7 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
-from . import auth
+from . import auth, http
 
 from .competitors import _latest_audit, keyword_gaps
 from .geo_2027 import geo_2027_brief
@@ -35,6 +35,17 @@ def _site_domain(site: str) -> str:
     if s.lower().startswith(_SITE_PREFIX):
         s = s[len(_SITE_PREFIX):]
     return domain_of(s)
+
+
+def _page_key(url: str | None) -> tuple[str, str, str] | None:
+    """Normalise an owned page URL to (domain, path, query) for matching GSC page-level rows."""
+    raw = (url or "").strip()
+    if not raw:
+        return None
+    parts = urllib.parse.urlsplit(raw)
+    if not parts.netloc:
+        return ("", raw.rstrip("/") or "/", "")
+    return (domain_of(raw), parts.path.rstrip("/") or "/", parts.query)
 
 
 def _latest_window_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -70,39 +81,67 @@ def _merge_extras(ok: dict[str, dict[str, Any]], key: str) -> list[str]:
     return out
 
 
-def _choose_country(store: Store, kw: str, country: str | None) -> tuple[str | None, list[str]]:
+def _choose_country(store: Store, kw: str, country: str | None,
+                    site_domain: str | None = None) -> tuple[str | None, list[str]]:
     """The country a brief is built from, and every country that has snapshots for the keyword.
     An explicit country is used as given. Otherwise: the country of the most recent ok snapshot
     (or of the most recent snapshot when none is ok)."""
-    present = [r["country"] for r in store.query(
-        "SELECT DISTINCT country FROM serp_snapshots WHERE keyword=? ORDER BY country", (kw,))]
+    sdom = store.scope_domain(site_domain)
+    if sdom:
+        present = [r["country"] for r in store.query(
+            "SELECT DISTINCT country FROM serp_snapshots WHERE keyword=? AND site_domain=? ORDER BY country",
+            (kw, sdom))]
+    else:
+        present = [r["country"] for r in store.query(
+            "SELECT DISTINCT country FROM serp_snapshots WHERE keyword=? ORDER BY country", (kw,))]
     if country is not None:
         return country, present
     if not present:
         return None, []
     if len(present) == 1:
         return present[0], present
-    latest = store.query("SELECT country FROM serp_snapshots WHERE keyword=? AND status='ok' "
-                         "ORDER BY id DESC LIMIT 1", (kw,))
-    if not latest:
-        latest = store.query("SELECT country FROM serp_snapshots WHERE keyword=? ORDER BY id DESC LIMIT 1", (kw,))
+    if sdom:
+        latest = store.query(
+            "SELECT country FROM serp_snapshots WHERE keyword=? AND site_domain=? AND status='ok' "
+            "ORDER BY id DESC LIMIT 1", (kw, sdom))
+        if not latest:
+            latest = store.query(
+                "SELECT country FROM serp_snapshots WHERE keyword=? AND site_domain=? ORDER BY id DESC LIMIT 1",
+                (kw, sdom))
+    else:
+        latest = store.query("SELECT country FROM serp_snapshots WHERE keyword=? AND status='ok' "
+                             "ORDER BY id DESC LIMIT 1", (kw,))
+        if not latest:
+            latest = store.query("SELECT country FROM serp_snapshots WHERE keyword=? ORDER BY id DESC LIMIT 1", (kw,))
     return latest[0]["country"], present
 
 
-def _serp_state(store: Store, kw: str, country: str | None) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
+def _serp_state(store: Store, kw: str, country: str | None,
+                site_domain: str | None = None) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
     """Latest ok snapshot per engine within one country, plus the last status of engines
     that have no ok snapshot in that country."""
     if country is None:
         return {}, {}
-    ok_rows = store.query(
-        "SELECT s.id, s.engine, s.extras_json FROM serp_snapshots s JOIN "
-        "(SELECT MAX(id) AS mid FROM serp_snapshots WHERE keyword=? AND country=? AND status='ok' "
-        "GROUP BY engine) m ON s.id = m.mid", (kw, country))
+    sdom = store.scope_domain(site_domain)
+    if sdom:
+        ok_rows = store.query(
+            "SELECT s.id, s.engine, s.extras_json FROM serp_snapshots s JOIN "
+            "(SELECT MAX(id) AS mid FROM serp_snapshots WHERE keyword=? AND country=? AND site_domain=? "
+            "AND status='ok' GROUP BY engine) m ON s.id = m.mid", (kw, country, sdom))
+        last_rows = store.query(
+            "SELECT s.engine, s.status FROM serp_snapshots s JOIN "
+            "(SELECT MAX(id) AS mid FROM serp_snapshots WHERE keyword=? AND country=? AND site_domain=? "
+            "GROUP BY engine) m ON s.id = m.mid", (kw, country, sdom))
+    else:
+        ok_rows = store.query(
+            "SELECT s.id, s.engine, s.extras_json FROM serp_snapshots s JOIN "
+            "(SELECT MAX(id) AS mid FROM serp_snapshots WHERE keyword=? AND country=? AND status='ok' "
+            "GROUP BY engine) m ON s.id = m.mid", (kw, country))
+        last_rows = store.query(
+            "SELECT s.engine, s.status FROM serp_snapshots s JOIN "
+            "(SELECT MAX(id) AS mid FROM serp_snapshots WHERE keyword=? AND country=? GROUP BY engine) m "
+            "ON s.id = m.mid", (kw, country))
     ok = {r["engine"]: r for r in ok_rows}
-    last_rows = store.query(
-        "SELECT s.engine, s.status FROM serp_snapshots s JOIN "
-        "(SELECT MAX(id) AS mid FROM serp_snapshots WHERE keyword=? AND country=? GROUP BY engine) m "
-        "ON s.id = m.mid", (kw, country))
     failed = {r["engine"]: r["status"] for r in last_rows if r["engine"] not in ok}
     return ok, failed
 
@@ -121,19 +160,21 @@ def _serp_results(store: Store, ok: dict[str, dict[str, Any]]) -> list[dict[str,
 
 
 def _build(store: Store, keyword: str, own_domain: str, top_n: int,
-           gaps_index: dict[tuple[str, str], dict[str, Any]], country: str | None = None) -> dict[str, Any]:
+           gaps_index: dict[tuple[str, str], dict[str, Any]], country: str | None = None,
+           site_domain: str | None = None) -> dict[str, Any]:
     kw = keyword.strip().lower()
     own = domain_of(own_domain)
+    sdom = store.scope_domain(site_domain)
     missing: list[str] = []
 
     # Country: one country per brief, never a mix of two
-    used, present = _choose_country(store, kw, country)
+    used, present = _choose_country(store, kw, country, site_domain=sdom or None)
     if country is None and len(present) > 1:
         missing.append("keyword has snapshots for several countries (%s); this brief uses %s"
                        % (", ".join(present), used))
 
     # SERP: latest ok snapshot per engine, within the chosen country
-    ok, failed = _serp_state(store, kw, used)
+    ok, failed = _serp_state(store, kw, used, site_domain=sdom or None)
     rows = _serp_results(store, ok)
     engines: dict[str, list[dict[str, Any]]] = {}
     for engine in sorted(ok):
@@ -192,10 +233,16 @@ def _build(store: Store, keyword: str, own_domain: str, top_n: int,
         missing.append("benchmark unavailable: no competitor pages measured")
 
     # Search Console: owned_metrics for this keyword and this own site
-    gsc = [r for r in store.query(
-        "SELECT id, site, start_date, end_date, clicks, impressions, position FROM owned_metrics "
-        "WHERE source='gsc' AND lower(query)=? ORDER BY id", (kw,))
-        if _site_domain(r["site"]) == own]
+    if sdom:
+        gsc = [r for r in store.query(
+            "SELECT id, site, start_date, end_date, page, clicks, impressions, position FROM owned_metrics "
+            "WHERE source='gsc' AND lower(query)=? AND site_domain=? ORDER BY id", (kw, sdom))
+            if _site_domain(r["site"]) == own]
+    else:
+        gsc = [r for r in store.query(
+            "SELECT id, site, start_date, end_date, page, clicks, impressions, position FROM owned_metrics "
+            "WHERE source='gsc' AND lower(query)=? ORDER BY id", (kw,))
+            if _site_domain(r["site"]) == own]
     gsc = _latest_window_rows(gsc)
     search_console: dict[str, Any] | None = None
     if gsc:
@@ -209,20 +256,58 @@ def _build(store: Store, keyword: str, own_domain: str, top_n: int,
     else:
         missing.append("no Search Console rows for this keyword")
 
-    ai_rows = [r for r in store.query(
-        "SELECT id, site, start_date, end_date, clicks FROM owned_metrics "
-        "WHERE source='gsc_ai' AND lower(query)=? ORDER BY id", (kw,))
-        if _site_domain(r["site"]) == own]
-    ai_rows = _latest_window_rows(ai_rows)
-    ai_feature_clicks = sum(r["clicks"] or 0 for r in ai_rows) if ai_rows else None
-    if not ai_rows:
+    kw_pages = {
+        k for k in (
+            *(_page_key(r.get("page")) for r in gsc),
+            *(_page_key(r.get("url")) for r in own_rows),
+        )
+        if k is not None
+    }
+    if sdom:
+        all_ai_rows = [r for r in store.query(
+            "SELECT id, site, start_date, end_date, query, page, clicks FROM owned_metrics "
+            "WHERE source='gsc_ai' AND site_domain=? ORDER BY id", (sdom,))
+            if _site_domain(r["site"]) == own]
+    else:
+        all_ai_rows = [r for r in store.query(
+            "SELECT id, site, start_date, end_date, query, page, clicks FROM owned_metrics "
+            "WHERE source='gsc_ai' ORDER BY id")
+            if _site_domain(r["site"]) == own]
+    latest_ai_rows = _latest_window_rows(all_ai_rows)
+    ai_rows = [r for r in latest_ai_rows if (r.get("query") or "").strip().lower() == kw]
+    if not ai_rows and kw_pages:
+        # Real GSC generative_ai=True forbids query and stores page-level rows (query IS NULL).
+        ai_rows = [
+            r for r in latest_ai_rows
+            if not (r.get("query") or "").strip() and _page_key(r.get("page")) in kw_pages
+        ]
+    site_or_page_ai = [r for r in latest_ai_rows if not (r.get("query") or "").strip()]
+    has_page_dim = any(_page_key(r.get("page")) is not None for r in site_or_page_ai)
+    if ai_rows:
+        ai_feature_clicks: float | None = sum(r["clicks"] or 0 for r in ai_rows)
+        ai_rows_present = True
+    elif site_or_page_ai and has_page_dim and kw_pages:
+        ai_feature_clicks = 0
+        ai_rows_present = True
+    elif site_or_page_ai and not has_page_dim:
+        ai_feature_clicks = sum(r["clicks"] or 0 for r in site_or_page_ai)
+        ai_rows_present = True
+    else:
+        ai_feature_clicks = None
+        ai_rows_present = False
         missing.append("no AI-feature Search Console rows for this keyword")
 
     # AI answers: latest ok answer per engine for this exact keyword
-    answers = store.query(
-        "SELECT a.id, a.engine FROM ai_answers a JOIN "
-        "(SELECT MAX(id) AS mid FROM ai_answers WHERE lower(query)=? AND status='ok' GROUP BY engine) m "
-        "ON a.id = m.mid ORDER BY a.engine", (kw,))
+    if sdom:
+        answers = store.query(
+            "SELECT a.id, a.engine FROM ai_answers a JOIN "
+            "(SELECT MAX(id) AS mid FROM ai_answers WHERE lower(query)=? AND site_domain=? AND status='ok' GROUP BY engine) m "
+            "ON a.id = m.mid ORDER BY a.engine", (kw, sdom))
+    else:
+        answers = store.query(
+            "SELECT a.id, a.engine FROM ai_answers a JOIN "
+            "(SELECT MAX(id) AS mid FROM ai_answers WHERE lower(query)=? AND status='ok' GROUP BY engine) m "
+            "ON a.id = m.mid ORDER BY a.engine", (kw,))
     ai_citations: dict[str, Any] = {}
     for a in answers:
         cits = store.query("SELECT domain FROM ai_citations WHERE answer_id=? ORDER BY position", (a["id"],))
@@ -232,7 +317,7 @@ def _build(store: Store, keyword: str, own_domain: str, top_n: int,
     if not ai_citations:
         missing.append("no successful AI answer recorded for this keyword")
 
-    md_map = _missing_data_map(serp_present, failed, measured, search_console, bool(ai_rows), ai_citations)
+    md_map = _missing_data_map(serp_present, failed, measured, search_console, ai_rows_present, ai_citations)
     return {
         "schema_version": "4.8",
         "keyword": kw,
@@ -254,18 +339,20 @@ def _build(store: Store, keyword: str, own_domain: str, top_n: int,
     }
 
 
-def _gaps_index(store: Store, own: str, top_n: int) -> dict[tuple[str, str], dict[str, Any]]:
+def _gaps_index(store: Store, own: str, top_n: int,
+                site_domain: str | None = None) -> dict[tuple[str, str], dict[str, Any]]:
     """Gap entries keyed by (keyword, country). Built without a country filter so every
     country keeps its own entry; each brief looks up the country it was built from."""
-    return {(g["keyword"], g["country"]): g for g in keyword_gaps(store, own, top_n)}
+    return {(g["keyword"], g["country"]): g for g in keyword_gaps(store, own, top_n, site_domain=site_domain)}
 
 
 def keyword_brief(store: Store, keyword: str, own_domain: str, top_n: int = 10,
-                  country: str | None = None) -> dict[str, Any]:
+                  country: str | None = None, site_domain: str | None = None) -> dict[str, Any]:
     """Research brief for one keyword. Keyword matching ignores case.
     With country given, only that country's SERP and benchmark are used."""
     own = domain_of(own_domain)
-    return _build(store, keyword, own, top_n, _gaps_index(store, own, top_n), country)
+    return _build(store, keyword, own, top_n, _gaps_index(store, own, top_n, site_domain=site_domain),
+                  country, site_domain=site_domain)
 
 
 def canonical_json_bytes(payload: dict[str, Any]) -> bytes:
@@ -283,6 +370,22 @@ def _brief_uri(domain: str, fname: str, out_dir: str) -> str:
     if bucket:
         return f"gs://{bucket}/{domain}/{fname}"
     return os.path.join(out_dir, fname)
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Refuse HTTP redirects so GCS Bearer tokens are never forwarded to another host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+    http_error_301 = urllib.request.HTTPRedirectHandler.http_error_302
+    http_error_303 = urllib.request.HTTPRedirectHandler.http_error_302
+    http_error_307 = urllib.request.HTTPRedirectHandler.http_error_302
+    http_error_308 = urllib.request.HTTPRedirectHandler.http_error_302
+
+
+_GCS_OPENER = urllib.request.build_opener(_NoRedirectHandler)
+_DEFAULT_GCS_OPENER = _GCS_OPENER
 
 
 def _maybe_upload_gcs(domain: str, fname: str, raw_bytes: bytes) -> bool:
@@ -305,7 +408,16 @@ def _maybe_upload_gcs(domain: str, fname: str, raw_bytes: bytes) -> bool:
             headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json; charset=utf-8"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=20) as resp:
+        use_custom_opener = (
+            _GCS_OPENER is not _DEFAULT_GCS_OPENER
+            or getattr(_GCS_OPENER.open, "__func__", None) is not urllib.request.OpenerDirector.open
+        )
+        opener_cm = (
+            _GCS_OPENER.open(req, timeout=20)
+            if use_custom_opener
+            else http.no_redirect_urlopen(req, timeout=20)
+        )
+        with opener_cm as resp:
             return 200 <= resp.status < 300
     except Exception:
         return False
@@ -341,8 +453,35 @@ def _missing_data_map(
     return out
 
 
+class _SiteScopedStore:
+    """Thin Store proxy ensuring geo_2027_brief queries on serp_snapshots/ai_answers stay tenant-scoped."""
+
+    def __init__(self, store: Store, site_domain: str):
+        self._store = store
+        self._sdom = site_domain
+
+    def query(self, sql: str, params: tuple = ()) -> list[dict[str, Any]]:
+        if self._sdom:
+            if "FROM serp_snapshots WHERE keyword=? AND country=? AND status='ok'" in sql:
+                sql = sql.replace(
+                    "FROM serp_snapshots WHERE keyword=? AND country=? AND status='ok'",
+                    "FROM serp_snapshots WHERE site_domain=? AND keyword=? AND country=? AND status='ok'",
+                )
+                params = (self._sdom, *params)
+            elif "FROM ai_answers WHERE lower(query)=? AND status='ok'" in sql:
+                sql = sql.replace(
+                    "FROM ai_answers WHERE lower(query)=? AND status='ok'",
+                    "FROM ai_answers WHERE site_domain=? AND lower(query)=? AND status='ok'",
+                )
+                params = (self._sdom, *params)
+        return self._store.query(sql, params)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._store, name)
+
+
 def export_briefs(store: Store, own_domain: str, out_dir: str, top_n: int = 10,
-                  country: str | None = None) -> dict[str, Any]:
+                  country: str | None = None, site_domain: str | None = None) -> dict[str, Any]:
     """Write one <slug>.json per keyword that has a SERP snapshot, plus index.json.
 
     Two keywords that give the same slug get '-2', '-3'... so no file is overwritten;
@@ -350,13 +489,22 @@ def export_briefs(store: Store, own_domain: str, out_dir: str, top_n: int = 10,
     A keyword with no successful SERP snapshot still gets a brief (serp: false, with the reason
     in missing_data) but is never counted as complete, and is counted in skipped_no_serp."""
     own = domain_of(own_domain)
-    if country is None:
+    sdom = store.scope_domain(site_domain)
+    if sdom:
+        if country is None:
+            keywords = [r["keyword"] for r in store.query(
+                "SELECT DISTINCT keyword FROM serp_snapshots WHERE site_domain=? ORDER BY keyword", (sdom,))]
+        else:
+            keywords = [r["keyword"] for r in store.query(
+                "SELECT DISTINCT keyword FROM serp_snapshots WHERE site_domain=? AND country=? ORDER BY keyword",
+                (sdom, country))]
+    elif country is None:
         keywords = [r["keyword"] for r in store.query(
             "SELECT DISTINCT keyword FROM serp_snapshots ORDER BY keyword")]
     else:
         keywords = [r["keyword"] for r in store.query(
             "SELECT DISTINCT keyword FROM serp_snapshots WHERE country=? ORDER BY keyword", (country,))]
-    gaps_index = _gaps_index(store, own, top_n)
+    gaps_index = _gaps_index(store, own, top_n, site_domain=sdom or None)
     os.makedirs(out_dir, exist_ok=True)
     used: set[str] = {"index"}          # index.json must never be overwritten by a keyword file
     index: list[dict[str, Any]] = []
@@ -370,8 +518,9 @@ def export_briefs(store: Store, own_domain: str, out_dir: str, top_n: int = 10,
             suffix = f"-{n}"
             name = base[:_SLUG_MAX - len(suffix)].rstrip("-") + suffix
         used.add(name)
-        brief = _build(store, kw, own, top_n, gaps_index, country)
-        geo_packet = geo_2027_brief(store, kw, own, country=brief["country"] or country or "gb", top_n=top_n)
+        brief = _build(store, kw, own, top_n, gaps_index, country, site_domain=sdom or None)
+        geo_store: Any = _SiteScopedStore(store, sdom) if sdom else store
+        geo_packet = geo_2027_brief(geo_store, kw, own, country=brief["country"] or country or "gb", top_n=top_n)
         store.save_content_brief(own, kw, brief["country"] or country or "gb", name, brief, geo_packet)
         fname = f"{name}.json"
         raw_bytes = canonical_json_bytes(brief)
@@ -379,9 +528,12 @@ def export_briefs(store: Store, own_domain: str, out_dir: str, top_n: int = 10,
         brief_path = _brief_uri(own, fname, out_dir)
         with open(os.path.join(out_dir, fname), "wb") as fh:
             fh.write(raw_bytes)
-        _maybe_upload_gcs(own, fname, raw_bytes)
+        uploaded = _maybe_upload_gcs(own, fname, raw_bytes)
+        if brief_path.startswith("gs://") and not uploaded:
+            brief_path = os.path.abspath(os.path.join(out_dir, fname))
         index.append({"keyword": kw, "country": brief["country"], "file": fname,
                       "research_brief_path": brief_path, "research_brief_sha256": digest,
+                      "gcs_uploaded": bool(uploaded),
                       "data_completeness": brief["data_completeness"]})
         if not brief["data_completeness"]["serp"]:
             skipped_no_serp += 1

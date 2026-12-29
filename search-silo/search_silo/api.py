@@ -7,15 +7,20 @@ that site's database file (see jobs.db_path_for), so two sites never share one d
 Routes mirror the CLI commands in cli.py and call the same functions with the same arguments."""
 from __future__ import annotations
 
+import base64
+import hashlib
 import hmac
 import html
 import json
 import os
 import re
+import secrets
+import time
+import urllib.request
 from datetime import date, timedelta
 from typing import Annotated, Any, Optional
 
-from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
@@ -24,7 +29,9 @@ from . import (
     cloud_vault,
     competitors,
     export_brief,
+    fastapi_llm,
     geo_2027,
+    http,
     jobs,
     langfuse_tracer,
     report_html,
@@ -36,6 +43,7 @@ from . import (
 )
 from .errors import NotConfigured, ProviderError, NotSupported
 from .page_audit import audit_url, domain_of
+from .providers import bing as bing_mod
 from .registry import ENGINES, Registry
 from .store import Store
 
@@ -54,24 +62,23 @@ MAX_SITE_CHARS = 300
 
 Keyword = Annotated[str, Field(max_length=MAX_ITEM_CHARS)]
 _HOST_RE = re.compile(r"[A-Za-z0-9.-]+")
-
-
-def _iap_email(request: Request) -> str | None:
-    raw = (request.headers.get("x-goog-authenticated-user-email") or "").strip()
-    if raw.lower().startswith("accounts.google.com:"):
-        return raw.split(":", 1)[1].strip().lower() or None
-    return None
+_VALID_HOST_RE = re.compile(
+    r"^(?:"
+    r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*"
+    r"|\[[0-9A-Fa-f:]+\]"
+    r")(?::([0-9]{1,5}))?$"
+)
+OAUTH_STATE_COOKIE = "silo_oauth_state"
+OAUTH_STATE_TTL_S = 900
 
 
 def _session_email(request: Request) -> str | None:
-    iap = _iap_email(request)
-    if iap:
-        return iap
     cookie_val = request.cookies.get(web_auth.COOKIE_NAME)
     if not cookie_val:
         return None
     _sync_vault_if_present()
-    if not ((os.getenv("SESSION_SECRET_KEY") or os.getenv("SEARCH_SILO_API_TOKEN")) and web_auth.allowed_emails()):
+    if not (os.getenv("SESSION_SECRET_KEY") or os.getenv("SEARCH_SILO_API_TOKEN")):
         return None
     try:
         sess = web_auth.read_session(cookie_val)
@@ -80,25 +87,49 @@ def _session_email(request: Request) -> str | None:
     return (sess.get("email") if sess else None) or None
 
 
+def _token_auth_status(
+    authorization: Optional[str],
+    x_silo_token: Optional[str],
+) -> tuple[bool, bool]:
+    expected = (os.getenv("SEARCH_SILO_API_TOKEN") or "").strip()
+    if not expected:
+        return False, False
+    supplied = (x_silo_token or "").strip()
+    if not supplied:
+        auth_val = authorization or ""
+        supplied = auth_val[7:].strip() if auth_val.lower().startswith("bearer ") else ""
+    return bool(supplied and hmac.compare_digest(supplied.encode(), expected.encode())), True
+
+
+def _authenticated_actor(request: Request) -> str | None:
+    email = _session_email(request)
+    if email:
+        return email
+    valid, _ = _token_auth_status(
+        request.headers.get("authorization"),
+        request.headers.get("x-silo-token"),
+    )
+    return "token_auth" if valid else None
+
+
+def _is_authenticated(request: Request) -> bool:
+    return _authenticated_actor(request) is not None
+
+
 def require_token(
     request: Request,
     authorization: Optional[str] = Header(default=None),
     x_silo_token: Optional[str] = Header(default=None, alias="X-Silo-Token"),
 ) -> None:
     """Every API route except /health requires EITHER:
-    1. Cloud Run native IAP verified Gmail header (`X-Goog-Authenticated-User-Email`), OR
-    2. A verified Google (Gmail) sign-in session cookie (`silo_session`), OR
-    3. `X-Silo-Token: $SEARCH_SILO_API_TOKEN` / `Authorization: Bearer $SEARCH_SILO_API_TOKEN`."""
+    1. A verified Google (Gmail) sign-in session cookie (`silo_session`), OR
+    2. `X-Silo-Token: $SEARCH_SILO_API_TOKEN` / `Authorization: Bearer $SEARCH_SILO_API_TOKEN`."""
     if _session_email(request):
         return
-    expected = (os.getenv("SEARCH_SILO_API_TOKEN") or "").strip()
-    if not expected:
+    valid, configured = _token_auth_status(authorization, x_silo_token)
+    if not configured:
         raise HTTPException(503, "SEARCH_SILO_API_TOKEN is not set; the API is disabled")
-    supplied = (x_silo_token or "").strip()
-    if not supplied:
-        auth_val = authorization or ""
-        supplied = auth_val[7:].strip() if auth_val.lower().startswith("bearer ") else ""
-    if not hmac.compare_digest(supplied.encode(), expected.encode()):
+    if not valid:
         raise HTTPException(401, "Sign in with Google or pass a valid X-Silo-Token")
 
 
@@ -447,6 +478,7 @@ class SiloMapRequest(BaseModel):
 class SiloChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
     flow_id: Optional[str] = Field(default=None, max_length=120)
+    model: Optional[str] = Field(default=None, max_length=120)
     own_domain: Optional[str] = Field(default=None, max_length=MAX_DOMAIN_CHARS)
     silo_context: Optional[dict[str, Any]] = None
 
@@ -484,19 +516,74 @@ class GeneratePageRequest(BaseModel):
     service: str = Field(default="", max_length=160)
     country: str = Field(default="gb", max_length=8)
     flow_id: Optional[str] = Field(default=None, max_length=120)
+    model: Optional[str] = Field(default=None, max_length=120)
 
 
 _RETIRED_ATTRS = {"openai", "perplexity"}
 _RETIRED_NAMES = {"openai_web_search", "perplexity_sonar"}
 
 
+def _valid_proto(value: str) -> str | None:
+    if not value or any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        return None
+    v = value.strip().lower()
+    return v if v in ("http", "https") else None
+
+
+def _valid_host(value: str) -> str | None:
+    if not value or any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        return None
+    v = value.strip()
+    if not v or len(v) > 255 or ".." in v:
+        return None
+    if any(ch in v for ch in ("/", "\\", "@", "?", "#", ",", " ")):
+        return None
+    m = _VALID_HOST_RE.fullmatch(v)
+    if not m:
+        return None
+    port_str = m.group(1)
+    if port_str is not None:
+        port = int(port_str)
+        if port < 1 or port > 65535:
+            return None
+    return v
+
+
+def _host_only(host_port: str) -> str:
+    v = host_port.strip().lower()
+    if v.startswith("["):
+        end = v.find("]")
+        return v[1:end] if end != -1 else v
+    return v.split(":", 1)[0]
+
+
+def _trust_proxy_headers() -> bool:
+    for name in ("TRUST_PROXY_HEADERS", "TRUST_FORWARDED_HOST"):
+        if (os.getenv(name) or "").strip().lower() in {"1", "true", "yes", "on"}:
+            return True
+    return False
+
+
+def _is_trusted_forwarded_host(fwd_host: str) -> bool:
+    allowed_hosts_raw = (os.getenv("ALLOWED_PUBLIC_HOSTS") or os.getenv("ALLOWED_HOSTS") or "").strip()
+    if not allowed_hosts_raw:
+        return True
+    fwd_lower = fwd_host.lower()
+    fwd_name = _host_only(fwd_lower)
+    allowed_hosts = {h.strip().lower() for h in allowed_hosts_raw.split(",") if h.strip()}
+    return fwd_lower in allowed_hosts or fwd_name in allowed_hosts
+
+
 def _public_base_url(request: Request) -> str:
     base = (os.getenv("PUBLIC_BASE_URL") or "").strip().rstrip("/")
-    if not base:
-        proto = request.headers.get("x-forwarded-proto") or request.url.scheme
-        host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
-        base = f"{proto}://{host}"
-    return base
+    if base:
+        return base
+    if _trust_proxy_headers():
+        fwd_host = _valid_host(request.headers.get("x-forwarded-host") or "")
+        if fwd_host and _is_trusted_forwarded_host(fwd_host):
+            proto = _valid_proto(request.headers.get("x-forwarded-proto") or "") or _valid_proto(request.url.scheme) or "https"
+            return f"{proto}://{fwd_host}"
+    return str(request.base_url).rstrip("/")
 
 
 def _callback_url(request: Request) -> str:
@@ -507,89 +594,166 @@ def _oauth_callback_url(request: Request, family: str) -> str:
     return f"{_public_base_url(request)}/oauth/{family}/callback"
 
 
+def _sanitize_error_text(val: Any, max_len: int = 200) -> str:
+    text = str(val or "")
+    text = re.sub(r"<[^>]*>", " ", text)
+    text = text.replace("<", "").replace(">", "")
+    text = re.sub(r"[\x00-\x1f\x7f\u2028\u2029]+", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    if len(text) > max_len:
+        text = text[: max_len - 3].rstrip() + "..."
+    return text or "oauth_error"
+
+
+def _safe_json_for_script(obj: Any) -> str:
+    raw = json.dumps(obj, ensure_ascii=False)
+    return (
+        raw.replace("&", "\\u0026")
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
+
+
 def _popup_html(title: str, message: str, payload: dict[str, Any], status_code: int = 200) -> HTMLResponse:
-    safe_title = html.escape(title)
-    safe_msg = html.escape(message)
-    js_payload = json.dumps(payload)
+    safe_title = html.escape(title, quote=True)
+    safe_msg = html.escape(message, quote=True)
+    clean_payload = dict(payload)
+    if "error" in clean_payload and clean_payload["error"] is not None:
+        clean_payload["error"] = _sanitize_error_text(clean_payload["error"])
+    js_payload = _safe_json_for_script(clean_payload)
+    nonce = secrets.token_urlsafe(16)
+    auto_close = "true" if clean_payload.get("ok") else "false"
     body = f"""<!doctype html><html><head><meta charset="utf-8"><title>{safe_title}</title>
-<style>body{{font-family:system-ui,sans-serif;background:#0b1020;color:#e8eefc;padding:28px;line-height:1.5}}
+<style nonce="{nonce}">body{{font-family:system-ui,sans-serif;background:#0b1020;color:#e8eefc;padding:28px;line-height:1.5}}
 .box{{background:#121a30;border:1px solid #233154;border-radius:12px;padding:20px;max-width:540px;margin:20px auto}}
 h2{{margin-top:0;color:#8ec0ff}}code{{background:#080d1a;padding:3px 6px;border-radius:6px;color:#ffd479;word-break:break-all}}
 button{{background:#4f8cff;color:#fff;border:none;border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:600}}</style>
 </head><body><div class="box"><h2>{safe_title}</h2><p>{safe_msg}</p>
-<button onclick="window.close()">Close Window</button></div>
-<script>
+<button id="close-btn" type="button">Close Window</button></div>
+<script nonce="{nonce}">
+document.getElementById("close-btn").addEventListener("click", function() {{ window.close(); }});
 try {{
   if (window.opener) {{
     window.opener.postMessage({js_payload}, window.location.origin);
   }}
 }} catch (e) {{}}
-if ({'true' if payload.get('ok') else 'false'}) {{
+if ({auto_close}) {{
   setTimeout(function() {{ window.close(); }}, 400);
 }}
 </script></body></html>"""
-    return HTMLResponse(body, status_code=status_code)
+    csp = (
+        f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'; "
+        f"base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    )
+    return HTMLResponse(
+        body,
+        status_code=status_code,
+        headers={
+            "Content-Security-Policy": csp,
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+def _oauth_state_secret() -> bytes | None:
+    _sync_vault_if_present()
+    raw = (
+        os.getenv("OAUTH_STATE_SIGNING_KEY")
+        or os.getenv("SESSION_SECRET_KEY")
+        or os.getenv("SEARCH_SILO_API_TOKEN")
+        or ""
+    ).strip()
+    return raw.encode("utf-8") if raw else None
+
+
+def _cookie_secure(request: Request) -> bool:
+    if request.url.scheme == "https":
+        return True
+    if _trust_proxy_headers() and _valid_proto(request.headers.get("x-forwarded-proto") or "") == "https":
+        return True
+    return (
+        bool((os.getenv("K_SERVICE") or "").strip())
+        or (os.getenv("SEARCH_SILO_ENV") or "").strip().lower() == "production"
+    )
+
+
+def _sign_oauth_browser_state(service: str, family: str, authed: bool, admin_actor: str = "") -> str:
+    secret = _oauth_state_secret()
+    if not secret:
+        raise HTTPException(503, "SESSION_SECRET_KEY or SEARCH_SILO_API_TOKEN is not set; OAuth is disabled")
+    payload: dict[str, Any] = {
+        "service": service,
+        "family": family,
+        "authed": bool(authed),
+        "nonce": secrets.token_urlsafe(12),
+        "exp": int(time.time()) + OAUTH_STATE_TTL_S,
+    }
+    if admin_actor:
+        payload["admin"] = admin_actor
+    body = base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode("utf-8")).decode("ascii")
+    sig = hmac.new(secret, body.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{body}.{sig}"
+
+
+def _verify_oauth_browser_state(cookie_val: str | None) -> dict[str, Any] | None:
+    secret = _oauth_state_secret()
+    if not secret or not cookie_val or "." not in cookie_val:
+        return None
+    body, sig = cookie_val.rsplit(".", 1)
+    expected = hmac.new(secret, body.encode("ascii"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected):
+        return None
+    try:
+        pad = "=" * (-len(body) % 4)
+        data = json.loads(base64.urlsafe_b64decode(body + pad).decode("utf-8"))
+    except Exception:
+        return None
+    if not isinstance(data, dict) or data.get("exp", 0) < time.time():
+        return None
+    if data.get("service") not in cloud_vault.POPUP_SERVICES:
+        return None
+    return data
+
+
+def _set_oauth_cookies(response: Response, request: Request, service: str, family: str, authed: bool, admin_actor: str = "") -> None:
+    cookie_secure = _cookie_secure(request)
+    signed_state = _sign_oauth_browser_state(service, family, authed=authed, admin_actor=admin_actor)
+    response.set_cookie(
+        "silo_oauth_svc",
+        service,
+        max_age=OAUTH_STATE_TTL_S,
+        httponly=True,
+        secure=cookie_secure,
+        samesite="lax",
+    )
+    response.set_cookie(
+        OAUTH_STATE_COOKIE,
+        signed_state,
+        max_age=OAUTH_STATE_TTL_S,
+        httponly=True,
+        secure=cookie_secure,
+        samesite="lax",
+    )
 
 
 @app.get("/auth/login")
 def auth_login(request: Request):
-    return RedirectResponse(f"/oauth/start/webui_admin", status_code=302)
+    return RedirectResponse("/oauth/start/webui_admin", status_code=302)
 
 
-@app.get("/oauth/start/webui_admin")
-def oauth_start_webui_admin(request: Request):
-    store = _vault_store()
-    try:
-        cb = _oauth_callback_url(request, "google")
-        url = cloud_vault.start_popup_oauth(store, "webui_admin", cb)
-        return RedirectResponse(url, status_code=302)
-    except Exception as exc:
-        cb = _oauth_callback_url(request, "google")
-        return _popup_html(
-            "Google Web OAuth Client Setup Required",
-            f"{exc} Register Authorized Redirect URI: {cb} and save the Web OAuth Client ID & Secret in Connections.",
-            {"type": "silo-oauth-done", "ok": False, "service": "webui_admin", "error": str(exc), "callback_url": cb},
-            status_code=400,
-        )
-    finally:
-        store.close()
-
-
-@app.get("/oauth/{family}/callback")
-def oauth_popup_callback(request: Request, family: str, code: str = "", state: str = "", error: str = ""):
-    if family not in ("google", "bing"):
-        raise HTTPException(404, "Unknown OAuth family")
-    if error:
-        return _popup_html(
-            "Sign-In Cancelled",
-            f"OAuth provider returned: {error}",
-            {"type": "silo-oauth-done", "ok": False, "family": family, "error": error},
-            status_code=403,
-        )
-    if not code or not state:
-        return _popup_html(
-            "Missing OAuth Parameters",
-            "Missing authorization code or state parameter.",
-            {"type": "silo-oauth-done", "ok": False, "family": family, "error": "missing_code_or_state"},
-            status_code=400,
-        )
-    store = _vault_store()
-    try:
-        cloud_vault.sync_cloud_credentials_to_env(store)
-        cb = _oauth_callback_url(request, family)
-        result = cloud_vault.finish_popup_oauth(store, family, code, state, cb)
-    except Exception as exc:
-        return _popup_html(
-            "Authentication Failed",
-            str(exc),
-            {"type": "silo-oauth-done", "ok": False, "family": family, "error": str(exc)},
-            status_code=400,
-        )
-    finally:
-        store.close()
-
+def _complete_popup_result(request: Request, result: dict[str, Any], default_family: str = "google") -> HTMLResponse:
     if result.get("service") == "webui_admin":
         email = (result.get("email") or "").strip().lower()
+        if not email:
+            return _popup_html(
+                "Google Account Email Missing",
+                "Google sign-in did not return an email address.",
+                {"type": "silo-oauth-done", "ok": False, "service": "webui_admin", "error": "missing email"},
+                status_code=400,
+            )
         allowed = web_auth.allowed_emails()
         if allowed and email not in allowed:
             return _popup_html(
@@ -608,12 +772,12 @@ def oauth_popup_callback(request: Request, family: str, code: str = "", state: s
             value=web_auth.make_session_cookie(email, result.get("name", "")),
             max_age=web_auth.SESSION_TTL_S,
             httponly=True,
-            secure=request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https",
+            secure=_cookie_secure(request),
             samesite="lax",
         )
         return resp
 
-    svc = result.get("service", family)
+    svc = result.get("service", default_family)
     return _popup_html(
         "Service Connected",
         f"{svc} is now authenticated and encrypted in Cloud SQL. This window will close automatically.",
@@ -621,10 +785,266 @@ def oauth_popup_callback(request: Request, family: str, code: str = "", state: s
     )
 
 
+@app.get("/oauth/start/{service}")
+def oauth_start_service(service: str, request: Request):
+    if service not in cloud_vault.POPUP_SERVICES:
+        raise HTTPException(404, f"Unknown OAuth service: {service}")
+    actor = _authenticated_actor(request)
+    authed = actor is not None
+    if service != "webui_admin" and not authed:
+        expected = (os.getenv("SEARCH_SILO_API_TOKEN") or "").strip()
+        if not expected:
+            raise HTTPException(503, "SEARCH_SILO_API_TOKEN is not set; the API is disabled")
+        raise HTTPException(401, "Sign in with Google or pass a valid X-Silo-Token")
+    family = cloud_vault.POPUP_SERVICES[service]["family"]
+    cb = _oauth_callback_url(request, family)
+    store = _vault_store()
+    try:
+        url = cloud_vault.start_popup_oauth(store, service, cb, public_base_url=_public_base_url(request))
+        resp = RedirectResponse(url, status_code=302)
+        _set_oauth_cookies(resp, request, service, family, authed=authed, admin_actor=actor or "")
+        return resp
+    except HTTPException:
+        raise
+    except Exception as exc:
+        safe_err = _sanitize_error_text(exc)
+        return _popup_html(
+            "Google Web OAuth Client Setup Required" if family == "google" else "OAuth Client Setup Required",
+            safe_err,
+            {"type": "silo-oauth-done", "ok": False, "service": service, "error": safe_err, "callback_url": cb},
+            status_code=400,
+        )
+    finally:
+        store.close()
+
+
+def _validate_bing_broker_payload(encoded_payload: str) -> None:
+    pad = "=" * (-len(encoded_payload) % 4)
+    tok = json.loads(base64.urlsafe_b64decode(encoded_payload + pad).decode("utf-8"))
+    if not isinstance(tok, dict):
+        raise ValueError("Invalid Bing OAuth payload")
+    access = (tok.get("access_token") or "").strip()
+    if not access or len(access) < 8:
+        raise ValueError("Bing OAuth token is missing or malformed")
+    req = urllib.request.Request(
+        f"{bing_mod.BWT_OAUTH}GetUserSites",
+        headers={"Authorization": f"Bearer {access}", "Accept": "application/json"},
+    )
+    with http.no_redirect_urlopen(req, timeout=15) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("d"), list):
+        raise ValueError("Bing token validation failed: unexpected GetUserSites response")
+
+
+def _check_provider_oauth_admin(
+    request: Request,
+    cookie_state: dict[str, Any],
+    service: str,
+    family: str = "",
+) -> HTMLResponse | None:
+    if service == "webui_admin":
+        return None
+    caller_actor = _authenticated_actor(request)
+    cookie_admin = (cookie_state.get("admin") or "").strip()
+    err_base: dict[str, Any] = {"type": "silo-oauth-done", "ok": False, "service": service}
+    if family:
+        err_base["family"] = family
+    if not caller_actor:
+        if not (cookie_state.get("authed") and cookie_admin == "token_auth"):
+            return _popup_html(
+                "Authentication Required",
+                "Sign in as Search Silo Studio admin before connecting provider accounts.",
+                {**err_base, "error": "authentication_required"},
+                status_code=401,
+            )
+    if caller_actor and cookie_admin and caller_actor != "token_auth" and cookie_admin != "token_auth" and caller_actor != cookie_admin:
+        return _popup_html(
+            "Admin Session Mismatch",
+            "OAuth callback does not match the initiating administrator session.",
+            {**err_base, "error": "admin_session_mismatch"},
+            status_code=403,
+        )
+    return None
+
+
+def _handle_broker_receive(
+    request: Request,
+    service: str,
+    cookie_state: dict[str, Any],
+    payload: str = "",
+    state: str = "",
+) -> HTMLResponse:
+    if state:
+        broker_key = cloud_vault._broker_signing_key()
+        valid_param = False
+        if "." in state:
+            if broker_key:
+                body, sig = state.rsplit(".", 1)
+                exp_sig = hmac.new(broker_key, body.encode("utf-8"), hashlib.sha256).hexdigest()
+                if hmac.compare_digest(sig, exp_sig):
+                    try:
+                        pad = "=" * (-len(body) % 4)
+                        sdata = json.loads(base64.urlsafe_b64decode(body + pad).decode("utf-8"))
+                        if isinstance(sdata, dict) and sdata.get("exp", 0) >= time.time():
+                            valid_param = True
+                    except Exception:
+                        valid_param = False
+            if not valid_param:
+                try:
+                    st_data = cloud_vault._verify_state(state)
+                    valid_param = st_data.get("service") == service
+                except Exception:
+                    valid_param = False
+        if not valid_param:
+            return _popup_html(
+                "Invalid OAuth State",
+                "Invalid or expired OAuth state parameter.",
+                {"type": "silo-oauth-done", "ok": False, "service": service, "error": "invalid_state"},
+                status_code=403,
+            )
+
+    auth_err = _check_provider_oauth_admin(request, cookie_state, service)
+    if auth_err is not None:
+        return auth_err
+
+    if not payload:
+        return _popup_html(
+            "Missing OAuth Payload",
+            "OAuth broker callback did not include a token payload.",
+            {"type": "silo-oauth-done", "ok": False, "service": service, "error": "missing_payload"},
+            status_code=400,
+        )
+    store = _vault_store()
+    try:
+        cloud_vault.sync_cloud_credentials_to_env(store)
+        if service == "bing":
+            _validate_bing_broker_payload(payload)
+        result = cloud_vault.finish_broker_oauth(store, service, payload)
+    except Exception as exc:
+        safe_err = _sanitize_error_text(exc)
+        return _popup_html(
+            "Authentication Failed",
+            safe_err,
+            {"type": "silo-oauth-done", "ok": False, "service": service, "error": safe_err},
+            status_code=400,
+        )
+    finally:
+        store.close()
+    return _complete_popup_result(request, result)
+
+
+@app.get("/oauth/receive")
+def oauth_broker_receive_default(request: Request, payload: str = "", state: str = ""):
+    cookie_state = _verify_oauth_browser_state(request.cookies.get(OAUTH_STATE_COOKIE))
+    if not cookie_state:
+        return _popup_html(
+            "Invalid OAuth Session",
+            "Missing or invalid browser OAuth state cookie. Please restart sign-in.",
+            {"type": "silo-oauth-done", "ok": False, "service": "webui_admin", "error": "invalid_oauth_state"},
+            status_code=403,
+        )
+    svc = cookie_state["service"]
+    cookie_svc = (request.cookies.get("silo_oauth_svc") or "").strip()
+    if cookie_svc and cookie_svc != svc:
+        return _popup_html(
+            "OAuth Service Mismatch",
+            "OAuth service cookie mismatch. Please restart sign-in.",
+            {"type": "silo-oauth-done", "ok": False, "service": svc, "error": "oauth_service_mismatch"},
+            status_code=403,
+        )
+    return _handle_broker_receive(request, svc, cookie_state, payload=payload, state=state)
+
+
+@app.get("/oauth/receive/{service}")
+def oauth_broker_receive(request: Request, service: str, payload: str = "", state: str = ""):
+    if service not in cloud_vault.POPUP_SERVICES:
+        return _popup_html(
+            "Unsupported OAuth Service",
+            "Unsupported OAuth service.",
+            {"type": "silo-oauth-done", "ok": False, "service": _sanitize_error_text(service), "error": "unsupported_service"},
+            status_code=404,
+        )
+    cookie_state = _verify_oauth_browser_state(request.cookies.get(OAUTH_STATE_COOKIE))
+    cookie_svc = (request.cookies.get("silo_oauth_svc") or "").strip()
+    if not cookie_state or cookie_state.get("service") != service or (cookie_svc and cookie_svc != service):
+        return _popup_html(
+            "Invalid OAuth Session",
+            "Missing or invalid browser OAuth state cookie. Please restart sign-in.",
+            {"type": "silo-oauth-done", "ok": False, "service": service, "error": "invalid_oauth_state"},
+            status_code=403,
+        )
+    return _handle_broker_receive(request, service, cookie_state, payload=payload, state=state)
+
+
+@app.get("/oauth/{family}/callback")
+def oauth_popup_callback(request: Request, family: str, code: str = "", state: str = "", error: str = ""):
+    if family not in ("google", "bing"):
+        raise HTTPException(404, "Unknown OAuth family")
+    if error:
+        safe_err = _sanitize_error_text(error)
+        return _popup_html(
+            "Sign-In Cancelled",
+            f"OAuth provider returned: {safe_err}",
+            {"type": "silo-oauth-done", "ok": False, "family": family, "error": safe_err},
+            status_code=403,
+        )
+    if not code or not state:
+        return _popup_html(
+            "Missing OAuth Parameters",
+            "Missing authorization code or state parameter.",
+            {"type": "silo-oauth-done", "ok": False, "family": family, "error": "missing_code_or_state"},
+            status_code=400,
+        )
+    cookie_state = _verify_oauth_browser_state(request.cookies.get(OAUTH_STATE_COOKIE))
+    if not cookie_state or cookie_state.get("family") != family:
+        return _popup_html(
+            "Invalid OAuth Session",
+            "Missing or invalid browser OAuth state cookie. Please restart sign-in.",
+            {"type": "silo-oauth-done", "ok": False, "family": family, "error": "invalid_oauth_state"},
+            status_code=403,
+        )
+    auth_err = _check_provider_oauth_admin(request, cookie_state, str(cookie_state.get("service") or ""), family=family)
+    if auth_err is not None:
+        return auth_err
+    store = _vault_store()
+    try:
+        cloud_vault.sync_cloud_credentials_to_env(store)
+        st = cloud_vault._verify_state(state)
+        if st.get("family") != family or st.get("service") != cookie_state.get("service"):
+            return _popup_html(
+                "OAuth State Mismatch",
+                "OAuth state does not match the initiating browser session.",
+                {"type": "silo-oauth-done", "ok": False, "family": family, "error": "oauth_state_mismatch"},
+                status_code=403,
+            )
+        svc = st.get("service")
+        auth_err = _check_provider_oauth_admin(request, cookie_state, str(svc or ""), family=family)
+        if auth_err is not None:
+            return auth_err
+        cb = _oauth_callback_url(request, family)
+        result = cloud_vault.finish_popup_oauth(store, family, code, state, cb)
+    except Exception as exc:
+        safe_err = _sanitize_error_text(exc)
+        return _popup_html(
+            "Authentication Failed",
+            safe_err,
+            {"type": "silo-oauth-done", "ok": False, "family": family, "error": safe_err},
+            status_code=400,
+        )
+    finally:
+        store.close()
+    return _complete_popup_result(request, result, default_family=family)
+
+
 @app.get("/auth/google/callback")
 def auth_google_callback(request: Request, code: str = "", state: str = "", error: str = ""):
     if error:
-        return HTMLResponse(f"<h2>Google Sign-In Cancelled</h2><p>{html.escape(error)}</p><a href='/'>Back to Studio</a>", status_code=403)
+        safe_err = _sanitize_error_text(error)
+        return HTMLResponse(
+            f"<h2>Google Sign-In Cancelled</h2><p>{html.escape(safe_err)}</p><a href='/'>Back to Studio</a>",
+            status_code=403,
+            headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+        )
     if not code or not state:
         raise HTTPException(400, "Missing OAuth code or state.")
     try:
@@ -656,7 +1076,7 @@ def auth_logout():
 def studio_ui():
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web", "studio.html")
     with open(path, encoding="utf-8") as fh:
-        return HTMLResponse(fh.read())
+        return HTMLResponse(fh.read(), headers={"Cache-Control": "no-store"})
 
 
 @app.get("/ui/config")
@@ -667,7 +1087,7 @@ def studio_ui_config(request: Request):
         "langflow_version": "1.14.1",
         "default_flow_id": (os.getenv("DEFAULT_LANGFLOW_FLOW_ID") or "").strip(),
         "langfuse": langfuse_tracer.config(),
-        "google_auth_enabled": bool(web_auth.allowed_emails()),
+        "google_auth_enabled": True,
         "authenticated": bool(user_email),
         "user_email": user_email,
         "vertex_project": (os.getenv("VERTEX_PROJECT") or os.getenv("GCP_PROJECT") or "").strip(),
@@ -691,13 +1111,13 @@ def silo_enterprise_providers(request: Request, own_domain: Optional[str] = Quer
             p for p in raw_status["providers"]
             if p.get("name") not in _RETIRED_NAMES
         ]
-        # Add Tavily, Keyless Vertex AI Gemini, Langflow 1.14.1, and Langfuse
-        tavily_ok = bool((os.getenv("TAVILY_API_KEY") or "").strip())
+        # Add FastAPI Frontier LLM Proxy, Langflow 1.14.1, and Langfuse enterprise status
+        fproxy_ok = fastapi_llm.is_configured()
         active_providers.append({
-            "name": "tavily_ai_search",
-            "configured": tavily_ok,
-            "missing": [] if tavily_ok else ["TAVILY_API_KEY"],
-            "notes": "Tavily AI RAG & SERP Search",
+            "name": "fastapi_frontier_llm_fleet",
+            "configured": fproxy_ok,
+            "missing": [] if fproxy_ok else ["STATELESS_LLM_PROXY_API_KEY"],
+            "notes": f"FastAPI Frontier LLM Proxy ({fastapi_llm.proxy_url()}) — Claude 5.5, GPT-6.2, Gemini 4, DeepSeek V4, Kimi K3.1, GLM 5.4",
         })
         lf_url = (os.getenv("LANGFLOW_URL") or "").strip()
         lf_flow = (os.getenv("DEFAULT_LANGFLOW_FLOW_ID") or "").strip()
@@ -778,17 +1198,25 @@ def silo_save_oauth_client(req: OAuthClientRequest):
 
 
 @api.post("/silo/providers/oauth-popup")
-def silo_start_oauth_popup(req: OAuthPopupRequest, request: Request):
+def silo_start_oauth_popup(req: OAuthPopupRequest, request: Request, response: Response):
     if req.service not in cloud_vault.POPUP_SERVICES:
         raise HTTPException(422, f"Unsupported popup OAuth service: {req.service}")
     family = cloud_vault.POPUP_SERVICES[req.service]["family"]
     cb = _oauth_callback_url(request, family)
     store = _vault_store()
     try:
-        url = cloud_vault.start_popup_oauth(store, req.service, cb)
+        url = cloud_vault.start_popup_oauth(store, req.service, cb, public_base_url=_public_base_url(request))
+        actor = _authenticated_actor(request) or ""
+        _set_oauth_cookies(response, request, req.service, family, authed=bool(actor), admin_actor=actor)
         return {"service": req.service, "family": family, "url": url, "callback_url": cb}
     finally:
         store.close()
+
+
+@api.get("/silo/models")
+def silo_list_frontier_models(refresh: bool = False):
+    _sync_vault_if_present()
+    return fastapi_llm.list_frontier_models(force_refresh=refresh)
 
 
 @api.post("/silo/providers/test")
@@ -798,40 +1226,7 @@ def silo_test_providers(req: ProviderTestRequest):
         selected = [x for x in req.only if x not in _RETIRED_ATTRS]
     else:
         selected = [n for n in selfcheck.CHECK_NAMES if n not in _RETIRED_ATTRS]
-    report = selfcheck.run_checks(reg, only=selected, include_paid=req.include_paid)
-    # Also include Tavily status check without leaking key
-    tkey = (os.getenv("TAVILY_API_KEY") or "").strip()
-    if req.only is None or "tavily" in (req.only or []):
-        if not tkey:
-            report["results"]["tavily"] = {"status": "skipped", "reason": "not configured", "missing": ["TAVILY_API_KEY"], "cost": "paid"}
-            report["summary"]["skipped"] += 1
-        elif not req.include_paid:
-            report["results"]["tavily"] = {"status": "skipped", "reason": "paid call skipped", "missing": [], "cost": "paid"}
-            report["summary"]["skipped"] += 1
-        else:
-            try:
-                t_resp = silo_mapper._tavily_search("construction contract uk", count=2)
-                ok = bool(t_resp and t_resp.items)
-                report["results"]["tavily"] = {
-                    "status": "pass" if ok else "fail",
-                    "cost": "paid",
-                    "seconds": 0.0,
-                    "problems": [] if ok else ["no items returned from Tavily"],
-                    "note": f"{len(t_resp.items)} items" if t_resp else "",
-                    "sample": None,
-                }
-                report["summary"]["pass" if ok else "fail"] += 1
-            except Exception as exc:
-                report["results"]["tavily"] = {
-                    "status": "fail",
-                    "cost": "paid",
-                    "seconds": 0.0,
-                    "problems": [str(exc)[:240]],
-                    "note": "",
-                    "sample": None,
-                }
-                report["summary"]["fail"] += 1
-    return report
+    return selfcheck.run_checks(reg, only=selected, include_paid=req.include_paid)
 
 
 @api.post("/silo/budgets")
@@ -913,6 +1308,55 @@ def list_site_generated_pages(own_domain: str):
         store.close()
 
 
+def _run_model_fallback(
+    model: str,
+    prompt: str,
+    system: str = "",
+    flow_fallback_reason: str | None = None,
+) -> tuple[str, str, dict[str, Any]]:
+    """Direct model fallback when Langflow is unavailable: FastAPI proxy for non-Gemini, Vertex for Gemini."""
+    if not model.startswith("gemini-4-") and fastapi_llm.is_configured():
+        try:
+            res = fastapi_llm.chat_completion(model, prompt, system=system)
+            return f"fastapi_llm:{model}", res.get("answer", ""), res
+        except Exception as exc:
+            if flow_fallback_reason:
+                status = exc.status if isinstance(exc, ProviderError) else None
+                raise ProviderError(
+                    "fastapi_llm_proxy",
+                    status,
+                    http.redact(f"Langflow failed ({flow_fallback_reason}); fallback {model} failed: {exc}"),
+                ) from None
+            if isinstance(exc, (NotConfigured, ProviderError, ValueError)):
+                raise
+            raise ProviderError("fastapi_llm_proxy", None, http.redact(str(exc))) from None
+    if reg.gemini.is_configured():
+        try:
+            res = reg.gemini.ask(prompt, model=model if model.startswith("gemini-4-") else None)
+            return "vertex_ai_gemini", res.get("answer", ""), res
+        except Exception as exc:
+            if flow_fallback_reason:
+                status = exc.status if isinstance(exc, ProviderError) else None
+                raise ProviderError(
+                    "gemini_grounded",
+                    status,
+                    http.redact(f"Langflow failed ({flow_fallback_reason}); fallback {model} failed: {exc}"),
+                ) from None
+            if isinstance(exc, (NotConfigured, ProviderError, ValueError)):
+                raise
+            raise ProviderError("gemini_grounded", None, http.redact(str(exc))) from None
+    if flow_fallback_reason:
+        raise ProviderError(
+            "langflow",
+            None,
+            http.redact(f"Langflow failed: {flow_fallback_reason}; no fallback model provider is configured."),
+        )
+    raise NotConfigured(
+        "silo_llm",
+        ["DEFAULT_LANGFLOW_FLOW_ID", "STATELESS_LLM_PROXY_API_KEY", "VERTEX_PROJECT or GEMINI_API_KEY"],
+    )
+
+
 @api.post("/silo/generate-page")
 def generate_silo_page(req: GeneratePageRequest):
     """End-to-end 2027 competitor-beating SEO/GEO page generator via Langflow 1.14.1 + Keyless Vertex AI,
@@ -957,20 +1401,23 @@ def generate_silo_page(req: GeneratePageRequest):
             f"5. Naturally weave internal markdown links to the sibling silo URLs listed above."
         )
 
+        chosen_model = (req.model or "").strip() or "gemini-4-carbon"
         backend = "langflow"
         markdown_body = ""
+        fallback_reason: str | None = None
         if flow_id:
-            raw = silo_mapper.trigger_langflow(flow_id, prompt)
             try:
-                markdown_body = raw["outputs"][0]["outputs"][0]["results"]["message"]["text"]
-            except Exception:
-                markdown_body = str(raw)
-        elif reg.gemini.is_configured():
-            backend = "vertex_ai_gemini"
-            res = reg.gemini.ask(prompt)
-            markdown_body = res.get("answer", "")
-        else:
-            raise NotConfigured("Neither Langflow 1.14.1 flow_id nor Vertex AI Gemini is configured.")
+                raw = silo_mapper.trigger_langflow(flow_id, prompt, model=chosen_model)
+                try:
+                    markdown_body = raw["outputs"][0]["outputs"][0]["results"]["message"]["text"]
+                except Exception:
+                    markdown_body = str(raw)
+            except Exception as exc:
+                fallback_reason = http.redact(str(exc) or type(exc).__name__)[:300]
+        if fallback_reason or not flow_id:
+            backend, markdown_body, _ = _run_model_fallback(
+                chosen_model, prompt, flow_fallback_reason=fallback_reason
+            )
 
         if not jsonld:
             jsonld = {
@@ -983,9 +1430,9 @@ def generate_silo_page(req: GeneratePageRequest):
 
         trace_id = langfuse_tracer.record_trace(
             name="search-silo.generate_page",
-            input_data={"site_domain": dom, "slug": req.slug, "keyword": req.keyword, "flow_id": flow_id},
+            input_data={"site_domain": dom, "slug": req.slug, "keyword": req.keyword, "flow_id": flow_id, "model": chosen_model},
             output_data={"chars": len(markdown_body), "backend": backend},
-            metadata={"langflow_version": "1.14.1", "standard": "SEO-GEO-2027"},
+            metadata={"langflow_version": "1.14.1", "model": chosen_model, "standard": "SEO-GEO-2027"},
         )
         page_id = store.save_generated_page(
             site_domain=dom,
@@ -997,18 +1444,22 @@ def generate_silo_page(req: GeneratePageRequest):
             flow_id=flow_id,
             trace_id=trace_id,
         )
-        return {
+        response = {
             "id": page_id,
             "site_domain": dom,
             "slug": req.slug,
             "keyword": req.keyword,
             "title": req.title,
+            "model": chosen_model,
             "backend": backend,
             "flow_id": flow_id,
             "langfuse_trace_id": trace_id,
             "markdown_body": markdown_body,
             "jsonld": jsonld,
         }
+        if fallback_reason:
+            response["fallback_reason"] = fallback_reason
+        return response
     finally:
         store.close()
 
@@ -1017,6 +1468,7 @@ def generate_silo_page(req: GeneratePageRequest):
 def silo_chat(req: SiloChatRequest):
     _sync_vault_if_present()
     flow_id = (req.flow_id or os.getenv("DEFAULT_LANGFLOW_FLOW_ID") or "").strip() or None
+    chosen_model = (req.model or "").strip() or "gemini-4-carbon"
     context = dict(req.silo_context or {})
     if req.own_domain and req.own_domain.strip():
         store = store_for(req.own_domain)
@@ -1032,44 +1484,104 @@ def silo_chat(req: SiloChatRequest):
         finally:
             store.close()
 
+    flow_fallback_reason: str | None = None
     if flow_id:
         prompt = req.message
         if context:
             prompt = f"Silo DB context: {context}\n\nUser request: {req.message}"
-        raw = silo_mapper.trigger_langflow(flow_id, prompt)
-        # Extract chat message from standard Langflow v1.14 response envelope
-        reply = ""
         try:
-            reply = raw["outputs"][0]["outputs"][0]["results"]["message"]["text"]
-        except Exception:
-            reply = str(raw)[:2000]
+            raw = silo_mapper.trigger_langflow(flow_id, prompt, model=chosen_model)
+        except Exception as exc:
+            flow_fallback_reason = http.redact(str(exc) or type(exc).__name__)[:300]
+        else:
+            # Extract chat message from standard Langflow v1.14 response envelope
+            reply = ""
+            try:
+                reply = raw["outputs"][0]["outputs"][0]["results"]["message"]["text"]
+            except Exception:
+                reply = str(raw)[:2000]
+            trace_id = langfuse_tracer.record_trace(
+                name="search-silo.langflow_chat",
+                input_data={"flow_id": flow_id, "model": chosen_model, "message": req.message, "context_keys": sorted(context)},
+                output_data={"reply_preview": reply[:500]},
+                metadata={"langflow_version": "1.14.1", "model": chosen_model},
+            )
+            return {"backend": "langflow", "flow_id": flow_id, "model": chosen_model, "reply": reply, "langfuse_trace_id": trace_id, "raw": raw}
+
+    if not chosen_model.startswith("gemini-4-") and fastapi_llm.is_configured():
+        ctx = f"Active silo context: {context}\n\n" if context else ""
+        try:
+            res = fastapi_llm.chat_completion(
+                chosen_model,
+                f"{ctx}{req.message}",
+                system="You are a 2027 SEO/GEO Silo Architect. Answer concretely with topics, subtopics, keywords, competitiveness notes, and 2027 schema guidance.",
+            )
+        except Exception as exc:
+            if flow_fallback_reason:
+                status = exc.status if isinstance(exc, ProviderError) else None
+                raise ProviderError(
+                    "fastapi_llm_proxy",
+                    status,
+                    http.redact(f"Langflow failed ({flow_fallback_reason}); fallback {chosen_model} failed: {exc}"),
+                ) from None
+            if isinstance(exc, (NotConfigured, ProviderError, ValueError)):
+                raise
+            raise ProviderError("fastapi_llm_proxy", None, http.redact(str(exc))) from None
+        reply = res.get("answer", "")
         trace_id = langfuse_tracer.record_trace(
-            name="search-silo.langflow_chat",
-            input_data={"flow_id": flow_id, "message": req.message, "context_keys": sorted(context)},
+            name="search-silo.fastapi_chat",
+            input_data={"model": chosen_model, "message": req.message},
             output_data={"reply_preview": reply[:500]},
-            metadata={"langflow_version": "1.14.1"},
         )
-        return {"backend": "langflow", "flow_id": flow_id, "reply": reply, "langfuse_trace_id": trace_id, "raw": raw}
+        out = {"backend": "fastapi_llm_proxy", "model": chosen_model, "reply": reply, "citations": res.get("citations", []), "langfuse_trace_id": trace_id}
+        if flow_fallback_reason:
+            out["fallback_reason"] = flow_fallback_reason
+        return out
 
     if not reg.gemini.is_configured():
-        raise NotConfigured("Neither a Langflow flow_id nor Vertex AI Gemini is configured for chat.")
+        if flow_fallback_reason:
+            raise ProviderError(
+                "langflow",
+                None,
+                http.redact(f"Langflow failed: {flow_fallback_reason}; no fallback model provider is configured."),
+            )
+        raise NotConfigured(
+            "silo_chat",
+            ["DEFAULT_LANGFLOW_FLOW_ID", "STATELESS_LLM_PROXY_API_KEY", "VERTEX_PROJECT or GEMINI_API_KEY"],
+        )
     ctx = f"Active silo context: {context}\n\n" if context else ""
-    res = reg.gemini.ask(
-        f"{ctx}You are a 2027 SEO/GEO Silo Architect. Answer concretely with topics, subtopics, "
-        f"keywords, competitiveness notes, and 2027 schema guidance.\n\nUser: {req.message}"
-    )
+    try:
+        res = reg.gemini.ask(
+            f"{ctx}You are a 2027 SEO/GEO Silo Architect. Answer concretely with topics, subtopics, "
+            f"keywords, competitiveness notes, and 2027 schema guidance.\n\nUser: {req.message}",
+            model=chosen_model if chosen_model.startswith("gemini-4-") else None,
+        )
+    except Exception as exc:
+        if flow_fallback_reason:
+            status = exc.status if isinstance(exc, ProviderError) else None
+            raise ProviderError(
+                "gemini_grounded",
+                status,
+                http.redact(f"Langflow failed ({flow_fallback_reason}); fallback gemini failed: {exc}"),
+            ) from None
+        if isinstance(exc, (NotConfigured, ProviderError, ValueError)):
+            raise
+        raise ProviderError("gemini_grounded", None, http.redact(str(exc))) from None
     reply = res.get("answer", "")
     trace_id = langfuse_tracer.record_trace(
         name="search-silo.gemini_chat",
         input_data={"message": req.message},
         output_data={"reply_preview": reply[:500], "citations": len(res.get("citations", []))},
     )
-    return {
+    out = {
         "backend": "gemini_grounded",
         "reply": reply,
         "citations": res.get("citations", []),
         "langfuse_trace_id": trace_id,
     }
+    if flow_fallback_reason:
+        out["fallback_reason"] = flow_fallback_reason
+    return out
 
 
 app.include_router(api)

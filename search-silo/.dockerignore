@@ -1,0 +1,19 @@
+# Secrets, local environment files, and databases
+.env*
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Python caches and virtual environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Tests, local outputs, and VCS metadata
+tests/
+briefs/
+.git/
+.gitignore

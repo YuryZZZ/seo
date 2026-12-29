@@ -1,0 +1,17 @@
+# Exclude secrets, local databases, caches, and tests from Cloud Build uploads
+.env*
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+tests/
+briefs/
+.git/
+.gitignore

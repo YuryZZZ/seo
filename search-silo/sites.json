@@ -1,0 +1,24 @@
+{
+  "briefs_dir": "briefs",
+  "sites": [
+    {
+      "domain": "costs-and-contracts-30591337479.europe-west2.run.app",
+      "country": "gb",
+      "language": "en",
+      "engines": ["brave"],
+      "keywords": [
+        "uk construction adjudication costs",
+        "jct contract payment notice",
+        "construction final account dispute uk"
+      ],
+      "steps": [
+        "research",
+        "ai_access",
+        "ai_citations",
+        "export_briefs"
+      ],
+      "site_audit_limit": 25,
+      "top_n": 10
+    }
+  ]
+}
