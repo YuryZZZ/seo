@@ -52,6 +52,7 @@ ROOT_REVIEW_V4_5_PATH = ROOT.parent.parent / "full_enterprise_waterfall_v4_5_com
 ROOT_REVIEW_V4_6_PATH = ROOT.parent.parent / "full_enterprise_waterfall_v4_6_complete_review.json"
 ROOT_REVIEW_V4_7_PATH = ROOT.parent.parent / "full_enterprise_waterfall_v4_7_complete_review.json"
 ROOT_REVIEW_V4_8_PATH = ROOT.parent.parent / "full_enterprise_waterfall_v4_8_audit_clean.json"
+ROOT_REVIEW_V4_8_15_PATH = ROOT.parent.parent / "full_enterprise_waterfall_v4_8_15_complete_review.json"
 DRAFT_2020_12 = "https://json-schema.org/draft/2020-12/schema"
 SPEC_ID = "https://waterfall-content-os.internal/schemas/enterprise-waterfall-v4.8-full-production-spec.schema.json"
 
@@ -807,7 +808,7 @@ def _build_cloudrun_http_api_schemas() -> dict[str, Any]:
             scheduler_job={
                 "job_name": "seo-waterfall-v2-health-15m",
                 "schedule": "*/15 * * * *",
-                "region": "us-central1",
+                "region": "europe-west2",
                 "oidc_authenticated": True,
             },
         ),
@@ -855,7 +856,7 @@ def _build_cloudrun_http_api_schemas() -> dict[str, Any]:
             scheduler_job={
                 "job_name": "seo-waterfall-v2-optimize-15m",
                 "schedule": "*/15 * * * *",
-                "region": "us-central1",
+                "region": "europe-west2",
                 "oidc_authenticated": True,
                 "body": {"dry_run": False, "persist": True},
             },
@@ -904,7 +905,7 @@ def _build_cloudrun_http_api_schemas() -> dict[str, Any]:
             scheduler_job={
                 "job_name": "seo-waterfall-v2-self-improve-15m",
                 "schedule": "*/15 * * * *",
-                "region": "us-central1",
+                "region": "europe-west2",
                 "oidc_authenticated": True,
                 "body": {"dry_run": False, "max_evolutions": 2},
             },
@@ -941,7 +942,7 @@ def _build_cloudrun_http_api_schemas() -> dict[str, Any]:
             "POST",
             "/v2/jobs/start",
             "Synchronous/wave-checkpointed durable job launcher (masterpiece or excel_batch) with GCS checkpoints.",
-            {"type": "object", "properties": {"mode": {"type": "string", "enum": ["masterpiece", "excel_batch"], "default": "masterpiece"}, "run_synchronously": {"type": "boolean", "default": True}, "persist_gcs": {"type": "boolean", "default": False}, "content_type": {"type": "string"}, "keyword": {"type": "string"}, "location": {"type": "string"}, "site_description": {"type": "string"}, "excel_base_brief": {"type": ["string", "object"]}, "dry_run": {"type": "boolean", "default": True}, "defer_media": {"type": "boolean", "default": False, "description": "v4.8 Phase 1 text-only: skip L5 media stage"}, "media_only": {"type": "boolean", "default": False, "description": "v4.8 Phase 2 media-only render pass"}, "prior_fields": {"type": "object", "description": "Hydrated Phase 1 fields for Phase 2 media_only execution"}, "upload_gcs": {"type": "boolean", "default": False}, "gcs_bucket": {"type": "string"}, "gcs_prefix": {"type": "string"}}},
+            {"type": "object", "properties": {"mode": {"type": "string", "enum": ["masterpiece", "excel_batch"], "default": "masterpiece"}, "run_synchronously": {"type": "boolean", "default": True}, "persist_gcs": {"type": "boolean", "default": False}, "content_type": {"type": "string"}, "keyword": {"type": "string"}, "location": {"type": "string"}, "topic": {"type": "string"}, "desired_outcome": {"type": "string"}, "site_description": {"type": "string"}, "site_base_url": {"type": "string"}, "excel_base_brief": {"type": ["string", "object"]}, "initial_inputs": {"type": "object"}, "dry_run": {"type": "boolean", "default": True}, "defer_media": {"type": "boolean", "default": False, "description": "v4.8 Phase 1 text-only: skip L5 media stage"}, "media_only": {"type": "boolean", "default": False, "description": "v4.8 Phase 2 media-only render pass"}, "prior_fields": {"type": ["object", "null"], "description": "Hydrated Phase 1 fields for Phase 2 media_only execution"}, "upload_gcs": {"type": "boolean", "default": False}, "gcs_bucket": {"type": "string"}, "gcs_prefix": {"type": "string"}}},
             {"type": "object", "required": ["status", "job_id", "job"], "properties": {"status": {"type": "string", "enum": ["accepted", "ok"]}, "job_id": {"type": "string"}, "job": {"type": "object"}}},
         ),
         _ep(
@@ -954,9 +955,9 @@ def _build_cloudrun_http_api_schemas() -> dict[str, Any]:
         _ep(
             "POST",
             "/v2/jobs/run-wave",
-            "Stateless single-stage or bounded field_ids wave runner reading/writing checkpoint_uri in GCS.",
-            {"type": "object", "properties": {"stage_level": {"type": ["integer", "string"], "default": 1}, "row_context": {"type": "object"}, "state": {"type": "object"}, "checkpoint_uri": {"type": "string"}, "field_ids": {"type": "array", "items": {"type": "string"}}, "dry_run": {"type": "boolean", "default": True}, "defer_media": {"type": "boolean", "default": False}, "media_only": {"type": "boolean", "default": False}, "skip_completed": {"type": "boolean", "default": True}}},
-            {"type": "object", "required": ["status", "stage_level", "stage", "next_stage", "is_complete", "completed_columns", "row_context"], "properties": {"status": {"const": "ok"}, "stage_level": {"type": "integer"}, "stage": {"type": "string"}, "next_stage": {"type": ["string", "null"]}, "is_complete": {"type": "boolean"}, "completed_columns": {"type": "integer"}, "checkpoint_uri": {"type": ["string", "null"]}, "checkpoint_saved": {"type": "boolean"}, "row_context": {"type": "object"}, "masterpiece_score": {"type": "object"}}},
+            "Stateless single-stage or bounded field_ids wave runner reading/writing monotonic checkpoint_uri in GCS and recording final-wave Langfuse scores + gold dataset items.",
+            {"type": "object", "properties": {"job_id": {"type": "string"}, "stage_level": {"type": ["integer", "string"], "default": 1}, "row_context": {"type": "object"}, "state": {"type": "object"}, "initial_inputs": {"type": "object"}, "checkpoint_uri": {"type": "string"}, "field_ids": {"type": "array", "items": {"type": "string"}}, "dry_run": {"type": "boolean", "default": True}, "defer_media": {"type": "boolean", "default": False}, "media_only": {"type": "boolean", "default": False}, "skip_completed": {"type": "boolean", "default": True}, "final_wave": {"type": "boolean", "default": False}, "max_workers": {"type": "integer"}, "max_repair_attempts": {"type": "integer"}, "use_batching": {"type": "boolean"}, "use_council_deliberation": {"type": "boolean"}}},
+            {"type": "object", "required": ["status", "stage_level", "stage", "next_stage", "is_complete", "completed_columns", "row_context"], "properties": {"status": {"const": "ok"}, "stage_level": {"type": "integer"}, "stage": {"type": "string"}, "stage_status": {"type": "string"}, "next_stage": {"type": ["string", "null"]}, "is_complete": {"type": "boolean"}, "completed_columns": {"type": "integer"}, "checkpoint_uri": {"type": ["string", "null"]}, "checkpoint_saved": {"type": "boolean"}, "checkpoint_write_status": {"type": ["string", "null"]}, "row_context": {"type": "object"}, "masterpiece_score": {"type": "object"}}},
         ),
         _ep(
             "GET",
@@ -1391,8 +1392,9 @@ def _build_cloudrun_http_api_schemas() -> dict[str, Any]:
     ]
     return {
         "service_name": "seo-waterfall-v2-runner",
-        "region": "us-central1",
+        "region": "europe-west2",
         "gcp_project": "${GCP_PROJECT}",
+        "target_gcp_project": "leadenrich-a2b9d",
         "endpoint_count": len(endpoints),
         "cloud_scheduler_jobs": [
             ep["cloud_scheduler_binding"] for ep in endpoints if "cloud_scheduler_binding" in ep
@@ -1964,15 +1966,25 @@ def build_full_v3_spec() -> dict[str, Any]:
     runtime_and_self_improvement_configurations: dict[str, Any] = {
         "cloud_run_deployment_config": {
             "service_name": "seo-waterfall-v2-runner",
+            "wave_runner_job_name": "seo-waterfall-wave-runner",
+            "db_migrate_job_name": "seo-waterfall-db-migrate",
+            "upstream_research_services": ["search-silo-api", "search-silo-jobs"],
+            "observability_and_council_services": ["seo-langfuse", "langflow-v2", "stateless-llm-proxy"],
             "gcp_project": "${GCP_PROJECT}",
-            "region": "us-central1",
+            "target_gcp_project": "leadenrich-a2b9d",
+            "region": "europe-west2",
+            "cloud_sql_logical_databases": ["seo_waterfall", "seo_langfuse", "search_silo"],
             "http_endpoint_count": api_schemas["endpoint_count"],
             "gcs_assets_bucket": "gs://${GCS_ASSETS_BUCKET}",
+            "gcs_brief_bucket": "gs://${GCS_BRIEF_BUCKET}",
             "durable_state_gcs_uris": {
                 "live_routing_override": "gs://${GCS_ASSETS_BUCKET}/v3-state/live_routing_override.json",
                 "skeleton_evolution_ledger": "gs://${GCS_ASSETS_BUCKET}/v3-state/skeleton_evolution_ledger.json",
+                "human_review_approvals": "gs://${GCS_ASSETS_BUCKET}/v3-state/human_review_approvals.json",
             },
             "async_job_checkpoint_prefix": "gs://${GCS_ASSETS_BUCKET}/v3-jobs/",
+            "gcs_write_retry_backoff_attempts": 4,
+            "monotonic_wave_field_union_enforced": True,
         },
         "cloud_scheduler_15m_jobs": [
             {"job_name": "seo-waterfall-v2-health-15m", "schedule": "*/15 * * * *", "method": "GET", "route": "/health"},
@@ -1986,6 +1998,13 @@ def build_full_v3_spec() -> dict[str, Any]:
             "billing_depletion_ttl_seconds": 900,
             "timeout_fast_failover_when_fallback_exists": True,
             "emergency_fallback_env_var": "WATERFALL_EMERGENCY_FALLBACK_MODELS",
+            "tier_fallback_env_vars": {
+                "reasoning_tier": "WATERFALL_REASONING_FALLBACK_MODELS",
+                "writer_tier": "WATERFALL_WRITER_FALLBACK_MODELS",
+                "judge_tier": "WATERFALL_JUDGE_FALLBACK_MODELS",
+                "extractor_tier": "WATERFALL_EXTRACTOR_FALLBACK_MODELS",
+            },
+            "search_silo_vertex_403_google_api_key_fallback": True,
         },
         "langfuse_optimizer_and_rollback_config": {
             "trace_user_id": "seo-waterfall-v3",
@@ -1998,6 +2017,64 @@ def build_full_v3_spec() -> dict[str, Any]:
             "council_trigger_mode": "escalation_only",
             "council_pass_rate_threshold": 0.85,
         },
+        "langfuse_datasets_and_observability_config": {
+            "langfuse_service_name": "seo-langfuse",
+            "langfuse_database": "seo_langfuse",
+            "trace_and_score_sources": ["search-silo-api", "search-silo-jobs", "seo-waterfall-v2-runner", "seo-waterfall-wave-runner", "langflow-v2"],
+            "recorded_scores": [
+                "masterpiece_composite_score",
+                "l6_readiness_score",
+                "human_rhythm_score",
+                "explanation_depth_score",
+                "validation_passed",
+                "self_healing_repaired",
+                "research_brief_completeness",
+            ],
+            "datasets": {
+                "seo_research_briefs_v1": {
+                    "writers": ["search_silo.export_brief", "run_enterprise_waterfall_7stage.L1_intake"],
+                    "purpose": "Canonical SERP, competitor, CrUX, GSC, and grounded citation briefs with SHA-256 provenance.",
+                },
+                "waterfall_gold_runs_v1": {
+                    "writers": ["waterfall_v2_cloudrun_server.run_wave_final"],
+                    "strict_eligibility_gate": {
+                        "dry_run_excluded": True,
+                        "min_composite_score": 82.0,
+                        "allowed_tiers": ["MASTERPIECE", "PUBLICATION_READY"],
+                        "require_zero_missing_l4_fields": True,
+                        "require_l6_501_all_items_pass": True,
+                        "require_l6_502_publish_status": "AWAITING_HUMAN_REVIEW",
+                    },
+                    "purpose": "Verified production-grade Phase 1 runs for regression benchmarking, prompt evolution, and SFT evaluation.",
+                },
+                "waterfall_self_healing_repairs_v1": {
+                    "writers": ["run_enterprise_waterfall_7stage.execute_field_with_self_healing"],
+                    "purpose": "Captures failed attempt-1 outputs paired with repaired passing outputs and validation error codes.",
+                },
+                "waterfall_council_consensus_v1": {
+                    "writers": ["dynamic_prompt_evolver", "run_5model_consensus"],
+                    "purpose": "Stores 5-vendor council prompt critiques, consensus verdicts, and approved production skeleton diffs.",
+                },
+            },
+        },
+        "five_vendor_escalation_council_config": {
+            "config_module": "data/imports/enterprise_v2/five_model_council_config_v2.json",
+            "runner_module": "scripts/run_5model_consensus.py",
+            "langflow_v2_flow_id": "dc55d95a-8d63-49d7-9d84-b83f5263197e",
+            "defer_media": True,
+            "text_only": True,
+            "never_fail_guard": True,
+            "min_vendor_slots_required": 3,
+            "min_consensus_score": 0.80,
+            "min_approval_score": 0.90,
+            "vendor_slot_env_bindings": [
+                "COUNCIL_MODEL_CLAUDE",
+                "COUNCIL_MODEL_OPENAI",
+                "COUNCIL_MODEL_VERTEX",
+                "COUNCIL_MODEL_QWEN",
+                "COUNCIL_MODEL_CHINESE_REASONING",
+            ],
+        },
         "wave_planner_and_interlinking_config": {
             "max_llm_cols_per_wave": 4,
             "wave_counts_by_archetype": {
@@ -2006,6 +2083,29 @@ def build_full_v3_spec() -> dict[str, Any]:
                 "informational_blog": 27,
                 "technical_deep_dive": 27,
             },
+            "deferred_media_wave_counts_by_archetype": {
+                "landing_page_sales": 22,
+                "main_service_page": 22,
+                "informational_blog": 20,
+                "technical_deep_dive": 20,
+            },
+            "deferred_media_column_counts_by_archetype": {
+                "landing_page_sales": 46,
+                "main_service_page": 46,
+                "informational_blog": 39,
+                "technical_deep_dive": 39,
+            },
+            "wave_orchestrator_cli_flags": [
+                "--research-brief-path",
+                "--research-brief-sha256",
+                "--first-party-evidence-file",
+                "--first-party-evidence-json",
+                "--site-url",
+                "--allow-pre-publish-no-gsc",
+                "--defer-media",
+                "--media-only",
+                "--dry-run",
+            ],
             "cross_row_hub_spoke_zero_orphan_guarantee": True,
         },
         "multi_cms_and_executable_render_dag_config": {
@@ -2056,6 +2156,8 @@ def build_full_v3_spec() -> dict[str, Any]:
                 "Throat-clearing openers and AI-slop clichés incur hard penalties.",
                 "Hyphenated/technical metrics (sub-5ms, p99, 1M-request, 20-minute, req/s) count as concrete numbers with units.",
                 "Leading **Meta title:** lines are stripped before measuring opening lead-sentence length.",
+                "Missing or INSUFFICIENT_EVIDENCE / INSUFFICIENT_DATA required L4 prose/meta fields (L4-901..906, L4-301..303) score proportionally 0.0 and cap composite_score <= 69.9 (BELOW_BAR).",
+                "Any L6-501 failed top-level verdict or items[].status == FAIL, L6-502 publish_status == BLOCKED, or RESEARCH_BRIEF_GATE / EVIDENCE_GATE failure caps composite_score <= 69.9 (BELOW_BAR).",
             ],
         },
         "deterministic_14_tool_nodes_logic": {
@@ -2377,17 +2479,32 @@ def _apply_v48_audit_clean(
     rt_cfg["research_brief_contract"] = {
         "input_key": "research_brief",
         "supports_path_with_sha256": True,
+        "gcs_brief_bucket": "gs://${GCS_BRIEF_BUCKET}",
         "missing_data_behavior": "INSUFFICIENT_DATA: <reason>",
+        "honest_pre_publish_gsc_statuses": [
+            "PRE_PUBLISH_NO_GSC_HISTORY",
+            "PRE_LAUNCH_NO_GSC",
+            "PRE_PUBLISH_UNCONNECTED_GSC",
+        ],
+        "optional_non_blocking_signals_on_l2_901": [
+            "people_also_ask",
+            "related_searches",
+            "unbound_citation_providers",
+        ],
     }
     rt_cfg["first_party_evidence_contract"] = {
         "input_key": "first_party_evidence",
         "empty_evidence_behavior": "INSUFFICIENT_EVIDENCE",
         "enforced_column": "L4-904",
+        "min_words_when_grounded": 550,
     }
     rt_cfg["human_review_gate"] = {
         "required_fields": ["approved_by", "approved_at"],
         "default_publish_status": "AWAITING_HUMAN_REVIEW",
+        "blocked_publish_status": "BLOCKED",
         "approved_publish_status": "APPROVED_FOR_PUBLISH",
+        "non_false_positive_abstention_detection": True,
+        "l6_501_item_level_fail_blocking": True,
         "enforced_in": ["L6-502", "run_pre_publish_gate", "POST /v2/pre-publish-gate"],
     }
 
@@ -2790,6 +2907,7 @@ def main(argv: list[str] | None = None) -> int:
     legacy_path = EDIR / LEGACY_ALIAS_FILENAME
     out_path.write_bytes(raw)
     ROOT_REVIEW_V4_8_PATH.write_bytes(raw)
+    ROOT_REVIEW_V4_8_15_PATH.write_bytes(raw)
     if not ROOT_REVIEW_V4_7_PATH.exists():
         ROOT_REVIEW_V4_7_PATH.write_bytes(raw)
     if not ROOT_REVIEW_V4_6_PATH.exists():
