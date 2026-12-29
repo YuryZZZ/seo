@@ -5550,7 +5550,7 @@ class TestV485DeferredMediaColdStartAndFrameworkUpgrades(unittest.TestCase):
             clear=False,
         ):
             self.assertEqual(sr._resolve_direct_provider_route("claude-sonnet-5-6"), ("https://api.anthropic.com/v1/messages", "sk-ant-unit", "claude-sonnet-5-6"))
-            self.assertEqual(sr._resolve_direct_provider_route("gpt-4.1"), ("https://api.openai.com/v1/chat/completions", "sk-oai-unit", "gpt-4.1"))
+            self.assertEqual(sr._resolve_direct_provider_route("gpt-5.6-sol"), ("https://api.openai.com/v1/chat/completions", "sk-oai-unit", "gpt-5.6-sol"))
             self.assertEqual(sr._resolve_direct_provider_route("MiniMax-M1"), ("https://api.minimax.io/v1/chat/completions", "sk-mm-unit-test", "MiniMax-M1"))
             self.assertEqual(sr._resolve_direct_provider_route("kimi-k2.5"), ("https://api.moonshot.ai/v1/chat/completions", "sk-kimi-unit", "kimi-k2.5"))
             url_q, tok_q, wire_q = sr._resolve_direct_provider_route("qwen3.8-flash-token-plan")
@@ -5600,6 +5600,85 @@ class TestV485DeferredMediaColdStartAndFrameworkUpgrades(unittest.TestCase):
             self.assertEqual(sc["healthy_count"], 2)
             self.assertFalse(sr.is_model_depleted("glm-5.4"))
         sr.clear_depleted_models()
+
+    def test_v4815_pre_publish_gsc_allowance_prose_gate_and_gold_dataset_guard(self) -> None:
+        """Verify PRE_PUBLISH_NO_GSC_HISTORY allowance, non-false-positive gate scan, and L6-501 items[] FAIL capping."""
+        sr = _load_script_cached("run_enterprise_waterfall_7stage.py")
+        ms = _load_script_cached("masterpiece_scorer.py")
+
+        # 1) Optional/unbound PAA & related-search entries do not block L2-901 when GSC rows exist
+        brief_optional_missing = {
+            "missing_data": [
+                "no People Also Ask stored for this keyword",
+                "no related searches stored for this keyword",
+            ],
+            "own": {"search_console": {"clicks": 25, "impressions": 900}},
+        }
+        self.assertIsNone(sr.check_research_brief_gate("L2-901", {"research_brief": brief_optional_missing}))
+
+        # 2) Pre-publish / brand-new site without GSC rows passes L2-901 gate ONLY when PRE_PUBLISH_NO_GSC_HISTORY is set
+        brief_new_site = {
+            "missing_data": [
+                "no People Also Ask stored for this keyword",
+                "no Search Console rows for this keyword",
+                "no AI-feature Search Console rows for this keyword",
+            ],
+            "own": {"search_console": None},
+        }
+        self.assertIsNotNone(sr.check_research_brief_gate("L2-901", {"research_brief": brief_new_site}))
+        self.assertIsNone(
+            sr.check_research_brief_gate(
+                "L2-901",
+                {
+                    "research_brief": brief_new_site,
+                    "allow_pre_publish_no_gsc": True,
+                    "gsc_telemetry_status": "PRE_PUBLISH_NO_GSC_HISTORY",
+                },
+            )
+        )
+
+        # 3) Prose mentions of INSUFFICIENT_DATA inside valid JSON summaries/items must not false-trigger gate_findings
+        valid_l2_102 = {
+            "summary": "Competitor gap map grounded in SERP brief.",
+            "items": [
+                {"competitor": "vendor-a.io", "note": "Public pricing omitted (treat competitor price as INSUFFICIENT_DATA, do not guess)."}
+            ],
+        }
+        self.assertEqual(sr.audit_research_and_evidence_gates({"L2-102": valid_l2_102}), [])
+        real_abstention = sr._build_insufficient_data_payload({"field_id": "L2-102", "output_type": "json"}, "INSUFFICIENT_DATA: missing SERP")
+        self.assertEqual(len(sr.audit_research_and_evidence_gates({"L2-102": real_abstention})), 1)
+
+        # 4) L6-501 items[].status == "FAIL" must cap masterpiece_scorer at BELOW_BAR (<= 69.9) and block L6-502
+        prose = ("Enterprise cloud cost governance reduces commitment waste by 28.4% across 1,400 Kubernetes clusters. " * 25)
+        scored_fail = ms.score_pipeline_output(
+            {
+                "content_type": "landing_page_sales",
+                "keyword": "enterprise cloud cost optimization platform",
+                "location": "United States",
+                "defer_media": True,
+                "fields": {
+                    "L4-301": "Enterprise Cloud Cost Optimization Platform | CloudPulse",
+                    "L4-302": "Automate Kubernetes and multi-cloud commitment governance with verified telemetry.",
+                    "L4-303": "enterprise-cloud-cost-optimization-platform",
+                    "L4-901": prose,
+                    "L4-902": prose,
+                    "L4-903": prose,
+                    "L4-904": prose,
+                    "L4-905": prose,
+                    "L4-906": prose,
+                    "L6-501": {
+                        "summary": "Schema identity failed.",
+                        "confidence": 0.93,
+                        "items": [
+                            {"id": "AUD-01", "status": "PASS", "severity": "none"},
+                            {"id": "AUD-03", "status": "FAIL", "severity": "high", "check": "JSON-LD publisher mismatch"},
+                        ],
+                    },
+                },
+            }
+        )
+        self.assertEqual(scored_fail["tier"], "BELOW_BAR")
+        self.assertLessEqual(scored_fail["composite_score"], 69.9)
 
 
 if __name__ == "__main__":

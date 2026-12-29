@@ -130,6 +130,7 @@ def run_wave_job(
         is_last = idx == len(waves) - 1
         body: dict[str, Any] = {
             **intake,
+            "job_id": job_id,
             "stage_level": int(w["stage_level"]),
             "field_ids": list(w["field_ids"]),
             "checkpoint_uri": checkpoint_uri,
@@ -241,10 +242,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--topic", default="")
     p.add_argument("--desired-outcome", default="")
     p.add_argument("--site-description", default="")
+    p.add_argument("--site-url", default=os.environ.get("SITE_URL", ""))
     p.add_argument("--research-brief-path", default=os.environ.get("RESEARCH_BRIEF_PATH", ""))
     p.add_argument("--research-brief-sha256", default=os.environ.get("RESEARCH_BRIEF_SHA256", ""))
     p.add_argument("--first-party-evidence-json", default=os.environ.get("FIRST_PARTY_EVIDENCE_JSON", ""))
     p.add_argument("--first-party-evidence-file", default=os.environ.get("FIRST_PARTY_EVIDENCE_FILE", ""))
+    p.add_argument(
+        "--allow-pre-publish-no-gsc",
+        action="store_true",
+        default=str(os.environ.get("ALLOW_PRE_PUBLISH_NO_GSC", "")).strip().lower() in ("1", "true", "yes"),
+        help="Allow honest PRE_PUBLISH_NO_GSC_HISTORY posture for brand-new/unconnected GSC properties.",
+    )
     p.add_argument(
         "--defer-media",
         action=argparse.BooleanOptionalAction,
@@ -265,10 +273,15 @@ def main(argv: list[str] | None = None) -> int:
         p.error("--base-url (or SEO_WATERFALL_V2_URL) and --gcs-bucket (or GCS_ASSETS_BUCKET) are required.")
 
     initial_inputs: dict[str, Any] = {}
+    if str(args.site_url or "").strip():
+        initial_inputs["site_url"] = str(args.site_url).strip()
     if str(args.research_brief_path or "").strip():
         initial_inputs["research_brief_path"] = str(args.research_brief_path).strip()
     if str(args.research_brief_sha256 or "").strip():
         initial_inputs["research_brief_sha256"] = str(args.research_brief_sha256).strip()
+    if args.allow_pre_publish_no_gsc:
+        initial_inputs["allow_pre_publish_no_gsc"] = True
+        initial_inputs["gsc_telemetry_status"] = "PRE_PUBLISH_NO_GSC_HISTORY"
     if str(args.first_party_evidence_file or "").strip():
         with open(str(args.first_party_evidence_file).strip(), encoding="utf-8-sig") as fh:
             initial_inputs["first_party_evidence"] = json.load(fh)

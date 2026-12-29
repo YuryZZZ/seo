@@ -7,11 +7,11 @@ substitutions:
   _DATABASE_URL_SECRET: seo-waterfall-db-dsn
   _LLM_PROXY_URL: direct://in-project
   _DEPLETED_MODELS: glm-5.3-flash,dola-seed-2.0-lite
-  _REASONING_FALLBACK_MODELS: qwen3.8-max-token-plan,glm-5.4,glm-5.3,qwen3.6-plus-token-plan,deepseek-reasoner,MiniMax-M1,kimi-k2.5
-  _WRITER_FALLBACK_MODELS: qwen3.8-max-token-plan,glm-5.4,glm-5.3,qwen3.6-plus-token-plan,deepseek-chat,MiniMax-M1,kimi-k2.5
-  _JUDGE_FALLBACK_MODELS: glm-5.4,qwen3.8-max-token-plan,deepseek-reasoner,glm-5.3,qwen3.6-plus-token-plan,MiniMax-M1
-  _EXTRACTOR_FALLBACK_MODELS: qwen3.8-flash-token-plan,qwen3.6-plus-token-plan,deepseek-chat,MiniMax-M1,kimi-k2.5
-  _EMERGENCY_FALLBACK_MODELS: qwen3.8-flash-token-plan,glm-5.4,deepseek-chat,MiniMax-M1
+  _REASONING_FALLBACK_MODELS: qwen3.8-max-token-plan,glm-5.4,glm-5.3,qwen3.6-plus-token-plan,deepseek-reasoner,kimi-k2.5
+  _WRITER_FALLBACK_MODELS: qwen3.8-max-token-plan,glm-5.4,glm-5.3,qwen3.6-plus-token-plan,deepseek-chat,kimi-k2.5
+  _JUDGE_FALLBACK_MODELS: glm-5.4,qwen3.8-max-token-plan,deepseek-reasoner,glm-5.3,qwen3.6-plus-token-plan
+  _EXTRACTOR_FALLBACK_MODELS: qwen3.8-flash-token-plan,qwen3.6-plus-token-plan,deepseek-chat,kimi-k2.5
+  _EMERGENCY_FALLBACK_MODELS: qwen3.8-flash-token-plan,glm-5.4,deepseek-chat
   _CLOUDSQL_INSTANCE: costs-and-contracts
   _SECRET_BINDINGS: ANTHROPIC_API_KEY=ANTHROPIC_API_KEY:latest,OPENAI_API_KEY=OPENAI_API_KEY:latest,QWEN_TOKEN_PLAN_API_KEY=QWEN_TOKEN_PLAN_API_KEY:latest,QWEN_API_KEY=QWEN_API_KEY:latest,DEEPSEEK_API_KEY=DEEPSEEK_API_KEY:latest,MINIMAX_API_KEY=MINIMAX_API_KEY:latest,ZAI_API_KEY=ZAI_API_KEY:latest,MOONSHOT_API_KEY=MOONSHOT_API_KEY:latest,BYTEPLUS_API_KEY=BYTEPLUS_API_KEY:latest,LANGFUSE_HOST=SEO_LANGFUSE_HOST:latest,LANGFUSE_PUBLIC_KEY=SEO_LANGFUSE_PUBLIC_KEY:latest,LANGFUSE_SECRET_KEY=SEO_LANGFUSE_SECRET_KEY:latest
 

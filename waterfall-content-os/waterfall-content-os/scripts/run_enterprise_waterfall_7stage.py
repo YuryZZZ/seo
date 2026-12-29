@@ -2940,6 +2940,7 @@ def check_research_brief_gate(
         return None
     if require_brief and not rb:
         return "INSUFFICIENT_DATA: research_brief is empty"
+    allow_pre_pub_gsc = _has_honest_pre_publish_gsc_allowance(row_inputs, rb)
     missing_raw = rb.get("missing_data") or []
     if isinstance(missing_raw, list) and missing_raw:
         for item in missing_raw:
@@ -2947,16 +2948,18 @@ def check_research_brief_gate(
             if s.startswith(("research_brief_path ", "invalid gs://")):
                 return f"INSUFFICIENT_DATA: {s}"
         if field_id == "L2-901":
-            return f"INSUFFICIENT_DATA: missing research_brief inputs ({', '.join(str(x) for x in missing_raw[:5])})"
+            gsc_missing = [str(x) for x in missing_raw if _is_gsc_missing_item(x) or "L2-901" in str(x)]
+            if gsc_missing and not allow_pre_pub_gsc:
+                return f"INSUFFICIENT_DATA: missing research_brief inputs ({', '.join(gsc_missing[:5])})"
         for item in missing_raw:
             s = str(item)
-            if field_id in s:
+            if field_id in s and not (field_id == "L2-901" and allow_pre_pub_gsc and _is_gsc_missing_item(s)):
                 return f"INSUFFICIENT_DATA: {s}"
         dc = rb.get("data_completeness") if isinstance(rb.get("data_completeness"), dict) else {}
         if field_id in ("L2-101", "L2-102", "L2-902", "L3-901", "L3-902"):
             if dc.get("serp") is False or any("no successful serp snapshot" in str(x).lower() for x in missing_raw):
                 return f"INSUFFICIENT_DATA: SERP research data missing from research_brief for {field_id}"
-    if field_id == "L2-901":
+    if field_id == "L2-901" and not allow_pre_pub_gsc:
         own = rb.get("own") if isinstance(rb.get("own"), dict) else {}
         if not own.get("search_console"):
             return "INSUFFICIENT_DATA: own.search_console missing from research_brief"
@@ -2996,16 +2999,68 @@ def check_evidence_gate(
     return None
 
 
+def _is_insufficient_data_field_output(val: Any) -> tuple[bool, str]:
+    """Detect actual gate/contract `INSUFFICIENT_DATA` / `INSUFFICIENT_INPUT` abstentions without matching prose mentions."""
+    if val is None:
+        return False, ""
+    if isinstance(val, str):
+        stripped = val.strip()
+        up = stripped.upper()
+        if up.startswith(("INSUFFICIENT_DATA", "INSUFFICIENT_INPUT")):
+            return True, stripped[:160]
+        try:
+            parsed = json.loads(stripped)
+        except Exception:
+            return False, ""
+        if isinstance(parsed, dict):
+            val = parsed
+        else:
+            return False, ""
+    if isinstance(val, dict):
+        for k in ("status", "gate_status", "intent"):
+            kv = str(val.get(k) or "").strip().upper()
+            if kv in ("INSUFFICIENT_DATA", "INSUFFICIENT_INPUT"):
+                detail = str(val.get("reason") or val.get("summary") or kv).strip()
+                return True, detail[:160]
+        for k in ("reason", "summary", "rationale", "value"):
+            kv_raw = str(val.get(k) or "").strip()
+            if kv_raw.upper().startswith(("INSUFFICIENT_DATA", "INSUFFICIENT_INPUT")):
+                return True, kv_raw[:160]
+    return False, ""
+
+
+def _extract_l6_501_failures(l6_501: Any) -> list[str]:
+    """Return failure reasons when `L6-501` reports a failed top-level verdict or failed audit items."""
+    if not isinstance(l6_501, dict):
+        return []
+    reasons: list[str] = []
+    for k in ("audit_verdict", "overall_verdict", "verdict", "status"):
+        v = str(l6_501.get(k) or "").strip().upper()
+        if v in ("FAIL", "HARD_FAIL", "BLOCKED", "REJECTED"):
+            reasons.append(f"L6-501.{k}={v}")
+    items = l6_501.get("items")
+    if isinstance(items, list):
+        for it in items:
+            if isinstance(it, dict):
+                ist = str(it.get("status") or it.get("verdict") or "").strip().upper()
+                if ist in ("FAIL", "HARD_FAIL", "BLOCKED", "REJECTED"):
+                    iid = str(it.get("id") or it.get("area") or "item").strip()
+                    chk = str(it.get("check") or "").strip()
+                    reasons.append(f"L6-501.{iid}={ist}" + (f" ({chk[:80]})" if chk else ""))
+    return reasons
+
+
 def audit_research_and_evidence_gates(fields: dict[str, Any] | None) -> list[str]:
     """Return list of gate findings when research columns returned `INSUFFICIENT_DATA` or any `L4-901..906` part failed evidence/minimum-word gates."""
     findings: list[str] = []
     if not isinstance(fields, dict):
         return findings
     for fid in sorted(RESEARCH_GATE_FIELD_IDS):
-        val = fields.get(fid)
-        sval = val if isinstance(val, str) else json.dumps(val, ensure_ascii=False)
-        if "INSUFFICIENT_DATA" in str(sval):
-            findings.append(f"{fid}: {str(sval)[:160]}")
+        if fid not in fields:
+            continue
+        is_insuff, detail = _is_insufficient_data_field_output(fields.get(fid))
+        if is_insuff:
+            findings.append(f"{fid}: {detail}")
     for fid in ("L4-901", "L4-902", "L4-903", "L4-904", "L4-905", "L4-906"):
         if fid not in fields:
             continue
@@ -3412,10 +3467,11 @@ def execute_deterministic_tool_node(
                 if isinstance(item, dict) and str(item.get("placement") or "").lower() == "hero":
                     hero_img_ref = str(item.get("asset_id") or "")
                     break
-        gate_findings = audit_research_and_evidence_gates(fields)
-        publish_status = "BLOCKED" if gate_findings else "AWAITING_HUMAN_REVIEW"
         l6_901 = fields.get("L6-901") if isinstance(fields.get("L6-901"), dict) else {}
         l6_501 = fields.get("L6-501") if isinstance(fields.get("L6-501"), dict) else {}
+        l6_501_failures = _extract_l6_501_failures(l6_501)
+        gate_findings = list(audit_research_and_evidence_gates(fields)) + l6_501_failures
+        publish_status = "BLOCKED" if gate_findings else "AWAITING_HUMAN_REVIEW"
         if _has_input_contract(field_def):
             blocking_reasons: list[dict[str, str]] = [
                 {"source_ref": "gate_audit", "reason": g} for g in gate_findings
