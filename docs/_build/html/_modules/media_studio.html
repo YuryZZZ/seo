@@ -1,0 +1,346 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>media_studio &mdash; SEO/GEO Framework 1.0.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=8d563738"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            SEO/GEO Framework
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../user_guide.html">User Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../architecture.html">Architecture</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">SEO/GEO Framework</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="index.html">Module code</a></li>
+      <li class="breadcrumb-item active">media_studio</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for media_studio</h1><div class="highlight"><pre>
+<span></span><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">List</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">Union</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+<div class="viewcode-block" id="MediaStudio">
+<a class="viewcode-back" href="../api.html#media_studio.MediaStudio">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">MediaStudio</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Media Studio module for the SEO/GEO framework.</span>
+<span class="sd">    Handles generating media prompts, optimized file naming, captions, and SRT creation.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+<div class="viewcode-block" id="MediaStudio.__init__">
+<a class="viewcode-back" href="../api.html#media_studio.MediaStudio.__init__">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="c1"># Configure logging if not already set</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">logger</span><span class="o">.</span><span class="n">handlers</span><span class="p">:</span>
+            <span class="n">logging</span><span class="o">.</span><span class="n">basicConfig</span><span class="p">(</span><span class="n">level</span><span class="o">=</span><span class="n">logging</span><span class="o">.</span><span class="n">INFO</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="MediaStudio.generate_image_prompts">
+<a class="viewcode-back" href="../api.html#media_studio.MediaStudio.generate_image_prompts">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">generate_image_prompts</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">topic</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">count</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Generate descriptive AI image prompts for a given topic.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            topic (str): The subject of the image.</span>
+<span class="sd">            count (int): Number of prompts to generate.</span>
+<span class="sd">            </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            List[str]: A list of detailed, descriptive AI image prompts.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">prompts</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">styles</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="s2">&quot;photorealistic, 8k resolution, highly detailed, dramatic lighting&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;digital art, vibrant colors, trending on artstation, modern corporate style&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;cinematic composition, soft studio lighting, professional photography&quot;</span>
+        <span class="p">]</span>
+        
+        <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">count</span><span class="p">):</span>
+            <span class="n">style</span> <span class="o">=</span> <span class="n">styles</span><span class="p">[</span><span class="n">i</span> <span class="o">%</span> <span class="nb">len</span><span class="p">(</span><span class="n">styles</span><span class="p">)]</span>
+            <span class="n">prompts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;A high-quality, professional image representing </span><span class="si">{</span><span class="n">topic</span><span class="si">}</span><span class="s2">. </span><span class="si">{</span><span class="n">style</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+            
+        <span class="k">return</span> <span class="n">prompts</span></div>
+
+
+<div class="viewcode-block" id="MediaStudio.create_seo_filenames">
+<a class="viewcode-back" href="../api.html#media_studio.MediaStudio.create_seo_filenames">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">create_seo_filenames</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">descriptions</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">extension</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;.jpg&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Create lowercase, hyphenated SEO-friendly filenames.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            descriptions (List[str]): Natural language descriptions of the images.</span>
+<span class="sd">            extension (str): The file extension to append (e.g., &#39;.jpg&#39;, &#39;.png&#39;).</span>
+<span class="sd">            </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            List[str]: Formatted filenames.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">filenames</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">desc</span> <span class="ow">in</span> <span class="n">descriptions</span><span class="p">:</span>
+            <span class="c1"># Convert to lowercase and replace non-alphanumeric chars with hyphens</span>
+            <span class="n">clean_name</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s1">&#39;[^a-z0-9]+&#39;</span><span class="p">,</span> <span class="s1">&#39;-&#39;</span><span class="p">,</span> <span class="n">desc</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s1">&#39;-&#39;</span><span class="p">)</span>
+            
+            <span class="c1"># Ensure extension starts with a dot</span>
+            <span class="n">ext</span> <span class="o">=</span> <span class="n">extension</span> <span class="k">if</span> <span class="n">extension</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">&#39;.&#39;</span><span class="p">)</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">&quot;.</span><span class="si">{</span><span class="n">extension</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="n">filenames</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">clean_name</span><span class="si">}{</span><span class="n">ext</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+            
+        <span class="k">return</span> <span class="n">filenames</span></div>
+
+
+<div class="viewcode-block" id="MediaStudio.generate_alt_text">
+<a class="viewcode-back" href="../api.html#media_studio.MediaStudio.generate_alt_text">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">generate_alt_text</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">description</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">max_chars</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">125</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Generate descriptive alt text, avoiding keyword stuffing, </span>
+<span class="sd">        capped at a recommended optimal length (typically 125 chars for screen readers).</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            description (str): Raw description of the image.</span>
+<span class="sd">            max_chars (int): Maximum characters allowed.</span>
+<span class="sd">            </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            str: Optimized alt text.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="c1"># Clean up whitespace and unnecessary filler words</span>
+        <span class="n">clean_text</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s1">&#39;\s+&#39;</span><span class="p">,</span> <span class="s1">&#39; &#39;</span><span class="p">,</span> <span class="n">description</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+        <span class="n">filler_words</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;picture of&#39;</span><span class="p">,</span> <span class="s1">&#39;image of&#39;</span><span class="p">,</span> <span class="s1">&#39;photo of&#39;</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">filler</span> <span class="ow">in</span> <span class="n">filler_words</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">clean_text</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">filler</span><span class="p">):</span>
+                <span class="n">clean_text</span> <span class="o">=</span> <span class="n">clean_text</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">filler</span><span class="p">):]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+
+        <span class="c1"># Truncate to max_chars without breaking words if possible</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">clean_text</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">max_chars</span><span class="p">:</span>
+            <span class="n">truncated</span> <span class="o">=</span> <span class="n">clean_text</span><span class="p">[:</span><span class="n">max_chars</span><span class="p">]</span>
+            <span class="c1"># Try to cut at the last space to avoid broken words</span>
+            <span class="k">if</span> <span class="s1">&#39; &#39;</span> <span class="ow">in</span> <span class="n">truncated</span><span class="p">:</span>
+                <span class="n">clean_text</span> <span class="o">=</span> <span class="n">truncated</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s1">&#39; &#39;</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">clean_text</span> <span class="o">=</span> <span class="n">truncated</span>
+                
+        <span class="c1"># Ensure it ends with a period for screen readers</span>
+        <span class="k">if</span> <span class="n">clean_text</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">clean_text</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s1">&#39;.&#39;</span><span class="p">):</span>
+            <span class="n">clean_text</span> <span class="o">+=</span> <span class="s1">&#39;.&#39;</span>
+            
+        <span class="k">return</span> <span class="n">clean_text</span></div>
+
+
+<div class="viewcode-block" id="MediaStudio.create_srt_captions">
+<a class="viewcode-back" href="../api.html#media_studio.MediaStudio.create_srt_captions">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">create_srt_captions</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text_segments</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">segment_duration</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Create a valid SRT format string with timestamps for a video.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            text_segments (List[str]): List of dialogue or script segments.</span>
+<span class="sd">            segment_duration (int): Duration for each segment in seconds.</span>
+<span class="sd">            </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            str: Formatted SRT content.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">srt_lines</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">current_seconds</span> <span class="o">=</span> <span class="mi">0</span>
+        
+        <span class="k">def</span><span class="w"> </span><span class="nf">format_timestamp</span><span class="p">(</span><span class="n">seconds</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+            <span class="n">hours</span> <span class="o">=</span> <span class="n">seconds</span> <span class="o">//</span> <span class="mi">3600</span>
+            <span class="n">minutes</span> <span class="o">=</span> <span class="p">(</span><span class="n">seconds</span> <span class="o">%</span> <span class="mi">3600</span><span class="p">)</span> <span class="o">//</span> <span class="mi">60</span>
+            <span class="n">secs</span> <span class="o">=</span> <span class="n">seconds</span> <span class="o">%</span> <span class="mi">60</span>
+            <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">hours</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">minutes</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">secs</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">,000&quot;</span>
+
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">segment</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">text_segments</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+            <span class="n">start_time</span> <span class="o">=</span> <span class="n">format_timestamp</span><span class="p">(</span><span class="n">current_seconds</span><span class="p">)</span>
+            <span class="n">current_seconds</span> <span class="o">+=</span> <span class="n">segment_duration</span>
+            <span class="n">end_time</span> <span class="o">=</span> <span class="n">format_timestamp</span><span class="p">(</span><span class="n">current_seconds</span><span class="p">)</span>
+            
+            <span class="n">srt_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">i</span><span class="p">))</span>
+            <span class="n">srt_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">start_time</span><span class="si">}</span><span class="s2"> --&gt; </span><span class="si">{</span><span class="n">end_time</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="n">srt_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">segment</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+            <span class="n">srt_lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;&quot;</span><span class="p">)</span> <span class="c1"># Blank line separates subtitle entries</span>
+            
+        <span class="k">return</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">srt_lines</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="MediaStudio.validate_image_width">
+<a class="viewcode-back" href="../api.html#media_studio.MediaStudio.validate_image_width">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">validate_image_width</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">width</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Validate image dimensions. </span>
+<span class="sd">        Google Discover recommends large images to be at least 1200px wide.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            width (int): Pixel width of the image.</span>
+<span class="sd">            </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            bool: True if width is &gt;= 1200px, False otherwise.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">is_valid</span> <span class="o">=</span> <span class="n">width</span> <span class="o">&gt;=</span> <span class="mi">1200</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">is_valid</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Image width (</span><span class="si">{</span><span class="n">width</span><span class="si">}</span><span class="s2">px) is below the 1200px threshold for Google Discover optimization.&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">is_valid</span></div>
+
+
+<div class="viewcode-block" id="MediaStudio.generate_video_script">
+<a class="viewcode-back" href="../api.html#media_studio.MediaStudio.generate_video_script">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">generate_video_script</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">topic</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">duration_seconds</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">60</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Generate text segments for an AI video.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            topic (str): The video&#39;s primary topic.</span>
+<span class="sd">            duration_seconds (int): Target duration of the video.</span>
+<span class="sd">            </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            List[Dict[str, str]]: A list of scenes with their corresponding narrative text.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="c1"># A simple template generating a basic narrative arc</span>
+        <span class="n">script</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="p">{</span><span class="s2">&quot;scene&quot;</span><span class="p">:</span> <span class="s2">&quot;Hook&quot;</span><span class="p">,</span> <span class="s2">&quot;text&quot;</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;Are you maximizing the potential of </span><span class="si">{</span><span class="n">topic</span><span class="si">}</span><span class="s2">?&quot;</span><span class="p">},</span>
+            <span class="p">{</span><span class="s2">&quot;scene&quot;</span><span class="p">:</span> <span class="s2">&quot;Introduction&quot;</span><span class="p">,</span> <span class="s2">&quot;text&quot;</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;Today we dive deep into the core strategies behind </span><span class="si">{</span><span class="n">topic</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">},</span>
+            <span class="p">{</span><span class="s2">&quot;scene&quot;</span><span class="p">:</span> <span class="s2">&quot;Body&quot;</span><span class="p">,</span> <span class="s2">&quot;text&quot;</span><span class="p">:</span> <span class="s2">&quot;Understanding the metrics and user intent is crucial for success.&quot;</span><span class="p">},</span>
+            <span class="p">{</span><span class="s2">&quot;scene&quot;</span><span class="p">:</span> <span class="s2">&quot;Call to Action&quot;</span><span class="p">,</span> <span class="s2">&quot;text&quot;</span><span class="p">:</span> <span class="s2">&quot;Apply these insights today and watch your engagement grow. Like and subscribe!&quot;</span><span class="p">}</span>
+        <span class="p">]</span>
+        <span class="k">return</span> <span class="n">script</span></div>
+
+
+<div class="viewcode-block" id="MediaStudio.create_image_captions">
+<a class="viewcode-back" href="../api.html#media_studio.MediaStudio.create_image_captions">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">create_image_captions</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">description</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">context</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Create a narrative context/caption to be placed below the image in the content body.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            description (str): Basic description of the image.</span>
+<span class="sd">            context (str): The surrounding article context or narrative connection.</span>
+<span class="sd">            </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            str: A rich caption string.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">description</span><span class="si">}</span><span class="s2"> — </span><span class="si">{</span><span class="n">context</span><span class="si">}</span><span class="s2">&quot;</span></div>
+
+
+<div class="viewcode-block" id="MediaStudio.detect_image_objects">
+<a class="viewcode-back" href="../api.html#media_studio.MediaStudio.detect_image_objects">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">detect_image_objects</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">image_path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Simulate detecting objects/labels via Vision API.</span>
+<span class="sd">        In a production environment, this would integrate with Google Cloud Vision API </span>
+<span class="sd">        or AWS Rekognition to extract entities for schema markup and tagging.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            image_path (str): File path to the image to analyze.</span>
+<span class="sd">            </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            List[str]: Mocked Vision API labels based on the filename.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Analyzing image </span><span class="si">{</span><span class="n">image_path</span><span class="si">}</span><span class="s2"> for semantic objects...&quot;</span><span class="p">)</span>
+        <span class="n">filename</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">image_path</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+        
+        <span class="c1"># Mock detection logic based on filename keywords</span>
+        <span class="n">labels</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;person&quot;</span><span class="p">,</span> <span class="s2">&quot;technology&quot;</span><span class="p">,</span> <span class="s2">&quot;document&quot;</span><span class="p">]</span> <span class="c1"># Defaults</span>
+        <span class="k">if</span> <span class="s2">&quot;nature&quot;</span> <span class="ow">in</span> <span class="n">filename</span> <span class="ow">or</span> <span class="s2">&quot;landscape&quot;</span> <span class="ow">in</span> <span class="n">filename</span><span class="p">:</span>
+            <span class="n">labels</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;tree&quot;</span><span class="p">,</span> <span class="s2">&quot;sky&quot;</span><span class="p">,</span> <span class="s2">&quot;outdoor scenery&quot;</span><span class="p">,</span> <span class="s2">&quot;environment&quot;</span><span class="p">]</span>
+        <span class="k">elif</span> <span class="s2">&quot;office&quot;</span> <span class="ow">in</span> <span class="n">filename</span> <span class="ow">or</span> <span class="s2">&quot;corporate&quot;</span> <span class="ow">in</span> <span class="n">filename</span><span class="p">:</span>
+            <span class="n">labels</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;desk&quot;</span><span class="p">,</span> <span class="s2">&quot;computer&quot;</span><span class="p">,</span> <span class="s2">&quot;office chair&quot;</span><span class="p">,</span> <span class="s2">&quot;business professional&quot;</span><span class="p">]</span>
+        <span class="k">elif</span> <span class="s2">&quot;data&quot;</span> <span class="ow">in</span> <span class="n">filename</span> <span class="ow">or</span> <span class="s2">&quot;chart&quot;</span> <span class="ow">in</span> <span class="n">filename</span><span class="p">:</span>
+            <span class="n">labels</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;graph&quot;</span><span class="p">,</span> <span class="s2">&quot;data visualization&quot;</span><span class="p">,</span> <span class="s2">&quot;statistics&quot;</span><span class="p">,</span> <span class="s2">&quot;analytics&quot;</span><span class="p">]</span>
+            
+        <span class="k">return</span> <span class="n">labels</span></div>
+</div>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">&quot;__main__&quot;</span><span class="p">:</span>
+    <span class="c1"># Quick test of the module</span>
+    <span class="n">studio</span> <span class="o">=</span> <span class="n">MediaStudio</span><span class="p">()</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;SEO Filenames:&quot;</span><span class="p">,</span> <span class="n">studio</span><span class="o">.</span><span class="n">create_seo_filenames</span><span class="p">([</span><span class="s2">&quot;Beautiful Sunset Over the Ocean&quot;</span><span class="p">,</span> <span class="s2">&quot;DATA Analytics CHART 2026&quot;</span><span class="p">]))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Alt Text:&quot;</span><span class="p">,</span> <span class="n">studio</span><span class="o">.</span><span class="n">generate_alt_text</span><span class="p">(</span><span class="s2">&quot;A picture of a very long description that goes on and on and on and eventually hits the one hundred and twenty five character limit perfectly.&quot;</span><span class="p">,</span> <span class="mi">125</span><span class="p">))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Discover Validation (800px):&quot;</span><span class="p">,</span> <span class="n">studio</span><span class="o">.</span><span class="n">validate_image_width</span><span class="p">(</span><span class="mi">800</span><span class="p">))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Discover Validation (1600px):&quot;</span><span class="p">,</span> <span class="n">studio</span><span class="o">.</span><span class="n">validate_image_width</span><span class="p">(</span><span class="mi">1600</span><span class="p">))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;SRT Example:</span><span class="se">\n</span><span class="s2">&quot;</span> <span class="o">+</span> <span class="n">studio</span><span class="o">.</span><span class="n">create_srt_captions</span><span class="p">([</span><span class="s2">&quot;Hook for the video&quot;</span><span class="p">,</span> <span class="s2">&quot;Body segment&quot;</span><span class="p">,</span> <span class="s2">&quot;Call to Action&quot;</span><span class="p">],</span> <span class="mi">4</span><span class="p">))</span>
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2024, SEO/GEO Framework Team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

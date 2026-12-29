@@ -1,0 +1,533 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>schema_graph &mdash; SEO/GEO Framework 1.0.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=8d563738"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            SEO/GEO Framework
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../user_guide.html">User Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../architecture.html">Architecture</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">SEO/GEO Framework</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="index.html">Module code</a></li>
+      <li class="breadcrumb-item active">schema_graph</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for schema_graph</h1><div class="highlight"><pre>
+<span></span><span class="sd">&quot;&quot;&quot;Schema Graph Builder for interconnected JSON-LD structures with @graph support.&quot;&quot;&quot;</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Set</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">uuid</span><span class="w"> </span><span class="kn">import</span> <span class="n">uuid4</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+
+
+<div class="viewcode-block" id="SchemaNode">
+<a class="viewcode-back" href="../api.html#schema_graph.SchemaNode">[docs]</a>
+<span class="nd">@dataclass</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">SchemaNode</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Represents a single node in the schema graph.&quot;&quot;&quot;</span>
+    <span class="n">node_id</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">schema_type</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">properties</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
+    <span class="n">relationships</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="n">referenced_by</span><span class="p">:</span> <span class="n">Set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">set</span><span class="p">)</span>
+    
+<div class="viewcode-block" id="SchemaNode.to_dict">
+<a class="viewcode-back" href="../api.html#schema_graph.SchemaNode.to_dict">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">to_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">include_context</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Convert node to dictionary representation.&quot;&quot;&quot;</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">&quot;@type&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">schema_type</span><span class="p">,</span>
+            <span class="s2">&quot;@id&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">node_id</span>
+        <span class="p">}</span>
+        <span class="c1"># Add properties (excluding internal fields)</span>
+        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">properties</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">result</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
+        <span class="c1"># Add relationships as @id references</span>
+        <span class="k">for</span> <span class="n">prop_name</span><span class="p">,</span> <span class="n">target_id</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">relationships</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">result</span><span class="p">[</span><span class="n">prop_name</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;@id&quot;</span><span class="p">:</span> <span class="n">target_id</span><span class="p">}</span>
+        <span class="k">return</span> <span class="n">result</span></div>
+</div>
+
+
+
+<div class="viewcode-block" id="SchemaGraph">
+<a class="viewcode-back" href="../api.html#schema_graph.SchemaGraph">[docs]</a>
+<span class="nd">@dataclass</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">SchemaGraph</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Container for a graph of interconnected schema nodes.&quot;&quot;&quot;</span>
+    <span class="n">context</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;https://schema.org&quot;</span>
+    <span class="n">nodes</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">SchemaNode</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="n">root_node_id</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    
+<div class="viewcode-block" id="SchemaGraph.add_node">
+<a class="viewcode-back" href="../api.html#schema_graph.SchemaGraph.add_node">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">add_node</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">node</span><span class="p">:</span> <span class="n">SchemaNode</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Add a node to the graph and return its ID.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">node</span><span class="o">.</span><span class="n">node_id</span><span class="p">:</span>
+            <span class="n">node</span><span class="o">.</span><span class="n">node_id</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;#</span><span class="si">{</span><span class="n">node</span><span class="o">.</span><span class="n">schema_type</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">uuid4</span><span class="p">()</span><span class="o">.</span><span class="n">hex</span><span class="p">[:</span><span class="mi">8</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="p">[</span><span class="n">node</span><span class="o">.</span><span class="n">node_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">node</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">root_node_id</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">root_node_id</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">node_id</span>
+        <span class="k">return</span> <span class="n">node</span><span class="o">.</span><span class="n">node_id</span></div>
+
+    
+<div class="viewcode-block" id="SchemaGraph.add_relationship">
+<a class="viewcode-back" href="../api.html#schema_graph.SchemaGraph.add_relationship">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">add_relationship</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">from_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">property_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">to_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a relationship between two nodes.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">from_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Source node </span><span class="si">{</span><span class="n">from_id</span><span class="si">}</span><span class="s2"> not found in graph&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">to_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Target node </span><span class="si">{</span><span class="n">to_id</span><span class="si">}</span><span class="s2"> not found in graph&quot;</span><span class="p">)</span>
+        
+        <span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="p">[</span><span class="n">from_id</span><span class="p">]</span><span class="o">.</span><span class="n">relationships</span><span class="p">[</span><span class="n">property_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">to_id</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="p">[</span><span class="n">to_id</span><span class="p">]</span><span class="o">.</span><span class="n">referenced_by</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">from_id</span><span class="p">)</span></div>
+
+    
+<div class="viewcode-block" id="SchemaGraph.get_node">
+<a class="viewcode-back" href="../api.html#schema_graph.SchemaGraph.get_node">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_node</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">node_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">SchemaNode</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Retrieve a node by ID.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">node_id</span><span class="p">)</span></div>
+
+    
+<div class="viewcode-block" id="SchemaGraph.get_root_node">
+<a class="viewcode-back" href="../api.html#schema_graph.SchemaGraph.get_root_node">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_root_node</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">SchemaNode</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Get the root node of the graph.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">root_node_id</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">root_node_id</span><span class="p">)</span>
+        <span class="k">return</span> <span class="kc">None</span></div>
+
+    
+<div class="viewcode-block" id="SchemaGraph.to_json_ld">
+<a class="viewcode-back" href="../api.html#schema_graph.SchemaGraph.to_json_ld">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">to_json_ld</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">use_graph</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Export the graph as JSON-LD string.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">use_graph</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="c1"># Use @graph for multiple entities</span>
+            <span class="n">graph_data</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">&quot;@context&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">context</span><span class="p">,</span>
+                <span class="s2">&quot;@graph&quot;</span><span class="p">:</span> <span class="p">[</span><span class="n">node</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span> <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="o">.</span><span class="n">values</span><span class="p">()]</span>
+            <span class="p">}</span>
+        <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="c1"># Single node - output directly</span>
+            <span class="n">node</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="o">.</span><span class="n">values</span><span class="p">())[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="n">graph_data</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span>
+            <span class="n">graph_data</span><span class="p">[</span><span class="s2">&quot;@context&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">context</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="c1"># Empty graph</span>
+            <span class="n">graph_data</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;@context&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">context</span><span class="p">,</span> <span class="s2">&quot;@graph&quot;</span><span class="p">:</span> <span class="p">[]}</span>
+        
+        <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">graph_data</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span></div>
+
+    
+<div class="viewcode-block" id="SchemaGraph.to_dict">
+<a class="viewcode-back" href="../api.html#schema_graph.SchemaGraph.to_dict">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">to_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Export the graph as dictionary.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">{</span>
+                <span class="s2">&quot;@context&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">context</span><span class="p">,</span>
+                <span class="s2">&quot;@graph&quot;</span><span class="p">:</span> <span class="p">[</span><span class="n">node</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span> <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="o">.</span><span class="n">values</span><span class="p">()]</span>
+            <span class="p">}</span>
+        <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">node</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="o">.</span><span class="n">values</span><span class="p">())[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="n">result</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span>
+            <span class="n">result</span><span class="p">[</span><span class="s2">&quot;@context&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">context</span>
+            <span class="k">return</span> <span class="n">result</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;@context&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">context</span><span class="p">,</span> <span class="s2">&quot;@graph&quot;</span><span class="p">:</span> <span class="p">[]}</span></div>
+</div>
+
+
+
+<div class="viewcode-block" id="SchemaGraphBuilder">
+<a class="viewcode-back" href="../api.html#schema_graph.SchemaGraphBuilder">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">SchemaGraphBuilder</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Builder for creating interconnected schema graphs.&quot;&quot;&quot;</span>
+    
+<div class="viewcode-block" id="SchemaGraphBuilder.__init__">
+<a class="viewcode-back" href="../api.html#schema_graph.SchemaGraphBuilder.__init__">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">registry</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">registry</span> <span class="o">=</span> <span class="n">registry</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">graph</span> <span class="o">=</span> <span class="n">SchemaGraph</span><span class="p">()</span></div>
+
+    
+    <span class="k">def</span><span class="w"> </span><span class="nf">_create_node</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">schema_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">properties</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> 
+                     <span class="n">node_id</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SchemaNode</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Helper to create a schema node.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">node_id</span><span class="p">:</span>
+            <span class="n">node_id</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;#</span><span class="si">{</span><span class="n">schema_type</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">uuid4</span><span class="p">()</span><span class="o">.</span><span class="n">hex</span><span class="p">[:</span><span class="mi">8</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="k">return</span> <span class="n">SchemaNode</span><span class="p">(</span>
+            <span class="n">node_id</span><span class="o">=</span><span class="n">node_id</span><span class="p">,</span>
+            <span class="n">schema_type</span><span class="o">=</span><span class="n">schema_type</span><span class="p">,</span>
+            <span class="n">properties</span><span class="o">=</span><span class="n">properties</span>
+        <span class="p">)</span>
+    
+<div class="viewcode-block" id="SchemaGraphBuilder.add_article_with_author_publisher">
+<a class="viewcode-back" href="../api.html#schema_graph.SchemaGraphBuilder.add_article_with_author_publisher">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">add_article_with_author_publisher</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">article_data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> 
+                                          <span class="n">author_data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> 
+                                          <span class="n">publisher_data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SchemaGraph</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build an Article schema with Author and Publisher relationships.&quot;&quot;&quot;</span>
+        <span class="c1"># Create publisher node</span>
+        <span class="n">publisher_node</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_node</span><span class="p">(</span>
+            <span class="s2">&quot;Organization&quot;</span><span class="p">,</span> 
+            <span class="p">{</span>
+                <span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="n">publisher_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;name&quot;</span><span class="p">),</span>
+                <span class="s2">&quot;url&quot;</span><span class="p">:</span> <span class="n">publisher_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;url&quot;</span><span class="p">),</span>
+                <span class="s2">&quot;logo&quot;</span><span class="p">:</span> <span class="n">publisher_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;logo&quot;</span><span class="p">)</span>
+            <span class="p">},</span>
+            <span class="n">publisher_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;@id&quot;</span><span class="p">,</span> <span class="s2">&quot;#publisher&quot;</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">add_node</span><span class="p">(</span><span class="n">publisher_node</span><span class="p">)</span>
+        
+        <span class="c1"># Create author node</span>
+        <span class="n">author_node</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_node</span><span class="p">(</span>
+            <span class="n">author_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;@type&quot;</span><span class="p">,</span> <span class="s2">&quot;Person&quot;</span><span class="p">),</span>
+            <span class="p">{</span>
+                <span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="n">author_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;name&quot;</span><span class="p">),</span>
+                <span class="s2">&quot;url&quot;</span><span class="p">:</span> <span class="n">author_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;url&quot;</span><span class="p">),</span>
+                <span class="s2">&quot;image&quot;</span><span class="p">:</span> <span class="n">author_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;image&quot;</span><span class="p">),</span>
+                <span class="s2">&quot;sameAs&quot;</span><span class="p">:</span> <span class="n">author_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;sameAs&quot;</span><span class="p">)</span>
+            <span class="p">},</span>
+            <span class="n">author_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;@id&quot;</span><span class="p">,</span> <span class="s2">&quot;#author&quot;</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">add_node</span><span class="p">(</span><span class="n">author_node</span><span class="p">)</span>
+        
+        <span class="c1"># Create article node</span>
+        <span class="n">article_node</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_node</span><span class="p">(</span>
+            <span class="n">article_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;@type&quot;</span><span class="p">,</span> <span class="s2">&quot;Article&quot;</span><span class="p">),</span>
+            <span class="p">{</span>
+                <span class="s2">&quot;headline&quot;</span><span class="p">:</span> <span class="n">article_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;headline&quot;</span><span class="p">),</span>
+                <span class="s2">&quot;description&quot;</span><span class="p">:</span> <span class="n">article_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;description&quot;</span><span class="p">),</span>
+                <span class="s2">&quot;image&quot;</span><span class="p">:</span> <span class="n">article_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;image&quot;</span><span class="p">),</span>
+                <span class="s2">&quot;datePublished&quot;</span><span class="p">:</span> <span class="n">article_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;datePublished&quot;</span><span class="p">),</span>
+                <span class="s2">&quot;dateModified&quot;</span><span class="p">:</span> <span class="n">article_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;dateModified&quot;</span><span class="p">),</span>
+                <span class="s2">&quot;mainEntityOfPage&quot;</span><span class="p">:</span> <span class="n">article_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;mainEntityOfPage&quot;</span><span class="p">),</span>
+                <span class="s2">&quot;wordCount&quot;</span><span class="p">:</span> <span class="n">article_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;wordCount&quot;</span><span class="p">),</span>
+                <span class="s2">&quot;articleBody&quot;</span><span class="p">:</span> <span class="n">article_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;articleBody&quot;</span><span class="p">)</span>
+            <span class="p">},</span>
+            <span class="n">article_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;@id&quot;</span><span class="p">,</span> <span class="s2">&quot;#article&quot;</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">add_node</span><span class="p">(</span><span class="n">article_node</span><span class="p">)</span>
+        
+        <span class="c1"># Set as root</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">root_node_id</span> <span class="o">=</span> <span class="n">article_node</span><span class="o">.</span><span class="n">node_id</span>
+        
+        <span class="c1"># Add relationships</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">add_relationship</span><span class="p">(</span><span class="n">article_node</span><span class="o">.</span><span class="n">node_id</span><span class="p">,</span> <span class="s2">&quot;author&quot;</span><span class="p">,</span> <span class="n">author_node</span><span class="o">.</span><span class="n">node_id</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">add_relationship</span><span class="p">(</span><span class="n">article_node</span><span class="o">.</span><span class="n">node_id</span><span class="p">,</span> <span class="s2">&quot;publisher&quot;</span><span class="p">,</span> <span class="n">publisher_node</span><span class="o">.</span><span class="n">node_id</span><span class="p">)</span>
+        
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">graph</span></div>
+
+    
+<div class="viewcode-block" id="SchemaGraphBuilder.add_product_with_offers_reviews">
+<a class="viewcode-back" href="../api.html#schema_graph.SchemaGraphBuilder.add_product_with_offers_reviews">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">add_product_with_offers_reviews</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">product_data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> 
+                                        <span class="n">offers_data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> 
+                                        <span class="n">reviews</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">dict</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">SchemaGraph</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build a Product schema with Offers and Reviews.&quot;&quot;&quot;</span>
+        <span class="c1"># Create product node</span>
+        <span class="n">product_node</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_node</span><span class="p">(</span>
+            <span class="s2">&quot;Product&quot;</span><span class="p">,</span>
+            <span class="p">{</span>
+                <span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="n">product_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;name&quot;</span><span class="p">),</span>
+                <span class="s2">&quot;description&quot;</span><span class="p">:</span> <span class="n">product_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;description&quot;</span><span class="p">),</span>
+                <span class="s2">&quot;image&quot;</span><span class="p">:</span> <span class="n">product_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;image&quot;</span><span class="p">),</span>
+                <span class="s2">&quot;brand&quot;</span><span class="p">:</span> <span class="n">product_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;brand&quot;</span><span class="p">),</span>
+                <span class="s2">&quot;sku&quot;</span><span class="p">:</span> <span class="n">product_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;sku&quot;</span><span class="p">),</span>
+                <span class="s2">&quot;gtin&quot;</span><span class="p">:</span> <span class="n">product_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;gtin&quot;</span><span class="p">),</span>
+                <span class="s2">&quot;mpn&quot;</span><span class="p">:</span> <span class="n">product_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;mpn&quot;</span><span class="p">)</span>
+            <span class="p">},</span>
+            <span class="n">product_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;@id&quot;</span><span class="p">,</span> <span class="s2">&quot;#product&quot;</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">add_node</span><span class="p">(</span><span class="n">product_node</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">root_node_id</span> <span class="o">=</span> <span class="n">product_node</span><span class="o">.</span><span class="n">node_id</span>
+        
+        <span class="c1"># Create offers node</span>
+        <span class="n">offers_node</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_node</span><span class="p">(</span>
+            <span class="s2">&quot;Offer&quot;</span><span class="p">,</span>
+            <span class="p">{</span>
+                <span class="s2">&quot;price&quot;</span><span class="p">:</span> <span class="n">offers_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;price&quot;</span><span class="p">),</span>
+                <span class="s2">&quot;priceCurrency&quot;</span><span class="p">:</span> <span class="n">offers_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;priceCurrency&quot;</span><span class="p">,</span> <span class="s2">&quot;USD&quot;</span><span class="p">),</span>
+                <span class="s2">&quot;availability&quot;</span><span class="p">:</span> <span class="n">offers_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;availability&quot;</span><span class="p">),</span>
+                <span class="s2">&quot;url&quot;</span><span class="p">:</span> <span class="n">offers_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;url&quot;</span><span class="p">),</span>
+                <span class="s2">&quot;priceValidUntil&quot;</span><span class="p">:</span> <span class="n">offers_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;priceValidUntil&quot;</span><span class="p">),</span>
+                <span class="s2">&quot;seller&quot;</span><span class="p">:</span> <span class="n">offers_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;seller&quot;</span><span class="p">)</span>
+            <span class="p">},</span>
+            <span class="n">offers_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;@id&quot;</span><span class="p">,</span> <span class="s2">&quot;#offers&quot;</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">add_node</span><span class="p">(</span><span class="n">offers_node</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">add_relationship</span><span class="p">(</span><span class="n">product_node</span><span class="o">.</span><span class="n">node_id</span><span class="p">,</span> <span class="s2">&quot;offers&quot;</span><span class="p">,</span> <span class="n">offers_node</span><span class="o">.</span><span class="n">node_id</span><span class="p">)</span>
+        
+        <span class="c1"># Create review nodes</span>
+        <span class="n">review_ids</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">review_data</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">reviews</span><span class="p">):</span>
+            <span class="n">review_node</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_node</span><span class="p">(</span>
+                <span class="s2">&quot;Review&quot;</span><span class="p">,</span>
+                <span class="p">{</span>
+                    <span class="s2">&quot;reviewBody&quot;</span><span class="p">:</span> <span class="n">review_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;reviewBody&quot;</span><span class="p">),</span>
+                    <span class="s2">&quot;datePublished&quot;</span><span class="p">:</span> <span class="n">review_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;datePublished&quot;</span><span class="p">),</span>
+                    <span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="n">review_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;name&quot;</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;Review </span><span class="si">{</span><span class="n">i</span><span class="o">+</span><span class="mi">1</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                <span class="p">},</span>
+                <span class="n">review_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;@id&quot;</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;#review_</span><span class="si">{</span><span class="n">i</span><span class="o">+</span><span class="mi">1</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="p">)</span>
+            
+            <span class="c1"># Add author if provided</span>
+            <span class="k">if</span> <span class="n">review_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;author&quot;</span><span class="p">):</span>
+                <span class="n">author_node</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_node</span><span class="p">(</span>
+                    <span class="s2">&quot;Person&quot;</span><span class="p">,</span>
+                    <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="n">review_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;author&quot;</span><span class="p">)},</span>
+                    <span class="sa">f</span><span class="s2">&quot;#review_author_</span><span class="si">{</span><span class="n">i</span><span class="o">+</span><span class="mi">1</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">add_node</span><span class="p">(</span><span class="n">author_node</span><span class="p">)</span>
+                <span class="n">review_node</span><span class="o">.</span><span class="n">properties</span><span class="p">[</span><span class="s2">&quot;author&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;@id&quot;</span><span class="p">:</span> <span class="n">author_node</span><span class="o">.</span><span class="n">node_id</span><span class="p">}</span>
+            
+            <span class="c1"># Add rating if provided</span>
+            <span class="k">if</span> <span class="n">review_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;ratingValue&quot;</span><span class="p">):</span>
+                <span class="n">rating_node</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_node</span><span class="p">(</span>
+                    <span class="s2">&quot;Rating&quot;</span><span class="p">,</span>
+                    <span class="p">{</span>
+                        <span class="s2">&quot;ratingValue&quot;</span><span class="p">:</span> <span class="n">review_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;ratingValue&quot;</span><span class="p">),</span>
+                        <span class="s2">&quot;bestRating&quot;</span><span class="p">:</span> <span class="n">review_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;bestRating&quot;</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span>
+                        <span class="s2">&quot;worstRating&quot;</span><span class="p">:</span> <span class="n">review_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;worstRating&quot;</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+                    <span class="p">},</span>
+                    <span class="sa">f</span><span class="s2">&quot;#rating_</span><span class="si">{</span><span class="n">i</span><span class="o">+</span><span class="mi">1</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">add_node</span><span class="p">(</span><span class="n">rating_node</span><span class="p">)</span>
+                <span class="n">review_node</span><span class="o">.</span><span class="n">properties</span><span class="p">[</span><span class="s2">&quot;reviewRating&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;@id&quot;</span><span class="p">:</span> <span class="n">rating_node</span><span class="o">.</span><span class="n">node_id</span><span class="p">}</span>
+            
+            <span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">add_node</span><span class="p">(</span><span class="n">review_node</span><span class="p">)</span>
+            <span class="n">review_ids</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">review_node</span><span class="o">.</span><span class="n">node_id</span><span class="p">)</span>
+        
+        <span class="c1"># Aggregate rating if multiple reviews</span>
+        <span class="k">if</span> <span class="n">reviews</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;ratingValue&quot;</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">reviews</span><span class="p">):</span>
+            <span class="n">ratings</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;ratingValue&quot;</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">reviews</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;ratingValue&quot;</span><span class="p">)]</span>
+            <span class="k">if</span> <span class="n">ratings</span><span class="p">:</span>
+                <span class="n">avg_rating</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">ratings</span><span class="p">)</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">ratings</span><span class="p">)</span>
+                <span class="n">agg_rating_node</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_node</span><span class="p">(</span>
+                    <span class="s2">&quot;AggregateRating&quot;</span><span class="p">,</span>
+                    <span class="p">{</span>
+                        <span class="s2">&quot;ratingValue&quot;</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">avg_rating</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+                        <span class="s2">&quot;reviewCount&quot;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">ratings</span><span class="p">),</span>
+                        <span class="s2">&quot;bestRating&quot;</span><span class="p">:</span> <span class="mi">5</span><span class="p">,</span>
+                        <span class="s2">&quot;worstRating&quot;</span><span class="p">:</span> <span class="mi">1</span>
+                    <span class="p">},</span>
+                    <span class="s2">&quot;#aggregateRating&quot;</span>
+                <span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">add_node</span><span class="p">(</span><span class="n">agg_rating_node</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">add_relationship</span><span class="p">(</span>
+                    <span class="n">product_node</span><span class="o">.</span><span class="n">node_id</span><span class="p">,</span> 
+                    <span class="s2">&quot;aggregateRating&quot;</span><span class="p">,</span> 
+                    <span class="n">agg_rating_node</span><span class="o">.</span><span class="n">node_id</span>
+                <span class="p">)</span>
+        
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">graph</span></div>
+
+    
+<div class="viewcode-block" id="SchemaGraphBuilder.add_faq_with_questions">
+<a class="viewcode-back" href="../api.html#schema_graph.SchemaGraphBuilder.add_faq_with_questions">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">add_faq_with_questions</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">questions</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">dict</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">SchemaGraph</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Build an FAQPage schema with Question/Answer pairs.&quot;&quot;&quot;</span>
+        <span class="n">faq_node</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_node</span><span class="p">(</span>
+            <span class="s2">&quot;FAQPage&quot;</span><span class="p">,</span>
+            <span class="p">{},</span>
+            <span class="s2">&quot;#faqpage&quot;</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">add_node</span><span class="p">(</span><span class="n">faq_node</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">root_node_id</span> <span class="o">=</span> <span class="n">faq_node</span><span class="o">.</span><span class="n">node_id</span>
+        
+        <span class="n">item_list</span> <span class="o">=</span> <span class="p">[]</span>
+        
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">qa</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">questions</span><span class="p">):</span>
+            <span class="c1"># Create Question node</span>
+            <span class="n">question_node</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_node</span><span class="p">(</span>
+                <span class="s2">&quot;Question&quot;</span><span class="p">,</span>
+                <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="n">qa</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;question&quot;</span><span class="p">)},</span>
+                <span class="sa">f</span><span class="s2">&quot;#question_</span><span class="si">{</span><span class="n">i</span><span class="o">+</span><span class="mi">1</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">add_node</span><span class="p">(</span><span class="n">question_node</span><span class="p">)</span>
+            
+            <span class="c1"># Create Answer node</span>
+            <span class="n">answer_node</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_node</span><span class="p">(</span>
+                <span class="s2">&quot;Answer&quot;</span><span class="p">,</span>
+                <span class="p">{</span><span class="s2">&quot;text&quot;</span><span class="p">:</span> <span class="n">qa</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;answer&quot;</span><span class="p">)},</span>
+                <span class="sa">f</span><span class="s2">&quot;#answer_</span><span class="si">{</span><span class="n">i</span><span class="o">+</span><span class="mi">1</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">add_node</span><span class="p">(</span><span class="n">answer_node</span><span class="p">)</span>
+            
+            <span class="c1"># Link answer to question</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">add_relationship</span><span class="p">(</span><span class="n">question_node</span><span class="o">.</span><span class="n">node_id</span><span class="p">,</span> <span class="s2">&quot;acceptedAnswer&quot;</span><span class="p">,</span> <span class="n">answer_node</span><span class="o">.</span><span class="n">node_id</span><span class="p">)</span>
+            
+            <span class="c1"># Add to main entity list</span>
+            <span class="n">item_list</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">&quot;@id&quot;</span><span class="p">:</span> <span class="n">question_node</span><span class="o">.</span><span class="n">node_id</span><span class="p">})</span>
+        
+        <span class="c1"># Set mainEntity as list of question references</span>
+        <span class="n">faq_node</span><span class="o">.</span><span class="n">properties</span><span class="p">[</span><span class="s2">&quot;mainEntity&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">item_list</span>
+        
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">graph</span></div>
+
+    
+<div class="viewcode-block" id="SchemaGraphBuilder.auto_detect_and_build">
+<a class="viewcode-back" href="../api.html#schema_graph.SchemaGraphBuilder.auto_detect_and_build">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">auto_detect_and_build</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">content</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">hints</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SchemaGraph</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Auto-detect content type and build appropriate schema graph.&quot;&quot;&quot;</span>
+        <span class="n">hints</span> <span class="o">=</span> <span class="n">hints</span> <span class="ow">or</span> <span class="p">[]</span>
+        <span class="n">detected_types</span> <span class="o">=</span> <span class="p">[]</span>
+        
+        <span class="c1"># Detection heuristics</span>
+        <span class="k">if</span> <span class="s2">&quot;headline&quot;</span> <span class="ow">in</span> <span class="n">content</span> <span class="ow">or</span> <span class="s2">&quot;articleBody&quot;</span> <span class="ow">in</span> <span class="n">content</span><span class="p">:</span>
+            <span class="n">detected_types</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;Article&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s2">&quot;questions&quot;</span> <span class="ow">in</span> <span class="n">content</span> <span class="ow">or</span> <span class="s2">&quot;faq&quot;</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">hints</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span>
+            <span class="n">detected_types</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;FAQPage&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s2">&quot;price&quot;</span> <span class="ow">in</span> <span class="n">content</span> <span class="ow">or</span> <span class="s2">&quot;product&quot;</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">hints</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span>
+            <span class="n">detected_types</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;Product&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s2">&quot;recipe&quot;</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">hints</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">or</span> <span class="s2">&quot;ingredients&quot;</span> <span class="ow">in</span> <span class="n">content</span><span class="p">:</span>
+            <span class="n">detected_types</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;Recipe&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s2">&quot;ratingValue&quot;</span> <span class="ow">in</span> <span class="n">content</span> <span class="ow">or</span> <span class="s2">&quot;review&quot;</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">hints</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span>
+            <span class="n">detected_types</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;Review&quot;</span><span class="p">)</span>
+        
+        <span class="c1"># Default to WebPage if nothing detected</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">detected_types</span><span class="p">:</span>
+            <span class="n">detected_types</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;WebPage&quot;</span><span class="p">)</span>
+        
+        <span class="c1"># Build based on detected type</span>
+        <span class="n">primary_type</span> <span class="o">=</span> <span class="n">detected_types</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        
+        <span class="k">if</span> <span class="n">primary_type</span> <span class="o">==</span> <span class="s2">&quot;Article&quot;</span> <span class="ow">and</span> <span class="s2">&quot;author&quot;</span> <span class="ow">in</span> <span class="n">content</span><span class="p">:</span>
+            <span class="n">author_data</span> <span class="o">=</span> <span class="n">content</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;author&quot;</span><span class="p">,</span> <span class="p">{})</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">author_data</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+                <span class="n">author_data</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="n">author_data</span><span class="p">}</span>
+            
+            <span class="n">publisher_data</span> <span class="o">=</span> <span class="n">content</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;publisher&quot;</span><span class="p">,</span> <span class="p">{})</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">publisher_data</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+                <span class="n">publisher_data</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="n">publisher_data</span><span class="p">}</span>
+            
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">add_article_with_author_publisher</span><span class="p">(</span>
+                <span class="n">content</span><span class="p">,</span> <span class="n">author_data</span><span class="p">,</span> <span class="n">publisher_data</span>
+            <span class="p">)</span>
+        
+        <span class="k">elif</span> <span class="n">primary_type</span> <span class="o">==</span> <span class="s2">&quot;FAQPage&quot;</span> <span class="ow">and</span> <span class="s2">&quot;questions&quot;</span> <span class="ow">in</span> <span class="n">content</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">add_faq_with_questions</span><span class="p">(</span><span class="n">content</span><span class="p">[</span><span class="s2">&quot;questions&quot;</span><span class="p">])</span>
+        
+        <span class="k">elif</span> <span class="n">primary_type</span> <span class="o">==</span> <span class="s2">&quot;Product&quot;</span><span class="p">:</span>
+            <span class="n">product_data</span> <span class="o">=</span> <span class="n">content</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;product&quot;</span><span class="p">,</span> <span class="n">content</span><span class="p">)</span>
+            <span class="n">offers_data</span> <span class="o">=</span> <span class="n">content</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;offers&quot;</span><span class="p">,</span> <span class="p">{})</span>
+            <span class="n">reviews</span> <span class="o">=</span> <span class="n">content</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;reviews&quot;</span><span class="p">,</span> <span class="p">[])</span>
+            
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">add_product_with_offers_reviews</span><span class="p">(</span>
+                <span class="n">product_data</span><span class="p">,</span> <span class="n">offers_data</span><span class="p">,</span> <span class="n">reviews</span>
+            <span class="p">)</span>
+        
+        <span class="k">else</span><span class="p">:</span>
+            <span class="c1"># Generic WebPage</span>
+            <span class="n">page_node</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_node</span><span class="p">(</span>
+                <span class="n">primary_type</span><span class="p">,</span>
+                <span class="p">{</span>
+                    <span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="n">content</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;name&quot;</span><span class="p">,</span> <span class="n">content</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;headline&quot;</span><span class="p">)),</span>
+                    <span class="s2">&quot;description&quot;</span><span class="p">:</span> <span class="n">content</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;description&quot;</span><span class="p">),</span>
+                    <span class="s2">&quot;url&quot;</span><span class="p">:</span> <span class="n">content</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;url&quot;</span><span class="p">)</span>
+                <span class="p">},</span>
+                <span class="s2">&quot;#webpage&quot;</span>
+            <span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">graph</span><span class="o">.</span><span class="n">add_node</span><span class="p">(</span><span class="n">page_node</span><span class="p">)</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">graph</span></div>
+
+    
+<div class="viewcode-block" id="SchemaGraphBuilder.reset">
+<a class="viewcode-back" href="../api.html#schema_graph.SchemaGraphBuilder.reset">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">reset</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Reset the builder with a fresh graph.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">graph</span> <span class="o">=</span> <span class="n">SchemaGraph</span><span class="p">()</span></div>
+</div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2024, SEO/GEO Framework Team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

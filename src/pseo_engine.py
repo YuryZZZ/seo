@@ -10,7 +10,29 @@ import re
 import hashlib
 import random
 from typing import Dict, List, Any, Optional
-from jinja2 import Template
+
+try:
+    from jinja2 import Template
+except ImportError:  # pragma: no cover - lightweight fallback when jinja2 is unavailable
+    class Template:  # type: ignore[no-redef]
+        """Minimal Jinja2-compatible {{ var }} template renderer fallback."""
+
+        _VAR_PATTERN = re.compile(r"\{\{\s*([a-zA-Z_][a-zA-Z0-9_.]*)\s*\}\}")
+
+        def __init__(self, source: str):
+            self.source = source
+
+        def render(self, **context: Any) -> str:
+            def _replace(match: re.Match) -> str:
+                val: Any = context
+                for part in match.group(1).split("."):
+                    if isinstance(val, dict):
+                        val = val.get(part, "")
+                    else:
+                        val = getattr(val, part, "")
+                return "" if val is None else str(val)
+
+            return self._VAR_PATTERN.sub(_replace, self.source)
 
 
 class PSEODataParser:

@@ -1,6 +1,8 @@
 import os
 import json
 import logging
+import re
+import sys
 import requests
 from typing import List, Dict, Any, Optional
 from collections import Counter
@@ -16,16 +18,31 @@ class EntityExtractor:
     def __init__(self):
         self.google_kg_api_key = os.getenv("GOOGLE_KG_API_KEY")
         self._spacy = None
-        self.nlp = None
+        self._nlp = None
 
-        try:
-            import spacy
-            self._spacy = spacy
-            # Keep initialization lightweight for general test/import paths.
-            self.nlp = spacy.blank("en")
-        except ImportError:
-            logger.error("spaCy is not installed. Please run: pip install spacy")
-            self.nlp = None
+    @property
+    def nlp(self):
+        """Lazy load spaCy only when already loaded or explicitly enabled to avoid CuPy/CUDA probe hangs."""
+        if self._nlp is None:
+            use_spacy = (
+                "spacy" in sys.modules
+                or os.getenv("ENTITY_EXTRACTOR_USE_SPACY", "").lower() in ("1", "true", "yes")
+            )
+            if not use_spacy:
+                self._nlp = False
+                return None
+            try:
+                import spacy
+                self._spacy = spacy
+                self._nlp = spacy.blank("en")
+            except Exception as e:
+                logger.debug(f"spaCy lazy load fallback: {e}")
+                self._nlp = False
+        return self._nlp if self._nlp is not False else None
+
+    @nlp.setter
+    def nlp(self, value):
+        self._nlp = value
 
     def extract_entities(self, text: str) -> List[Dict[str, Any]]:
         """
@@ -214,11 +231,14 @@ class EntityExtractor:
         Calculate importance scoring (salience) for entities found in the text.
         Uses term frequency and positional weighting.
         """
-        if not self.nlp or not text.strip():
+        if not text.strip():
             return {e: 0.0 for e in entities}
-            
-        doc = self.nlp(text.lower())
-        words = [token.text for token in doc if token.is_alpha]
+
+        if self.nlp:
+            doc = self.nlp(text.lower())
+            words = [token.text for token in doc if token.is_alpha]
+        else:
+            words = re.findall(r"[a-z]+", text.lower())
         total_words = len(words)
         
         if total_words == 0:

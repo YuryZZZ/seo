@@ -1,0 +1,51 @@
+{
+  "pillar_id": "02_geo_and_gsc_visibility",
+  "title": "GEO, AI Search Visibility & GSC Generative AI Reporting",
+  "version": "2026.12",
+  "priority": "P0",
+  "core_principle": "GEO is still SEO: AI Overviews & AI Mode run on Google's core index via RAG and query fan-out. Only link-bearing impressions count.",
+  "rules": [
+    {
+      "id": "GEO-01",
+      "name": "GSC generativeAi API Scope",
+      "rule": "Ingest Search Analytics API with the 'generativeAi' scope to track clicks, impressions, CTR, query groups, and AI impression share separately from classic organic rows.",
+      "severity": "blocker",
+      "repo_targets": ["src/seo_analytics.py", "src/ai_overview_optimizer.py", "src/orchestrator.py"]
+    },
+    {
+      "id": "GEO-02",
+      "name": "Link-Bearing Impression Truth",
+      "rule": "Count an AI Overview / AI Mode impression ONLY when a clickable link is present. Unlinked brand mentions count as 0 impressions in GSC.",
+      "severity": "high",
+      "repo_targets": ["src/seo_analytics.py"]
+    },
+    {
+      "id": "GEO-03",
+      "name": "Query Fan-Out Coverage",
+      "rule": "Cover the primary query plus at least 5 sub-queries per topic cluster, targeting >= 80% sub-query coverage (4 of 5 minimum).",
+      "severity": "high",
+      "repo_targets": ["src/geo_researcher.py", "src/content_generator.py", "src/master_copywriter.py"]
+    },
+    {
+      "id": "GEO-04",
+      "name": "Anti-Artificial-Chunking & Anti-AI-Slop Gate",
+      "rule": "Reject bot-only content chunking and excessive Markdown formatting. Keep single-sentence sections <= 20% of total sections and include verifiable non-commodity value.",
+      "severity": "blocker",
+      "repo_targets": ["src/validation_gates.py", "src/humanization_patterns.py", "src/automators/section_k/"]
+    },
+    {
+      "id": "GEO-05",
+      "name": "llms.txt Zero Scoring Weight",
+      "rule": "Set llms.txt scoring weight to 0.0. Google Search ignores llms.txt; keep only as an optional coding-agent convenience, never as a substitute for SSR, sitemaps, or schema.",
+      "severity": "high",
+      "repo_targets": ["src/geo_optimizer.py", "src/automators/section_e/"]
+    }
+  ],
+  "thresholds": {
+    "llms_txt_weight": 0.0,
+    "min_fan_out_subqueries": 5,
+    "min_fan_out_coverage": 0.80,
+    "max_single_sentence_section_ratio": 0.20,
+    "ctr_tolerance": 0.0005
+  }
+}

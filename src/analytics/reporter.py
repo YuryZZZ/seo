@@ -1,7 +1,10 @@
 import logging
+import urllib.parse
 import requests
 from typing import Dict, List, Any, Optional
 from datetime import datetime
+
+from src.apis.google_analytics import GoogleAnalyticsClient, redact_credentials
 
 logger = logging.getLogger(__name__)
 
@@ -18,23 +21,78 @@ class AnalyticsReporter:
     Integrates Google Analytics 4 (GA4) with Google Search Console (GSC)
     to perform unified SEO performance auditing and anomaly detection.
     """
-    def __init__(self, config: ReportConfig):
+    def __init__(self, config: ReportConfig, ga4_client: Optional[GoogleAnalyticsClient] = None):
         self.config = config
+        self.ga4_client = ga4_client
 
-    def fetch_ga4_metrics(self, url: str, days: int = 30) -> Dict[str, Any]:
-        """
-        Simulates fetching pageviews, bounce rate, and average engagement time from GA4.
-        Falls back to a safe mock pattern if API credentials are not active.
-        """
-        # In a production environment, you would use google-analytics-data BetaAnalyticsDataClient
+    @staticmethod
+    def _fallback_ga4_metrics(url: str, days: int) -> Dict[str, Any]:
         return {
             "url": url,
             "period_days": days,
             "pageviews": 1500,
             "bounce_rate": 0.42,  # 42%
             "average_engagement_time_sec": 124.5,
-            "status": "inferred_ga4_metrics"
+            "status": "inferred_ga4_metrics",
         }
+
+    def fetch_ga4_metrics(self, url: str, days: int = 30) -> Dict[str, Any]:
+        """
+        Fetches pageviews, bounce rate, and average engagement time from GA4 via
+        GoogleAnalyticsClient when credentials are configured, falling back safely
+        when GA4 credentials or property_id are not active.
+        """
+        property_id = (self.config.property_id or "").strip() if self.config.property_id else ""
+        if not property_id:
+            return self._fallback_ga4_metrics(url, days)
+
+        try:
+            client = self.ga4_client or GoogleAnalyticsClient(property_id=property_id)
+            if getattr(client, "_auth_mode", "unconfigured") == "unconfigured":
+                return self._fallback_ga4_metrics(url, days)
+
+            parsed = urllib.parse.urlparse(url)
+            page_path = parsed.path or "/"
+            period_days = max(1, int(days))
+            report = client.get_page_performance(
+                property_id=property_id,
+                start_date=f"{period_days}daysAgo",
+                end_date="today",
+                limit=50,
+                path_prefix=page_path,
+            )
+            rows = report.get("rows") or []
+            norm_target = page_path.rstrip("/") or "/"
+            matched = [
+                r for r in rows
+                if (str(r.get("pagePath") or "").rstrip("/") or "/") == norm_target
+            ] or rows
+            if not matched:
+                return {
+                    "url": url,
+                    "period_days": days,
+                    "pageviews": 0,
+                    "bounce_rate": 0.0,
+                    "average_engagement_time_sec": 0.0,
+                    "status": "ga4_live_empty",
+                    "property_id": report.get("property_id") or property_id,
+                }
+            pageviews = sum(int(r.get("screenPageViews", 0)) for r in matched)
+            bounce_rate = round(sum(float(r.get("bounceRate", 0.0)) for r in matched) / len(matched), 4)
+            avg_duration = round(sum(float(r.get("averageSessionDuration", 0.0)) for r in matched) / len(matched), 2)
+            return {
+                "url": url,
+                "period_days": days,
+                "pageviews": pageviews,
+                "bounce_rate": bounce_rate,
+                "average_engagement_time_sec": avg_duration,
+                "status": "ga4_live",
+                "property_id": report.get("property_id") or property_id,
+                "row_count": len(matched),
+            }
+        except Exception as exc:
+            logger.warning("GA4 live fetch unavailable, using fallback metrics: %s", redact_credentials(str(exc)))
+            return self._fallback_ga4_metrics(url, days)
 
     def merge_ga4_and_gsc(self, ga4_data: Dict[str, Any], gsc_data: Dict[str, Any]) -> Dict[str, Any]:
         """

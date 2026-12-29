@@ -1,0 +1,273 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>geo_researcher &mdash; SEO/GEO Framework 1.0.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=8d563738"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            SEO/GEO Framework
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../user_guide.html">User Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../architecture.html">Architecture</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">SEO/GEO Framework</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="index.html">Module code</a></li>
+      <li class="breadcrumb-item active">geo_researcher</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for geo_researcher</h1><div class="highlight"><pre>
+<span></span><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">List</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Optional</span>
+
+<span class="n">logging</span><span class="o">.</span><span class="n">basicConfig</span><span class="p">(</span><span class="n">level</span><span class="o">=</span><span class="n">logging</span><span class="o">.</span><span class="n">INFO</span><span class="p">,</span> <span class="nb">format</span><span class="o">=</span><span class="s1">&#39;</span><span class="si">%(asctime)s</span><span class="s1"> - </span><span class="si">%(name)s</span><span class="s1"> - </span><span class="si">%(levelname)s</span><span class="s1"> - </span><span class="si">%(message)s</span><span class="s1">&#39;</span><span class="p">)</span>
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+<div class="viewcode-block" id="GEOResearcher">
+<a class="viewcode-back" href="../api.html#geo_researcher.GEOResearcher">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">GEOResearcher</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Generative Engine Optimization (GEO) &amp; SEO Researcher framework.</span>
+<span class="sd">    Provides automated methods for gathering SERP data, entities, intent classification, </span>
+<span class="sd">    and competitor gaps.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+<div class="viewcode-block" id="GEOResearcher.__init__">
+<a class="viewcode-back" href="../api.html#geo_researcher.GEOResearcher.__init__">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">search_api_key</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">kg_api_key</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">search_api_key</span> <span class="o">=</span> <span class="n">search_api_key</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">kg_api_key</span> <span class="o">=</span> <span class="n">kg_api_key</span></div>
+
+
+<div class="viewcode-block" id="GEOResearcher.fetch_serp_snapshot">
+<a class="viewcode-back" href="../api.html#geo_researcher.GEOResearcher.fetch_serp_snapshot">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">fetch_serp_snapshot</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">num_results</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get top URLs and titles for a given query.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Fetching SERP snapshot for: &#39;</span><span class="si">{</span><span class="n">query</span><span class="si">}</span><span class="s2">&#39; (limit: </span><span class="si">{</span><span class="n">num_results</span><span class="si">}</span><span class="s2">)&quot;</span><span class="p">)</span>
+        <span class="c1"># In production, this would integrate with Google Search API, SerpApi, or DataForSEO</span>
+        <span class="c1"># Returning a structured placeholder for framework integration</span>
+        <span class="k">return</span> <span class="p">[</span>
+            <span class="p">{</span>
+                <span class="s2">&quot;rank&quot;</span><span class="p">:</span> <span class="n">i</span><span class="p">,</span>
+                <span class="s2">&quot;title&quot;</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;Top Guide to </span><span class="si">{</span><span class="n">query</span><span class="o">.</span><span class="n">title</span><span class="p">()</span><span class="si">}</span><span class="s2"> - Rank </span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;url&quot;</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;https://example.com/guide-</span><span class="si">{</span><span class="n">query</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">&#39; &#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;-&#39;</span><span class="p">)</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;snippet&quot;</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;A comprehensive guide covering the most important aspects of </span><span class="si">{</span><span class="n">query</span><span class="si">}</span><span class="s2">.&quot;</span>
+            <span class="p">}</span>
+            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">num_results</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="p">]</span></div>
+
+
+<div class="viewcode-block" id="GEOResearcher.extract_paa_questions">
+<a class="viewcode-back" href="../api.html#geo_researcher.GEOResearcher.extract_paa_questions">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">extract_paa_questions</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Extract &#39;People Also Ask&#39; (PAA) questions from search results.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Extracting PAA questions for: &#39;</span><span class="si">{</span><span class="n">query</span><span class="si">}</span><span class="s2">&#39;&quot;</span><span class="p">)</span>
+        <span class="c1"># In production, parses SerpApi PAA box</span>
+        <span class="k">return</span> <span class="p">[</span>
+            <span class="sa">f</span><span class="s2">&quot;How does </span><span class="si">{</span><span class="n">query</span><span class="si">}</span><span class="s2"> work?&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;What are the main benefits of </span><span class="si">{</span><span class="n">query</span><span class="si">}</span><span class="s2">?&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;Is </span><span class="si">{</span><span class="n">query</span><span class="si">}</span><span class="s2"> worth the investment?&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;How to get started with </span><span class="si">{</span><span class="n">query</span><span class="si">}</span><span class="s2">?&quot;</span>
+        <span class="p">]</span></div>
+
+
+<div class="viewcode-block" id="GEOResearcher.get_entity_mids">
+<a class="viewcode-back" href="../api.html#geo_researcher.GEOResearcher.get_entity_mids">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_entity_mids</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">keyword</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get Knowledge Graph Machine IDs (MIDs) for primary entities to use in schema markup.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Fetching Entity MIDs for: &#39;</span><span class="si">{</span><span class="n">keyword</span><span class="si">}</span><span class="s2">&#39;&quot;</span><span class="p">)</span>
+        <span class="c1"># In production, calls Google Knowledge Graph Search API</span>
+        <span class="n">base_mid</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;/m/0_</span><span class="si">{</span><span class="n">keyword</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">&#39; &#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;&#39;</span><span class="p">)[:</span><span class="mi">4</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="k">return</span> <span class="p">[</span>
+            <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="n">keyword</span><span class="o">.</span><span class="n">title</span><span class="p">(),</span> <span class="s2">&quot;mid&quot;</span><span class="p">:</span> <span class="n">base_mid</span><span class="p">,</span> <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;Thing&quot;</span><span class="p">},</span>
+            <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">keyword</span><span class="o">.</span><span class="n">title</span><span class="p">()</span><span class="si">}</span><span class="s2"> Concept&quot;</span><span class="p">,</span> <span class="s2">&quot;mid&quot;</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">base_mid</span><span class="si">}</span><span class="s2">_concept&quot;</span><span class="p">,</span> <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;Concept&quot;</span><span class="p">}</span>
+        <span class="p">]</span></div>
+
+
+<div class="viewcode-block" id="GEOResearcher.analyze_competitor_gaps">
+<a class="viewcode-back" href="../api.html#geo_researcher.GEOResearcher.analyze_competitor_gaps">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">analyze_competitor_gaps</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">our_content</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Find missing sub-topics in our content compared to top competitors.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Analyzing competitor gaps for: &#39;</span><span class="si">{</span><span class="n">query</span><span class="si">}</span><span class="s2">&#39;&quot;</span><span class="p">)</span>
+        <span class="c1"># In production, runs TF-IDF or embeddings comparison between top 10 URLs and our_content</span>
+        <span class="k">return</span> <span class="p">[</span>
+            <span class="s2">&quot;Advanced use cases and edge cases&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;Pricing comparisons and cost analysis&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;Historical background and evolution&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;Integration tutorials&quot;</span>
+        <span class="p">]</span></div>
+
+
+<div class="viewcode-block" id="GEOResearcher.classify_search_intent">
+<a class="viewcode-back" href="../api.html#geo_researcher.GEOResearcher.classify_search_intent">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">classify_search_intent</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Classify query intent (Informational, Transactional, Navigational, Commercial).</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">query_lower</span> <span class="o">=</span> <span class="n">query</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+        
+        <span class="n">transactional_modifiers</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;buy&quot;</span><span class="p">,</span> <span class="s2">&quot;price&quot;</span><span class="p">,</span> <span class="s2">&quot;cheap&quot;</span><span class="p">,</span> <span class="s2">&quot;purchase&quot;</span><span class="p">,</span> <span class="s2">&quot;discount&quot;</span><span class="p">,</span> <span class="s2">&quot;order&quot;</span><span class="p">]</span>
+        <span class="n">commercial_modifiers</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;best&quot;</span><span class="p">,</span> <span class="s2">&quot;top&quot;</span><span class="p">,</span> <span class="s2">&quot;review&quot;</span><span class="p">,</span> <span class="s2">&quot;vs&quot;</span><span class="p">,</span> <span class="s2">&quot;compare&quot;</span><span class="p">,</span> <span class="s2">&quot;alternative&quot;</span><span class="p">]</span>
+        <span class="n">informational_modifiers</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;how&quot;</span><span class="p">,</span> <span class="s2">&quot;what&quot;</span><span class="p">,</span> <span class="s2">&quot;why&quot;</span><span class="p">,</span> <span class="s2">&quot;guide&quot;</span><span class="p">,</span> <span class="s2">&quot;tutorial&quot;</span><span class="p">,</span> <span class="s2">&quot;learn&quot;</span><span class="p">,</span> <span class="s2">&quot;definition&quot;</span><span class="p">,</span> <span class="s2">&quot;meaning&quot;</span><span class="p">]</span>
+        
+        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">word</span> <span class="ow">in</span> <span class="n">query_lower</span> <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">transactional_modifiers</span><span class="p">):</span>
+            <span class="k">return</span> <span class="s2">&quot;Transactional&quot;</span>
+        <span class="k">elif</span> <span class="nb">any</span><span class="p">(</span><span class="n">word</span> <span class="ow">in</span> <span class="n">query_lower</span> <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">commercial_modifiers</span><span class="p">):</span>
+            <span class="k">return</span> <span class="s2">&quot;Commercial Investigation&quot;</span>
+        <span class="k">elif</span> <span class="nb">any</span><span class="p">(</span><span class="n">word</span> <span class="ow">in</span> <span class="n">query_lower</span> <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">informational_modifiers</span><span class="p">):</span>
+            <span class="k">return</span> <span class="s2">&quot;Informational&quot;</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">return</span> <span class="s2">&quot;Informational/Navigational&quot;</span></div>
+
+
+<div class="viewcode-block" id="GEOResearcher.extract_voice_keywords">
+<a class="viewcode-back" href="../api.html#geo_researcher.GEOResearcher.extract_voice_keywords">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">extract_voice_keywords</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Extract conversational queries suitable for Voice Search (long-tail, natural language).</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Extracting voice keywords for: &#39;</span><span class="si">{</span><span class="n">query</span><span class="si">}</span><span class="s2">&#39;&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">[</span>
+            <span class="sa">f</span><span class="s2">&quot;Hey Siri, what&#39;s the best way to do </span><span class="si">{</span><span class="n">query</span><span class="si">}</span><span class="s2">?&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;Okay Google, explain </span><span class="si">{</span><span class="n">query</span><span class="si">}</span><span class="s2"> to me.&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;Alexa, find information about </span><span class="si">{</span><span class="n">query</span><span class="si">}</span><span class="s2">.&quot;</span>
+        <span class="p">]</span></div>
+
+
+<div class="viewcode-block" id="GEOResearcher.get_information_gain_directive">
+<a class="viewcode-back" href="../api.html#geo_researcher.GEOResearcher.get_information_gain_directive">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_information_gain_directive</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Provide a directive/prompt to ensure unique value proposition (Information Gain).</span>
+<span class="sd">        This ensures the LLM doesn&#39;t just rehash existing SERP content.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Generating information gain directive for: &#39;</span><span class="si">{</span><span class="n">query</span><span class="si">}</span><span class="s2">&#39;&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;To achieve Information Gain for &#39;</span><span class="si">{</span><span class="n">query</span><span class="si">}</span><span class="s2">&#39;, ensure you include:</span><span class="se">\n</span><span class="s2">&quot;</span>
+            <span class="s2">&quot;1) Original data or personal case studies.</span><span class="se">\n</span><span class="s2">&quot;</span>
+            <span class="s2">&quot;2) A unique visual framework or infographic concept.</span><span class="se">\n</span><span class="s2">&quot;</span>
+            <span class="s2">&quot;3) Expert quotes not found on page 1 of Google.</span><span class="se">\n</span><span class="s2">&quot;</span>
+            <span class="s2">&quot;4) A contrarian perspective that challenges the current consensus.&quot;</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="GEOResearcher.get_authoritative_sources">
+<a class="viewcode-back" href="../api.html#geo_researcher.GEOResearcher.get_authoritative_sources">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_authoritative_sources</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Find .edu, .gov, or high-DR URLs to use as authoritative citations.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Finding authoritative sources for: &#39;</span><span class="si">{</span><span class="n">query</span><span class="si">}</span><span class="s2">&#39;&quot;</span><span class="p">)</span>
+        <span class="n">query_slug</span> <span class="o">=</span> <span class="n">query</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">&#39; &#39;</span><span class="p">,</span> <span class="s1">&#39;+&#39;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">[</span>
+            <span class="sa">f</span><span class="s2">&quot;https://www.nasa.gov/search?q=</span><span class="si">{</span><span class="n">query_slug</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;https://www.usa.gov/search?q=</span><span class="si">{</span><span class="n">query_slug</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;https://www.harvard.edu/search?q=</span><span class="si">{</span><span class="n">query_slug</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="p">]</span></div>
+</div>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">&quot;__main__&quot;</span><span class="p">:</span>
+    <span class="c1"># Test the GEOResearcher</span>
+    <span class="n">researcher</span> <span class="o">=</span> <span class="n">GEOResearcher</span><span class="p">()</span>
+    <span class="n">test_query</span> <span class="o">=</span> <span class="s2">&quot;generative engine optimization&quot;</span>
+    
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;SERP Snapshot:&quot;</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">researcher</span><span class="o">.</span><span class="n">fetch_serp_snapshot</span><span class="p">(</span><span class="n">test_query</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Intent:&quot;</span><span class="p">,</span> <span class="n">researcher</span><span class="o">.</span><span class="n">classify_search_intent</span><span class="p">(</span><span class="n">test_query</span><span class="p">))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Entity MIDs:&quot;</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">researcher</span><span class="o">.</span><span class="n">get_entity_mids</span><span class="p">(</span><span class="n">test_query</span><span class="p">),</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Voice Keywords:&quot;</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">researcher</span><span class="o">.</span><span class="n">extract_voice_keywords</span><span class="p">(</span><span class="n">test_query</span><span class="p">),</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Information Gain:&quot;</span><span class="p">,</span> <span class="n">researcher</span><span class="o">.</span><span class="n">get_information_gain_directive</span><span class="p">(</span><span class="n">test_query</span><span class="p">))</span>
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2024, SEO/GEO Framework Team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

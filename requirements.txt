@@ -8,7 +8,6 @@ click>=8.0.0
 
 # Async
 aiohttp>=3.8.0
-asyncio>=3.4.3
 
 # Testing
 pytest>=7.0.0

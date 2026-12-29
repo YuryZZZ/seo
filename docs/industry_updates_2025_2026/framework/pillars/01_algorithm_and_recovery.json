@@ -1,0 +1,49 @@
+{
+  "pillar_id": "01_algorithm_and_recovery",
+  "title": "Algorithm Updates, Attribution & Recovery Asymmetry",
+  "version": "2026.12",
+  "priority": "P0",
+  "core_principle": "Never reactively edit pages inside a Core Update window, and never treat spammy-link losses as recoverable.",
+  "rules": [
+    {
+      "id": "ALG-01",
+      "name": "Update Window Suppression",
+      "rule": "Tag any traffic/ranking anomaly within ±7 days of a Google Core, Spam, or Discover update as 'update_window' and suppress automated decay-driven rewrites.",
+      "severity": "blocker",
+      "repo_targets": ["src/seo_analytics.py", "src/decay.py", "src/orchestrator.py"]
+    },
+    {
+      "id": "ALG-02",
+      "name": "Core vs Spam Overlap Disambiguation",
+      "rule": "Always cross-check overlapping rollouts (e.g., Dec 2–18 2026 Core vs Dec 8–9 2026 Spam). Sharp 24–48h cliffs point to Spam; multi-week shifts point to Core.",
+      "severity": "high",
+      "repo_targets": ["src/seo_analytics.py"]
+    },
+    {
+      "id": "ALG-03",
+      "name": "Recovery Asymmetry Budget Allocation",
+      "rule": "Content-spam penalties can recover after remediation. Neutralized spammy-link boosts are permanently lost — allocate zero 'link recovery' budget expecting prior boosts back.",
+      "severity": "high",
+      "repo_targets": ["src/qa_gatekeeper.py", "src/validation_gates.py"]
+    },
+    {
+      "id": "ALG-04",
+      "name": "Discover Local & Anti-Clickbait Gate",
+      "rule": "For Discover-eligible content (post-Feb 2026 Discover Core Update), enforce country/local entity relevance, non-clickbait titles, and demonstrated author expertise.",
+      "severity": "medium",
+      "repo_targets": ["src/content_generator.py", "src/entity_extractor.py", "src/automators/section_i/"]
+    },
+    {
+      "id": "ALG-05",
+      "name": "Jan 2027 Core Update Freeze Protocol",
+      "rule": "Before the pre-announced Jan 2027 Core Update opens: snapshot 28d GSC/GA4/Merchant Center, maintain 120d change log, cut rollback tag, freeze index-affecting deploys, and wait 7+ days before diagnosing.",
+      "severity": "blocker",
+      "repo_targets": ["src/orchestrator.py", "src/seo_analytics.py"]
+    }
+  ],
+  "tracked_windows_source": "../updates_catalog.json",
+  "kpis": [
+    {"name": "link_bearing_impression_drop_alert_pct", "threshold": 8.0, "operator": "<="},
+    {"name": "diagnosis_delay_days_after_update_start", "threshold": 7, "operator": ">="}
+  ]
+}

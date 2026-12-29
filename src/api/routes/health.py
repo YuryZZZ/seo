@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Query
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional
 import sys
 import os
@@ -14,8 +14,9 @@ async def health_check():
     return HealthResponse(
         status="healthy",
         version="1.0.0",
-        timestamp=datetime.utcnow()
+        timestamp=datetime.now(timezone.utc)
     )
+
 
 @router.get("/ready", status_code=200)
 async def readiness_probe():

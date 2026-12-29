@@ -1,0 +1,91 @@
+"""FastAPI Router for Enterprise Podcast & Audio SEO Engine."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException, status
+
+from src.podcast_seo import EnterprisePodcastAudioSEOEngine
+from src.api.schemas import (
+    PodcastAudioSEOAuditResponse,
+    PodcastEpisodeAuditRequest,
+    PodcastRSSCheckRequest,
+    PodcastRSSCheckResponse,
+    PodcastSchemaGenerateRequest,
+    PodcastSchemaGenerateResponse,
+    PodcastStandardsResponse,
+    PodcastWebVTTGenerateRequest,
+    PodcastWebVTTGenerateResponse,
+)
+
+router = APIRouter(prefix="/api/v1/podcast", tags=["podcast-seo"])
+_engine = EnterprisePodcastAudioSEOEngine()
+
+
+@router.post(
+    "/audit",
+    response_model=PodcastAudioSEOAuditResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Audit podcast episode and audio discoverability for Apple, Spotify & Google",
+)
+def audit_podcast_episode_endpoint(payload: PodcastEpisodeAuditRequest) -> PodcastAudioSEOAuditResponse:
+    """Evaluates audio enclosure, square artwork, spoken transcript depth, metadata and directory eligibility."""
+    try:
+        return _engine.audit_episode(payload)
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+@router.post(
+    "/rss-check",
+    response_model=PodcastRSSCheckResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Audit Podcast RSS 2.0 + Apple Podcasts (itunes:*) + Podcast Index (podcast:*) feed",
+)
+def check_podcast_rss_endpoint(payload: PodcastRSSCheckRequest) -> PodcastRSSCheckResponse:
+    """Validates RSS 2.0 XML, itunes:* & podcast:* tags, GUID uniqueness, duration parsing, artwork, and distribution eligibility."""
+    try:
+        return _engine.audit_rss_feed(payload)
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+@router.post(
+    "/generate-schema",
+    response_model=PodcastSchemaGenerateResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Synthesize Schema.org PodcastEpisode & PodcastSeries JSON-LD structured data",
+)
+def generate_podcast_schema_endpoint(payload: PodcastSchemaGenerateRequest) -> PodcastSchemaGenerateResponse:
+    """Synthesizes compliant Schema.org PodcastEpisode JSON-LD with associatedMedia AudioObject and series details."""
+    try:
+        return _engine.generate_schema(payload)
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+@router.post(
+    "/generate-webvtt",
+    response_model=PodcastWebVTTGenerateResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Synthesize W3C WebVTT transcript file with speaker cue labels and timestamps",
+)
+def generate_podcast_webvtt_endpoint(payload: PodcastWebVTTGenerateRequest) -> PodcastWebVTTGenerateResponse:
+    """Synthesizes W3C WebVTT transcript cues for audio player synchronization and speech indexing."""
+    try:
+        return _engine.generate_webvtt(payload)
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+@router.get(
+    "/standards",
+    response_model=PodcastStandardsResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Retrieve authoritative podcast specifications for Apple, Spotify & Google",
+)
+def get_podcast_standards_endpoint() -> PodcastStandardsResponse:
+    """Returns technical criteria for RSS feeds, enclosures, artwork, and Schema.org audio markup."""
+    try:
+        return _engine.get_standards()
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc))

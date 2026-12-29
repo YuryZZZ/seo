@@ -1,0 +1,203 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>User Guide &mdash; SEO/GEO Framework 1.0.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=8d563738"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Architecture" href="architecture.html" />
+    <link rel="prev" title="API Reference" href="api.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            SEO/GEO Framework
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Reference</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">User Guide</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#installation">Installation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#configuration">Configuration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#basic-usage">Basic Usage</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#processing-content">Processing Content</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#generating-schema-markup">Generating Schema Markup</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#voice-search-optimization">Voice Search Optimization</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#cli-usage">CLI Usage</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#best-practices">Best Practices</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="architecture.html">Architecture</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">SEO/GEO Framework</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">User Guide</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/user_guide.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="user-guide">
+<h1>User Guide<a class="headerlink" href="#user-guide" title="Link to this heading"></a></h1>
+<p>This guide walks you through using the SEO/GEO Framework for content optimization.</p>
+<section id="installation">
+<h2>Installation<a class="headerlink" href="#installation" title="Link to this heading"></a></h2>
+<p>Clone the repository and install in development mode:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">git</span> <span class="n">clone</span> <span class="o">&lt;</span><span class="n">repository</span><span class="o">-</span><span class="n">url</span><span class="o">&gt;</span>
+<span class="n">cd</span> <span class="n">seo</span>
+<span class="n">pip</span> <span class="n">install</span> <span class="o">-</span><span class="n">e</span> <span class="o">.</span>
+</pre></div>
+</div>
+</section>
+<section id="configuration">
+<h2>Configuration<a class="headerlink" href="#configuration" title="Link to this heading"></a></h2>
+<p>The framework uses environment variables for configuration. Create a <code class="docutils literal notranslate"><span class="pre">.env</span></code> file:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">OPENAI_API_KEY</span><span class="o">=</span><span class="n">your_api_key</span>
+<span class="n">DATABASE_URL</span><span class="o">=</span><span class="n">postgresql</span><span class="p">:</span><span class="o">//</span><span class="n">user</span><span class="p">:</span><span class="k">pass</span><span class="nd">@localhost</span><span class="o">/</span><span class="n">seo_db</span>
+</pre></div>
+</div>
+</section>
+<section id="basic-usage">
+<h2>Basic Usage<a class="headerlink" href="#basic-usage" title="Link to this heading"></a></h2>
+<section id="processing-content">
+<h3>Processing Content<a class="headerlink" href="#processing-content" title="Link to this heading"></a></h3>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">src.orchestrator</span><span class="w"> </span><span class="kn">import</span> <span class="n">SEOGEOOrchestrator</span>
+
+<span class="c1"># Initialize the orchestrator</span>
+<span class="n">orchestrator</span> <span class="o">=</span> <span class="n">SEOGEOOrchestrator</span><span class="p">()</span>
+
+<span class="c1"># Process content</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">orchestrator</span><span class="o">.</span><span class="n">process_content</span><span class="p">({</span>
+    <span class="s1">&#39;post_title&#39;</span><span class="p">:</span> <span class="s1">&#39;My Article&#39;</span><span class="p">,</span>
+    <span class="s1">&#39;post_content&#39;</span><span class="p">:</span> <span class="s1">&#39;Article content here...&#39;</span><span class="p">,</span>
+    <span class="s1">&#39;focus_keyword&#39;</span><span class="p">:</span> <span class="s1">&#39;target keyword&#39;</span>
+<span class="p">})</span>
+</pre></div>
+</div>
+</section>
+<section id="generating-schema-markup">
+<h3>Generating Schema Markup<a class="headerlink" href="#generating-schema-markup" title="Link to this heading"></a></h3>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">src.schema_engineer</span><span class="w"> </span><span class="kn">import</span> <span class="n">SchemaEngineer</span>
+
+<span class="n">engineer</span> <span class="o">=</span> <span class="n">SchemaEngineer</span><span class="p">()</span>
+<span class="n">schema</span> <span class="o">=</span> <span class="n">engineer</span><span class="o">.</span><span class="n">generate_schema</span><span class="p">({</span>
+    <span class="s1">&#39;type&#39;</span><span class="p">:</span> <span class="s1">&#39;Article&#39;</span><span class="p">,</span>
+    <span class="s1">&#39;headline&#39;</span><span class="p">:</span> <span class="s1">&#39;Article Title&#39;</span><span class="p">,</span>
+    <span class="s1">&#39;author&#39;</span><span class="p">:</span> <span class="s1">&#39;Author Name&#39;</span>
+<span class="p">})</span>
+</pre></div>
+</div>
+</section>
+<section id="voice-search-optimization">
+<h3>Voice Search Optimization<a class="headerlink" href="#voice-search-optimization" title="Link to this heading"></a></h3>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">src.voice_search_optimizer</span><span class="w"> </span><span class="kn">import</span> <span class="n">VoiceSearchOptimizer</span>
+
+<span class="n">optimizer</span> <span class="o">=</span> <span class="n">VoiceSearchOptimizer</span><span class="p">()</span>
+<span class="n">optimized</span> <span class="o">=</span> <span class="n">optimizer</span><span class="o">.</span><span class="n">optimize_for_voice</span><span class="p">(</span>
+    <span class="n">content</span><span class="o">=</span><span class="s1">&#39;Your content here&#39;</span><span class="p">,</span>
+    <span class="n">target_questions</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;What is...?&#39;</span><span class="p">,</span> <span class="s1">&#39;How to...?&#39;</span><span class="p">]</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+</section>
+</section>
+<section id="cli-usage">
+<h2>CLI Usage<a class="headerlink" href="#cli-usage" title="Link to this heading"></a></h2>
+<p>The framework provides a command-line interface:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">python</span> <span class="o">-</span><span class="n">m</span> <span class="n">src</span><span class="o">.</span><span class="n">cli</span> <span class="n">process</span> <span class="o">--</span><span class="nb">input</span> <span class="n">content</span><span class="o">.</span><span class="n">json</span> <span class="o">--</span><span class="n">output</span> <span class="n">result</span><span class="o">.</span><span class="n">json</span>
+<span class="n">python</span> <span class="o">-</span><span class="n">m</span> <span class="n">src</span><span class="o">.</span><span class="n">cli</span> <span class="n">schema</span> <span class="o">--</span><span class="nb">type</span> <span class="n">Article</span> <span class="o">--</span><span class="n">data</span> <span class="n">article_data</span><span class="o">.</span><span class="n">json</span>
+<span class="n">python</span> <span class="o">-</span><span class="n">m</span> <span class="n">src</span><span class="o">.</span><span class="n">cli</span> <span class="n">optimize</span> <span class="o">--</span><span class="n">mode</span> <span class="n">voice</span> <span class="o">--</span><span class="nb">input</span> <span class="n">content</span><span class="o">.</span><span class="n">txt</span>
+</pre></div>
+</div>
+</section>
+<section id="best-practices">
+<h2>Best Practices<a class="headerlink" href="#best-practices" title="Link to this heading"></a></h2>
+<ol class="arabic simple">
+<li><p><strong>Batch Processing</strong>: Process multiple content items in batches for efficiency</p></li>
+<li><p><strong>Caching</strong>: Enable caching for repeated API calls</p></li>
+<li><p><strong>Error Handling</strong>: Always handle potential API errors gracefully</p></li>
+<li><p><strong>Rate Limiting</strong>: Respect API rate limits when processing large volumes</p></li>
+</ol>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="api.html" class="btn btn-neutral float-left" title="API Reference" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="architecture.html" class="btn btn-neutral float-right" title="Architecture" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2024, SEO/GEO Framework Team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

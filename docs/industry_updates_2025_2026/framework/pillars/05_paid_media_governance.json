@@ -1,0 +1,48 @@
+{
+  "pillar_id": "05_paid_media_governance",
+  "title": "Paid Search & Paid Social AI Governance",
+  "version": "2026.12",
+  "priority": "P1",
+  "core_principle": "Platform defaults decide spend unless overridden. Governance, exclusions, and creative velocity now beat manual audience or keyword micromanagement.",
+  "rules": [
+    {
+      "id": "PAID-01",
+      "name": "PMax GENERATE_IMAGE_EXTRACTION Override",
+      "rule": "Since 2026-12-04, new PMax campaigns default GENERATE_IMAGE_EXTRACTION to ON. Explicitly set OPTED_OUT on campaigns whose landing pages carry noisy or off-brand imagery.",
+      "severity": "high",
+      "repo_targets": ["src/ecommerce_seo.py", "src/validation_gates.py"]
+    },
+    {
+      "id": "PAID-02",
+      "name": "PMax Acquisition & Priority Guardrails",
+      "rule": "Exclude first-party customer lists inside PMax for net-new acquisition, use High/Low campaign prioritization to protect exact Search, and audit channel/network splits weekly.",
+      "severity": "high",
+      "repo_targets": ["src/ecommerce_seo.py"]
+    },
+    {
+      "id": "PAID-03",
+      "name": "Google Ads AI Max Negative Governance",
+      "rule": "After DSA-to-AI Max migration, enforce negative keyword lists, brand exclusions, and Data-Driven Attribution (DDA) reviews on expanded query groups.",
+      "severity": "medium",
+      "repo_targets": ["src/seo_analytics.py"]
+    },
+    {
+      "id": "PAID-04",
+      "name": "Meta Andromeda & GEM Creative Factory",
+      "rule": "Following the Oct 29 2026 Andromeda/GEM upgrade (+15.7%), treat creative diversity (target 20+ distinct concepts/channel/month) as the primary targeting lever.",
+      "severity": "medium",
+      "repo_targets": []
+    },
+    {
+      "id": "PAID-05",
+      "name": "TikTok Shop & ChatGPT Ads Feed Hygiene",
+      "rule": "Maintain clean bulk product catalogs, category templates, and self-serve ChatGPT Ads product feeds aligned with Merchant Center truth.",
+      "severity": "medium",
+      "repo_targets": ["src/ecommerce_seo.py"]
+    }
+  ],
+  "thresholds": {
+    "pmax_image_extraction_default_date": "2026-12-04",
+    "meta_creative_concepts_per_month_target": 20
+  }
+}

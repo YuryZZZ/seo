@@ -25,6 +25,7 @@ try:
     from .backlink_analyzer import BacklinkAnalyzer
     from .analytics_iteration import AnalyticsIteration
     from .ai_overview_optimizer import AIOverviewOptimizer
+    from .geo_researcher import GEOResearcher
 except ImportError:  # pragma: no cover
     from keyword_researcher import KeywordResearcher
     from prompts import DynamicPromptEngine, TopicContext
@@ -69,6 +70,21 @@ except ImportError:  # pragma: no cover
         from ai_overview_optimizer import AIOverviewOptimizer
     except ImportError:
         AIOverviewOptimizer = None
+    try:
+        from geo_researcher import GEOResearcher
+    except ImportError:
+        GEOResearcher = None
+
+try:
+    from .automation.master_registry import get_master_registry
+except ImportError:
+    try:
+        from automation.master_registry import get_master_registry
+    except ImportError:
+        try:
+            from src.automation.master_registry import get_master_registry
+        except ImportError:
+            get_master_registry = None
 
 logger = logging.getLogger(__name__)
 
@@ -97,6 +113,20 @@ class SEOGEOOrchestrator:
         "h2_section_max_words": 600,
     }
 
+    # Enterprise Phase-to-Field Mapping for all 200 fields + section automators
+    PHASE_FIELD_MAP = {
+        0: [f"{i:03d}" for i in range(1, 11)] + ["A7", "A9", "B1"],
+        1: [f"{i:03d}" for i in range(11, 21)] + ["C13"],
+        2: [f"{i:03d}" for i in range(21, 31)],
+        3: [f"{i:03d}" for i in range(31, 41)] + [f"{i:03d}" for i in range(86, 96)],
+        4: [f"{i:03d}" for i in range(41, 51)] + [f"{i:03d}" for i in range(61, 76)] + ["A16", "A17", "A18", "A19"],
+        5: [f"{i:03d}" for i in range(51, 61)] + ["E12", "E13", "E16", "E17"],
+        6: [f"{i:03d}" for i in range(161, 171)] + ["J1", "J2", "J3", "J4", "J5"],
+        7: [f"{i:03d}" for i in range(121, 151)] + ["L1", "L2"],
+        8: [f"{i:03d}" for i in range(76, 86)] + [f"{i:03d}" for i in range(106, 121)] + ["M1"],
+        9: [f"{i:03d}" for i in range(96, 106)] + [f"{i:03d}" for i in range(151, 161)] + [f"{i:03d}" for i in range(171, 201)] + ["N1", "N2"],
+    }
+
     def __init__(self, api_keys: Optional[Dict[str, str]] = None):
         """Initialize the SEO/GEO orchestrator."""
         self.api_keys = api_keys or {}
@@ -108,17 +138,15 @@ class SEOGEOOrchestrator:
         self.prompt_engine = DynamicPromptEngine()
         self.config = get_config()
 
+        # Initialize Master Automation Registry (200 fields + section automators)
+        self.automation_registry = get_master_registry() if get_master_registry else None
+
         # Initialize all modules — wired for real pipeline execution
         keyword_researcher = KeywordResearcher(config=self.api_keys)
         serp_analyzer = SERPAnalyzer() if SERPAnalyzer else None
         entity_extractor = EntityExtractor() if EntityExtractor else None
         if MasterCopywriter:
-            try:
-                from .llm_client import LLMClient
-            except ImportError:
-                from llm_client import LLMClient
-            llm_client = LLMClient(provider="google", model="gemini-2.5-flash")
-            copywriter = MasterCopywriter(config=self.api_keys, llm_client=llm_client)
+            copywriter = MasterCopywriter(config=self.api_keys)
         else:
             copywriter = None
         ia_architect = IAArchitect() if IAArchitect else None
@@ -128,15 +156,23 @@ class SEOGEOOrchestrator:
         backlink_analyzer = BacklinkAnalyzer(config=self.api_keys) if BacklinkAnalyzer else None
         performance_tracker = AnalyticsIteration(config=self.api_keys) if AnalyticsIteration else None
         ai_overview_optimizer = AIOverviewOptimizer() if AIOverviewOptimizer else None
+        geo_targeter = (
+            GEOResearcher(
+                search_api_key=self.api_keys.get("serp_api_key") or self.api_keys.get("google_api_key"),
+                kg_api_key=self.api_keys.get("google_api_key"),
+            )
+            if GEOResearcher
+            else None
+        )
 
-        # Initialize agents — ALL WIRED
+        # Initialize agents — ALL WIRED (12/12)
         self.agents = {
             "keyword_researcher": keyword_researcher,
             "serp_analyzer": serp_analyzer,
             "entity_extractor": entity_extractor,
             "ia_architect": ia_architect,
             "content_optimizer": copywriter,
-            "geo_targeter": None,  # GEO specialized — future
+            "geo_targeter": geo_targeter,
             "schema_generator": schema_generator,
             "backlink_analyzer": backlink_analyzer,
             "competitive_analyzer": competitor_analyzer,
@@ -154,6 +190,20 @@ class SEOGEOOrchestrator:
         if industry is not None and hasattr(industry, key):
             return getattr(industry, key)
         return self.INDUSTRY_LEADING_DEFAULTS[key]
+
+    def _resolve_focus_keyword(self, data: Dict[str, Any]) -> str:
+        """Resolve focus keyword from explicit field or target_keywords list."""
+        focus_kw = data.get("focus_keyword")
+        if isinstance(focus_kw, str) and focus_kw.strip():
+            return focus_kw.strip()
+        target_keywords = data.get("target_keywords")
+        if isinstance(target_keywords, list) and target_keywords:
+            first = str(target_keywords[0]).strip()
+            if first:
+                return first
+        elif isinstance(target_keywords, str) and target_keywords.strip():
+            return target_keywords.strip()
+        return "seo"
 
     def _create_topic_context(self, research_data: Dict[str, Any], target_url: str) -> TopicContext:
         """Create TopicContext from research data with full context injection."""
@@ -173,6 +223,197 @@ class SEOGEOOrchestrator:
             target_word_count=self._industry_leading_value("optimal_page_words"),
             content_type=research_data.get("content_type", "article"),
         )
+
+    def build_automation_context(
+        self,
+        task_data: Optional[Dict[str, Any]] = None,
+        phase_result: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """
+        Merge pipeline task data, existing phase results, and sensible defaults
+        into a unified context dictionary for field automators.
+        """
+        context: Dict[str, Any] = {}
+
+        # 1. Merge historical phase results
+        for k, v in self.results.items():
+            if isinstance(v, dict):
+                data_part = v.get("data", v)
+                if isinstance(data_part, dict):
+                    context.update(data_part)
+
+        # 2. Merge task data
+        if task_data and isinstance(task_data, dict):
+            context.update(task_data)
+
+        # 3. Merge current phase result
+        if phase_result and isinstance(phase_result, dict):
+            res_data = phase_result.get("data", phase_result)
+            if isinstance(res_data, dict):
+                context.update(res_data)
+
+        # 4. Normalize common alias keys
+        if "target_url" in context and "url" not in context:
+            context["url"] = context["target_url"]
+        elif "url" in context and "target_url" not in context:
+            context["target_url"] = context["url"]
+
+        if "target_keywords" in context:
+            tk = context["target_keywords"]
+            if isinstance(tk, list) and tk:
+                context.setdefault("focus_keyword", tk[0])
+                context.setdefault("keyword", tk[0])
+                context.setdefault("keywords", tk)
+            elif isinstance(tk, str):
+                context.setdefault("focus_keyword", tk)
+                context.setdefault("keyword", tk)
+                context.setdefault("keywords", [tk])
+
+        if "geo_locations" in context:
+            gl = context["geo_locations"]
+            if isinstance(gl, list) and gl:
+                context.setdefault("city", gl[0])
+                context.setdefault("country", "US")
+                context.setdefault("location", gl[0])
+            elif isinstance(gl, str):
+                context.setdefault("city", gl)
+                context.setdefault("country", "US")
+                context.setdefault("location", gl)
+
+        if "content" in context and "word_count" not in context:
+            text = str(context["content"])
+            context["word_count"] = len(re.findall(r"\b\w+\b", text))
+
+        return context
+
+    def automate_phase_fields(
+        self,
+        phase: int,
+        context: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """
+        Run field automators associated with a specific phase.
+        
+        Args:
+            phase: Phase index (0-9)
+            context: Context dictionary with field data
+            
+        Returns:
+            Dictionary containing execution statistics and per-field results
+        """
+        if not self.automation_registry:
+            return {
+                "phase": phase,
+                "status": "skipped",
+                "reason": "automation_registry_not_available",
+                "field_count": 0,
+                "fields": {},
+            }
+
+        field_ids = self.PHASE_FIELD_MAP.get(phase, [])
+        ctx = context or {}
+
+        raw_results = self.automation_registry.automate_all(
+            input_data=ctx,
+            context=ctx,
+            field_ids=field_ids,
+        )
+
+        field_summaries = {}
+        valid_count = 0
+        total_score = 0.0
+
+        for fid, res in raw_results.items():
+            is_valid = getattr(res, "is_valid", False)
+            if is_valid:
+                valid_count += 1
+            score = getattr(res, "score", 1.0 if is_valid else 0.0)
+            if score is None:
+                score = 1.0 if is_valid else 0.0
+            total_score += float(score)
+
+            field_summaries[fid] = {
+                "is_valid": is_valid,
+                "value": getattr(res, "value", None),
+                "score": round(float(score), 3),
+                "errors": getattr(res, "error_message", None),
+                "warnings": getattr(res, "warnings", []),
+            }
+
+        count = len(field_ids)
+        avg_score = round(total_score / max(1, count), 3) if count > 0 else 0.0
+
+        return {
+            "phase": phase,
+            "status": "completed",
+            "field_count": count,
+            "executed_count": len(raw_results),
+            "valid_count": valid_count,
+            "pass_rate": round(valid_count / max(1, count), 3) if count > 0 else 0.0,
+            "average_score": avg_score,
+            "fields": field_summaries,
+        }
+
+    def automate_all_fields(
+        self,
+        context: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """
+        Run all registered field automators across the entire framework.
+        
+        Args:
+            context: Optional context dictionary. If None, builds from self.results.
+            
+        Returns:
+            Comprehensive evaluation metrics and field breakdown.
+        """
+        if not self.automation_registry:
+            return {
+                "status": "skipped",
+                "reason": "automation_registry_not_available",
+                "fields": {},
+            }
+
+        ctx = context if context is not None else self.build_automation_context()
+        raw_results = self.automation_registry.automate_all(
+            input_data=ctx,
+            context=ctx,
+        )
+
+        field_summaries = {}
+        valid_count = 0
+        total_score = 0.0
+
+        for fid, res in raw_results.items():
+            is_valid = getattr(res, "is_valid", False)
+            if is_valid:
+                valid_count += 1
+            score = getattr(res, "score", 1.0 if is_valid else 0.0)
+            if score is None:
+                score = 1.0 if is_valid else 0.0
+            total_score += float(score)
+
+            field_summaries[fid] = {
+                "is_valid": is_valid,
+                "value": getattr(res, "value", None),
+                "score": round(float(score), 3),
+                "errors": getattr(res, "error_message", None),
+                "warnings": getattr(res, "warnings", []),
+            }
+
+        total_exec = len(raw_results)
+        stats = self.automation_registry.get_automation_stats()
+
+        return {
+            "status": "completed",
+            "total_registered": stats.get("registered_automators", total_exec),
+            "coverage_percentage": stats.get("coverage_percentage", 100.0),
+            "executed_count": total_exec,
+            "valid_count": valid_count,
+            "pass_rate": round(valid_count / max(1, total_exec), 3) if total_exec > 0 else 0.0,
+            "average_score": round(total_score / max(1, total_exec), 3) if total_exec > 0 else 0.0,
+            "fields": field_summaries,
+        }
 
     async def execute_phase(self, phase: int, task_data: Dict[str, Any]) -> Dict[str, Any]:
         """Execute a specific phase of the SEO/GEO framework"""
@@ -196,6 +437,18 @@ class SEOGEOOrchestrator:
         self.current_phase = phase
         logger.info(f"Executing phase {phase}")
         result = await phase_handlers[phase](task_data)
+
+        # Automatically execute field automators for this phase
+        if self.automation_registry:
+            try:
+                auto_ctx = self.build_automation_context(task_data=task_data, phase_result=result)
+                phase_fields = self.automate_phase_fields(phase, context=auto_ctx)
+                result["field_automations"] = phase_fields
+                self.results[f"phase_{phase}_fields"] = phase_fields
+            except Exception as e:
+                logger.warning(f"Phase {phase} field automation error: {e}")
+                result["field_automations"] = {"status": "error", "error": str(e), "fields": {}}
+
         self.results[f"phase_{phase}"] = result
 
         return result
@@ -260,9 +513,7 @@ class SEOGEOOrchestrator:
         logger.info("Phase 2: SERP Analysis")
 
         serp_analyzer = self.agents.get("serp_analyzer")
-        focus_keyword = data.get("focus_keyword") or (
-            data.get("target_keywords", ["seo"])[0] if data.get("target_keywords") else "seo"
-        )
+        focus_keyword = self._resolve_focus_keyword(data)
 
         if serp_analyzer:
             try:
@@ -297,7 +548,7 @@ class SEOGEOOrchestrator:
         optimal_h2_sections = self._industry_leading_value("optimal_h2_sections")
         min_h2_sections = self._industry_leading_value("min_h2_sections")
         ia_architect = self.agents.get("ia_architect")
-        focus_keyword = data.get("focus_keyword", "seo")
+        focus_keyword = self._resolve_focus_keyword(data)
 
         h2_questions = []
         citable_blocks = {}
@@ -368,8 +619,13 @@ class SEOGEOOrchestrator:
 
         copywriter = self.agents.get("content_optimizer")
         ai_optimizer = self.agents.get("ai_overview_optimizer")
-        focus_keyword = data.get("focus_keyword", "seo")
-        sample_content = data.get("target_url", "SEO optimization best practices for websites")
+        focus_keyword = self._resolve_focus_keyword(data)
+        sample_content = (
+            data.get("content")
+            or data.get("post_content")
+            or data.get("sample_content")
+            or f"{focus_keyword} guide and SEO optimization best practices for {data.get('target_url', 'websites')}"
+        )
 
         bluf = ""
         meta_desc = ""
@@ -377,6 +633,20 @@ class SEOGEOOrchestrator:
         optimization_result = {}
         ig_score = {"overall": 0, "details": {}}
         sge_summary = {}
+
+        # 0. Copywriting, BLUF, Meta Description, AI-tell & keyword optimization
+        if copywriter:
+            try:
+                bluf = copywriter.generate_bluf_paragraph(focus_keyword, context=sample_content)
+                meta_desc = copywriter.generate_meta_description(sample_content, focus_keyword)
+                ai_tells = copywriter.detect_ai_tells(sample_content)
+                optimization_result = copywriter.optimize_content(
+                    sample_content,
+                    focus_keyword,
+                    target_length=min_words,
+                )
+            except Exception as e:
+                logger.warning(f"MasterCopywriter optimization failed: {e}")
 
         # 1. Compute Information Gain (IG) score using competitors' snippets
         try:
@@ -566,7 +836,7 @@ class SEOGEOOrchestrator:
         """Phase 5: Geographic targeting optimization"""
         logger.info("Phase 5: Geo Targeting")
 
-        focus_keyword = data.get("focus_keyword", "seo")
+        focus_keyword = self._resolve_focus_keyword(data)
         geo_locations = data.get("geo_locations", [])
         target_url = data.get("target_url", "")
 
@@ -623,6 +893,25 @@ class SEOGEOOrchestrator:
             "Ensure NAP consistency across all pages and directory listings",
         ]
 
+        # Query geo_targeter agent if available for entity MIDs & PAA questions
+        geo_targeter = self.agents.get("geo_targeter")
+        entity_mids = []
+        paa_questions = []
+        search_intent = None
+        if geo_targeter:
+            try:
+                entity_mids = geo_targeter.get_entity_mids(focus_keyword)
+            except Exception as e:
+                logger.warning(f"Failed to fetch entity MIDs in Phase 5: {e}")
+            try:
+                paa_questions = geo_targeter.extract_paa_questions(focus_keyword)
+            except Exception as e:
+                logger.warning(f"Failed to extract PAA questions in Phase 5: {e}")
+            try:
+                search_intent = geo_targeter.classify_search_intent(focus_keyword)
+            except Exception as e:
+                logger.warning(f"Failed to classify search intent in Phase 5: {e}")
+
         return {
             "status": "completed",
             "phase": 5,
@@ -633,6 +922,9 @@ class SEOGEOOrchestrator:
             "geo_modified_keywords": geo_keywords[:20],
             "local_signals": local_signals,
             "content_recommendations": geo_content_recs,
+            "entity_mids": entity_mids,
+            "paa_questions": paa_questions,
+            "search_intent": search_intent,
         }
 
     async def _phase_6_schema_generation(self, data: Dict[str, Any]) -> Dict[str, Any]:
@@ -640,7 +932,7 @@ class SEOGEOOrchestrator:
         logger.info("Phase 6: Schema Generation")
 
         schema_class = self.agents.get("schema_generator")
-        focus_keyword = data.get("focus_keyword", "seo")
+        focus_keyword = self._resolve_focus_keyword(data)
         target_url = data.get("target_url", "https://example.com")
         schemas_generated = []
 
@@ -656,7 +948,7 @@ class SEOGEOOrchestrator:
                     "cssSelector": [".sge-definition", ".sge-takeaways"]
                 })
                 article_schema = engineer.generate_article_schema(
-                    headline=phase_4.get("bluf_paragraph", focus_keyword)[:110],
+                    headline=(phase_4.get("bluf_paragraph") or focus_keyword)[:110],
                     author=data.get("author_name", "Red.Builders Editorial"),
                     date_published=data.get("date_published", ""),
                     date_modified=data.get("date_modified", ""),
@@ -822,7 +1114,7 @@ class SEOGEOOrchestrator:
         logger.info("Phase 8: Competitive Analysis")
 
         comp_analyzer = self.agents.get("competitive_analyzer")
-        focus_keyword = data.get("focus_keyword", "seo")
+        focus_keyword = self._resolve_focus_keyword(data)
 
         # Pull real competitor URLs from Phase 2 SERP results
         phase_2 = self.results.get("phase_2", {})
@@ -877,6 +1169,32 @@ class SEOGEOOrchestrator:
         logger.info("Phase 9: Performance Tracking & Validation")
 
         gate_registry = self.agents.get("gate_registry")
+        performance_tracker = self.agents.get("performance_tracker")
+        target_url = data.get("target_url", "https://example.com")
+        target_keywords = data.get("target_keywords") or [self._resolve_focus_keyword(data)]
+        if isinstance(target_keywords, str):
+            target_keywords = [target_keywords]
+
+        ga4_events: List[Dict[str, Any]] = []
+        gsc_mapping: Dict[str, Any] = {}
+        refresh_trigger: Optional[str] = None
+        target_conversion_event: Optional[str] = None
+        bounce_rate_benchmark: Optional[float] = None
+
+        if performance_tracker:
+            try:
+                ga4_events = performance_tracker.define_ga4_events()
+                gsc_mapping = performance_tracker.setup_gsc_mapping(target_url, list(target_keywords))
+                refresh_trigger = performance_tracker.set_refresh_trigger()
+                target_conversion_event = performance_tracker.set_target_conversion_event(
+                    data.get("content_goal", "lead_gen")
+                )
+                bounce_rate_benchmark = performance_tracker.set_bounce_rate_benchmark(
+                    data.get("content_type", "blog")
+                )
+            except Exception as e:
+                logger.warning(f"Performance tracker setup error: {e}")
+
         validation_results = {}
         failed_gates = []
 
@@ -885,7 +1203,11 @@ class SEOGEOOrchestrator:
                 pipeline_data = {
                     "results": self.results,
                     "phases_completed": list(self.results.keys()),
+                    "target_url": target_url,
                 }
+                for passthrough_key in ("content", "author", "images", "canonical_url", "pinterest_payload", "has_video", "video_transcript"):
+                    if passthrough_key in data:
+                        pipeline_data[passthrough_key] = data[passthrough_key]
                 validation_results = gate_registry.run_all_gates(pipeline_data)
                 failed_gates = gate_registry.get_failed_gates(validation_results)
             except Exception as e:
@@ -895,8 +1217,13 @@ class SEOGEOOrchestrator:
             "status": "completed",
             "phase": 9,
             "kpis_established": True,
-            "tracking_implemented": True,
-            "reporting_configured": True,
+            "tracking_implemented": bool(ga4_events and gsc_mapping),
+            "reporting_configured": bool(refresh_trigger and target_conversion_event),
+            "ga4_events": ga4_events,
+            "gsc_mapping": gsc_mapping,
+            "refresh_trigger": refresh_trigger,
+            "target_conversion_event": target_conversion_event,
+            "bounce_rate_benchmark": bounce_rate_benchmark,
             "validation_gates_run": len(validation_results),
             "validation_gates_passed": len(validation_results) - len(failed_gates),
             "validation_gates_failed": len(failed_gates),
@@ -929,16 +1256,24 @@ class SEOGEOOrchestrator:
                 failed_phases.append(phase)
                 all_results[f"phase_{phase}"] = {"status": "failed", "phase": phase, "error": str(e)}
 
-        logger.info("SEO/GEO pipeline execution completed")
-
         overall_status = "completed" if not failed_phases else "partial_failure"
 
-        return {
+        pipeline_summary = {
             "overall_status": overall_status,
             "phases_executed": 10,
             "failed_phases": failed_phases,
             "results": all_results,
         }
+
+        if self.automation_registry:
+            try:
+                pipeline_summary["automation_summary"] = self.automate_all_fields()
+                pipeline_summary["automation_stats"] = self.automation_registry.get_automation_stats()
+            except Exception as e:
+                logger.warning(f"Full pipeline field automation error: {e}")
+                pipeline_summary["automation_summary"] = {"status": "error", "error": str(e)}
+
+        return pipeline_summary
 
     def generate_costs_contracts_framework(self, target_url: str) -> Dict[str, Any]:
         """Generate and cache the costs/contracts framework package."""

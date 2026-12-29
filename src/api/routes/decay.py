@@ -1,19 +1,28 @@
-from fastapi import APIRouter, HTTPException, Body
+from fastapi import APIRouter, HTTPException, Body, status
 from typing import List, Dict, Any, Optional
-from pydantic import BaseModel, Field
 from datetime import datetime
+from pydantic import BaseModel, Field
 
-try:
-    from ...decay import ContentDecayAnalyzer, ContentRefreshStrategy, DiffComparisonTool
-except ImportError:
-    import sys
-    import os
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
-    from decay import ContentDecayAnalyzer, ContentRefreshStrategy, DiffComparisonTool
+from src.decay import (
+    ContentDecayAnalyzer,
+    ContentRefreshStrategy,
+    DiffComparisonTool,
+    EnterpriseContentDecayEngine,
+)
+from src.api.schemas import (
+    PageDecayInput,
+    DecayAuditRequest,
+    DecayAuditResponse,
+    RefreshStrategyRequest,
+    RefreshStrategyResponse,
+    ContentDiffRequest,
+    ContentDiffResponse,
+    DecayStandardsResponse,
+)
 
 router = APIRouter(prefix="/api/v1/decay", tags=["decay"])
 
-# Mock decaying pages repository
+# Mock decaying pages repository for legacy endpoints
 _decay_store: Dict[str, Dict[str, Any]] = {
     "https://example.com/blog/seo-trends-2024": {
         "url": "https://example.com/blog/seo-trends-2024",
@@ -41,6 +50,84 @@ class RefreshPayload(BaseModel):
     missing_lsi: List[str] = Field(default_factory=list, description="Missing LSI entities/keywords to inject")
     target_year: int = Field(2026, description="Target year to update")
 
+
+# ==============================================================================
+# Enterprise Endpoints (TASK-117)
+# ==============================================================================
+
+@router.post(
+    "/audit",
+    response_model=DecayAuditResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Audit Content Decay & Freshness Across Multiple Pages",
+)
+async def audit_content_decay(payload: DecayAuditRequest = Body(...)) -> DecayAuditResponse:
+    """
+    Evaluates organic search traffic drop, exponential temporal decay, and outdated
+    year markers across submitted URLs, returning a prioritized refresh queue.
+    """
+    if not payload.pages:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="At least one page input is required for decay audit.",
+        )
+    return EnterpriseContentDecayEngine.audit_decay(payload)
+
+
+@router.post(
+    "/refresh-strategy",
+    response_model=RefreshStrategyResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Generate AI Content Refresh Strategy & Engineered Prompt",
+)
+async def generate_refresh_strategy_endpoint(
+    payload: RefreshStrategyRequest = Body(...),
+) -> RefreshStrategyResponse:
+    """
+    Generates a structured revision brief, LSI entity injection targets, and an
+    engineered LLM rewrite prompt to modernize decayed content.
+    """
+    if not payload.current_content.strip():
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Current content cannot be empty.",
+        )
+    return EnterpriseContentDecayEngine.generate_refresh_strategy(payload)
+
+
+@router.post(
+    "/diff",
+    response_model=ContentDiffResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Compute Content Refresh Diffs & Structural Metrics",
+)
+async def compute_content_diff_endpoint(
+    payload: ContentDiffRequest = Body(...),
+) -> ContentDiffResponse:
+    """
+    Analyzes lexical differences, word count deltas, change density percentage, and
+    unified diff lines between original and updated content drafts.
+    """
+    return EnterpriseContentDecayEngine.compute_content_diff(payload)
+
+
+@router.get(
+    "/standards",
+    response_model=DecayStandardsResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Authoritative Decay Velocity Half-Lives and Risk Thresholds",
+)
+async def get_decay_standards_endpoint() -> DecayStandardsResponse:
+    """
+    Returns authoritative industry vertical half-lives, risk tier thresholds,
+    mathematical decay formulas, and recommended refresh schedules.
+    """
+    return EnterpriseContentDecayEngine.get_decay_standards()
+
+
+# ==============================================================================
+# Legacy Endpoints (Backward Compatible)
+# ==============================================================================
 
 @router.get("/queue", status_code=200)
 async def get_decay_queue():
@@ -108,3 +195,4 @@ async def refresh_content(payload: RefreshPayload = Body(...)):
         "html_diff": html_diff,
         "last_modified": info["last_modified"]
     }
+

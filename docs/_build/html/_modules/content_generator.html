@@ -1,0 +1,624 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>content_generator &mdash; SEO/GEO Framework 1.0.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=8d563738"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            SEO/GEO Framework
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../api.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../user_guide.html">User Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../architecture.html">Architecture</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">SEO/GEO Framework</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="index.html">Module code</a></li>
+      <li class="breadcrumb-item active">content_generator</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for content_generator</h1><div class="highlight"><pre>
+<span></span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">AI Content Generator for SEO/GEO Framework</span>
+<span class="sd">Generates SEO-optimized content with E-E-A-T signals</span>
+<span class="sd">&quot;&quot;&quot;</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">List</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Optional</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">asdict</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="ContentBlock">
+<a class="viewcode-back" href="../api.html#content_generator.ContentBlock">[docs]</a>
+<span class="nd">@dataclass</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ContentBlock</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;A content block (paragraph, list, etc.)&quot;&quot;&quot;</span>
+    <span class="nb">type</span><span class="p">:</span> <span class="nb">str</span>  <span class="c1"># &#39;paragraph&#39;, &#39;list&#39;, &#39;table&#39;, &#39;quote&#39;</span>
+    <span class="n">heading</span><span class="p">:</span> <span class="nb">str</span>  <span class="c1"># H2 or H3</span>
+    <span class="n">content</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">keywords_used</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span></div>
+
+
+
+<div class="viewcode-block" id="MetaTags">
+<a class="viewcode-back" href="../api.html#content_generator.MetaTags">[docs]</a>
+<span class="nd">@dataclass</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">MetaTags</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;SEO meta tags&quot;&quot;&quot;</span>
+    <span class="n">title</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">description</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">keywords</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+    <span class="n">canonical_url</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">og_title</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">og_description</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">og_image</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">twitter_card</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;summary_large_image&quot;</span></div>
+
+
+
+<span class="c1"># E-E-A-T Signal Templates</span>
+<span class="n">EEAT_PROMPTS</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">&quot;expertise&quot;</span><span class="p">:</span> <span class="s2">&quot;Demonstrate deep knowledge with specific examples, data, and technical details.&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;experience&quot;</span><span class="p">:</span> <span class="s2">&quot;Include first-hand experience, case studies, or practical applications.&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;authoritativeness&quot;</span><span class="p">:</span> <span class="s2">&quot;Reference credible sources, studies, or industry standards.&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;trustworthiness&quot;</span><span class="p">:</span> <span class="s2">&quot;Be transparent about limitations, cite sources, and provide balanced views.&quot;</span>
+<span class="p">}</span>
+
+<span class="c1"># AI Tell Words to Avoid</span>
+<span class="n">AI_TELL_WORDS</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">&quot;delve&quot;</span><span class="p">,</span> <span class="s2">&quot;uncover&quot;</span><span class="p">,</span> <span class="s2">&quot;unlock&quot;</span><span class="p">,</span> <span class="s2">&quot;mastering&quot;</span><span class="p">,</span> <span class="s2">&quot;realm&quot;</span><span class="p">,</span> <span class="s2">&quot;tapestry&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;ever-evolving&quot;</span><span class="p">,</span> <span class="s2">&quot;in today&#39;s digital landscape&quot;</span><span class="p">,</span> <span class="s2">&quot;game-changer&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;revolutionize&quot;</span><span class="p">,</span> <span class="s2">&quot;cutting-edge&quot;</span><span class="p">,</span> <span class="s2">&quot;leverage&quot;</span><span class="p">,</span> <span class="s2">&quot;synergy&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;comprehensive guide&quot;</span><span class="p">,</span> <span class="s2">&quot;ultimate guide&quot;</span><span class="p">,</span> <span class="s2">&quot;everything you need to know&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;at the end of the day&quot;</span><span class="p">,</span> <span class="s2">&quot;low-hanging fruit&quot;</span><span class="p">,</span> <span class="s2">&quot;paradigm shift&quot;</span>
+<span class="p">]</span>
+
+
+<div class="viewcode-block" id="ContentGenerator">
+<a class="viewcode-back" href="../api.html#content_generator.ContentGenerator">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ContentGenerator</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    AI Content Generator with SEO/GEO optimization.</span>
+<span class="sd">    </span>
+<span class="sd">    Generates:</span>
+<span class="sd">    - H2 outlines from research data</span>
+<span class="sd">    - BLUF (Bottom Line Up Front) paragraphs</span>
+<span class="sd">    - Content blocks with E-E-A-T signals</span>
+<span class="sd">    - Meta tags optimized for CTR</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    
+<div class="viewcode-block" id="ContentGenerator.__init__">
+<a class="viewcode-back" href="../api.html#content_generator.ContentGenerator.__init__">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">llm_client</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">provider</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;openai&quot;</span><span class="p">,</span> <span class="o">**</span><span class="n">llm_kwargs</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Initialize content generator.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            llm_client: Pre-configured LLMClient instance</span>
+<span class="sd">            provider: LLM provider (if llm_client not provided)</span>
+<span class="sd">            **llm_kwargs: Additional LLM client options</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">llm_client</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">llm</span> <span class="o">=</span> <span class="n">llm_client</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">.llm_client</span><span class="w"> </span><span class="kn">import</span> <span class="n">LLMClient</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">llm</span> <span class="o">=</span> <span class="n">LLMClient</span><span class="p">(</span><span class="n">provider</span><span class="o">=</span><span class="n">provider</span><span class="p">,</span> <span class="o">**</span><span class="n">llm_kwargs</span><span class="p">)</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;ContentGenerator initialized with </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">llm</span><span class="o">.</span><span class="n">provider</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span></div>
+
+    
+<div class="viewcode-block" id="ContentGenerator.generate_h2_outline">
+<a class="viewcode-back" href="../api.html#content_generator.ContentGenerator.generate_h2_outline">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">generate_h2_outline</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">research_data</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">topic</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+                           <span class="n">num_h2s</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">7</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Generate H2 outline from research data.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            research_data: Research data from ResearchService</span>
+<span class="sd">            topic: Main topic</span>
+<span class="sd">            num_h2s: Number of H2s to generate</span>
+<span class="sd">            </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            List of H2 headings (50%+ should be questions)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="c1"># Extract context from research</span>
+        <span class="n">serp_results</span> <span class="o">=</span> <span class="n">research_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;serp_results&#39;</span><span class="p">,</span> <span class="p">[])</span>
+        <span class="n">paa_questions</span> <span class="o">=</span> <span class="n">research_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;paa_questions&#39;</span><span class="p">,</span> <span class="p">[])</span>
+        <span class="n">competitor_h2s</span> <span class="o">=</span> <span class="p">[]</span>
+        
+        <span class="k">for</span> <span class="n">comp</span> <span class="ow">in</span> <span class="n">research_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;competitors&#39;</span><span class="p">,</span> <span class="p">[]):</span>
+            <span class="n">competitor_h2s</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">comp</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;h2_tags&#39;</span><span class="p">,</span> <span class="p">[]))</span>
+        
+        <span class="n">prompt</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;&quot;&quot;Generate </span><span class="si">{</span><span class="n">num_h2s</span><span class="si">}</span><span class="s2"> H2 headings for an article about &quot;</span><span class="si">{</span><span class="n">topic</span><span class="si">}</span><span class="s2">&quot;.</span>
+
+<span class="s2">REQUIREMENTS:</span>
+<span class="s2">1. At least 50% (</span><span class="si">{</span><span class="n">num_h2s</span><span class="w"> </span><span class="o">//</span><span class="w"> </span><span class="mi">2</span><span class="si">}</span><span class="s2">+) must be QUESTIONS</span>
+<span class="s2">2. Cover the topic comprehensively</span>
+<span class="s2">3. Use engaging, click-worthy phrasing</span>
+<span class="s2">4. Include semantic variations</span>
+
+<span class="s2">CONTEXT FROM RESEARCH:</span>
+<span class="s2">- PAA Questions to Address: </span><span class="si">{</span><span class="p">[</span><span class="n">q</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;question&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;&#39;</span><span class="p">)</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">q</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">paa_questions</span><span class="p">[:</span><span class="mi">5</span><span class="p">]]</span><span class="si">}</span>
+<span class="s2">- Competitor H2s: </span><span class="si">{</span><span class="n">competitor_h2s</span><span class="p">[:</span><span class="mi">10</span><span class="p">]</span><span class="si">}</span>
+
+<span class="s2">OUTPUT FORMAT:</span>
+<span class="s2">Return ONLY a JSON array of </span><span class="si">{</span><span class="n">num_h2s</span><span class="si">}</span><span class="s2"> strings, no other text.</span>
+<span class="s2">Example: [&quot;What is AI Marketing?&quot;, &quot;How AI Transforms Content Strategy&quot;, ...]</span>
+<span class="s2">&quot;&quot;&quot;</span>
+        
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">response</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">llm</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">temperature</span><span class="o">=</span><span class="mf">0.7</span><span class="p">,</span> <span class="n">max_tokens</span><span class="o">=</span><span class="mi">1000</span><span class="p">)</span>
+            
+            <span class="c1"># Parse JSON response</span>
+            <span class="n">h2s</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">response</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+            
+            <span class="c1"># Validate format</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">h2s</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">h2s</span><span class="p">):</span>
+                <span class="c1"># Ensure 50%+ questions</span>
+                <span class="n">question_count</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="k">for</span> <span class="n">h</span> <span class="ow">in</span> <span class="n">h2s</span> <span class="k">if</span> <span class="s1">&#39;?&#39;</span> <span class="ow">in</span> <span class="n">h</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">question_count</span> <span class="o">&lt;</span> <span class="n">num_h2s</span> <span class="o">//</span> <span class="mi">2</span><span class="p">:</span>
+                    <span class="c1"># Convert some to questions</span>
+                    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">h2s</span><span class="p">)):</span>
+                        <span class="k">if</span> <span class="s1">&#39;?&#39;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">h2s</span><span class="p">[</span><span class="n">i</span><span class="p">]:</span>
+                            <span class="n">h2s</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;What About </span><span class="si">{</span><span class="n">h2s</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="si">}</span><span class="s2">?&quot;</span>
+                            <span class="n">question_count</span> <span class="o">+=</span> <span class="mi">1</span>
+                            <span class="k">if</span> <span class="n">question_count</span> <span class="o">&gt;=</span> <span class="n">num_h2s</span> <span class="o">//</span> <span class="mi">2</span><span class="p">:</span>
+                                <span class="k">break</span>
+                
+                <span class="k">return</span> <span class="n">h2s</span><span class="p">[:</span><span class="n">num_h2s</span><span class="p">]</span>
+            
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Failed to generate H2 outline: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        
+        <span class="c1"># Fallback outline</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_generate_fallback_outline</span><span class="p">(</span><span class="n">topic</span><span class="p">,</span> <span class="n">num_h2s</span><span class="p">)</span></div>
+
+    
+    <span class="k">def</span><span class="w"> </span><span class="nf">_generate_fallback_outline</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">topic</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">num_h2s</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Generate fallback H2 outline&quot;&quot;&quot;</span>
+        <span class="n">templates</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="sa">f</span><span class="s2">&quot;What is </span><span class="si">{</span><span class="n">topic</span><span class="si">}</span><span class="s2">?&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;Why </span><span class="si">{</span><span class="n">topic</span><span class="si">}</span><span class="s2"> Matters in 2025&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;How Does </span><span class="si">{</span><span class="n">topic</span><span class="si">}</span><span class="s2"> Work?&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;Key Benefits of </span><span class="si">{</span><span class="n">topic</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;Common </span><span class="si">{</span><span class="n">topic</span><span class="si">}</span><span class="s2"> Mistakes to Avoid&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;Best Practices for </span><span class="si">{</span><span class="n">topic</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;Getting Started with </span><span class="si">{</span><span class="n">topic</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;What&#39;s Next for </span><span class="si">{</span><span class="n">topic</span><span class="si">}</span><span class="s2">?&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;Who Should Use </span><span class="si">{</span><span class="n">topic</span><span class="si">}</span><span class="s2">?&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;When to Implement </span><span class="si">{</span><span class="n">topic</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="p">]</span>
+        <span class="k">return</span> <span class="n">templates</span><span class="p">[:</span><span class="n">num_h2s</span><span class="p">]</span>
+    
+<div class="viewcode-block" id="ContentGenerator.generate_bluf_paragraph">
+<a class="viewcode-back" href="../api.html#content_generator.ContentGenerator.generate_bluf_paragraph">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">generate_bluf_paragraph</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">topic</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">keywords</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+                               <span class="n">max_sentences</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Generate BLUF (Bottom Line Up Front) paragraph.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            topic: Main topic</span>
+<span class="sd">            keywords: Target keywords</span>
+<span class="sd">            max_sentences: Maximum sentences</span>
+<span class="sd">            </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            BLUF paragraph string</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">prompt</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;&quot;&quot;Write a BLUF (Bottom Line Up Front) paragraph for an article about &quot;</span><span class="si">{</span><span class="n">topic</span><span class="si">}</span><span class="s2">&quot;.</span>
+
+<span class="s2">REQUIREMENTS:</span>
+<span class="s2">1. Maximum </span><span class="si">{</span><span class="n">max_sentences</span><span class="si">}</span><span class="s2"> sentences</span>
+<span class="s2">2. Include primary keyword naturally</span>
+<span class="s2">3. State the main takeaway/value proposition</span>
+<span class="s2">4. Be direct and actionable</span>
+<span class="s2">5. Avoid these AI-tell words: </span><span class="si">{</span><span class="s1">&#39;, &#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">AI_TELL_WORDS</span><span class="p">[:</span><span class="mi">5</span><span class="p">])</span><span class="si">}</span>
+
+<span class="s2">KEYWORDS TO INCLUDE: </span><span class="si">{</span><span class="n">keywords</span><span class="p">[:</span><span class="mi">3</span><span class="p">]</span><span class="si">}</span>
+
+<span class="s2">OUTPUT: Only the paragraph, no quotes or labels.</span>
+<span class="s2">&quot;&quot;&quot;</span>
+        
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">response</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">llm</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">temperature</span><span class="o">=</span><span class="mf">0.6</span><span class="p">,</span> <span class="n">max_tokens</span><span class="o">=</span><span class="mi">200</span><span class="p">)</span>
+            
+            <span class="c1"># Clean response</span>
+            <span class="n">bluf</span> <span class="o">=</span> <span class="n">response</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s1">&#39;&quot;&#39;</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">&quot;&#39;&quot;</span><span class="p">)</span>
+            
+            <span class="c1"># Check for AI tells</span>
+            <span class="n">bluf</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_remove_ai_tells</span><span class="p">(</span><span class="n">bluf</span><span class="p">)</span>
+            
+            <span class="c1"># Ensure not too long</span>
+            <span class="n">sentences</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s1">&#39;[.!?]+&#39;</span><span class="p">,</span> <span class="n">bluf</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">sentences</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">max_sentences</span> <span class="o">+</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="n">bluf</span> <span class="o">=</span> <span class="s1">&#39;. &#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">sentences</span><span class="p">[:</span><span class="n">max_sentences</span><span class="p">])</span> <span class="o">+</span> <span class="s1">&#39;.&#39;</span>
+            
+            <span class="k">return</span> <span class="n">bluf</span>
+            
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Failed to generate BLUF: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">topic</span><span class="si">}</span><span class="s2"> delivers measurable results when implemented correctly. This guide shows you exactly how to get started.&quot;</span></div>
+
+    
+<div class="viewcode-block" id="ContentGenerator.generate_content_block">
+<a class="viewcode-back" href="../api.html#content_generator.ContentGenerator.generate_content_block">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">generate_content_block</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">h2</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">context</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+                               <span class="n">keywords</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">word_count</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">200</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ContentBlock</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Generate a content block for an H2 section.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            h2: The H2 heading</span>
+<span class="sd">            context: Research context</span>
+<span class="sd">            keywords: Target keywords</span>
+<span class="sd">            word_count: Target word count</span>
+<span class="sd">            </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            ContentBlock object</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">is_question</span> <span class="o">=</span> <span class="s1">&#39;?&#39;</span> <span class="ow">in</span> <span class="n">h2</span>
+        
+        <span class="n">prompt</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;&quot;&quot;Write content for the section: &quot;</span><span class="si">{</span><span class="n">h2</span><span class="si">}</span><span class="s2">&quot;</span>
+
+<span class="s2">REQUIREMENTS:</span>
+<span class="s2">1. </span><span class="si">{</span><span class="s1">&#39;Answer the question directly in the first sentence&#39;</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">is_question</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">&#39;Start with a strong opening statement&#39;</span><span class="si">}</span>
+<span class="s2">2. Approximately </span><span class="si">{</span><span class="n">word_count</span><span class="si">}</span><span class="s2"> words</span>
+<span class="s2">3. Include E-E-A-T signals: demonstrate expertise, experience, authoritativeness, trustworthiness</span>
+<span class="s2">4. Use 2-3 of these keywords naturally: </span><span class="si">{</span><span class="n">keywords</span><span class="p">[:</span><span class="mi">5</span><span class="p">]</span><span class="si">}</span>
+<span class="s2">5. Include specific examples, data, or actionable advice</span>
+<span class="s2">6. Avoid AI-tell words: </span><span class="si">{</span><span class="s1">&#39;, &#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">AI_TELL_WORDS</span><span class="p">)</span><span class="si">}</span>
+<span class="s2">7. Write in an engaging, human tone</span>
+
+<span class="s2">ADDITIONAL CONTEXT:</span>
+<span class="si">{</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">context</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;content_gaps&#39;</span><span class="p">,</span><span class="w"> </span><span class="p">[])[:</span><span class="mi">3</span><span class="p">],</span><span class="w"> </span><span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span><span class="si">}</span>
+
+<span class="s2">OUTPUT: Only the content, no quotes or labels.</span>
+<span class="s2">&quot;&quot;&quot;</span>
+        
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">response</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">llm</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">temperature</span><span class="o">=</span><span class="mf">0.7</span><span class="p">,</span> <span class="n">max_tokens</span><span class="o">=</span><span class="n">word_count</span> <span class="o">*</span> <span class="mi">2</span><span class="p">)</span>
+            
+            <span class="n">content</span> <span class="o">=</span> <span class="n">response</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s1">&#39;&quot;&#39;</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">&quot;&#39;&quot;</span><span class="p">)</span>
+            <span class="n">content</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_remove_ai_tells</span><span class="p">(</span><span class="n">content</span><span class="p">)</span>
+            
+            <span class="c1"># Find which keywords were used</span>
+            <span class="n">keywords_used</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="n">content_lower</span> <span class="o">=</span> <span class="n">content</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+            <span class="k">for</span> <span class="n">kw</span> <span class="ow">in</span> <span class="n">keywords</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">kw</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="n">content_lower</span><span class="p">:</span>
+                    <span class="n">keywords_used</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">kw</span><span class="p">)</span>
+            
+            <span class="k">return</span> <span class="n">ContentBlock</span><span class="p">(</span>
+                <span class="nb">type</span><span class="o">=</span><span class="s1">&#39;paragraph&#39;</span><span class="p">,</span>
+                <span class="n">heading</span><span class="o">=</span><span class="n">h2</span><span class="p">,</span>
+                <span class="n">content</span><span class="o">=</span><span class="n">content</span><span class="p">,</span>
+                <span class="n">keywords_used</span><span class="o">=</span><span class="n">keywords_used</span>
+            <span class="p">)</span>
+            
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Failed to generate content block for </span><span class="si">{</span><span class="n">h2</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">ContentBlock</span><span class="p">(</span>
+                <span class="nb">type</span><span class="o">=</span><span class="s1">&#39;paragraph&#39;</span><span class="p">,</span>
+                <span class="n">heading</span><span class="o">=</span><span class="n">h2</span><span class="p">,</span>
+                <span class="n">content</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;Content for </span><span class="si">{</span><span class="n">h2</span><span class="si">}</span><span class="s2"> would go here.&quot;</span><span class="p">,</span>
+                <span class="n">keywords_used</span><span class="o">=</span><span class="p">[]</span>
+            <span class="p">)</span></div>
+
+    
+<div class="viewcode-block" id="ContentGenerator.generate_snippet_bait">
+<a class="viewcode-back" href="../api.html#content_generator.ContentGenerator.generate_snippet_bait">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">generate_snippet_bait</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">topic</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">keywords</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Generate featured snippet bait content.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            topic: Main topic</span>
+<span class="sd">            keywords: Target keywords</span>
+<span class="sd">            </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            Snippet-optimized content</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">prompt</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;&quot;&quot;Create featured snippet bait for &quot;</span><span class="si">{</span><span class="n">topic</span><span class="si">}</span><span class="s2">&quot;.</span>
+
+<span class="s2">REQUIREMENTS:</span>
+<span class="s2">1. Direct, concise answer (40-60 words)</span>
+<span class="s2">2. Structured as a definition or step-by-step</span>
+<span class="s2">3. Include primary keyword in first 10 words</span>
+<span class="s2">4. No fluff - just valuable information</span>
+
+<span class="s2">OUTPUT: Only the snippet content.</span>
+<span class="s2">&quot;&quot;&quot;</span>
+        
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">response</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">llm</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">temperature</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">max_tokens</span><span class="o">=</span><span class="mi">150</span><span class="p">)</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_remove_ai_tells</span><span class="p">(</span><span class="n">response</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Failed to generate snippet bait: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">topic</span><span class="si">}</span><span class="s2"> refers to the strategic approach of...&quot;</span></div>
+
+    
+<div class="viewcode-block" id="ContentGenerator.generate_meta_tags">
+<a class="viewcode-back" href="../api.html#content_generator.ContentGenerator.generate_meta_tags">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">generate_meta_tags</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">content_summary</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">topic</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+                          <span class="n">keywords</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">MetaTags</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Generate SEO meta tags.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            content_summary: Summary of the content</span>
+<span class="sd">            topic: Main topic</span>
+<span class="sd">            keywords: Target keywords</span>
+<span class="sd">            </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            MetaTags object</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">prompt</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;&quot;&quot;Generate SEO meta tags for an article about &quot;</span><span class="si">{</span><span class="n">topic</span><span class="si">}</span><span class="s2">&quot;.</span>
+
+<span class="s2">CONTENT SUMMARY: </span><span class="si">{</span><span class="n">content_summary</span><span class="p">[:</span><span class="mi">500</span><span class="p">]</span><span class="si">}</span>
+<span class="s2">PRIMARY KEYWORDS: </span><span class="si">{</span><span class="n">keywords</span><span class="p">[:</span><span class="mi">3</span><span class="p">]</span><span class="si">}</span>
+
+<span class="s2">Generate:</span>
+<span class="s2">1. Title (50-60 characters, include primary keyword)</span>
+<span class="s2">2. Description (150-160 characters, compelling, include keywords)</span>
+
+<span class="s2">OUTPUT as JSON:</span>
+<span class="se">{{</span><span class="s2">&quot;title&quot;: &quot;...&quot;, &quot;description&quot;: &quot;...&quot;</span><span class="se">}}</span>
+<span class="s2">&quot;&quot;&quot;</span>
+        
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">response</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">llm</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">temperature</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">max_tokens</span><span class="o">=</span><span class="mi">200</span><span class="p">)</span>
+            <span class="n">data</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">response</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+            
+            <span class="n">title</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;title&#39;</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">topic</span><span class="si">}</span><span class="s2">: Complete Guide for 2025&quot;</span><span class="p">)</span>
+            <span class="n">description</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;description&#39;</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;Learn about </span><span class="si">{</span><span class="n">topic</span><span class="si">}</span><span class="s2"> with our comprehensive guide.&quot;</span><span class="p">)</span>
+            
+            <span class="c1"># Validate lengths</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">title</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">60</span><span class="p">:</span>
+                <span class="n">title</span> <span class="o">=</span> <span class="n">title</span><span class="p">[:</span><span class="mi">57</span><span class="p">]</span> <span class="o">+</span> <span class="s2">&quot;...&quot;</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">description</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">160</span><span class="p">:</span>
+                <span class="n">description</span> <span class="o">=</span> <span class="n">description</span><span class="p">[:</span><span class="mi">157</span><span class="p">]</span> <span class="o">+</span> <span class="s2">&quot;...&quot;</span>
+            
+            <span class="k">return</span> <span class="n">MetaTags</span><span class="p">(</span>
+                <span class="n">title</span><span class="o">=</span><span class="n">title</span><span class="p">,</span>
+                <span class="n">description</span><span class="o">=</span><span class="n">description</span><span class="p">,</span>
+                <span class="n">keywords</span><span class="o">=</span><span class="n">keywords</span><span class="p">,</span>
+                <span class="n">og_title</span><span class="o">=</span><span class="n">title</span><span class="p">,</span>
+                <span class="n">og_description</span><span class="o">=</span><span class="n">description</span><span class="p">,</span>
+                <span class="n">twitter_card</span><span class="o">=</span><span class="s2">&quot;summary_large_image&quot;</span>
+            <span class="p">)</span>
+            
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Failed to generate meta tags: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">MetaTags</span><span class="p">(</span>
+                <span class="n">title</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">topic</span><span class="si">}</span><span class="s2">: Complete Guide&quot;</span><span class="p">,</span>
+                <span class="n">description</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;Learn about </span><span class="si">{</span><span class="n">topic</span><span class="si">}</span><span class="s2"> with practical tips and strategies.&quot;</span><span class="p">,</span>
+                <span class="n">keywords</span><span class="o">=</span><span class="n">keywords</span>
+            <span class="p">)</span></div>
+
+    
+<div class="viewcode-block" id="ContentGenerator.generate_faq_section">
+<a class="viewcode-back" href="../api.html#content_generator.ContentGenerator.generate_faq_section">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">generate_faq_section</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">topic</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">questions</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+                            <span class="n">keywords</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Generate FAQ section.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            topic: Main topic</span>
+<span class="sd">            questions: List of questions to answer</span>
+<span class="sd">            keywords: Target keywords</span>
+<span class="sd">            </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            List of Q&amp;A dictionaries</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">faqs</span> <span class="o">=</span> <span class="p">[]</span>
+        
+        <span class="k">for</span> <span class="n">question</span> <span class="ow">in</span> <span class="n">questions</span><span class="p">[:</span><span class="mi">5</span><span class="p">]:</span>
+            <span class="n">prompt</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;&quot;&quot;Answer this question about </span><span class="si">{</span><span class="n">topic</span><span class="si">}</span><span class="s2">: &quot;</span><span class="si">{</span><span class="n">question</span><span class="si">}</span><span class="s2">&quot;</span>
+
+<span class="s2">REQUIREMENTS:</span>
+<span class="s2">1. 2-3 sentences maximum</span>
+<span class="s2">2. Be direct and helpful</span>
+<span class="s2">3. Include relevant keywords naturally</span>
+
+<span class="s2">OUTPUT: Only the answer, no quotes.</span>
+<span class="s2">&quot;&quot;&quot;</span>
+            
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">answer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">llm</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">temperature</span><span class="o">=</span><span class="mf">0.6</span><span class="p">,</span> <span class="n">max_tokens</span><span class="o">=</span><span class="mi">100</span><span class="p">)</span>
+                <span class="n">answer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_remove_ai_tells</span><span class="p">(</span><span class="n">answer</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+                
+                <span class="n">faqs</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+                    <span class="s1">&#39;question&#39;</span><span class="p">:</span> <span class="n">question</span><span class="p">,</span>
+                    <span class="s1">&#39;answer&#39;</span><span class="p">:</span> <span class="n">answer</span>
+                <span class="p">})</span>
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Failed to generate FAQ answer: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                <span class="k">continue</span>
+        
+        <span class="k">return</span> <span class="n">faqs</span></div>
+
+    
+    <span class="k">def</span><span class="w"> </span><span class="nf">_remove_ai_tells</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Remove AI-tell phrases from text&quot;&quot;&quot;</span>
+        <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">AI_TELL_WORDS</span><span class="p">:</span>
+            <span class="c1"># Case-insensitive replacement</span>
+            <span class="n">pattern</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">word</span><span class="p">),</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+            <span class="n">text</span> <span class="o">=</span> <span class="n">pattern</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+        
+        <span class="c1"># Clean up extra spaces</span>
+        <span class="n">text</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s1">&#39;\s+&#39;</span><span class="p">,</span> <span class="s1">&#39; &#39;</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        
+        <span class="k">return</span> <span class="n">text</span>
+    
+<div class="viewcode-block" id="ContentGenerator.detect_ai_tells">
+<a class="viewcode-back" href="../api.html#content_generator.ContentGenerator.detect_ai_tells">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">detect_ai_tells</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Detect AI-tell words in text&quot;&quot;&quot;</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">text_lower</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+        
+        <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">AI_TELL_WORDS</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">word</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="n">text_lower</span><span class="p">:</span>
+                <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">word</span><span class="p">)</span>
+        
+        <span class="k">return</span> <span class="n">found</span></div>
+</div>
+
+
+
+<span class="c1"># Convenience function</span>
+<div class="viewcode-block" id="generate_article">
+<a class="viewcode-back" href="../api.html#content_generator.generate_article">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">generate_article</span><span class="p">(</span><span class="n">topic</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">keywords</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> 
+                    <span class="n">provider</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;openai&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Generate a complete article structure.</span>
+<span class="sd">    </span>
+<span class="sd">    Args:</span>
+<span class="sd">        topic: Article topic</span>
+<span class="sd">        keywords: Target keywords</span>
+<span class="sd">        provider: LLM provider</span>
+<span class="sd">        </span>
+<span class="sd">    Returns:</span>
+<span class="sd">        Article structure dictionary</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.research_service</span><span class="w"> </span><span class="kn">import</span> <span class="n">research_topic</span>
+    
+    <span class="c1"># Get research data</span>
+    <span class="n">research</span> <span class="o">=</span> <span class="n">research_topic</span><span class="p">(</span><span class="n">topic</span><span class="p">,</span> <span class="n">keywords</span><span class="p">)</span>
+    
+    <span class="c1"># Initialize generator</span>
+    <span class="n">generator</span> <span class="o">=</span> <span class="n">ContentGenerator</span><span class="p">(</span><span class="n">provider</span><span class="o">=</span><span class="n">provider</span><span class="p">)</span>
+    
+    <span class="c1"># Generate components</span>
+    <span class="n">h2_outline</span> <span class="o">=</span> <span class="n">generator</span><span class="o">.</span><span class="n">generate_h2_outline</span><span class="p">(</span><span class="n">research</span><span class="p">,</span> <span class="n">topic</span><span class="p">)</span>
+    <span class="n">bluf</span> <span class="o">=</span> <span class="n">generator</span><span class="o">.</span><span class="n">generate_bluf_paragraph</span><span class="p">(</span><span class="n">topic</span><span class="p">,</span> <span class="n">keywords</span><span class="p">)</span>
+    
+    <span class="n">content_blocks</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">h2</span> <span class="ow">in</span> <span class="n">h2_outline</span><span class="p">:</span>
+        <span class="n">block</span> <span class="o">=</span> <span class="n">generator</span><span class="o">.</span><span class="n">generate_content_block</span><span class="p">(</span><span class="n">h2</span><span class="p">,</span> <span class="n">research</span><span class="p">,</span> <span class="n">keywords</span><span class="p">)</span>
+        <span class="n">content_blocks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">asdict</span><span class="p">(</span><span class="n">block</span><span class="p">))</span>
+    
+    <span class="n">meta</span> <span class="o">=</span> <span class="n">generator</span><span class="o">.</span><span class="n">generate_meta_tags</span><span class="p">(</span><span class="n">bluf</span><span class="p">,</span> <span class="n">topic</span><span class="p">,</span> <span class="n">keywords</span><span class="p">)</span>
+    
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s1">&#39;topic&#39;</span><span class="p">:</span> <span class="n">topic</span><span class="p">,</span>
+        <span class="s1">&#39;keywords&#39;</span><span class="p">:</span> <span class="n">keywords</span><span class="p">,</span>
+        <span class="s1">&#39;h2_outline&#39;</span><span class="p">:</span> <span class="n">h2_outline</span><span class="p">,</span>
+        <span class="s1">&#39;bluf&#39;</span><span class="p">:</span> <span class="n">bluf</span><span class="p">,</span>
+        <span class="s1">&#39;content_blocks&#39;</span><span class="p">:</span> <span class="n">content_blocks</span><span class="p">,</span>
+        <span class="s1">&#39;meta_tags&#39;</span><span class="p">:</span> <span class="n">asdict</span><span class="p">(</span><span class="n">meta</span><span class="p">),</span>
+        <span class="s1">&#39;research_data&#39;</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s1">&#39;content_gaps&#39;</span><span class="p">:</span> <span class="n">research</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;content_gaps&#39;</span><span class="p">,</span> <span class="p">[]),</span>
+            <span class="s1">&#39;paa_questions&#39;</span><span class="p">:</span> <span class="p">[</span><span class="n">q</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;question&#39;</span><span class="p">)</span> <span class="k">for</span> <span class="n">q</span> <span class="ow">in</span> <span class="n">research</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;paa_questions&#39;</span><span class="p">,</span> <span class="p">[])]</span>
+        <span class="p">}</span>
+    <span class="p">}</span></div>
+
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">&quot;__main__&quot;</span><span class="p">:</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+    
+    <span class="n">topic</span> <span class="o">=</span> <span class="n">sys</span><span class="o">.</span><span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">sys</span><span class="o">.</span><span class="n">argv</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="s2">&quot;AI Content Marketing&quot;</span>
+    <span class="n">keywords</span> <span class="o">=</span> <span class="n">sys</span><span class="o">.</span><span class="n">argv</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">&#39;,&#39;</span><span class="p">)</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">sys</span><span class="o">.</span><span class="n">argv</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">2</span> <span class="k">else</span> <span class="p">[</span><span class="s2">&quot;AI&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">,</span> <span class="s2">&quot;marketing&quot;</span><span class="p">]</span>
+    
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Generating article for: </span><span class="si">{</span><span class="n">topic</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="n">article</span> <span class="o">=</span> <span class="n">generate_article</span><span class="p">(</span><span class="n">topic</span><span class="p">,</span> <span class="n">keywords</span><span class="p">)</span>
+    
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">H2 Outline (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">article</span><span class="p">[</span><span class="s1">&#39;h2_outline&#39;</span><span class="p">])</span><span class="si">}</span><span class="s2"> sections):&quot;</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">h2</span> <span class="ow">in</span> <span class="n">article</span><span class="p">[</span><span class="s1">&#39;h2_outline&#39;</span><span class="p">]:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;  - </span><span class="si">{</span><span class="n">h2</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">BLUF:</span><span class="se">\n</span><span class="si">{</span><span class="n">article</span><span class="p">[</span><span class="s1">&#39;bluf&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Meta Title: </span><span class="si">{</span><span class="n">article</span><span class="p">[</span><span class="s1">&#39;meta_tags&#39;</span><span class="p">][</span><span class="s1">&#39;title&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Meta Description: </span><span class="si">{</span><span class="n">article</span><span class="p">[</span><span class="s1">&#39;meta_tags&#39;</span><span class="p">][</span><span class="s1">&#39;description&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2024, SEO/GEO Framework Team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

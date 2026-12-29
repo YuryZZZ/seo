@@ -1,0 +1,52 @@
+{
+  "pillar_id": "03_technical_and_schema",
+  "title": "Technical SEO, SSR Rendering & Entity Schema Graph",
+  "version": "2026.12",
+  "priority": "P0",
+  "core_principle": "Many AI fetchers do not execute client-side JavaScript. Critical content, pricing, and clean JSON-LD must ship in the initial SSR/SSG HTML payload.",
+  "rules": [
+    {
+      "id": "TECH-01",
+      "name": "SSR/SSG Raw HTML Parity",
+      "rule": "Fetch page with JS disabled and verify H1, primary body copy, price/stock, and JSON-LD are present with >= 90% token coverage compared to rendered DOM.",
+      "severity": "blocker",
+      "repo_targets": ["src/auditor.py", "src/technical_seo_auditor.py", "src/automators/section_d/"]
+    },
+    {
+      "id": "TECH-02",
+      "name": "Core Web Vitals Field p75 Bundle",
+      "rule": "Require p75 field data from a single collection window: INP <= 200ms, LCP <= 2500ms, CLS <= 0.10. Never substitute mean for p75; emit INSUFFICIENT_DATA when sample is below threshold.",
+      "severity": "blocker",
+      "repo_targets": ["src/auditor.py", "src/technical_seo_auditor.py"]
+    },
+    {
+      "id": "TECH-03",
+      "name": "JSON-LD Priority Allowlist & Retired Types",
+      "rule": "Emit Organization, Person, Product, Article, LocalBusiness, and Event with unique @id values linked to extracted entities. Do NOT emit retired FAQPage or HowTo for organic rich snippets.",
+      "severity": "high",
+      "repo_targets": ["src/schema_engineer.py", "src/schema_graph.py", "src/entity_extractor.py"]
+    },
+    {
+      "id": "TECH-04",
+      "name": "Crawl Hygiene & Redirect Chains",
+      "rule": "Eliminate multi-hop redirect chains (301 -> 301 -> 200) and keep XML sitemaps strictly canonical, absolute, indexable, and with accurate lastmod timestamps.",
+      "severity": "high",
+      "repo_targets": ["src/auditor.py", "src/automators/section_d/"]
+    },
+    {
+      "id": "TECH-05",
+      "name": "Server Log AI Fetcher Partition",
+      "rule": "Track traditional search bots vs AI user-agent fetchers in server logs ensuring verified + unverified hits == total parsed log lines and 200 OK on SSR pages.",
+      "severity": "medium",
+      "repo_targets": ["src/log_analyzer.py"]
+    }
+  ],
+  "thresholds": {
+    "inp_p75_ms_max": 200,
+    "lcp_p75_ms_max": 2500,
+    "cls_p75_max": 0.10,
+    "ssr_token_coverage_min": 0.90,
+    "allowed_schema_types": ["Organization", "Person", "Product", "Article", "LocalBusiness", "Event"],
+    "retired_schema_types": ["FAQPage", "HowTo"]
+  }
+}

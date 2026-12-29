@@ -1,0 +1,636 @@
+{
+  "schema_version": "1.0.0",
+  "last_updated": "2025-03-17",
+  
+  "topic_context": {
+    "description": "Full context for a topic with complete understanding - injected into dynamic prompts",
+    "fields": {
+      "keyword": {
+        "type": "string",
+        "required": true,
+        "description": "Primary keyword for SEO optimization",
+        "example": "AI content marketing"
+      },
+      "topic": {
+        "type": "string",
+        "required": true,
+        "description": "Main topic/subject of the content",
+        "example": "How AI is Transforming Content Marketing in 2025"
+      },
+      "service_or_product": {
+        "type": "string|null",
+        "required": false,
+        "default": "null",
+        "description": "Service or product focus for commercial content",
+        "example": "AI Content Platform"
+      },
+      "target_audience": {
+        "type": "string",
+        "required": true,
+        "description": "Target audience description",
+        "example": "Marketing professionals and content creators"
+      },
+      "user_intent": {
+        "type": "enum",
+        "required": true,
+        "enum_values": ["informational", "transactional", "navigational", "commercial"],
+        "description": "User search intent classification",
+        "example": "informational"
+      },
+      "competitive_landscape": {
+        "type": "array<string>",
+        "required": false,
+        "default": "[]",
+        "description": "List of competitor names/products",
+        "example": ["Jasper AI", "Copy.ai", "Writesonic", "Contentbot"]
+      },
+      "related_entities": {
+        "type": "array<string>",
+        "required": false,
+        "default": "[]",
+        "description": "Schema.org entities related to the topic",
+        "example": ["GPT-4", "Claude", "LLMs", "Marketing automation"]
+      },
+      "semantic_keywords": {
+        "type": "array<string>",
+        "required": false,
+        "default": "[]",
+        "description": "LSI/related keywords for natural integration",
+        "example": ["AI writing", "content automation", "marketing AI", "generative AI"]
+      },
+      "questions_to_answer": {
+        "type": "array<string>",
+        "required": false,
+        "default": "[]",
+        "description": "PAA questions that content must address",
+        "example": ["What is AI content marketing?", "How does AI improve content?", "Best AI tools for marketing?"]
+      },
+      "min_word_count": {
+        "type": "integer",
+        "required": false,
+        "default": 2000,
+        "description": "Minimum word count from IndustryLeadingConfig"
+      },
+      "target_word_count": {
+        "type": "integer",
+        "required": false,
+        "default": 4000,
+        "description": "Target word count from IndustryLeadingConfig"
+      },
+      "content_type": {
+        "type": "enum",
+        "required": false,
+        "default": "article",
+        "enum_values": ["article", "blog_post", "how_to_guide", "product_review", "faq", "news", "landing_page", "comparison"],
+        "description": "Type of content being generated"
+      },
+      "brand_voice": {
+        "type": "string",
+        "required": false,
+        "default": "professional",
+        "description": "Brand voice style"
+      },
+      "industry": {
+        "type": "string|null",
+        "required": false,
+        "default": "null",
+        "description": "Industry vertical"
+      },
+      "geographic_focus": {
+        "type": "string|null",
+        "required": false,
+        "default": "null",
+        "description": "Location targeting for local SEO"
+      },
+      "tone": {
+        "type": "string",
+        "required": false,
+        "default": "authoritative",
+        "description": "Content tone"
+      },
+      "expertise_level": {
+        "type": "string",
+        "required": false,
+        "default": "intermediate",
+        "description": "Reader expertise level (beginner/intermediate/expert)"
+      }
+    }
+  },
+
+  "industry_leading_config": {
+    "description": "Configuration for industry-leading long-form SEO content based on 2024-2025 Google guidelines",
+    "page_targets": {
+      "min_page_words": 2000,
+      "optimal_page_words": 4000,
+      "max_page_words": 10000
+    },
+    "h2_section_targets": {
+      "h2_section_min_words": 300,
+      "h2_section_max_words": 600,
+      "h2_section_optimal_words": 450
+    },
+    "structure_requirements": {
+      "min_h2_sections": 5,
+      "optimal_h2_sections": 8,
+      "max_h2_sections": 15
+    },
+    "chunking": {
+      "chunk_size_chars": 4000,
+      "chunk_overlap_chars": 400
+    },
+    "content_depth": {
+      "min_bluf_words": 75,
+      "max_bluf_words": 150,
+      "min_key_points": 3,
+      "max_key_points": 7
+    },
+    "eeat_requirements": {
+      "min_external_sources": 3,
+      "min_data_points": 5,
+      "require_author_bio": true,
+      "require_publish_date": true,
+      "require_last_updated": true
+    }
+  },
+
+  "content_type_instructions": {
+    "article": {
+      "word_count": "2000-4000",
+      "h2_sections": "5-8",
+      "requirements": [
+        "Compelling headline with primary keyword",
+        "Lead paragraph (BLUF): 75-150 words",
+        "50%+ H2s should be questions",
+        "Include FAQ section with 5-10 questions",
+        "Cite at least 3 external authoritative sources",
+        "Include statistics with year and source",
+        "Demonstrate first-hand experience",
+        "End with actionable next steps",
+        "Include 3-5 internal linking suggestions"
+      ]
+    },
+    "blog_post": {
+      "word_count": "1500-2500",
+      "h2_sections": "5-7",
+      "requirements": [
+        "Engaging hook in first paragraph",
+        "Conversational tone throughout",
+        "Include personal insights or opinions",
+        "Use conversational language (you, your)",
+        "Include rhetorical questions",
+        "Add subheadings for scannability",
+        "Include quotable statistics or facts",
+        "Optimize for featured snippets"
+      ]
+    },
+    "how_to_guide": {
+      "word_count": "2000-3000",
+      "h2_sections": "Variable (step-based)",
+      "requirements": [
+        "Clear step-by-step format",
+        "Numbered steps (minimum 5)",
+        "Each step: 200-400 words",
+        "Use imperative verbs (Click, Select, Enter)",
+        "Include screenshots or diagrams descriptions",
+        "Anticipate common mistakes",
+        "Cover prerequisites",
+        "Include troubleshooting section",
+        "Structure for HowTo schema markup"
+      ]
+    },
+    "product_review": {
+      "word_count": "1500-2500",
+      "h2_sections": "4-6",
+      "requirements": [
+        "Product overview (100-200 words)",
+        "Features breakdown (300-500 words)",
+        "Pros and cons section",
+        "Verdict and rating",
+        "Acknowledge limitations honestly",
+        "Compare to alternatives",
+        "Disclose affiliate relationships",
+        "Include user perspectives"
+      ]
+    },
+    "faq": {
+      "word_count": "1000-2000",
+      "h2_sections": "Grouped",
+      "requirements": [
+        "10-20 questions minimum",
+        "Direct answers (50-150 words each)",
+        "Group related questions",
+        "Start with direct answer (yes/no/how many)",
+        "Follow with explanation",
+        "Link to detailed resources",
+        "Format for FAQPage schema"
+      ]
+    },
+    "news": {
+      "word_count": "500-1000",
+      "h2_sections": "3-5",
+      "requirements": [
+        "Inverted pyramid: most important info first",
+        "Lead paragraph answers who/what/when/where/why",
+        "Include dateline format",
+        "Current and breaking information",
+        "Include timestamp",
+        "Clear source citations",
+        "Quote key stakeholders"
+      ]
+    },
+    "landing_page": {
+      "word_count": "1000-2000",
+      "h2_sections": "4-6",
+      "requirements": [
+        "Single focused message",
+        "Clear value proposition",
+        "Strong call-to-action",
+        "Benefits-focused headlines",
+        "Social proof elements",
+        "Include location keywords naturally",
+        "Optimize for commercial intent"
+      ]
+    },
+    "comparison": {
+      "word_count": "1500-2500",
+      "h2_sections": "5-7",
+      "requirements": [
+        "Introduction with comparison criteria",
+        "Side-by-side comparison table",
+        "Detailed analysis sections",
+        "Equal coverage for all options",
+        "Objective criteria",
+        "Help reader make decision",
+        "Include recommendation"
+      ]
+    }
+  },
+
+  "base_instructions": {
+    "core_principles": {
+      "reader_first": [
+        "Every sentence must provide value to the reader",
+        "Anticipate reader questions and answer them proactively",
+        "Use concrete examples over abstract concepts",
+        "Write for humans first, optimize for search second"
+      ],
+      "expertise_demonstration": [
+        "Show deep knowledge through specific details",
+        "Reference industry standards and best practices",
+        "Include data-driven insights where available",
+        "Demonstrate hands-on experience"
+      ],
+      "honesty_transparency": [
+        "Acknowledge limitations and uncertainties",
+        "Present balanced viewpoints on controversial topics",
+        "Clearly distinguish facts from opinions",
+        "Disclose any relevant affiliations"
+      ],
+      "actionability": [
+        "Every section should have practical takeaways",
+        "Provide step-by-step instructions where appropriate",
+        "Include templates, checklists, or frameworks",
+        "Enable readers to implement learnings immediately"
+      ]
+    },
+    "seo_guidelines": {
+      "keyword_integration": [
+        "Primary keyword: Include in H1, first paragraph, and naturally throughout",
+        "Secondary keywords: Use in H2 headers and body content",
+        "Semantic keywords: Sprinkle naturally, don't force",
+        "Keyword density: Aim for 1-2% for primary keyword"
+      ],
+      "header_optimization": [
+        "Include target keywords in headers where natural",
+        "Make headers scannable and descriptive",
+        "Use question-based headers for featured snippet optimization",
+        "Maintain logical header hierarchy"
+      ],
+      "internal_linking": [
+        "Link to relevant internal pages naturally",
+        "Use descriptive anchor text",
+        "Suggest 3-5 internal linking opportunities",
+        "Prioritize linking to cornerstone content"
+      ],
+      "featured_snippet": [
+        "Include clear, concise definitions",
+        "Use What is, How to, and Why structures",
+        "Provide numbered/bulleted lists for process steps",
+        "Create comparison tables for vs queries"
+      ],
+      "schema_ready": [
+        "Structure FAQ sections for FAQ schema",
+        "Include HowTo steps with clear instructions",
+        "Add author credentials for Article schema",
+        "Include review/rating data where applicable"
+      ]
+    },
+    "writing_standards": {
+      "grammar_style": [
+        "Use active voice predominantly (80%+ of sentences)",
+        "Write in second person (you) for engagement",
+        "Keep subject and verb close together",
+        "Avoid nominalizations (use verbs, not noun forms)"
+      ],
+      "formatting": [
+        "Use bullet points for lists of 3+ items",
+        "Use numbered lists for sequential steps",
+        "Bold key terms on first use",
+        "Use italics for emphasis sparingly",
+        "Include relevant images with descriptive alt text"
+      ],
+      "citations": [
+        "Cite statistics with year and source",
+        "Link to authoritative external sources",
+        "Use blockquotes for direct quotes",
+        "Include According to... attribution"
+      ],
+      "accessibility": [
+        "Write descriptive link text (not click here)",
+        "Ensure color-coded information has text alternatives",
+        "Use plain language (avoid jargon without explanation)",
+        "Structure content for screen reader compatibility"
+      ]
+    }
+  },
+
+  "eeat_enforcement": {
+    "description": "E-E-A-T (Experience, Expertise, Authoritativeness, Trustworthiness) enforcement system",
+    "components": {
+      "experience": {
+        "weight": 0.25,
+        "description": "First-hand knowledge and practical application",
+        "indicators": [
+          "first-person accounts",
+          "practical examples",
+          "personal insights",
+          "case studies",
+          "anecdotal evidence",
+          "I have found/discovered/experienced",
+          "in my experience",
+          "our team discovered/found/learned",
+          "based on my experience/observation",
+          "through my work with",
+          "having worked with",
+          "from my practice",
+          "real-world examples",
+          "hands-on experience",
+          "field experience",
+          "practical application"
+        ]
+      },
+      "expertise": {
+        "weight": 0.25,
+        "description": "Depth of knowledge and technical understanding",
+        "indicators": [
+          "technical terminology",
+          "industry standards",
+          "methodology explanation",
+          "best practices",
+          "common pitfalls",
+          "advanced techniques",
+          "nuanced understanding",
+          "technical specifications",
+          "implementation details",
+          "methodological approach",
+          "scientific principles",
+          "theoretical framework",
+          "conceptual understanding",
+          "domain-specific knowledge",
+          "specialized terminology"
+        ]
+      },
+      "authoritativeness": {
+        "weight": 0.25,
+        "description": "External validation and credible sources",
+        "indicators": [
+          "citations",
+          "data sources",
+          "expert quotes",
+          "statistics",
+          "research references",
+          "industry reports",
+          "peer-reviewed",
+          "academic sources",
+          "government data",
+          "official statistics",
+          "credible studies",
+          "established research",
+          "recognized authorities",
+          "industry leaders",
+          "published papers"
+        ]
+      },
+      "trustworthiness": {
+        "weight": 0.25,
+        "description": "Transparency and reliability",
+        "indicators": [
+          "transparent methodology",
+          "limitations disclosed",
+          "conflict of interest statement",
+          "update date",
+          "author credentials",
+          "fact-checking",
+          "correction policy",
+          "editorial standards",
+          "review process",
+          "verification steps",
+          "source transparency",
+          "methodology disclosure",
+          "data availability",
+          "reproducibility",
+          "ethical considerations"
+        ]
+      }
+    },
+    "scoring": {
+      "thresholds": {
+        "excellent": 80,
+        "good": 60,
+        "needs_improvement": 40,
+        "poor": 20
+      },
+      "recommendations": {
+        "experience_low": "Add first-hand experience examples or case studies to demonstrate practical application",
+        "expertise_low": "Use technical terminology and explain methodologies to demonstrate depth of knowledge",
+        "authoritativeness_low": "Cite credible sources, include data references, or quote recognized experts",
+        "trustworthiness_low": "Be transparent about methodology, disclose limitations, and provide author credentials"
+      }
+    }
+  },
+
+  "ai_avoidance_rules": {
+    "banned_phrases": [
+      "In today's digital landscape",
+      "It's important to note that",
+      "At the end of the day",
+      "In conclusion",
+      "Moreover",
+      "Furthermore",
+      "Additionally",
+      "This comprehensive guide",
+      "Let's dive in",
+      "Let's explore",
+      "Unlock the power of",
+      "Game-changer",
+      "Revolutionize",
+      "In the realm of",
+      "delve",
+      "uncover",
+      "unlock",
+      "mastering",
+      "realm",
+      "tapestry",
+      "ever-evolving",
+      "leverage",
+      "synergy",
+      "comprehensive guide",
+      "ultimate guide",
+      "everything you need to know",
+      "low-hanging fruit",
+      "paradigm shift"
+    ],
+    "sentence_variety": [
+      "Vary sentence length: mix short (5-10 words) and longer (15-25 words)",
+      "Avoid repetitive sentence structures",
+      "Use contractions naturally (don't, can't, it's)",
+      "Include occasional rhetorical questions"
+    ],
+    "authentic_voice": [
+      "Write as an expert talking to a peer, not a bot explaining to a beginner",
+      "Include personal opinions and professional judgments",
+      "Use industry jargon appropriately",
+      "Share real-world experiences and examples"
+    ],
+    "structural_naturalness": [
+      "Avoid perfectly parallel bullet lists every time",
+      "Mix paragraph lengths",
+      "Include occasional asides and parenthetical thoughts",
+      "Use informal transitions (Now, Here's the thing, The catch is)"
+    ]
+  },
+
+  "dynamic_prompt_structure": {
+    "sections": [
+      {
+        "name": "role_definition",
+        "description": "Defines the AI's role as an expert SEO content strategist",
+        "includes": [
+          "Search engine optimization and ranking factors",
+          "Content marketing and audience engagement",
+          "Technical writing and information architecture",
+          "Industry-specific knowledge and trends",
+          "E-E-A-T principles"
+        ]
+      },
+      {
+        "name": "topic_context",
+        "description": "Injects all TopicContext variables into the prompt",
+        "template_variables": [
+          "topic",
+          "keyword",
+          "target_audience",
+          "user_intent",
+          "target_word_count",
+          "min_word_count",
+          "service_or_product",
+          "industry",
+          "geographic_focus",
+          "brand_voice",
+          "tone",
+          "expertise_level",
+          "competitive_landscape",
+          "related_entities",
+          "semantic_keywords",
+          "questions_to_answer"
+        ]
+      },
+      {
+        "name": "quality_standards",
+        "description": "Sets quality requirements for the content",
+        "includes": [
+          "Comprehensiveness requirements",
+          "Accuracy requirements",
+          "Readability requirements",
+          "Originality requirements"
+        ]
+      },
+      {
+        "name": "structure_requirements",
+        "description": "Defines content structure",
+        "includes": [
+          "Inverted pyramid model",
+          "Header hierarchy",
+          "Opening structure",
+          "Paragraph guidelines",
+          "Conclusion structure"
+        ]
+      },
+      {
+        "name": "content_type_instructions",
+        "description": "Content-type-specific requirements",
+        "dynamic": "Based on content_type field in TopicContext"
+      },
+      {
+        "name": "eeat_requirements",
+        "description": "E-E-A-T enforcement instructions",
+        "includes": [
+          "Experience indicators",
+          "Expertise markers",
+          "Authority signals",
+          "Trust signals"
+        ]
+      },
+      {
+        "name": "ai_avoidance_rules",
+        "description": "Rules to avoid AI-detectable patterns",
+        "includes": [
+          "Banned phrases list",
+          "Sentence variety rules",
+          "Authentic voice guidelines",
+          "Structural naturalness rules"
+        ]
+      },
+      {
+        "name": "output_format",
+        "description": "Specifies output format requirements",
+        "includes": [
+          "Markdown structure",
+          "Meta information",
+          "Rich elements",
+          "Final checklist"
+        ]
+      }
+    ]
+  },
+
+  "integration_points": {
+    "orchestrator": {
+      "imports": ["DynamicPromptEngine", "TopicContext", "get_config"],
+      "uses": ["prompt_engine", "config.industry_leading"],
+      "methods": ["_create_topic_context"]
+    },
+    "content_generator": {
+      "imports": ["DynamicPromptEngine", "TopicContext", "BaseSystemInstruction"],
+      "methods": ["generate_content_with_context"]
+    },
+    "chunk_processor": {
+      "defaults": {
+        "max_chunk_size": 4000,
+        "overlap": 400
+      }
+    },
+    "streaming_generator": {
+      "defaults": {
+        "chunk_size": 4000
+      }
+    }
+  },
+
+  "validation_commands": {
+    "import_test": "python -c \"from src.prompts import DynamicPromptEngine, TopicContext, UserIntent, BaseSystemInstruction, ContentTypeInstructions, EEATEnforcer; print('All imports OK')\"",
+    "orchestrator_test": "python -c \"from src.orchestrator import SEOGEOOrchestrator; o = SEOGEOOrchestrator(); print(f'Orchestrator OK - min_words={o.config.industry_leading.min_page_words}')\"",
+    "config_test": "python -c \"from src.config import IndustryLeadingConfig; c = IndustryLeadingConfig(); print(f'Config OK: min_words={c.min_page_words}, optimal={c.optimal_page_words}')\"",
+    "dynamic_prompt_test": "python -c \"from src.prompts import DynamicPromptEngine, TopicContext; ctx = TopicContext(keyword='test', topic='Test Topic', service_or_product=None, target_audience='Testers', user_intent='informational'); eng = DynamicPromptEngine(); prompt = eng.generate_system_prompt(ctx); print(f'Prompt generated: {len(prompt)} chars')\""
+  }
+}

@@ -1,0 +1,40 @@
+"""
+Field 039 Automator: Page Authority (page_authority)
+Extracts and normalizes page authority metrics from context or default baseline.
+"""
+
+from typing import Any, Dict, Tuple
+
+from .base_automator import BaseAutomator
+
+
+class Field039Automator(BaseAutomator):
+    """Calculate or extract page authority."""
+
+    field_id = 39
+    name = "Field 039 Automator"
+
+    def __init__(self):
+        super().__init__(field_name="field_039", field_config={})
+
+    def automate(self, context: Dict[str, Any]) -> Any:
+        val = context.get(
+            "page_authority",
+            context.get("pa", context.get("url_rating", context.get("page_rank"))),
+        )
+        if val not in (None, ""):
+            try:
+                return float(val)
+            except (TypeError, ValueError):
+                return 40.0
+        return 40.0
+
+    def validate(self, value: Any) -> Tuple[bool, str]:
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            return False, "Expected float"
+        return True, ""
+
+    def score(self, value: Any) -> float:
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            return 0.0
+        return 0.8 if value != 0 else 0.3

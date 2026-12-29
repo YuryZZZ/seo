@@ -1,0 +1,15 @@
+{
+  "anomaly_date": "2026-12-09",
+  "llms_txt_weight": 0.0,
+  "fan_out_coverage": 0.85,
+  "single_sentence_section_ratio": 0.12,
+  "ssr_token_coverage": 0.96,
+  "inp_p75_ms": 185,
+  "lcp_p75_ms": 2100,
+  "cls_p75": 0.05,
+  "schema_types": ["Organization", "Person", "Product", "Article"],
+  "min_product_image_px": 800,
+  "pmax_image_extraction_opted_out": true,
+  "tracking_variance_pct": 1.1,
+  "mobile_cvr_pct": 2.4
+}

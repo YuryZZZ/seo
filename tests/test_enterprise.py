@@ -8,6 +8,7 @@ import sys
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
+pytest.importorskip("celery")
 from src.middleware_security import RateLimitingMiddleware
 from src.celery_app import celery_app, run_seo_orchestrator_job_task
 from src.main import app as legacy_app

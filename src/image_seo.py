@@ -3,6 +3,7 @@ import re
 import json
 import io
 import logging
+import sys
 from typing import Dict, List, Optional, Union, Tuple, Any
 from urllib.parse import urlparse
 
@@ -310,25 +311,32 @@ class ImageSEOAnalyzer:
         and generate a descriptive, accessible, SEO-friendly Alt text.
         Falls back gracefully if not authenticated, API is disabled, or library is missing.
         """
-        try:
-            from google.cloud import vision
-            client = vision.ImageAnnotatorClient()
-            image = vision.Image(content=image_data)
-            
-            response = client.label_detection(image=image)
-            labels = response.label_annotations
-            
-            if labels:
-                label_descriptions = [label.description for label in labels[:4]]
-                inferred = ", ".join(label_descriptions)
-                alt = f"Image depicting {inferred}"
-                if keyword:
-                    alt += f" in relation to {keyword}"
-                if len(alt) > 125:
-                    alt = alt[:122] + "..."
-                return alt
-        except Exception as e:
-            logger.info(f"Vision API call failed or not configured: {str(e)}. Using fallback heuristic.")
+        creds_path = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
+        use_vision = (
+            "google.cloud.vision" in sys.modules
+            or (bool(creds_path) and os.path.isfile(creds_path))
+            or os.getenv("GOOGLE_CLOUD_VISION_ENABLED", "").lower() in ("1", "true", "yes")
+        )
+        if use_vision:
+            try:
+                from google.cloud import vision
+                client = vision.ImageAnnotatorClient()
+                image = vision.Image(content=image_data)
+                
+                response = client.label_detection(image=image)
+                labels = response.label_annotations
+                
+                if labels:
+                    label_descriptions = [label.description for label in labels[:4]]
+                    inferred = ", ".join(label_descriptions)
+                    alt = f"Image depicting {inferred}"
+                    if keyword:
+                        alt += f" in relation to {keyword}"
+                    if len(alt) > 125:
+                        alt = alt[:122] + "..."
+                    return alt
+            except Exception as e:
+                logger.info(f"Vision API call failed or not configured: {str(e)}. Using fallback heuristic.")
             
         try:
             img = Image.open(io.BytesIO(image_data))

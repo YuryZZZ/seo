@@ -51,7 +51,9 @@ class TestMultimediaSEO:
         assert len(chunks_str) > 1
         assert any("multimedia seo" in c["optimized_text"].lower() for c in chunks_str)
 
-    def test_image_vision_alt_text_fallback(self):
+    def test_image_vision_alt_text_fallback(self, monkeypatch):
+        monkeypatch.delenv("GOOGLE_APPLICATION_CREDENTIALS", raising=False)
+        monkeypatch.delenv("GOOGLE_CLOUD_VISION_ENABLED", raising=False)
         analyzer = ImageSEOAnalyzer()
         mock_img_bytes = b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;" # 1x1 mock gif
         

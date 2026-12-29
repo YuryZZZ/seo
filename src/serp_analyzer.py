@@ -58,7 +58,9 @@ class SERPAnalyzer:
         
         # 2. Extract specific SERP features
         organic_results = self.extract_organic_results(raw_serp_data)
-        
+        if limit is not None and limit > 0:
+            organic_results = organic_results[:limit]
+
         analysis_result = {
             "keyword": keyword,
             "location": location,
@@ -73,25 +75,28 @@ class SERPAnalyzer:
             "image_pack": self.extract_image_pack(raw_serp_data),
             "video_results": self.extract_video_results(raw_serp_data),
         }
-        
-        # 3. Deep dive into competitor content
-        top_urls = [res.get("link") for res in organic_results[:10] if res.get("link")]
-        competitor_content = self.analyze_competitor_content(top_urls)
+
+        # 3. Deep dive into competitor content (skipped in lightweight `limit` mode)
+        if limit is not None:
+            competitor_content = {}
+        else:
+            top_urls = [res.get("link") for res in organic_results[:10] if res.get("link")]
+            competitor_content = self.analyze_competitor_content(top_urls)
         analysis_result["competitor_analysis"] = competitor_content
-        
+
         # 4. Derived metrics
         analysis_result["keyword_difficulty"] = self.calculate_keyword_difficulty(analysis_result)
         analysis_result["content_gaps"] = self.identify_content_gaps(keyword, competitor_content)
-        
+
         # 5. Historical tracking
         self.track_serp_changes(keyword, analysis_result)
-        
+
         return analysis_result
 
     def extract_paa(self, keyword: str) -> List[Dict[str, str]]:
         """Compatibility helper returning PAA questions for a keyword."""
-        analysis = self.analyze_serp(keyword)
-        return analysis.get("paa_questions", [])
+        raw_serp_data = self._fetch_raw_serp(keyword, location="United States", device="desktop")
+        return self.extract_paa_questions(raw_serp_data)
 
     def _fetch_raw_serp(self, keyword: str, location: str, device: str) -> Dict[str, Any]:
         """

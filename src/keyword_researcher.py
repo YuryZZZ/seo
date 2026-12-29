@@ -79,16 +79,26 @@ class KeywordResearcher:
         ".mcp",
         ".sessions",
         "venv",
+        ".venv",
         "__pycache__",
         ".pytest_cache",
         ".ruff_cache",
         ".mypy_cache",
         "node_modules",
+        ".next",
+        "dist",
+        "build",
+        "coverage",
         "docs",
         "output",
         "implementations",
         "portable",
         "research_100x",
+        "waterfall-content-os",
+        "search-silo",
+        "waterfall-contracts",
+        "tmp",
+        ".tmp",
     }
 
     STOPWORDS = {
@@ -187,8 +197,8 @@ class KeywordResearcher:
             include_contract_defaults=False,
         )
 
-        # Enrich with real DuckDuckGo search data
-        ddg_keywords = self._enrich_with_ddg(seed_keyword)
+        # Enrich with real DuckDuckGo and Google Custom Search data when live mode is enabled
+        ddg_keywords = self._enrich_with_ddg(seed_keyword) if getattr(self, "enable_live", True) else []
         existing_kws = {row["keyword"].lower() for row in keyword_rows}
         for kw in ddg_keywords:
             if kw.lower() not in existing_kws and len(keyword_rows) < limit + 20:
@@ -200,7 +210,7 @@ class KeywordResearcher:
                 ))
 
         # Enrich with real Google Custom Search data
-        google_keywords = self._enrich_with_google_search(seed_keyword)
+        google_keywords = self._enrich_with_google_search(seed_keyword) if getattr(self, "enable_live", True) else []
         for kw in google_keywords:
             if kw.lower() not in existing_kws and len(keyword_rows) < limit + 20:
                 existing_kws.add(kw.lower())

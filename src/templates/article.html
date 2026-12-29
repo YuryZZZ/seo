@@ -1,0 +1,13 @@
+﻿{# SEO Article Template #}
+<article>
+    <h1>{{ row.post_title | seo_title }}</h1>
+    <meta name="description" content="{{ row.post_excerpt | meta_description }}">
+    
+    <div class="content">
+        {{ row.post_content }}
+    </div>
+    
+    {% if seo.focus_keyword %}
+    <meta name="keywords" content="{{ seo.focus_keyword }}">
+    {% endif %}
+</article>

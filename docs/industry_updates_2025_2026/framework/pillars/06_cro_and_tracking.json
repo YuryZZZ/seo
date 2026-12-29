@@ -1,0 +1,53 @@
+{
+  "pillar_id": "06_cro_and_tracking",
+  "title": "E-Commerce CRO Benchmarks & Measurement Integrity",
+  "version": "2026.12",
+  "priority": "P0",
+  "core_principle": "Fix tracking integrity before optimizing spend, and always evaluate CVR separately by device — never blend or derive global bands from device bands.",
+  "rules": [
+    {
+      "id": "CRO-01",
+      "name": "Shopify Web Pixel Purchase Integrity",
+      "rule": "Migrate away from legacy 'Additional Scripts' Thank You page tracking to Shopify Web Pixel / Checkout Extensibility. Enforce GA4 <-> store order variance < 2% and exactly 1 purchase event per order.",
+      "severity": "blocker",
+      "repo_targets": ["src/automators/section_d/", "src/ab_testing.py", "src/seo_analytics.py"]
+    },
+    {
+      "id": "CRO-02",
+      "name": "Bot-Filtered & Device-Segmented CVR",
+      "rule": "Apply bot filtering before CVR calculation, emit raw and filtered values side by side, and track Mobile vs Desktop separately (do not derive global 1.6-2.7% from device bands).",
+      "severity": "blocker",
+      "repo_targets": ["src/seo_analytics.py", "src/ab_testing.py"]
+    },
+    {
+      "id": "CRO-03",
+      "name": "Mobile PDP Confidence & Friction Removal",
+      "rule": "Close the mobile gap (2.0-2.5% vs 4.5-5.0% desktop) using narrative PDP galleries, 3-second above-the-fold confidence, one-tap wallets (Shop/Apple/Google/PayPal), and guest checkout.",
+      "severity": "high",
+      "repo_targets": ["src/master_copywriter.py", "src/content_generator.py"]
+    },
+    {
+      "id": "CRO-04",
+      "name": "Objection-Snapping Microcopy Gate",
+      "rule": "Place concise risk-reversal, sizing, or delivery microcopy directly adjacent to primary CTAs on commercial templates.",
+      "severity": "medium",
+      "repo_targets": ["src/master_copywriter.py", "src/validation_gates.py", "src/automators/section_k/"]
+    },
+    {
+      "id": "CRO-05",
+      "name": "Traffic-Source Segmented A/B Testing",
+      "rule": "Prioritize cart/checkout tests via PIE (Potential, Importance, Ease) and segment experiment reads by traffic source and device.",
+      "severity": "medium",
+      "repo_targets": ["src/ab_testing.py"]
+    }
+  ],
+  "benchmarks": {
+    "global_session_cvr_pct": {"low": 1.6, "high": 2.7, "note": "Independent sample; do NOT derive from device bands"},
+    "desktop_cvr_pct": {"low": 4.5, "high": 5.0},
+    "mobile_cvr_pct": {"low": 2.0, "high": 2.5, "traffic_share_pct": 65},
+    "shopify_median_cvr_pct": 1.4,
+    "shopify_top_20_cvr_pct": {"low": 2.9, "high": 4.1},
+    "tracking_variance_max_pct": 2.0,
+    "target_mobile_cvr_pct": 3.0
+  }
+}

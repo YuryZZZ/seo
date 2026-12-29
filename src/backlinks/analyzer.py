@@ -1,0 +1,81 @@
+﻿"""Backlink Analyzer for SEO/GEO Framework.
+
+Provides backlink data structures and analysis capabilities.
+"""
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import List, Dict, Optional
+from enum import Enum
+from urllib.parse import urlparse
+from collections import Counter
+
+
+class LinkType(Enum):
+    """Types of backlinks based on rel attribute."""
+    DOFOLLOW = "dofollow"
+    NOFOLLOW = "nofollow"
+    SPONSORED = "sponsored"
+    UGC = "ugc"
+
+
+@dataclass
+class Backlink:
+    """Represents a single backlink with metadata."""
+    source_url: str
+    target_url: str
+    anchor_text: str
+    link_type: LinkType = LinkType.DOFOLLOW
+    domain_authority: Optional[float] = None
+    page_authority: Optional[float] = None
+    first_seen: datetime = field(default_factory=datetime.utcnow)
+    last_checked: datetime = field(default_factory=datetime.utcnow)
+    is_active: bool = True
+
+
+class BacklinkAnalyzer:
+    """Analyzes backlink profiles and provides insights."""
+    
+    def __init__(self):
+        self._backlinks: List[Backlink] = []
+    
+    def add_backlink(self, backlink: Backlink) -> None:
+        """Add a backlink to the analyzer."""
+        self._backlinks.append(backlink)
+    
+    def get_backlinks(self, target_url: str = None) -> List[Backlink]:
+        """Get all backlinks or filter by target URL."""
+        if target_url:
+            return [b for b in self._backlinks if b.target_url == target_url]
+        return self._backlinks.copy()
+    
+    def analyze_anchor_text(self, backlinks: List[Backlink]) -> Dict[str, int]:
+        """Analyze frequency distribution of anchor text."""
+        anchors = [b.anchor_text.lower() for b in backlinks if b.anchor_text]
+        return dict(Counter(anchors))
+    
+    def get_linking_domains(self) -> Dict[str, int]:
+        """Get count of backlinks per domain."""
+        domains = [urlparse(b.source_url).netloc for b in self._backlinks]
+        return dict(Counter(domains))
+    
+    def get_dofollow_ratio(self) -> float:
+        """Calculate the ratio of dofollow links."""
+        if not self._backlinks:
+            return 0.0
+        dofollow = len([b for b in self._backlinks if b.link_type == LinkType.DOFOLLOW])
+        return dofollow / len(self._backlinks)
+    
+    def get_link_velocity(self, days: int = 30) -> Dict[str, int]:
+        """Calculate link acquisition velocity over time."""
+        from collections import defaultdict
+        velocity = defaultdict(int)
+        
+        cutoff = datetime.utcnow() - __import__('datetime').timedelta(days=days)
+        
+        for backlink in self._backlinks:
+            if backlink.first_seen >= cutoff:
+                date_key = backlink.first_seen.strftime("%Y-%m-%d")
+                velocity[date_key] += 1
+        
+        return dict(velocity)

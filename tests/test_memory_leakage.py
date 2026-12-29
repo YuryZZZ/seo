@@ -2,9 +2,9 @@
 
 import sys
 import os
-import psutil
 import gc
 import pytest
+psutil = pytest.importorskip("psutil")
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'src')))
 

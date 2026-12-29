@@ -1,0 +1,50 @@
+{
+  "pillar_id": "04_agentic_commerce_feeds",
+  "title": "Agentic Commerce, Product Feeds & Protocol Readiness",
+  "version": "2026.12",
+  "priority": "P0",
+  "core_principle": "Product feeds are the new storefront entry point. An incomplete feed does not rank poorly — it is excluded from the AI agent basket.",
+  "rules": [
+    {
+      "id": "COM-01",
+      "name": "Product Image Resolution Floor",
+      "rule": "All primary product images across all categories must meet min(width, height) >= 500px (area >= 250,000 px^2).",
+      "severity": "blocker",
+      "repo_targets": ["src/ecommerce_seo.py", "src/validation_gates.py"]
+    },
+    {
+      "id": "COM-02",
+      "name": "Merchant Center Conversational Attributes",
+      "rule": "Populate common product Q&As, compatible accessories, sizing specifics, and direct substitutes to feed Gemini, Business Agent (Search + YouTube), and AI Mode.",
+      "severity": "high",
+      "repo_targets": ["src/ecommerce_seo.py", "src/schema_engineer.py"]
+    },
+    {
+      "id": "COM-03",
+      "name": "Logistics & Loyalty Feed Metadata",
+      "rule": "Include handling_cutoff_time (0 < cutoff - order_window_start <= 24h, explicit timezone), minimum_order_value, loyalty_program_label, loyalty_tier_label, and optional video_link.",
+      "severity": "high",
+      "repo_targets": ["src/ecommerce_seo.py", "src/schema_engineer.py"]
+    },
+    {
+      "id": "COM-04",
+      "name": "Open Protocol & Discovery Readiness",
+      "rule": "Maintain compatibility with Google UCP + Universal Cart, Shopify Catalog / Agentic Storefronts (discovery in chat -> merchant checkout), and evaluate Stripe ACP + Shared Payment Tokens (SPTs).",
+      "severity": "high",
+      "repo_targets": ["src/ecommerce_seo.py", "src/orchestrator.py"]
+    },
+    {
+      "id": "COM-05",
+      "name": "External Agent Checkout Accessibility",
+      "rule": "Ensure PDPs expose clean price, stock, and frictionless guest checkout so external agents like Amazon Alexa for Shopping ('Buy for Me') and PayPal/Perplexity flows do not fail.",
+      "severity": "medium",
+      "repo_targets": ["src/ecommerce_seo.py", "src/auditor.py"]
+    }
+  ],
+  "thresholds": {
+    "min_image_side_px": 500,
+    "min_image_area_px2": 250000,
+    "top_sku_completeness_target_pct": 100.0,
+    "handling_cutoff_max_hours": 24
+  }
+}

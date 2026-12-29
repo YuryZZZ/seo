@@ -1,0 +1,111 @@
+from fastapi import APIRouter, HTTPException, status
+from typing import List, Dict, Any, Optional
+
+from src.visual_search import EnterpriseVisualSearchEngine
+from src.api.schemas import (
+    VisualSearchAuditRequest,
+    VisualSearchAuditResponse,
+    ImageSchemaGenRequest,
+    ImageSchemaGenResponse,
+    MultiSearchVariationsRequest,
+    MultiSearchVariationsResponse,
+    ContextAlignmentRequest,
+    ContextAlignmentResponse,
+    VisualSearchStandardsResponse,
+)
+
+router = APIRouter(prefix="/api/v1/visual-search", tags=["visual-search"])
+_engine = EnterpriseVisualSearchEngine()
+
+
+@router.post(
+    "/audit",
+    response_model=VisualSearchAuditResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Audit image asset for Google Lens, Discover, and visual search readiness",
+)
+def audit_visual_search_endpoint(payload: VisualSearchAuditRequest) -> VisualSearchAuditResponse:
+    """Evaluates image resolution, aspect ratio, Discover eligibility, semantic co-occurrence, entity extraction, and licensing."""
+    try:
+        return _engine.audit_visual_search(payload)
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+@router.post(
+    "/generate-schema",
+    response_model=ImageSchemaGenResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Generate Schema.org ImageObject JSON-LD markup with Licensable badge metadata",
+)
+def generate_image_schema_endpoint(payload: ImageSchemaGenRequest) -> ImageSchemaGenResponse:
+    """Generates complete Schema.org ImageObject markup with Google Images licensable badge properties."""
+    try:
+        return _engine.generate_image_object_schema(
+            content_url=payload.content_url,
+            name=payload.name,
+            thumbnail_url=payload.thumbnail_url,
+            caption=payload.caption,
+            description=payload.description,
+            width=payload.width,
+            height=payload.height,
+            creator_name=payload.creator_name,
+            creator_type=payload.creator_type or "Organization",
+            license_url=payload.license_url,
+            acquire_license_page=payload.acquire_license_page,
+            representative_of_page=payload.representative_of_page if payload.representative_of_page is not None else True,
+            about_entities=payload.about_entities,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+@router.post(
+    "/multi-search-variations",
+    response_model=MultiSearchVariationsResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Generate Google Lens multi-search query refinement combinations",
+)
+def generate_multi_search_variations_endpoint(payload: MultiSearchVariationsRequest) -> MultiSearchVariationsResponse:
+    """Synthesizes combinations of visual focal entity + text attribute refinements for Google Lens multi-search."""
+    try:
+        variations = _engine.generate_multi_search_variations(
+            primary_entity=payload.primary_entity,
+            attributes=payload.attributes,
+            target_query=payload.target_query,
+        )
+        return MultiSearchVariationsResponse(
+            primary_entity=payload.primary_entity,
+            multi_search_queries=variations,
+            total_variations=len(variations),
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+@router.post(
+    "/align-context",
+    response_model=ContextAlignmentResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Evaluate and optimize semantic co-occurrence across image filename, alt text, and caption",
+)
+def align_context_endpoint(payload: ContextAlignmentRequest) -> ContextAlignmentResponse:
+    """Evaluates contextual co-occurrence and returns optimized filenames, alt text, and captions."""
+    try:
+        return _engine.align_context(payload)
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+@router.get(
+    "/standards",
+    response_model=VisualSearchStandardsResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Retrieve authoritative visual search, Google Lens, and Discover standards",
+)
+def get_visual_standards_endpoint() -> VisualSearchStandardsResponse:
+    """Returns official criteria for Google Discover, Google Lens multi-search, and Licensable badges."""
+    try:
+        return _engine.get_standards_catalog()
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc))
