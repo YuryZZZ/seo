@@ -129,7 +129,9 @@ def _gap_phrase(g: dict[str, Any], top_n: int) -> str:
     if issue in GAP_LABELS:
         return "fewer %s than rivals: %s vs %s" % (GAP_LABELS[issue], _num(g.get("own")), _num(g.get("competitor_median")))
     if issue == "schema_types_missing":
-        return "missing schema types: " + ", ".join(str(t) for t in g.get("detail", []))
+        detail = g.get("detail")
+        items = detail if isinstance(detail, (list, tuple)) else []
+        return "missing schema types: " + ", ".join(str(t) for t in items)
     if issue == "no_author_markup":
         return "no author markup"
     return str(issue or "gap").replace("_", " ")
@@ -138,7 +140,7 @@ def _gap_phrase(g: dict[str, Any], top_n: int) -> str:
 def _latest_engines_by_keyword(store: Store, country: str | None = None) -> dict[tuple[str, str], list[str]]:
     """(keyword, country) -> engines with a latest ok snapshot."""
     out: dict[tuple[str, str], set[str]] = {}
-    for r in competitors._latest_results(store, country):
+    for r in competitors._latest_results(store, country, site_domain=store.scope_domain()):
         out.setdefault((r["keyword"], r["country"]), set()).add(r["engine"])
     return {k: sorted(v) for k, v in out.items()}
 
@@ -199,8 +201,9 @@ def _keyword_gaps(gaps: list[dict[str, Any]], engines_by_kc: dict[tuple[str, str
         positions = []
         for eng in engines_by_kc.get((kw, ctry), []):
             pos = g["own_positions"].get(eng)
-            if pos is not None and pos <= top_n:
-                positions.append("%s: %s" % (_e(eng), _num(pos)))
+            pos_f = _finite_float(pos)
+            if pos_f is not None and 0 < pos_f <= top_n:
+                positions.append("%s: %s" % (_e(eng), _num(pos_f)))
             else:
                 positions.append("%s: not in top %d" % (_e(eng), top_n))
         kw_cell = _e(kw)
@@ -330,10 +333,11 @@ def _search_performance(store: Store, own: str) -> tuple[str, bool]:
 
 def _render(store: Store, own_domain: str, top_n: int, country: str | None = None) -> tuple[str, list[str]]:
     own = _safe_domain_of(own_domain)
-    full = competitors.full_report(store, own, top_n, country)
-    board = competitors.leaderboard(store, own, top_n, country)
-    keywords_total = len(store.all_keywords(country))
-    competitor_domains = {r["domain"] for r in competitors._latest_results(store, country)} - {own}
+    sdom = store.scope_domain()
+    full = competitors.full_report(store, own, top_n, country, site_domain=sdom)
+    board = competitors.leaderboard(store, own, top_n, country, site_domain=sdom)
+    keywords_total = len(store.all_keywords(country, site_domain=sdom))
+    competitor_domains = {r["domain"] for r in competitors._latest_results(store, country, site_domain=sdom)} - {own}
     pages = store.query("SELECT COUNT(DISTINCT url) AS n FROM page_audits WHERE status='ok'")[0]["n"]
     # Volumes: keyed by (keyword, country) and, as a fallback when no country is given, by keyword alone.
     volumes: dict[tuple[str, str | None], Any] = {}

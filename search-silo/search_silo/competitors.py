@@ -114,7 +114,7 @@ def _safe_metric(val: Any) -> int | float:
 
 
 def _safe_str_list(val: Any) -> list[str]:
-    if not isinstance(val, (list, tuple, set)):
+    if not isinstance(val, list):
         return []
     return [x for x in val if isinstance(x, str)]
 
@@ -134,7 +134,8 @@ def _latest_audit(store: Store, url: str) -> dict[str, Any] | None:
     rows = store.query("SELECT data_json FROM page_audits WHERE url=? AND status='ok' ORDER BY id DESC LIMIT 1", (url,))
     if not rows:
         return None
-    raw = rows[0].get("data_json")
+    row = rows[0]
+    raw = row.get("data_json") if isinstance(row, dict) else None
     if isinstance(raw, dict):
         return raw
     if not isinstance(raw, (str, bytes, bytearray)):
@@ -154,7 +155,7 @@ def leaderboard(store: Store, own_domain: str, top_n: int = 10, country: str | N
     agg: dict[str, dict[str, Any]] = defaultdict(lambda: {"positions": [], "keywords": set()})
     for r in _latest_results(store, country, site_domain=site_domain):
         pos_val = _safe_float(r.get("position"))
-        if pos_val is not None and 0 < pos_val <= top_n:
+        if pos_val is not None and 0 < pos_val <= top_n and math.isfinite(1.0 / pos_val):
             agg[r["domain"]]["positions"].append(pos_val)
             agg[r["domain"]]["keywords"].add(r["keyword"])
     auth = {r["domain"]: r["value"] for r in store.query(
@@ -165,10 +166,11 @@ def leaderboard(store: Store, own_domain: str, top_n: int = 10, country: str | N
     out = []
     for d, a in agg.items():
         pos = a["positions"]
+        vis = sum(1.0 / p for p in pos)
         out.append({"domain": d, "is_own": d == own_domain, "keywords_ranked": len(a["keywords"]),
                     "appearances": len(pos), "top3": sum(1 for p in pos if p <= 3),
                     "avg_position": round(statistics.mean(pos), 2),
-                    "visibility": round(sum(1 / p for p in pos), 3),
+                    "visibility": round(vis, 3) if math.isfinite(vis) else 0.0,
                     "open_pagerank": auth.get(d), "referring_domains": refdom.get(d)})
     return sorted(out, key=lambda x: -x["visibility"])
 
@@ -185,10 +187,15 @@ def keyword_gaps(store: Store, own_domain: str, top_n: int = 10, country: str | 
         by_kw[(r["keyword"], r["country"])].append(r)
     report = []
     for (kw, ctry), rows in sorted(by_kw.items()):
-        own_rows = [r for r in rows if r["domain"] == own_domain]
-        own_pos = {r["engine"]: r["position"] for r in sorted(own_rows, key=lambda x: -x["position"])}
-        comp_urls = list(dict.fromkeys(r["url"] for r in sorted(rows, key=lambda x: x["position"])
-                                       if r["domain"] != own_domain and r["position"] <= top_n))
+        valid_rows: list[tuple[float, dict[str, Any]]] = []
+        for r in rows:
+            pos_val = _safe_float(r.get("position"))
+            if pos_val is not None and pos_val > 0:
+                valid_rows.append((pos_val, r))
+        own_rows = [(p, r) for p, r in valid_rows if r["domain"] == own_domain]
+        own_pos = {r["engine"]: r["position"] for _, r in sorted(own_rows, key=lambda x: -x[0])}
+        comp_urls = list(dict.fromkeys(r["url"] for p, r in sorted(valid_rows, key=lambda x: x[0])
+                                       if r["domain"] != own_domain and p <= top_n))
         comp = [a for a in (_latest_audit(store, u) for u in comp_urls) if a]
         entry: dict[str, Any] = {"keyword": kw, "country": ctry, "own_positions": own_pos,
                                  "competitor_pages_measured": len(comp), "benchmark": {}, "gaps": []}
@@ -203,7 +210,7 @@ def keyword_gaps(store: Store, own_domain: str, top_n: int = 10, country: str | 
                       "share_with_author": round(sum(1 for a in comp if a.get("has_author")) / len(comp), 2),
                       "share_with_dates": round(sum(1 for a in comp if a.get("date_modified") or a.get("date_published")) / len(comp), 2)})
         entry["benchmark"] = bench
-        own_url = min(own_rows, key=lambda x: x["position"])["url"] if own_rows else None
+        own_url = min(own_rows, key=lambda x: x[0])[1]["url"] if own_rows else None
         own = _latest_audit(store, own_url) if own_url else None
         if not own_rows:
             entry["gaps"].append({"issue": "not_ranking", "detail": f"own site absent from top {top_n} on every engine checked"})

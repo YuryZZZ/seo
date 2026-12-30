@@ -44,6 +44,16 @@ def _safe_opt_finite_float(value: Any) -> float | None:
     return num if math.isfinite(num) else None
 
 
+def _safe_ctr(clicks: float, impressions: float) -> float:
+    if not impressions:
+        return 0.0
+    try:
+        ctr = clicks / impressions
+    except (ZeroDivisionError, OverflowError):
+        return 0.0
+    return ctr if math.isfinite(ctr) else 0.0
+
+
 def _safe_netloc(url: Any) -> str:
     if not isinstance(url, str):
         raise ValueError("invalid url")
@@ -52,9 +62,15 @@ def _safe_netloc(url: Any) -> str:
         raise ValueError("invalid url")
     try:
         parsed = urllib.parse.urlparse(raw)
+        _ = parsed.port
     except ValueError as exc:
         raise ValueError(f"invalid url: {raw[:120]}") from exc
-    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+    if (
+        parsed.scheme.lower() not in ("http", "https")
+        or not parsed.netloc
+        or not parsed.hostname
+        or any(c.isspace() for c in parsed.netloc)
+    ):
         raise ValueError(f"invalid url: {raw[:120]}")
     return parsed.netloc
 
@@ -110,8 +126,9 @@ class BingWebmaster(Provider):
             imp = _safe_finite_float(r.get("Impressions", 0), 0.0)
             clk = _safe_finite_float(r.get("Clicks", 0), 0.0)
             pos = _safe_opt_finite_float(r.get("AvgImpressionPosition"))
-            rows.append(MetricRow({key_name: str(r.get(key_field, "")), "date": _date(r.get("Date"))},
-                                  clk, imp, (clk / imp) if imp else 0.0, pos))
+            key_val = r.get(key_field)
+            rows.append(MetricRow({key_name: "" if key_val is None else str(key_val), "date": _date(r.get("Date"))},
+                                  clk, imp, _safe_ctr(clk, imp), pos))
         return rows
 
     def query_stats(self, site_url: str) -> list[MetricRow]:
@@ -129,7 +146,7 @@ class BingWebmaster(Provider):
                 continue
             imp = _safe_finite_float(r.get("Impressions", 0), 0.0)
             clk = _safe_finite_float(r.get("Clicks", 0), 0.0)
-            rows.append(MetricRow({"date": _date(r.get("Date"))}, clk, imp, (clk / imp) if imp else 0.0))
+            rows.append(MetricRow({"date": _date(r.get("Date"))}, clk, imp, _safe_ctr(clk, imp)))
         return rows
 
     def submit_urls(self, site_url: str, urls: list[str]) -> Any:
@@ -152,6 +169,7 @@ class IndexNow(Provider):
             raise ValueError("all urls must share one host")
         body = {"host": host, "key": self.env("INDEXNOW_KEY"), "urlList": urls}
         if key_location:
+            _safe_netloc(key_location)
             body["keyLocation"] = key_location
         request_json(self.name, "POST", "https://api.indexnow.org/indexnow", json_body=body)
         return {"host": host, "submitted": len(urls)}
