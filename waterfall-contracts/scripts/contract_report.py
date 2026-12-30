@@ -2,10 +2,13 @@
 """Read-only coverage and lint report for waterfall column contracts (CONTRACT_FORMAT.md v1.0).
 
 CLI:
-    python scripts/contract_report.py --spec spec/spec.json --contracts contracts \
-        [--brief spec/BRIEF_FIELDS.md] [--json] [--md OUT.md]
+    python scripts/contract_report.py [--spec spec/spec.json] --contracts contracts \
+        [--brief spec/BRIEF_FIELDS.md] [--fail-on W2,W6] [--json] [--md OUT.md]
 
-Exit codes: 0 report produced (warnings never fail), 2 an input file is unreadable.
+Exit codes:
+    0 report produced (and no --fail-on warning triggered)
+    1 one or more warning codes requested via --fail-on have count > 0
+    2 an input file or CLI option is unreadable or invalid
 Standard library only (Python 3.10+). Writes nothing except the file named by --md.
 
 Warnings:
@@ -25,7 +28,7 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
 STATUS_FIELDS = frozenset({"status", "missing"})
 W3_SUFFIXES = ("_status", "_type", "_level", "_risk", "_posture", "_verdict")
@@ -121,26 +124,71 @@ def _all_output_props(contract: Mapping[str, Any]) -> Set[str]:
     return set(props) if isinstance(props, Mapping) else set()
 
 
+def _is_json_ld_path(path: str) -> bool:
+    """Return True for Schema.org JSON-LD subtrees, which cannot carry source_ref."""
+    return "json_ld" in (seg.rstrip("[]") for seg in path.split(".") if seg)
+
+
+def _is_passthrough_first_party_evidence(path: str, item_props: Mapping[str, Any]) -> bool:
+    """Return True for pass-through first_party_evidence arrays whose items carry `source`."""
+    leaf = path.split(".")[-1].rstrip("[]") if path else ""
+    return leaf == "first_party_evidence" and "source" in item_props
+
+
+def parse_fail_on(raw: Optional[Union[str, Sequence[str]]]) -> List[str]:
+    """Parse comma-separated warning codes for --fail-on (case-insensitive, whitespace-tolerant)."""
+    if raw is None:
+        return []
+    entries = [raw] if isinstance(raw, str) else list(raw)
+    codes: List[str] = []
+    seen: Set[str] = set()
+    unknown: List[str] = []
+    for entry in entries:
+        for token in str(entry).split(","):
+            code = token.strip().upper()
+            if not code:
+                continue
+            if code not in WARNING_CODES:
+                if code not in unknown:
+                    unknown.append(code)
+            elif code not in seen:
+                seen.add(code)
+                codes.append(code)
+    if unknown:
+        raise ReportInputError(
+            f"unknown warning code(s) in --fail-on: {', '.join(unknown)} "
+            f"(valid: {', '.join(WARNING_CODES)})"
+        )
+    if not codes:
+        raise ReportInputError(
+            f"invalid --fail-on value: expected one or more warning codes "
+            f"({', '.join(WARNING_CODES)})"
+        )
+    return codes
+
+
 def _schema_nodes(
     node: Mapping[str, Any],
     path: str,
     name: Optional[str],
     required: bool,
-    out: List[Tuple[str, Optional[str], Mapping[str, Any], bool]],
+    out: List[Tuple[str, Optional[str], Mapping[str, Any], bool, bool]],
+    parent_has_source_ref: bool = False,
 ) -> None:
-    """Collect (path, property name or None, schema node, is_required) for every schema node."""
-    out.append((path, name, node, required))
+    """Collect (path, property name or None, schema node, is_required, parent_has_source_ref)."""
+    out.append((path, name, node, required, parent_has_source_ref))
     props = node.get("properties")
     if isinstance(props, dict):
         raw_req = node.get("required")
         req = {r for r in raw_req if isinstance(r, str)} if isinstance(raw_req, list) else set()
+        has_source_ref = "source_ref" in props
         for key, sub in props.items():
             if isinstance(sub, dict):
                 child = f"{path}.{key}" if path else key
-                _schema_nodes(sub, child, key, key in req, out)
+                _schema_nodes(sub, child, key, key in req, out, has_source_ref)
     items = node.get("items")
     if isinstance(items, dict):
-        _schema_nodes(items, f"{path}[]", None, False, out)
+        _schema_nodes(items, f"{path}[]", None, False, out, False)
 
 
 # ---------------------------------------------------------------- sections
@@ -308,11 +356,12 @@ def _lint_contract(contract: Mapping[str, Any], nullable: frozenset) -> List[Tup
 
     # W3 to W6 come from the output schema, walked at every depth.
     schema = contract.get("output_schema") or {}
-    nodes: List[Tuple[str, Optional[str], Mapping[str, Any], bool]] = []
+    nodes: List[Tuple[str, Optional[str], Mapping[str, Any], bool, bool]] = []
     if isinstance(schema, dict):
         _schema_nodes(schema, "", None, False, nodes)
-    for path, name, node, required in nodes:
+    for path, name, node, required, parent_has_source_ref in nodes:
         types = _types(node)
+        is_json_ld = _is_json_ld_path(path)
         if name is not None:
             if "string" in types and "enum" not in node and name.endswith(W3_SUFFIXES):
                 found.append(
@@ -324,6 +373,8 @@ def _lint_contract(contract: Mapping[str, Any], nullable: frozenset) -> List[Tup
                 and isinstance(items, dict)
                 and _types(items) == ["string"]
                 and "properties" not in items
+                and not is_json_ld
+                and not parent_has_source_ref
                 and any(word in name.lower() for word in W4_FACT_WORDS)
             ):
                 found.append(
@@ -351,7 +402,11 @@ def _lint_contract(contract: Mapping[str, Any], nullable: frozenset) -> List[Tup
             items = node["items"]
             if "object" in _types(items) or "properties" in items:
                 item_props = items.get("properties") or {}
-                if "source_ref" not in item_props:
+                if (
+                    "source_ref" not in item_props
+                    and not is_json_ld
+                    and not _is_passthrough_first_party_evidence(path, item_props)
+                ):
                     found.append(
                         ("W5", f"array {path} has object items without a source_ref property")
                     )
@@ -543,12 +598,46 @@ def _load_contracts(directory: Path) -> Dict[str, List[Dict[str, Any]]]:
     return by_stage
 
 
-def _load_nullable(brief_arg: Optional[str], spec_path: Path) -> frozenset:
+def _resolve_spec_path(spec_arg: Optional[str], contracts_dir: Path) -> Optional[Path]:
+    if spec_arg is not None:
+        return Path(spec_arg)
+    workspace_root = contracts_dir.resolve().parent
+    repo_root = workspace_root.parent
+    candidates = (
+        workspace_root / "spec" / "spec.json",
+        repo_root
+        / "waterfall-content-os"
+        / "waterfall-content-os"
+        / "data"
+        / "imports"
+        / "enterprise_v2"
+        / "full_v3_clean_60col_production_spec.json",
+        repo_root / "full_enterprise_waterfall_v4_8_audit_clean.json",
+    )
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _load_nullable(
+    brief_arg: Optional[str],
+    spec_path: Optional[Path],
+    contracts_dir: Optional[Path] = None,
+) -> frozenset:
     if brief_arg is not None:
         path: Optional[Path] = Path(brief_arg)
     else:
-        candidate = spec_path.parent / "BRIEF_FIELDS.md"
-        path = candidate if candidate.is_file() else None
+        path = None
+        candidates: List[Path] = []
+        if spec_path is not None:
+            candidates.append(spec_path.parent / "BRIEF_FIELDS.md")
+        if contracts_dir is not None:
+            candidates.append(contracts_dir.resolve().parent / "spec" / "BRIEF_FIELDS.md")
+        for candidate in candidates:
+            if candidate.is_file():
+                path = candidate
+                break
     if path is None:
         return frozenset(EXTRA_NULLABLE_BRIEF_PATHS)
     try:
@@ -560,9 +649,23 @@ def _load_nullable(brief_arg: Optional[str], spec_path: Path) -> frozenset:
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Read-only coverage and lint report for column contracts.")
-    parser.add_argument("--spec", required=True, help="path to spec/spec.json")
+    parser.add_argument(
+        "--spec",
+        default=None,
+        help="path to spec/spec.json (optional; auto-discovered when omitted)",
+    )
     parser.add_argument("--contracts", required=True, help="directory of contracts/L*.json")
     parser.add_argument("--brief", default=None, help="BRIEF_FIELDS.md (default: next to the spec)")
+    parser.add_argument(
+        "--fail-on",
+        action="append",
+        default=None,
+        metavar="CODES",
+        help=(
+            "comma-separated warning codes (e.g. W2,W6) that exit with code 1 "
+            "when their count is > 0"
+        ),
+    )
     parser.add_argument("--json", action="store_true", help="print the report dict as JSON")
     parser.add_argument("--md", metavar="OUT.md", help="also write the report as Markdown")
     args = parser.parse_args(argv)
@@ -576,14 +679,30 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         ):
             if raw_path is not None and (not str(raw_path).strip() or "\x00" in str(raw_path)):
                 raise ReportInputError(f"invalid {flag_name} path: {raw_path!r}")
-        spec_path = Path(args.spec)
-        spec_doc = _load_json(spec_path)
-        raw_spec_cols = spec_doc.get("columns") if isinstance(spec_doc, dict) else None
-        if not isinstance(raw_spec_cols, list):
-            raise ReportInputError(f"{spec_path}: no top-level columns list")
-        spec_cols = [c for c in raw_spec_cols if isinstance(c, dict) and c.get("field_id")]
-        contracts_by_stage = _load_contracts(Path(args.contracts))
-        nullable = _load_nullable(args.brief, spec_path)
+        fail_on_codes = parse_fail_on(args.fail_on)
+        contracts_dir = Path(args.contracts)
+        spec_path = _resolve_spec_path(args.spec, contracts_dir)
+        spec_cols: Optional[List[Dict[str, Any]]] = None
+        if spec_path is not None:
+            spec_doc = _load_json(spec_path)
+            raw_spec_cols = spec_doc.get("columns") if isinstance(spec_doc, dict) else None
+            if not isinstance(raw_spec_cols, list):
+                raise ReportInputError(f"{spec_path}: no top-level columns list")
+            spec_cols = [c for c in raw_spec_cols if isinstance(c, dict) and c.get("field_id")]
+        contracts_by_stage = _load_contracts(contracts_dir)
+        if spec_cols is None:
+            spec_cols = [
+                {
+                    "field_id": c["field_id"],
+                    "field_name": c.get("field_name", ""),
+                    "waterfall_level": _stage_sort_key(stage),
+                    "dynamic_prompt": "",
+                    "system_instruction": {"rules": []},
+                }
+                for stage, cols in contracts_by_stage.items()
+                for c in cols
+            ]
+        nullable = _load_nullable(args.brief, spec_path, contracts_dir)
         report = build_report(spec_cols, contracts_by_stage, nullable)
         if args.md is not None:
             try:
@@ -598,6 +717,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(json.dumps(report, indent=2, ensure_ascii=False))
     else:
         print(render(report, markdown=False, limit=5))
+
+    triggered = [
+        f"{code}={report['warning_counts'].get(code, 0)}"
+        for code in fail_on_codes
+        if report["warning_counts"].get(code, 0) > 0
+    ]
+    if triggered:
+        print(f"fail-on gate triggered: {', '.join(triggered)}", file=sys.stderr)
+        return 1
     return 0
 
 
