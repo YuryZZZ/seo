@@ -114,7 +114,15 @@ class TestUrlSafety(Base):
         out = site_audit.discover_urls("example.com")
         self.assertEqual(out["urls"], ["https://example.com/a"])
         self.assertFalse(any("169.254" in u or "evil.example" in u for u in fetched))
-        self.assertEqual(sum("another host" in e for e in out["errors"]), 2)
+        self.assertEqual(len(out["errors"]), 2, out["errors"])
+        self.assertTrue(
+            any("169.254.169.254" in e and "invalid or unsafe sitemap URL skipped" in e for e in out["errors"]),
+            out["errors"],
+        )
+        self.assertTrue(
+            any("evil.example" in e and "sitemap on another host skipped" in e for e in out["errors"]),
+            out["errors"],
+        )
 
 
 class TestHttpHardening(Base):
@@ -207,9 +215,12 @@ class TestDataCorrectness(Base):
 class TestApiAuth(Base):
     def test_api_requires_token(self):
         try:
+            import httpx  # noqa: F401 - required by fastapi.testclient.TestClient
             from fastapi.testclient import TestClient
-        except Exception:
-            self.skipTest("fastapi not installed")
+        except ImportError as exc:
+            if (getattr(exc, "name", "") or "").split(".")[0] not in ("fastapi", "httpx", "starlette"):
+                raise
+            self.skipTest(f"fastapi/httpx not installed: {exc}")
         os.environ["SEARCH_SILO_DB"] = os.path.join(self.tmp, "api.db")
         self.addCleanup(os.environ.pop, "SEARCH_SILO_DB", None)
         from search_silo.api import app

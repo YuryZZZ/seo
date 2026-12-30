@@ -17,12 +17,15 @@ from pathlib import Path
 from unittest import mock
 
 try:
+    import httpx  # noqa: F401 - required by fastapi.testclient.TestClient
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
-    from search_silo import api as api_module
-except ImportError as exc:  # fastapi / httpx not installed: skip API tests cleanly
-    raise unittest.SkipTest(f"fastapi not installed: {exc}")
+except ImportError as exc:
+    if (getattr(exc, "name", "") or "").split(".")[0] not in ("fastapi", "httpx", "starlette"):
+        raise
+    raise unittest.SkipTest(f"fastapi/httpx not installed: {exc}")
 
+from search_silo import api as api_module
 from search_silo import competitors, web_auth
 
 ROOT = Path(__file__).resolve().parents[1]

@@ -145,10 +145,13 @@ class TestT1UrlSafetyAndApi(Base):
 
     def test_api_audit_and_ai_ready_block_unsafe_urls(self):
         try:
+            import httpx  # noqa: F401 - required by fastapi.testclient.TestClient
             from fastapi.testclient import TestClient
-            from search_silo import api as api_module
         except ImportError as exc:
-            self.skipTest(f"fastapi not installed: {exc}")
+            if (getattr(exc, "name", "") or "").split(".")[0] not in ("fastapi", "httpx", "starlette"):
+                raise
+            self.skipTest(f"fastapi/httpx not installed: {exc}")
+        from search_silo import api as api_module
 
         os.environ["SEARCH_SILO_DB"] = os.path.join(self.tmp, "api.db")
         os.environ["SEARCH_SILO_API_TOKEN"] = "tok-t1"
