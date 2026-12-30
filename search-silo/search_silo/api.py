@@ -415,10 +415,31 @@ api = APIRouter(dependencies=[Depends(require_token)])
 
 # ---------------------------------------------------------------- per-site storage
 
+def _norm_country(value: Optional[str], default: str = "gb") -> str:
+    return (value or "").strip().lower() or default
+
+
+def _norm_lang(value: Optional[str], default: str = "en") -> str:
+    return (value or "").strip().lower() or default
+
+
+def _norm_engines(raw: list[str]) -> list[str]:
+    out: list[str] = []
+    for item in raw or []:
+        e = (item or "").strip().lower()
+        if e and e not in out:
+            out.append(e)
+    return out
+
+
+def _clean_kw(value: Optional[str]) -> str:
+    return (value or "").strip().lower()
+
+
 def checked_domain(own_domain: Optional[str]) -> str:
     """A plain host name only: letters, digits, dots, hyphens; no '..', no leading dot or hyphen,
     at most 253 characters. Returns the normalised domain. Anything else is a 422."""
-    value = own_domain if isinstance(own_domain, str) else ""
+    value = own_domain.strip() if isinstance(own_domain, str) else ""
     if (not value or len(value) > MAX_DOMAIN_CHARS or ".." in value or value[0] in ".-"
             or not _HOST_RE.fullmatch(value)):
         raise HTTPException(422, "own_domain must be a plain host name such as example.com")
@@ -445,9 +466,10 @@ def _sync_vault_if_present() -> None:
 
 
 def _require_own_domain(own_domain: Optional[str]) -> str:
-    if not own_domain:
+    cleaned = own_domain.strip() if isinstance(own_domain, str) else ""
+    if not cleaned:
         raise HTTPException(422, "own_domain is required when save is true")
-    return own_domain
+    return cleaned
 
 
 # ---------------------------------------------------------------- error mapping (one place)
@@ -547,9 +569,14 @@ def serp(q: str = Query(..., min_length=1, max_length=MAX_ITEM_CHARS),
          country: str = Query("gb", max_length=8),
          save: bool = False,
          own_domain: Optional[str] = Query(None, max_length=MAX_DOMAIN_CHARS)):
-    names = [e for e in engines.split(",") if e]
-    if len(names) > MAX_ENGINES:
+    q = (q or "").strip()
+    if not q:
+        raise HTTPException(422, "q is required")
+    raw_names = [e for e in (engines or "").split(",") if e.strip()]
+    if len(raw_names) > MAX_ENGINES:
         raise HTTPException(422, f"at most {MAX_ENGINES} engines")
+    names = _norm_engines(raw_names)
+    country = _norm_country(country)
     store = store_for(_require_own_domain(own_domain)) if save else None   # validated before any spend
     try:
         resps = reg.serp_multi(q, names, country=country)
@@ -569,19 +596,21 @@ def audit(url: str = Query(..., max_length=2048)):
 
 @api.post("/research")
 def research(req: ResearchRequest):
-    store = store_for(req.own_domain)
+    dom = checked_domain(req.own_domain)
+    country = _norm_country(req.country)
+    store = store_for(dom)
     try:
-        engines = [e for e in req.engines if e in ENGINES]          # the CLI drops unknown engines
-        res = competitors.research(store, reg, req.keywords, req.own_domain, engines, req.country,
+        engines = [e for e in _norm_engines(req.engines) if e in ENGINES]          # the CLI drops unknown engines
+        res = competitors.research(store, reg, req.keywords, dom, engines, country,
                                    top_n=req.top_n, audit=req.audit, page_speed=req.page_speed)
         try:
             from . import langfuse_logger
             langfuse_logger.log_trace_and_score(
                 "search_silo.research",
-                {"own_domain": req.own_domain, "keywords": req.keywords, "engines": engines, "country": req.country, "result": res},
+                {"own_domain": dom, "keywords": req.keywords, "engines": engines, "country": country, "result": res},
                 score_name="urls_found",
                 score_value=float(res.get("urls_found") or 0),
-                tags=["search_silo", "research", f"domain:{req.own_domain}"],
+                tags=["search_silo", "research", f"domain:{dom}"],
             )
         except Exception:
             pass
@@ -593,9 +622,10 @@ def research(req: ResearchRequest):
 @api.get("/report")
 def report(own_domain: str = Query(..., max_length=MAX_DOMAIN_CHARS),
            top_n: int = Query(10, ge=1, le=MAX_TOP)):
-    store = store_for(own_domain)
+    dom = checked_domain(own_domain)
+    store = store_for(dom)
     try:
-        return competitors.full_report(store, own_domain, top_n)
+        return competitors.full_report(store, dom, top_n)
     finally:
         store.close()
 
@@ -603,9 +633,10 @@ def report(own_domain: str = Query(..., max_length=MAX_DOMAIN_CHARS),
 @api.get("/report.html", response_class=HTMLResponse)
 def report_html_page(own_domain: str = Query(..., max_length=MAX_DOMAIN_CHARS),
                      top_n: int = Query(10, ge=1, le=MAX_TOP)):
-    store = store_for(own_domain)
+    dom = checked_domain(own_domain)
+    store = store_for(dom)
     try:
-        return HTMLResponse(report_html.build_report(store, own_domain, top_n))
+        return HTMLResponse(report_html.build_report(store, dom, top_n))
     finally:
         store.close()
 
@@ -613,9 +644,10 @@ def report_html_page(own_domain: str = Query(..., max_length=MAX_DOMAIN_CHARS),
 @api.get("/trends")
 def trends_route(own_domain: str = Query(..., max_length=MAX_DOMAIN_CHARS),
                  top_n: int = Query(10, ge=1, le=MAX_TOP)):
-    store = store_for(own_domain)
+    dom = checked_domain(own_domain)
+    store = store_for(dom)
     try:
-        return trends.full_trends(store, own_domain, top_n)
+        return trends.full_trends(store, dom, top_n)
     finally:
         store.close()
 
@@ -624,19 +656,24 @@ def trends_route(own_domain: str = Query(..., max_length=MAX_DOMAIN_CHARS),
 def brief(own_domain: str = Query(..., max_length=MAX_DOMAIN_CHARS),
           keyword: str = Query(..., min_length=1, max_length=MAX_ITEM_CHARS),
           top_n: int = Query(10, ge=1, le=MAX_TOP)):
-    store = store_for(own_domain)
+    dom = checked_domain(own_domain)
+    kw = _clean_kw(keyword)
+    if not kw:
+        raise HTTPException(422, "keyword is required")
+    store = store_for(dom)
     try:
-        return export_brief.keyword_brief(store, keyword, own_domain, top_n)
+        return export_brief.keyword_brief(store, kw, dom, top_n)
     finally:
         store.close()
 
 
 @api.post("/briefs")
 def briefs(req: BriefsRequest):
-    store = store_for(req.own_domain)
+    dom = checked_domain(req.own_domain)
+    store = store_for(dom)
     try:
-        out_dir = os.path.join(os.getenv("SEARCH_SILO_BRIEFS_DIR") or "briefs", domain_of(req.own_domain))
-        return export_brief.export_briefs(store, req.own_domain, out_dir, req.top_n)
+        out_dir = os.path.join(os.getenv("SEARCH_SILO_BRIEFS_DIR") or "briefs", dom)
+        return export_brief.export_briefs(store, dom, out_dir, req.top_n)
     finally:
         store.close()
 
@@ -658,13 +695,15 @@ def site_audit_route(site: str = Query(..., min_length=1, max_length=MAX_SITE_CH
 
 @api.post("/import/gsc")
 def import_gsc(req: GscImportRequest):
-    store = store_for(req.own_domain)
+    dom = checked_domain(req.own_domain)
+    country = _norm_country(req.country)
+    store = store_for(dom)
     try:
         end = date.today() - timedelta(days=2)
         start = end - timedelta(days=req.days)
         rows = reg.gsc.search_analytics(req.site, start.isoformat(), end.isoformat())
         out: dict[str, Any] = {"gsc": store.save_owned(req.site, "gsc", rows, start.isoformat(), end.isoformat())}
-        store.add_keywords([x.keys.get("query", "") for x in rows], req.country, "gsc")
+        store.add_keywords([x.keys.get("query", "") for x in rows], country, "gsc")
         if req.include_ai:
             ai = reg.gsc.search_analytics(req.site, start.isoformat(), end.isoformat(), generative_ai=True)
             out["gsc_generative_ai"] = store.save_owned(req.site, "gsc_ai", ai, start.isoformat(), end.isoformat())
@@ -675,7 +714,8 @@ def import_gsc(req: GscImportRequest):
 
 @api.post("/import/bing")
 def import_bing(req: BingImportRequest):
-    store = store_for(req.own_domain)
+    dom = checked_domain(req.own_domain)
+    store = store_for(dom)
     try:
         return {"bing_queries": store.save_owned(req.site, "bing", reg.bing.query_stats(req.site)),
                 "bing_pages": store.save_owned(req.site, "bing_pages", reg.bing.page_stats(req.site))}
@@ -685,29 +725,35 @@ def import_bing(req: BingImportRequest):
 
 @api.post("/volumes")
 def volumes(req: VolumesRequest):
-    store = store_for(req.own_domain)
+    dom = checked_domain(req.own_domain)
+    country = _norm_country(req.country)
+    language = _norm_lang(req.language)
+    store = store_for(dom)
     try:
         kws = list(dict.fromkeys(req.keywords)) if req.keywords else None
-        return competitors.fetch_volumes(store, reg, kws, req.country, req.language)
+        return competitors.fetch_volumes(store, reg, kws, country, language)
     finally:
         store.close()
 
 
 @api.post("/serp-features")
 def serp_features(req: SerpFeaturesRequest):
-    store = store_for(req.own_domain)
+    dom = checked_domain(req.own_domain)
+    country = _norm_country(req.country)
+    store = store_for(dom)
     try:
-        kws = list(dict.fromkeys(req.keywords)) if req.keywords else store.all_keywords(req.country)
-        return competitors.fetch_serp_features(store, reg, kws, req.own_domain, req.country)
+        kws = list(dict.fromkeys(req.keywords)) if req.keywords else store.all_keywords(country)
+        return competitors.fetch_serp_features(store, reg, kws, dom, country)
     finally:
         store.close()
 
 
 @api.post("/backlinks")
 def backlinks(req: BacklinksRequest):
-    store = store_for(req.own_domain)
+    dom = checked_domain(req.own_domain)
+    store = store_for(dom)
     try:
-        return competitors.fetch_backlinks(store, reg, req.own_domain, req.top)
+        return competitors.fetch_backlinks(store, reg, dom, req.top)
     finally:
         store.close()
 
@@ -724,19 +770,20 @@ def ai_ready(url: str):
 
 @api.post("/ai/citations")
 def ai_citations(req: CitationRequest):
-    store = store_for(req.own_domain)
+    dom = checked_domain(req.own_domain)
+    store = store_for(dom)
     try:
-        res = ai_visibility.citation_check(store, reg, req.queries, req.own_domain)
+        res = ai_visibility.citation_check(store, reg, req.queries, dom)
         try:
             from . import langfuse_logger
             eng = res.get("engines") or {}
             ans = sum(int((v or {}).get("queries_answered") or 0) for v in eng.values()) if isinstance(eng, dict) else 0
             langfuse_logger.log_trace_and_score(
                 "search_silo.ai_citations",
-                {"own_domain": req.own_domain, "queries": req.queries, "result": res},
+                {"own_domain": dom, "queries": req.queries, "result": res},
                 score_name="queries_answered",
                 score_value=float(ans),
-                tags=["search_silo", "ai_citations", f"domain:{req.own_domain}"],
+                tags=["search_silo", "ai_citations", f"domain:{dom}"],
             )
         except Exception:
             pass
@@ -747,9 +794,10 @@ def ai_citations(req: CitationRequest):
 
 @api.get("/ai/report")
 def ai_report(own_domain: str = Query(..., max_length=MAX_DOMAIN_CHARS)):
-    store = store_for(own_domain)
+    dom = checked_domain(own_domain)
+    store = store_for(dom)
     try:
-        return ai_visibility.citation_report(store, own_domain)
+        return ai_visibility.citation_report(store, dom)
     finally:
         store.close()
 
@@ -761,9 +809,14 @@ def geo_2027_endpoint(
     country: str = Query("gb", max_length=8),
     top_n: int = Query(10, ge=1, le=MAX_TOP),
 ):
-    store = store_for(own_domain)
+    dom = checked_domain(own_domain)
+    country = _norm_country(country)
+    kw = _clean_kw(keyword)
+    if not kw:
+        raise HTTPException(422, "keyword is required")
+    store = store_for(dom)
     try:
-        return geo_2027.geo_2027_brief(store, keyword, own_domain, country=country, top_n=top_n)
+        return geo_2027.geo_2027_brief(store, kw, dom, country=country, top_n=top_n)
     finally:
         store.close()
 
@@ -1606,23 +1659,25 @@ def create_silo_map(req: SiloMapRequest):
     _sync_vault_if_present()
     raw_domain = (req.own_domain or "").strip()
     dom = checked_domain(raw_domain) if raw_domain else ""
+    country = _norm_country(req.country)
+    language = _norm_lang(req.language)
     store = store_for(dom) if dom else _vault_store()
     try:
         silo_map = silo_mapper.build_silo_map(
             services=req.services,
             own_domain=dom,
             brand_name=req.brand_name,
-            country=req.country,
-            language=req.language,
+            country=country,
+            language=language,
             audience=req.audience,
             live_research=req.live_research,
             store=store,
             reg=reg,
         )
-        silo_map["db_id"] = store.save_silo_map(dom, req.brand_name, req.country, silo_map)
+        silo_map["db_id"] = store.save_silo_map(dom, req.brand_name, country, silo_map)
         trace_id = langfuse_tracer.record_trace(
             name="search-silo.silo_map",
-            input_data={"services": req.services, "own_domain": dom, "country": req.country, "live": req.live_research},
+            input_data={"services": req.services, "own_domain": dom, "country": country, "live": req.live_research},
             output_data={"db_id": silo_map["db_id"], "summary": silo_map["summary"]},
             metadata={"project": os.getenv("GCP_PROJECT") or os.getenv("GOOGLE_CLOUD_PROJECT") or ""},
         )
@@ -1637,9 +1692,9 @@ def create_silo_map(req: SiloMapRequest):
 def site_content_pack(own_domain: str, country: Optional[str] = Query(None, max_length=8)):
     """Complete site-scoped research pack from DB (silo map + all keyword briefs + 2027 GEO packets)
     ready for the SEO content creation pipeline or Langflow to beat every competitor."""
-    store = store_for(own_domain)
+    dom = checked_domain(own_domain)
+    store = store_for(dom)
     try:
-        dom = checked_domain(own_domain)
         country = (country or "").strip().lower() or None
         pack = {
             "site_domain": dom,
@@ -1669,9 +1724,9 @@ def site_content_pack(own_domain: str, country: Optional[str] = Query(None, max_
 def site_developments(own_domain: str, country: Optional[str] = Query(None, max_length=8)):
     """Curated read-only developments/research summary for completed sites
     (currently Costs & Contracts)."""
-    store = store_for(own_domain)
+    dom = checked_domain(own_domain)
+    store = store_for(dom)
     try:
-        dom = checked_domain(own_domain)
         country = (country or "").strip().lower() or None
         pack = {
             "site_domain": dom,
@@ -1693,9 +1748,9 @@ def site_developments(own_domain: str, country: Optional[str] = Query(None, max_
 
 @api.get("/silo/site/{own_domain}/pages")
 def list_site_generated_pages(own_domain: str):
-    store = store_for(own_domain)
+    dom = checked_domain(own_domain)
+    store = store_for(dom)
     try:
-        dom = checked_domain(own_domain)
         return {"site_domain": dom, "pages": store.list_generated_pages(dom)}
     finally:
         store.close()
@@ -1756,6 +1811,17 @@ def generate_silo_page(req: GeneratePageRequest):
     persisting Markdown + clean 2027 JSON-LD into site_generated_pages."""
     _sync_vault_if_present()
     dom = checked_domain(req.own_domain)
+    country = _norm_country(req.country)
+    keyword = _clean_kw(req.keyword)
+    slug = (req.slug or "").strip()
+    title = (req.title or "").strip()
+    service = (req.service or "").strip()
+    if not keyword:
+        raise HTTPException(422, "keyword is required")
+    if not slug:
+        raise HTTPException(422, "slug is required")
+    if not title:
+        raise HTTPException(422, "title is required")
     approval = prompt_approval.evaluate_generation_approval()
     if approval.get("blocked"):
         raise HTTPException(
@@ -1765,31 +1831,47 @@ def generate_silo_page(req: GeneratePageRequest):
     flow_id = (req.flow_id or os.getenv("DEFAULT_LANGFLOW_FLOW_ID") or "").strip() or None
     store = store_for(dom)
     try:
-        latest_map = store.latest_silo_map(dom) or {}
-        briefs = store.list_content_briefs(dom, country=req.country)
-        matched_brief = next((b for b in briefs if b["keyword"] == req.keyword.strip().lower()), None)
+        raw_map = store.latest_silo_map(dom)
+        latest_map = raw_map if isinstance(raw_map, dict) else {}
+        raw_briefs = store.list_content_briefs(dom, country=country)
+        briefs = raw_briefs if isinstance(raw_briefs, list) else []
+        matched_brief = next(
+            (b for b in briefs if isinstance(b, dict) and _clean_kw(str(b.get("keyword") or "")) == keyword),
+            None,
+        )
         geo_packet = (
-            matched_brief["geo_2027"]
-            if matched_brief
-            else geo_2027.geo_2027_brief(store, req.keyword, dom, country=req.country, top_n=10)
+            matched_brief.get("geo_2027")
+            if matched_brief and matched_brief.get("geo_2027") is not None
+            else geo_2027.geo_2027_brief(store, keyword, dom, country=country, top_n=10)
         )
         jsonld: dict[str, Any] = {}
         internal_links: list[str] = []
-        for s in latest_map.get("silos") or []:
-            if not req.service or s.get("service", "").lower() == req.service.lower():
-                jsonld = s.get("jsonld_templates") or {}
-                internal_links = [st.get("slug", "") for st in (s.get("subtopics") or []) if st.get("slug")]
-                if s.get("pillar", {}).get("slug"):
-                    internal_links.insert(0, s["pillar"]["slug"])
+        raw_silos = latest_map.get("silos")
+        silos = raw_silos if isinstance(raw_silos, list) else []
+        for s in silos:
+            if not isinstance(s, dict):
+                continue
+            svc = str(s.get("service") or "").strip().lower()
+            if not service or svc == service.lower():
+                tpl = s.get("jsonld_templates")
+                jsonld = tpl if isinstance(tpl, dict) else {}
+                raw_st = s.get("subtopics")
+                subtopics = raw_st if isinstance(raw_st, list) else []
+                internal_links = [
+                    str(st.get("slug")) for st in subtopics if isinstance(st, dict) and st.get("slug")
+                ]
+                pillar = s.get("pillar")
+                if isinstance(pillar, dict) and pillar.get("slug"):
+                    internal_links.insert(0, str(pillar["slug"]))
                 break
 
         prompt = (
             f"Write a complete, publication-ready 2027 SEO/GEO competitor-beating web page in Markdown.\n"
             f"- Site domain: {dom}\n"
-            f"- Target URL slug: {req.slug}\n"
-            f"- Page H1 Title: {req.title}\n"
-            f"- Primary keyword: {req.keyword}\n"
-            f"- Country / market: {req.country.upper()}\n"
+            f"- Target URL slug: {slug}\n"
+            f"- Page H1 Title: {title}\n"
+            f"- Primary keyword: {keyword}\n"
+            f"- Country / market: {country.upper()}\n"
             f"- Internal silo slugs to link naturally: {internal_links[:8]}\n"
             f"- 2027 GEO & Competitor Brief JSON: {json.dumps(geo_packet, default=str)[:3500]}\n\n"
             f"Mandatory 2027 SEO/GEO standards:\n"
@@ -1822,14 +1904,14 @@ def generate_silo_page(req: GeneratePageRequest):
             jsonld = {
                 "@context": "https://schema.org",
                 "@type": "Article",
-                "headline": req.title,
-                "mainEntityOfPage": f"https://{dom}{req.slug if req.slug.startswith('/') else '/' + req.slug}",
+                "headline": title,
+                "mainEntityOfPage": f"https://{dom}{slug if slug.startswith('/') else '/' + slug}",
                 "author": {"@type": "Organization", "name": dom, "url": f"https://{dom}"},
             }
 
         trace_id = langfuse_tracer.record_trace(
             name="search-silo.generate_page",
-            input_data={"site_domain": dom, "slug": req.slug, "keyword": req.keyword, "flow_id": flow_id, "model": chosen_model},
+            input_data={"site_domain": dom, "slug": slug, "keyword": keyword, "flow_id": flow_id, "model": chosen_model},
             output_data={"chars": len(markdown_body), "backend": backend},
             metadata={
                 "langflow_version": "1.14.1",
@@ -1845,9 +1927,9 @@ def generate_silo_page(req: GeneratePageRequest):
         )
         page_id = store.save_generated_page(
             site_domain=dom,
-            slug_val=req.slug,
-            keyword=req.keyword,
-            title=req.title,
+            slug_val=slug,
+            keyword=keyword,
+            title=title,
             markdown_body=markdown_body,
             jsonld=jsonld,
             flow_id=flow_id,
@@ -1856,9 +1938,9 @@ def generate_silo_page(req: GeneratePageRequest):
         response = {
             "id": page_id,
             "site_domain": dom,
-            "slug": req.slug,
-            "keyword": req.keyword,
-            "title": req.title,
+            "slug": slug,
+            "keyword": keyword,
+            "title": title,
             "model": chosen_model,
             "backend": backend,
             "flow_id": flow_id,
@@ -1880,17 +1962,24 @@ def silo_chat(req: SiloChatRequest):
     flow_id = (req.flow_id or os.getenv("DEFAULT_LANGFLOW_FLOW_ID") or "").strip() or None
     chosen_model = (req.model or "").strip() or "gemini-4-carbon"
     context = dict(req.silo_context or {})
-    if req.own_domain and req.own_domain.strip():
-        store = store_for(req.own_domain)
+    raw_dom = req.own_domain.strip() if isinstance(req.own_domain, str) else ""
+    if raw_dom:
+        dom = checked_domain(raw_dom)
+        store = store_for(dom)
         try:
-            dom = checked_domain(req.own_domain)
-            latest_map = store.latest_silo_map(dom)
-            briefs = store.list_content_briefs(dom)
+            raw_map = store.latest_silo_map(dom)
+            latest_map = raw_map if isinstance(raw_map, dict) else None
+            raw_briefs = store.list_content_briefs(dom)
+            briefs = raw_briefs if isinstance(raw_briefs, list) else []
             context["site_domain"] = dom
             if latest_map:
                 context["silo_summary"] = latest_map.get("summary")
-                context["services"] = [s.get("service") for s in latest_map.get("silos") or []]
-            context["persisted_brief_keywords"] = [b["keyword"] for b in briefs[:15]]
+                raw_silos = latest_map.get("silos")
+                silos = raw_silos if isinstance(raw_silos, list) else []
+                context["services"] = [s.get("service") for s in silos if isinstance(s, dict)]
+            context["persisted_brief_keywords"] = [
+                b.get("keyword") for b in briefs[:15] if isinstance(b, dict) and b.get("keyword")
+            ]
         finally:
             store.close()
 

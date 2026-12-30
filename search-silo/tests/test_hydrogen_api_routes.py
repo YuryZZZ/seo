@@ -916,5 +916,490 @@ class TestPagesGenerateAndChatRoutes(ApiRoutesTestBase):
         self.assertEqual(r_502_proxy.json()["status"], "error")
 
 
+class TestInputNormalizationAndHardening(ApiRoutesTestBase):
+    def test_helpers_normalization(self):
+        self.assertEqual(api_module.checked_domain("  Acme.Example  "), "acme.example")
+        self.assertEqual(api_module.checked_domain("www.Acme.Example"), "acme.example")
+        self.assertEqual(api_module._norm_country(" GB "), "gb")
+        self.assertEqual(api_module._norm_country(""), "gb")
+        self.assertEqual(api_module._norm_lang(" EN "), "en")
+        self.assertEqual(api_module._norm_engines([" DDG ", "brave", "ddg", "  "]), ["ddg", "brave"])
+        self.assertEqual(api_module._clean_kw("  Roofing Cost "), "roofing cost")
+        for bad in ("../evil", "   ", "-bad.example", "a..b.example", "https://acme.example"):
+            with self.assertRaises(api_module.HTTPException) as ctx:
+                api_module.checked_domain(bad)
+            self.assertEqual(ctx.exception.status_code, 422, bad)
+
+    def test_serp_and_research_normalization(self):
+        self.assertEqual(
+            self.client.get("/serp", headers=AUTH, params={"q": "   "}).status_code,
+            422,
+        )
+        self.assertEqual(
+            self.client.get(
+                "/serp",
+                headers=AUTH,
+                params={"q": "roofing", "save": "true", "own_domain": "   "},
+            ).status_code,
+            422,
+        )
+
+        serp_calls: list[tuple] = []
+
+        def fake_serp_multi(q, names, country="gb"):
+            serp_calls.append((q, names, country))
+            return []
+
+        with patch.object(api_module.reg, "serp_multi", side_effect=fake_serp_multi):
+            r_serp = self.client.get(
+                "/serp",
+                headers=AUTH,
+                params={"q": "  roofing  ", "engines": " DDG , brave ,ddg ", "country": " GB "},
+            )
+        self.assertEqual(r_serp.status_code, 200, r_serp.text)
+        self.assertEqual(serp_calls, [("roofing", ["ddg", "brave"], "gb")])
+
+        research_calls: list[tuple] = []
+
+        def fake_research(store, reg, kws, dom, engines, country, **kwargs):
+            research_calls.append((list(kws), dom, list(engines), country, kwargs))
+            return {"urls_found": 1}
+
+        with patch("search_silo.competitors.research", side_effect=fake_research):
+            r_res = self.client.post(
+                "/research",
+                headers=AUTH,
+                json={
+                    "own_domain": "  Acme.Example  ",
+                    "keywords": ["roofing cost"],
+                    "engines": [" DuckDuckGo ", "brave", "bogus", "duckduckgo"],
+                    "country": " GB ",
+                },
+            )
+        self.assertEqual(r_res.status_code, 200, r_res.text)
+        self.assertEqual(research_calls[0][0], ["roofing cost"])
+        self.assertEqual(research_calls[0][1], "acme.example")
+        self.assertEqual(research_calls[0][2], ["duckduckgo", "brave"])
+        self.assertEqual(research_calls[0][3], "gb")
+
+        self.assertEqual(
+            self.client.post(
+                "/research",
+                headers=AUTH,
+                json={"own_domain": "../evil", "keywords": ["roofing cost"]},
+            ).status_code,
+            422,
+        )
+
+    def test_report_brief_and_geo_normalization(self):
+        captured: dict[str, list[tuple]] = {
+            "report": [],
+            "html": [],
+            "trends": [],
+            "citation_report": [],
+            "brief": [],
+            "geo": [],
+        }
+
+        def fake_report(store, dom, top_n):
+            captured["report"].append((dom, top_n))
+            return {"ok": True}
+
+        def fake_html(store, dom, top_n):
+            captured["html"].append((dom, top_n))
+            return "<html></html>"
+
+        def fake_trends(store, dom, top_n):
+            captured["trends"].append((dom, top_n))
+            return {"ok": True}
+
+        def fake_citation_report(store, dom):
+            captured["citation_report"].append(dom)
+            return {"ok": True}
+
+        def fake_brief(store, kw, dom, top_n):
+            captured["brief"].append((kw, dom, top_n))
+            return {"ok": True}
+
+        def fake_geo(store, kw, dom, **kwargs):
+            captured["geo"].append((kw, dom, kwargs))
+            return {"ok": True}
+
+        with patch("search_silo.competitors.full_report", side_effect=fake_report), \
+             patch("search_silo.report_html.build_report", side_effect=fake_html), \
+             patch("search_silo.trends.full_trends", side_effect=fake_trends), \
+             patch("search_silo.ai_visibility.citation_report", side_effect=fake_citation_report), \
+             patch("search_silo.export_brief.keyword_brief", side_effect=fake_brief), \
+             patch("search_silo.geo_2027.geo_2027_brief", side_effect=fake_geo):
+            self.assertEqual(
+                self.client.get("/report", headers=AUTH, params={"own_domain": " Acme.Example "}).status_code,
+                200,
+            )
+            self.assertEqual(
+                self.client.get("/report.html", headers=AUTH, params={"own_domain": " Acme.Example "}).status_code,
+                200,
+            )
+            self.assertEqual(
+                self.client.get("/trends", headers=AUTH, params={"own_domain": " Acme.Example "}).status_code,
+                200,
+            )
+            self.assertEqual(
+                self.client.get("/ai/report", headers=AUTH, params={"own_domain": " Acme.Example "}).status_code,
+                200,
+            )
+            r_brief = self.client.get(
+                "/brief",
+                headers=AUTH,
+                params={"own_domain": " Acme.Example ", "keyword": " Roofing Cost "},
+            )
+            self.assertEqual(r_brief.status_code, 200, r_brief.text)
+            r_geo = self.client.get(
+                "/geo/2027",
+                headers=AUTH,
+                params={"own_domain": " Acme.Example ", "keyword": " Roofing Cost ", "country": " GB "},
+            )
+            self.assertEqual(r_geo.status_code, 200, r_geo.text)
+
+        self.assertEqual(captured["report"][0][0], "acme.example")
+        self.assertEqual(captured["html"][0][0], "acme.example")
+        self.assertEqual(captured["trends"][0][0], "acme.example")
+        self.assertEqual(captured["citation_report"], ["acme.example"])
+        self.assertEqual(captured["brief"][0][:2], ("roofing cost", "acme.example"))
+        self.assertEqual(captured["geo"][0][0], "roofing cost")
+        self.assertEqual(captured["geo"][0][1], "acme.example")
+        self.assertEqual(captured["geo"][0][2].get("country"), "gb")
+
+        self.assertEqual(
+            self.client.get(
+                "/brief",
+                headers=AUTH,
+                params={"own_domain": "acme.example", "keyword": "   "},
+            ).status_code,
+            422,
+        )
+        self.assertEqual(
+            self.client.get(
+                "/geo/2027",
+                headers=AUTH,
+                params={"own_domain": "acme.example", "keyword": "   "},
+            ).status_code,
+            422,
+        )
+
+    def test_import_export_and_tools_normalization(self):
+        os.environ["SEARCH_SILO_BRIEFS_DIR"] = self.tmp
+        briefs_calls: list[tuple] = []
+
+        def fake_export_briefs(store, dom, out_dir, top_n):
+            briefs_calls.append((dom, out_dir, top_n))
+            return {"ok": True}
+
+        with patch("search_silo.export_brief.export_briefs", side_effect=fake_export_briefs):
+            r_briefs = self.client.post(
+                "/briefs",
+                headers=AUTH,
+                json={"own_domain": "  Acme.Example  "},
+            )
+        self.assertEqual(r_briefs.status_code, 200, r_briefs.text)
+        self.assertEqual(briefs_calls[0][0], "acme.example")
+        self.assertTrue(briefs_calls[0][1].endswith(os.path.join(self.tmp, "acme.example")))
+
+        gsc_calls: list[tuple] = []
+
+        def fake_gsc(site, start, end, generative_ai=False):
+            gsc_calls.append((site, generative_ai))
+            return []
+
+        with patch.object(api_module.reg.gsc, "search_analytics", side_effect=fake_gsc):
+            r_gsc = self.client.post(
+                "/import/gsc",
+                headers=AUTH,
+                json={
+                    "own_domain": "  Acme.Example  ",
+                    "site": "sc-domain:acme.example",
+                    "country": " GB ",
+                    "include_ai": True,
+                },
+            )
+        self.assertEqual(r_gsc.status_code, 200, r_gsc.text)
+        self.assertIn("gsc", r_gsc.json())
+        self.assertIn("gsc_generative_ai", r_gsc.json())
+        self.assertEqual(gsc_calls, [("sc-domain:acme.example", False), ("sc-domain:acme.example", True)])
+        self.assertEqual(
+            self.client.post(
+                "/import/gsc",
+                headers=AUTH,
+                json={"own_domain": "../evil", "site": "sc-domain:acme.example"},
+            ).status_code,
+            422,
+        )
+
+        with patch.object(api_module.reg.bing, "query_stats", return_value=[]), \
+             patch.object(api_module.reg.bing, "page_stats", return_value=[]):
+            r_bing = self.client.post(
+                "/import/bing",
+                headers=AUTH,
+                json={"own_domain": "  Acme.Example  ", "site": "https://acme.example"},
+            )
+        self.assertEqual(r_bing.status_code, 200, r_bing.text)
+        self.assertEqual(
+            self.client.post(
+                "/import/bing",
+                headers=AUTH,
+                json={"own_domain": "../evil", "site": "https://acme.example"},
+            ).status_code,
+            422,
+        )
+
+        vol_calls: list[tuple] = []
+
+        def fake_volumes(store, reg, kws, country, language):
+            vol_calls.append((list(kws or []), country, language))
+            return {"ok": True}
+
+        with patch("search_silo.competitors.fetch_volumes", side_effect=fake_volumes):
+            r_vol = self.client.post(
+                "/volumes",
+                headers=AUTH,
+                json={
+                    "own_domain": "  Acme.Example  ",
+                    "keywords": ["roofing", "roofing"],
+                    "country": " GB ",
+                    "language": " EN ",
+                },
+            )
+        self.assertEqual(r_vol.status_code, 200, r_vol.text)
+        self.assertEqual(vol_calls, [(["roofing"], "gb", "en")])
+        self.assertEqual(
+            self.client.post("/volumes", headers=AUTH, json={"own_domain": "../evil"}).status_code,
+            422,
+        )
+
+        sf_calls: list[tuple] = []
+
+        def fake_sf(store, reg, kws, dom, country):
+            sf_calls.append((dom, country))
+            return {"ok": True}
+
+        with patch("search_silo.competitors.fetch_serp_features", side_effect=fake_sf):
+            r_sf = self.client.post(
+                "/serp-features",
+                headers=AUTH,
+                json={"own_domain": "  Acme.Example  ", "keywords": ["roofing"], "country": " GB "},
+            )
+        self.assertEqual(r_sf.status_code, 200, r_sf.text)
+        self.assertEqual(sf_calls, [("acme.example", "gb")])
+        self.assertEqual(
+            self.client.post("/serp-features", headers=AUTH, json={"own_domain": "../evil"}).status_code,
+            422,
+        )
+
+        bl_calls: list[str] = []
+
+        def fake_bl(store, reg, dom, top):
+            bl_calls.append(dom)
+            return {"ok": True}
+
+        with patch("search_silo.competitors.fetch_backlinks", side_effect=fake_bl):
+            r_bl = self.client.post(
+                "/backlinks",
+                headers=AUTH,
+                json={"own_domain": "  Acme.Example  "},
+            )
+        self.assertEqual(r_bl.status_code, 200, r_bl.text)
+        self.assertEqual(bl_calls, ["acme.example"])
+        self.assertEqual(
+            self.client.post("/backlinks", headers=AUTH, json={"own_domain": "../evil"}).status_code,
+            422,
+        )
+
+        cit_calls: list[str] = []
+
+        def fake_cit(store, reg, queries, dom):
+            cit_calls.append(dom)
+            return {"engines": {}}
+
+        with patch("search_silo.ai_visibility.citation_check", side_effect=fake_cit):
+            r_cit = self.client.post(
+                "/ai/citations",
+                headers=AUTH,
+                json={"own_domain": "  Acme.Example  ", "queries": ["roofing cost"]},
+            )
+        self.assertEqual(r_cit.status_code, 200, r_cit.text)
+        self.assertEqual(cit_calls, ["acme.example"])
+        self.assertEqual(
+            self.client.post(
+                "/ai/citations",
+                headers=AUTH,
+                json={"own_domain": "../evil", "queries": ["roofing cost"]},
+            ).status_code,
+            422,
+        )
+
+    def test_silo_map_and_site_routes_normalization(self):
+        map_calls: list[dict] = []
+
+        def fake_build(**kwargs):
+            map_calls.append(kwargs)
+            return {"summary": {"total_pages": 1}, "silos": []}
+
+        with patch("search_silo.silo_mapper.build_silo_map", side_effect=fake_build):
+            r_map = self.client.post(
+                "/silo/map",
+                headers=AUTH,
+                json={
+                    "services": ["Roofing"],
+                    "own_domain": "  Acme.Example  ",
+                    "brand_name": "Acme",
+                    "country": " GB ",
+                    "language": " EN ",
+                },
+            )
+        self.assertEqual(r_map.status_code, 200, r_map.text)
+        self.assertIn("db_id", r_map.json())
+        self.assertEqual(map_calls[0]["own_domain"], "acme.example")
+        self.assertEqual(map_calls[0]["country"], "gb")
+        self.assertEqual(map_calls[0]["language"], "en")
+
+        self.assertEqual(
+            self.client.post(
+                "/silo/map",
+                headers=AUTH,
+                json={"services": ["Roofing"], "own_domain": "../evil"},
+            ).status_code,
+            422,
+        )
+
+        for path in ("pages", "content-pack", "developments"):
+            r_site = self.client.get(f"/silo/site/Acme.Example/{path}", headers=AUTH)
+            self.assertEqual(r_site.status_code, 200, f"{path}: {r_site.text}")
+            self.assertEqual(r_site.json()["site_domain"], "acme.example")
+
+        self.assertEqual(
+            self.client.get("/silo/site/-bad.example/pages", headers=AUTH).status_code,
+            422,
+        )
+
+    def test_generate_page_validation_normalization_and_malformed_store(self):
+        base_payload = {
+            "own_domain": "acme.example",
+            "keyword": "roofing cost",
+            "slug": "/services/roofing-cost/",
+            "title": "Roofing Cost Guide",
+            "service": "Roofing",
+            "country": "gb",
+        }
+        for field, bad_value in (("keyword", "   "), ("slug", " "), ("title", "   ")):
+            r_bad = self.client.post(
+                "/silo/generate-page",
+                headers=AUTH,
+                json={**base_payload, field: bad_value},
+            )
+            self.assertEqual(r_bad.status_code, 422, f"{field}: {r_bad.text}")
+
+        os.environ["DEFAULT_LANGFLOW_FLOW_ID"] = "flow-123"
+        fake_lf = {"outputs": [{"outputs": [{"results": {"message": {"text": "# Roofing Cost\n\nDirect BLUF."}}}]}]}
+        with patch("search_silo.silo_mapper.trigger_langflow", return_value=fake_lf):
+            r_norm = self.client.post(
+                "/silo/generate-page",
+                headers=AUTH,
+                json={
+                    "own_domain": "  Acme.Example  ",
+                    "keyword": "  Roofing Cost ",
+                    "slug": " /services/roofing-cost/ ",
+                    "title": " Roofing Cost Guide ",
+                    "service": " roofing ",
+                    "country": " GB ",
+                },
+            )
+        self.assertEqual(r_norm.status_code, 200, r_norm.text)
+        body = r_norm.json()
+        self.assertEqual(body["site_domain"], "acme.example")
+        self.assertEqual(body["keyword"], "roofing cost")
+        self.assertEqual(body["slug"], "/services/roofing-cost/")
+        self.assertEqual(body["title"], "Roofing Cost Guide")
+        self.assertEqual(body["jsonld"]["@type"], "Article")
+
+        with patch.object(
+            api_module.Store,
+            "latest_silo_map",
+            return_value={
+                "silos": [
+                    "bad",
+                    {
+                        "service": "Roofing",
+                        "jsonld_templates": "bad",
+                        "subtopics": "bad",
+                        "pillar": "bad",
+                    },
+                ]
+            },
+        ), patch.object(
+            api_module.Store,
+            "list_content_briefs",
+            return_value=[
+                "bad-row",
+                123,
+                {"keyword": "Roofing Cost", "geo_2027": {"standard": "SEO-GEO-2027"}},
+            ],
+        ), patch("search_silo.silo_mapper.trigger_langflow", return_value=fake_lf):
+            r_malformed = self.client.post("/silo/generate-page", headers=AUTH, json=base_payload)
+        self.assertEqual(r_malformed.status_code, 200, r_malformed.text)
+        self.assertEqual(r_malformed.json()["jsonld"]["@type"], "Article")
+
+        with patch.object(api_module.Store, "latest_silo_map", return_value=None), \
+             patch.object(api_module.Store, "list_content_briefs", return_value="not-a-list"), \
+             patch("search_silo.geo_2027.geo_2027_brief", return_value={"standard": "SEO-GEO-2027"}), \
+             patch("search_silo.silo_mapper.trigger_langflow", return_value=fake_lf):
+            r_none = self.client.post("/silo/generate-page", headers=AUTH, json=base_payload)
+        self.assertEqual(r_none.status_code, 200, r_none.text)
+        self.assertEqual(r_none.json()["jsonld"]["@type"], "Article")
+
+        self.assertEqual(
+            self.client.post(
+                "/silo/generate-page",
+                headers=AUTH,
+                json={**base_payload, "own_domain": "../evil"},
+            ).status_code,
+            422,
+        )
+
+    def test_silo_chat_normalization_and_malformed_store(self):
+        os.environ["DEFAULT_LANGFLOW_FLOW_ID"] = "flow-chat-1"
+        seen_prompts: list[str] = []
+
+        def fake_lf(flow_id: str, prompt: str, model: str | None = None):
+            seen_prompts.append(prompt)
+            return {"outputs": [{"outputs": [{"results": {"message": {"text": "Silo advice here."}}}]}]}
+
+        with patch.object(
+            api_module.Store,
+            "latest_silo_map",
+            return_value={"summary": {"total_pages": 1}, "silos": "not-a-list"},
+        ), patch.object(
+            api_module.Store,
+            "list_content_briefs",
+            return_value=["bad", 123, {"keyword": "roofing cost"}],
+        ), patch("search_silo.silo_mapper.trigger_langflow", side_effect=fake_lf):
+            r_chat = self.client.post(
+                "/silo/chat",
+                headers=AUTH,
+                json={"message": "Plan internal links", "own_domain": "  Acme.Example  "},
+            )
+        self.assertEqual(r_chat.status_code, 200, r_chat.text)
+        self.assertEqual(r_chat.json()["backend"], "langflow")
+        self.assertIn("'site_domain': 'acme.example'", seen_prompts[0])
+        self.assertIn("'roofing cost'", seen_prompts[0])
+
+        self.assertEqual(
+            self.client.post(
+                "/silo/chat",
+                headers=AUTH,
+                json={"message": "Plan internal links", "own_domain": "../evil"},
+            ).status_code,
+            422,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
