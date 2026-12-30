@@ -1,4 +1,5 @@
 import logging
+import math
 from fastapi import APIRouter, HTTPException, Body, status
 from typing import List, Dict, Any, Optional
 from datetime import datetime, timezone
@@ -54,6 +55,16 @@ class RefreshPayload(BaseModel):
     target_year: int = Field(2026, description="Target year to update")
 
 
+def _ensure_finite_floats(values: List[Optional[float]], field_context: str) -> None:
+    """Reject NaN/Infinity float inputs with HTTP 422 before decay scoring."""
+    for val in values:
+        if val is not None and not math.isfinite(val):
+            raise HTTPException(
+                status_code=422,
+                detail=f"{field_context} must contain finite numeric values.",
+            )
+
+
 # ==============================================================================
 # Enterprise Endpoints (TASK-117)
 # ==============================================================================
@@ -74,6 +85,17 @@ async def audit_content_decay(payload: DecayAuditRequest = Body(...)) -> DecayAu
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="At least one page input is required for decay audit.",
         )
+    _ensure_finite_floats(
+        [
+            payload.custom_half_life_days,
+            payload.traffic_weight,
+            payload.time_weight,
+            payload.minimum_decay_threshold,
+            *[p.current_position for p in payload.pages],
+            *[p.baseline_position for p in payload.pages],
+        ],
+        "Decay audit numeric parameters",
+    )
     try:
         return EnterpriseContentDecayEngine.audit_decay(payload)
     except HTTPException:
@@ -104,6 +126,7 @@ async def generate_refresh_strategy_endpoint(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Current content cannot be empty.",
         )
+    _ensure_finite_floats([payload.decay_score], "Refresh strategy numeric parameters")
     try:
         return EnterpriseContentDecayEngine.generate_refresh_strategy(payload)
     except HTTPException:
