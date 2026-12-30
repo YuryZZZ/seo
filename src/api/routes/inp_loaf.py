@@ -8,6 +8,8 @@ and retrieving authoritative Web Vitals benchmarks.
 from __future__ import annotations
 
 import logging
+import math
+from typing import Iterable, Optional
 from fastapi import APIRouter, HTTPException, status
 
 from src.api.inp_loaf_engine import InpLoafEngine
@@ -15,6 +17,7 @@ from src.api.schemas import (
     LoafStandardsCatalogResponse,
     RumAuditRequest,
     RumAuditResponse,
+    RumInteractionSample,
     SingleInteractionAuditRequest,
     SingleInteractionAuditResponse,
 )
@@ -27,6 +30,39 @@ router = APIRouter(
 )
 
 engine = InpLoafEngine()
+
+
+def _ensure_finite_floats(values: Iterable[Optional[float]], field_context: str) -> None:
+    """Reject NaN/Infinity float inputs with HTTP 422 before INP/LoAF scoring."""
+    for val in values:
+        if val is not None and not math.isfinite(val):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"{field_context} must contain finite numeric values.",
+            )
+
+
+def _ensure_finite_interaction(sample: RumInteractionSample) -> None:
+    st = sample.subpart_timings
+    values: list[Optional[float]] = [
+        sample.timestamp_ms,
+        st.input_delay_ms,
+        st.processing_duration_ms,
+        st.presentation_delay_ms,
+        st.total_duration_ms,
+    ]
+    for loaf in sample.associated_loaf_entries:
+        values.extend(
+            [
+                loaf.frame_duration_ms,
+                loaf.blocking_duration_ms,
+                loaf.style_and_layout_duration_ms,
+                loaf.render_start_delay_ms,
+            ]
+        )
+        for script in loaf.scripts:
+            values.append(script.execution_duration_ms)
+    _ensure_finite_floats(values, "Interaction timing metrics")
 
 
 @router.post(
@@ -50,6 +86,12 @@ async def audit_rum_corpus_endpoint(
 
         if not request.session_samples and not request.interaction_samples:
             raise ValueError("No interaction samples or sessions provided for audit.")
+
+        for session in request.session_samples:
+            for sample in session:
+                _ensure_finite_interaction(sample)
+        for sample in request.interaction_samples or []:
+            _ensure_finite_interaction(sample)
 
         return engine.audit_rum_corpus(request)
     except HTTPException:
@@ -85,6 +127,8 @@ async def diagnose_interaction_endpoint(
     try:
         if not request.interaction.interaction_id or not request.interaction.interaction_id.strip():
             raise ValueError("Interaction ID cannot be empty.")
+
+        _ensure_finite_interaction(request.interaction)
 
         return engine.diagnose_single_interaction(request)
     except HTTPException:
