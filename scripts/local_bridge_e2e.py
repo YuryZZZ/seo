@@ -8,7 +8,9 @@ Executes and verifies the complete local SEO/GEO dataflow across all 3 apps:
   Step 2: Research Brief -> Waterfall Content OS v2 Local Generation
           (`run_local_waterfall_server.dispatch_local_request("POST", "/v2/generate-masterpiece", ...)`
           with `dry_run=True`, isolated `LocalStateStore`, `research_brief_path`,
-          and `research_brief_sha256`).
+          and `research_brief_sha256`, followed by live loopback HTTP verification of
+          `GET /v2/studio`, `GET /v2/local-traces` redaction, and
+          `GET /v2/published-artifacts/file` valid serving + traversal rejection).
   Step 3: Generated SSR HTML -> Root SEO/GEO Framework Validation
           (`src.api.main:app` via FastAPI `TestClient` against `/api/v1/validation/audit`,
           `/api/v1/geo-optimizer/audit`, and `/api/v1/audit/content`).
@@ -22,6 +24,8 @@ import argparse
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
+import http.client
+from http.server import ThreadingHTTPServer
 from html.parser import HTMLParser
 import importlib
 import importlib.util
@@ -30,8 +34,10 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import threading
 import time
 from typing import Any, Iterator, Mapping
+import urllib.parse
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS_DIR = REPO_ROOT / "scripts"
@@ -613,6 +619,302 @@ def run_step1_search_silo_brief(
     }
 
 
+def _loopback_http_get(
+    port: int,
+    raw_path: str,
+    *,
+    timeout: float = 15.0,
+) -> tuple[int, dict[str, str], bytes]:
+    """Perform a direct loopback-only HTTP GET to 127.0.0.1:<port> preserving exact raw_path."""
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
+    try:
+        conn.request("GET", raw_path, headers={"Host": f"127.0.0.1:{port}"})
+        resp = conn.getresponse()
+        headers = {k.lower(): v for k, v in resp.getheaders()}
+        body = resp.read()
+        return int(resp.status), headers, body
+    finally:
+        conn.close()
+
+
+def verify_waterfall_local_http_endpoints(
+    wf_local: Any,
+    server_mod: Any,
+    state_store: Any,
+    *,
+    job_id: str,
+    expected_html_bytes: bytes | None = None,
+) -> tuple[dict[str, Any], list[str]]:
+    """Spin up an ephemeral loopback Waterfall HTTP server and verify Studio, local-traces, and artifact serving."""
+    errors: list[str] = []
+    handler_cls = wf_local.build_local_handler(server_mod, state_store, quiet=True)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler_cls)
+    port = int(httpd.server_address[1])
+    server_thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    server_thread.start()
+
+    studio_info: dict[str, Any] = {"ok": False, "endpoint": "/v2/studio"}
+    traces_info: dict[str, Any] = {"ok": False, "endpoint": "/v2/local-traces"}
+    artifact_file_info: dict[str, Any] = {"ok": False, "endpoint": "/v2/published-artifacts/file"}
+
+    traversal_sentinel_path = Path(state_store.root_dir) / "bridge_traversal_sentinel.txt"
+    traversal_sentinel_secret = "BRIDGE_TRAVERSAL_SENTINEL_DO_NOT_LEAK"
+
+    try:
+        # 1. GET /v2/studio -> HTTP 200 HTML with Studio UI links
+        s_status, s_hdrs, s_raw = _loopback_http_get(port, "/v2/studio")
+        s_ct = s_hdrs.get("content-type", "")
+        s_text = s_raw.decode("utf-8", errors="replace")
+        s_low = s_text.lower()
+        has_doctype_html = "<!doctype html>" in s_low and "<html" in s_low
+        has_studio_links = "/v2/published-artifacts" in s_text and "/v2/local-traces" in s_text
+        studio_ok = (
+            s_status == 200
+            and "text/html" in s_ct.lower()
+            and len(s_raw) > 200
+            and has_doctype_html
+            and has_studio_links
+        )
+        studio_info = {
+            "ok": studio_ok,
+            "endpoint": "/v2/studio",
+            "http_status": s_status,
+            "content_type": s_ct,
+            "html_bytes": len(s_raw),
+            "has_doctype_html": has_doctype_html,
+            "has_studio_links": has_studio_links,
+        }
+        if not studio_ok:
+            errors.append(
+                f"GET /v2/studio check failed (HTTP {s_status}, content_type={s_ct!r}, bytes={len(s_raw)})"
+            )
+
+        # 2. GET /v2/local-traces -> HTTP 200 redacted JSON + active secret-redaction proof
+        t_status, t_hdrs, t_raw = _loopback_http_get(port, "/v2/local-traces?limit=50")
+        t_ct = t_hdrs.get("content-type", "")
+        t_text = t_raw.decode("utf-8", errors="replace")
+        try:
+            t_body = json.loads(t_text) if t_text.strip() else {}
+        except json.JSONDecodeError:
+            t_body = {}
+        live_traces_ok = (
+            t_status == 200
+            and "application/json" in t_ct.lower()
+            and isinstance(t_body, dict)
+            and t_body.get("status") == "ok"
+            and t_body.get("source") == "local_jsonl"
+            and isinstance(t_body.get("traces"), list)
+            and isinstance(t_body.get("count"), int)
+            and t_body.get("count") == len(t_body.get("traces") or [])
+        )
+        if not live_traces_ok:
+            errors.append(f"GET /v2/local-traces check failed (HTTP {t_status})")
+
+        redaction_verified = False
+        non_secret_preserved = False
+        redacted_fields = ["api_key", "secret_key", "authorization", "access_token"]
+        sentinel_secrets = {
+            "api_key": "sk-bridge-sentinel-redact-111111",
+            "secret_key": "lf-bridge-sentinel-redact-222222",
+            "authorization": "Bearer bridge-sentinel-token-333333",
+            "access_token": "tok-bridge-sentinel-redact-444444",
+        }
+        prev_traces_env = os.environ.get("WATERFALL_LOCAL_TRACES_FILE")
+        with tempfile.TemporaryDirectory(prefix="wf_bridge_trace_redact_") as probe_dir:
+            probe_file = Path(probe_dir) / "probe_traces.jsonl"
+            probe_event = {
+                "path": "/api/public/ingestion",
+                "payload": {
+                    "batch": [
+                        {
+                            "id": "bridge-redaction-probe",
+                            "type": "trace-create",
+                            "body": {
+                                "id": "bridge-redaction-probe",
+                                "name": "bridge-redaction-check",
+                                "metadata": {
+                                    **sentinel_secrets,
+                                    "total_tokens": 128,
+                                },
+                            },
+                        }
+                    ]
+                },
+            }
+            probe_file.write_text(json.dumps(probe_event) + "\n", encoding="utf-8")
+            os.environ["WATERFALL_LOCAL_TRACES_FILE"] = str(probe_file)
+            try:
+                r_status, r_hdrs, r_raw = _loopback_http_get(port, "/v2/local-traces?limit=10")
+            finally:
+                if prev_traces_env is None:
+                    os.environ.pop("WATERFALL_LOCAL_TRACES_FILE", None)
+                else:
+                    os.environ["WATERFALL_LOCAL_TRACES_FILE"] = prev_traces_env
+
+        r_text = r_raw.decode("utf-8", errors="replace")
+        try:
+            r_body = json.loads(r_text) if r_text.strip() else {}
+        except json.JSONDecodeError:
+            r_body = {}
+        leaked_sentinels = [val for val in sentinel_secrets.values() if val in r_text]
+        probe_traces = r_body.get("traces") if isinstance(r_body, dict) else None
+        probe_meta: dict[str, Any] = {}
+        if isinstance(probe_traces, list) and probe_traces:
+            first_ev = probe_traces[0]
+            if isinstance(first_ev, dict):
+                batch = (first_ev.get("payload") or {}).get("batch") or []
+                if isinstance(batch, list) and batch and isinstance(batch[0], dict):
+                    probe_meta = (batch[0].get("body") or {}).get("metadata") or {}
+        non_secret_preserved = probe_meta.get("total_tokens") == 128
+        redaction_verified = (
+            r_status == 200
+            and "application/json" in r_hdrs.get("content-type", "").lower()
+            and isinstance(r_body, dict)
+            and r_body.get("status") == "ok"
+            and r_body.get("exists") is True
+            and r_body.get("count") == 1
+            and not leaked_sentinels
+            and all(probe_meta.get(k) == "[REDACTED]" for k in redacted_fields)
+            and non_secret_preserved
+        )
+        if not redaction_verified:
+            errors.append(
+                f"GET /v2/local-traces redaction check failed (HTTP {r_status}, leaked={len(leaked_sentinels)})"
+            )
+
+        traces_ok = live_traces_ok and redaction_verified
+        traces_info = {
+            "ok": traces_ok,
+            "endpoint": "/v2/local-traces",
+            "http_status": t_status,
+            "content_type": t_ct,
+            "source": t_body.get("source") if isinstance(t_body, dict) else None,
+            "exists": bool(t_body.get("exists")) if isinstance(t_body, dict) else False,
+            "count": t_body.get("count") if isinstance(t_body, dict) else 0,
+            "redaction_verified": redaction_verified,
+            "redacted_fields_checked": redacted_fields,
+            "non_secret_tokens_preserved": non_secret_preserved,
+        }
+
+        # 3. GET /v2/published-artifacts/file -> valid serving + path traversal rejection
+        html_artifact_name = f"output/{job_id}/masterpiece_page.html"
+        html_query = urllib.parse.urlencode({"name": html_artifact_name})
+        h_status, h_hdrs, h_raw = _loopback_http_get(port, f"/v2/published-artifacts/file?{html_query}")
+        h_ct = h_hdrs.get("content-type", "")
+        h_nosniff = h_hdrs.get("x-content-type-options", "").lower() == "nosniff"
+        matches_file = expected_html_bytes is None or h_raw == expected_html_bytes
+        valid_html_ok = (
+            h_status == 200
+            and "text/html" in h_ct.lower()
+            and h_nosniff
+            and len(h_raw) > 0
+            and b"<html" in h_raw.lower()
+            and matches_file
+        )
+        if not valid_html_ok:
+            errors.append(
+                f"GET /v2/published-artifacts/file valid HTML check failed (HTTP {h_status}, bytes={len(h_raw)})"
+            )
+
+        manifest_artifact_name = f"output/{job_id}/deliverable_manifest.json"
+        manifest_query = urllib.parse.urlencode({"name": manifest_artifact_name, "download": "1"})
+        d_status, d_hdrs, d_raw = _loopback_http_get(port, f"/v2/published-artifacts/file?{manifest_query}")
+        d_ct = d_hdrs.get("content-type", "")
+        d_nosniff = d_hdrs.get("x-content-type-options", "").lower() == "nosniff"
+        d_disp = d_hdrs.get("content-disposition", "")
+        try:
+            d_json = json.loads(d_raw.decode("utf-8"))
+        except Exception:
+            d_json = None
+        download_ok = (
+            d_status == 200
+            and "application/json" in d_ct.lower()
+            and d_nosniff
+            and 'attachment; filename="deliverable_manifest.json"' in d_disp
+            and isinstance(d_json, dict)
+        )
+        if not download_ok:
+            errors.append(
+                f"GET /v2/published-artifacts/file download check failed (HTTP {d_status}, disp={d_disp!r})"
+            )
+
+        traversal_sentinel_path.write_text(traversal_sentinel_secret, encoding="utf-8")
+        traversal_payloads = [
+            "../bridge_traversal_sentinel.txt",
+            "output/../bridge_traversal_sentinel.txt",
+            f"output/{job_id}/../../bridge_traversal_sentinel.txt",
+            "..%2Fbridge_traversal_sentinel.txt",
+        ]
+        traversal_results: list[dict[str, Any]] = []
+        for raw_target in traversal_payloads:
+            tr_status, _tr_hdrs, tr_raw = _loopback_http_get(
+                port,
+                f"/v2/published-artifacts/file?name={raw_target}",
+            )
+            tr_text = tr_raw.decode("utf-8", errors="replace")
+            leaked = traversal_sentinel_secret in tr_text
+            rejected = tr_status == 400 and not leaked
+            traversal_results.append(
+                {
+                    "name": raw_target,
+                    "http_status": tr_status,
+                    "rejected": rejected,
+                    "sentinel_leaked": leaked,
+                }
+            )
+            if not rejected:
+                errors.append(
+                    f"Path traversal payload {raw_target!r} was not rejected cleanly (HTTP {tr_status}, leaked={leaked})"
+                )
+
+        traversal_all_rejected = bool(traversal_results) and all(r["rejected"] for r in traversal_results)
+        art_file_ok = valid_html_ok and download_ok and traversal_all_rejected
+        artifact_file_info = {
+            "ok": art_file_ok,
+            "endpoint": "/v2/published-artifacts/file",
+            "valid_artifact": {
+                "ok": valid_html_ok,
+                "name": html_artifact_name,
+                "http_status": h_status,
+                "content_type": h_ct,
+                "nosniff": h_nosniff,
+                "bytes": len(h_raw),
+                "matches_persisted_file": matches_file,
+            },
+            "download_artifact": {
+                "ok": download_ok,
+                "name": manifest_artifact_name,
+                "http_status": d_status,
+                "content_type": d_ct,
+                "nosniff": d_nosniff,
+                "content_disposition": d_disp,
+                "bytes": len(d_raw),
+            },
+            "traversal_checks": traversal_results,
+            "traversal_all_rejected": traversal_all_rejected,
+        }
+    finally:
+        try:
+            traversal_sentinel_path.unlink(missing_ok=True)
+        except Exception:
+            pass
+        httpd.shutdown()
+        httpd.server_close()
+        server_thread.join(timeout=5)
+
+    overall_ok = bool(studio_info.get("ok") and traces_info.get("ok") and artifact_file_info.get("ok"))
+    return (
+        {
+            "ok": overall_ok,
+            "loopback_host": "127.0.0.1",
+            "studio": studio_info,
+            "local_traces": traces_info,
+            "published_artifact_file": artifact_file_info,
+        },
+        errors,
+    )
+
+
 def run_step2_waterfall_generate(
     runtime_dir: Path,
     *,
@@ -644,7 +946,9 @@ def run_step2_waterfall_generate(
     markdown_text = ""
     local_output_info: dict[str, Any] = {}
     persisted_files_verified: list[str] = []
+    persisted_html_bytes: bytes | None = None
     published_artifact_count = 0
+    local_http_endpoints: dict[str, Any] = {"ok": False}
     brief_loaded_verified = False
     brief_freshness_summary: dict[str, Any] = {}
     masterpiece_score_summary: dict[str, Any] = {}
@@ -759,6 +1063,8 @@ def run_step2_waterfall_generate(
                             candidate = out_dir / expected_name
                             if candidate.is_file() and candidate.stat().st_size > 0:
                                 persisted_files_verified.append(expected_name)
+                                if expected_name == "masterpiece_page.html":
+                                    persisted_html_bytes = candidate.read_bytes()
                             else:
                                 errors.append(f"Expected LocalStateStore artifact missing or empty: {expected_name}")
                     else:
@@ -781,6 +1087,15 @@ def run_step2_waterfall_generate(
                     )
                     if published_artifact_count <= 0:
                         errors.append("LocalStateStore /v2/published-artifacts returned 0 artifacts")
+
+                local_http_endpoints, endpoint_errors = verify_waterfall_local_http_endpoints(
+                    wf_local,
+                    server_mod,
+                    state_store,
+                    job_id=job_id,
+                    expected_html_bytes=persisted_html_bytes,
+                )
+                errors.extend(endpoint_errors)
         except Exception as exc:
             errors.append(f"{type(exc).__name__}: {exc}")
 
@@ -792,6 +1107,7 @@ def run_step2_waterfall_generate(
         and bool(ssr_html.strip())
         and bool(markdown_text.strip())
         and len(persisted_files_verified) == 3
+        and bool(local_http_endpoints.get("ok"))
     )
     report = {
         "stage": "step2_waterfall_generate",
@@ -817,6 +1133,7 @@ def run_step2_waterfall_generate(
             "persisted_files_verified": persisted_files_verified,
             "published_artifact_count": published_artifact_count,
         },
+        "local_http_endpoints": local_http_endpoints,
         "errors": errors,
     }
     artifacts = {
@@ -1226,9 +1543,14 @@ def format_bridge_table(report: Mapping[str, Any]) -> str:
                 sha_short = str(st.get("research_brief_sha256") or "")[:12]
                 detail = f"sha256={sha_short}..., schema_ok=True, synthetic_demo={st.get('synthetic_demo')}"
             elif key == "step2_waterfall_generate":
+                ep = st.get("local_http_endpoints") or {}
+                studio_st = (ep.get("studio") or {}).get("http_status")
+                traces_st = (ep.get("local_traces") or {}).get("http_status")
+                art_ok = (ep.get("published_artifact_file") or {}).get("ok")
                 detail = (
                     f"HTTP {st.get('http_status')}, html={st.get('ssr_html_bytes')}B, "
-                    f"md={st.get('markdown_bytes')}B, artifacts={len((st.get('local_state_store') or {}).get('persisted_files_verified') or [])}"
+                    f"md={st.get('markdown_bytes')}B, artifacts={len((st.get('local_state_store') or {}).get('persisted_files_verified') or [])}, "
+                    f"studio={studio_st}, traces={traces_st}, artifact_file_ok={art_ok}"
                 )
             else:
                 eps = st.get("endpoints") or {}

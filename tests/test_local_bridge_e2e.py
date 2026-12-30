@@ -46,7 +46,17 @@ class TestLocalBridgeE2E:
 
         assert rc == 0
         raw_out = buf.getvalue()
-        for secret_val in ("sk-forbidden-key", "sk-ant-forbidden", "AIza-forbidden", "lf-forbidden-secret"):
+        for secret_val in (
+            "sk-forbidden-key",
+            "sk-ant-forbidden",
+            "AIza-forbidden",
+            "lf-forbidden-secret",
+            "sk-bridge-sentinel-redact-111111",
+            "lf-bridge-sentinel-redact-222222",
+            "bridge-sentinel-token-333333",
+            "tok-bridge-sentinel-redact-444444",
+            "BRIDGE_TRAVERSAL_SENTINEL_DO_NOT_LEAK",
+        ):
             assert secret_val not in raw_out
 
         report = json.loads(raw_out)
@@ -120,6 +130,45 @@ class TestLocalBridgeE2E:
         assert (out_dir / "masterpiece_page.html").is_file()
         assert (out_dir / "masterpiece_page.md").is_file()
         assert (out_dir / "deliverable_manifest.json").is_file()
+        assert not (Path(lss["state_dir"]) / "bridge_traversal_sentinel.txt").exists()
+
+        # Step 2 loopback HTTP checks: /v2/studio, /v2/local-traces, /v2/published-artifacts/file
+        http_eps = s2["local_http_endpoints"]
+        assert http_eps["ok"] is True
+        assert http_eps["loopback_host"] == "127.0.0.1"
+
+        studio_ep = http_eps["studio"]
+        assert studio_ep["ok"] is True
+        assert studio_ep["http_status"] == 200
+        assert "text/html" in studio_ep["content_type"].lower()
+        assert studio_ep["html_bytes"] > 500
+        assert studio_ep["has_doctype_html"] is True
+        assert studio_ep["has_studio_links"] is True
+
+        traces_ep = http_eps["local_traces"]
+        assert traces_ep["ok"] is True
+        assert traces_ep["http_status"] == 200
+        assert "application/json" in traces_ep["content_type"].lower()
+        assert traces_ep["source"] == "local_jsonl"
+        assert traces_ep["redaction_verified"] is True
+        assert traces_ep["non_secret_tokens_preserved"] is True
+
+        art_file_ep = http_eps["published_artifact_file"]
+        assert art_file_ep["ok"] is True
+        assert art_file_ep["valid_artifact"]["ok"] is True
+        assert art_file_ep["valid_artifact"]["http_status"] == 200
+        assert "text/html" in art_file_ep["valid_artifact"]["content_type"].lower()
+        assert art_file_ep["valid_artifact"]["nosniff"] is True
+        assert art_file_ep["valid_artifact"]["matches_persisted_file"] is True
+        assert art_file_ep["download_artifact"]["ok"] is True
+        assert art_file_ep["download_artifact"]["http_status"] == 200
+        assert 'attachment; filename="deliverable_manifest.json"' in art_file_ep["download_artifact"]["content_disposition"]
+        assert art_file_ep["traversal_all_rejected"] is True
+        assert len(art_file_ep["traversal_checks"]) >= 4
+        for tr_chk in art_file_ep["traversal_checks"]:
+            assert tr_chk["http_status"] == 400
+            assert tr_chk["rejected"] is True
+            assert tr_chk["sentinel_leaked"] is False
 
         # Step 3: Root SEO/GEO Framework validation on generated SSR HTML
         s3 = stages["step3_root_seo_validation"]
@@ -162,6 +211,61 @@ class TestLocalBridgeE2E:
         assert parsed_work.runtime_dir == str(tmp_path)
         parsed_rt = bridge.build_parser().parse_args(["--runtime-dir", str(tmp_path)])
         assert parsed_rt.runtime_dir == str(tmp_path)
+
+    def test_waterfall_local_http_endpoints_studio_traces_and_artifact_traversal(self, tmp_path: Path) -> None:
+        """Directly verify loopback /v2/studio, /v2/local-traces redaction, and /v2/published-artifacts/file."""
+        import types
+
+        bridge._ensure_sys_path(bridge.WATERFALL_SCRIPTS_DIR)
+        wf_local = bridge._load_module_from_path(
+            "test_bridge_wf_local_endpoints",
+            bridge.WATERFALL_LOCAL_SERVER_SCRIPT,
+        )
+        state_dir = tmp_path / "wf_state"
+        store = wf_local.LocalStateStore(state_dir)
+        job_id = "bridge-unit-ep-check"
+        html_body = "<!DOCTYPE html><html><body><h1>Bridge Artifact</h1></body></html>"
+        store.save_published_deliverables(
+            job_id,
+            {
+                "masterpiece_page.html": html_body,
+                "deliverable_manifest.json": {"job_id": job_id, "status": "ok"},
+            },
+        )
+        # Seed a real local trace file containing a secret key to verify live redaction as well
+        trace_file = state_dir / "traces" / "langfuse_local_traces.jsonl"
+        trace_file.parent.mkdir(parents=True, exist_ok=True)
+        live_secret = "sk-live-trace-must-be-redacted-999999"
+        trace_file.write_text(
+            json.dumps({"trace_id": "t-1", "api_key": live_secret, "total_tokens": 55}) + "\n",
+            encoding="utf-8",
+        )
+        dummy_server = types.SimpleNamespace(
+            dispatch_request=lambda *a, **kw: (404, {"error": "unexpected fallback"}),
+            _effective_max_request_body_bytes=lambda: 1024 * 1024,
+        )
+
+        report, errors = bridge.verify_waterfall_local_http_endpoints(
+            wf_local,
+            dummy_server,
+            store,
+            job_id=job_id,
+            expected_html_bytes=html_body.encode("utf-8"),
+        )
+        assert errors == []
+        assert report["ok"] is True
+        assert report["studio"]["http_status"] == 200
+        assert report["studio"]["has_doctype_html"] is True
+        assert report["local_traces"]["http_status"] == 200
+        assert report["local_traces"]["exists"] is True
+        assert report["local_traces"]["count"] == 1
+        assert report["local_traces"]["redaction_verified"] is True
+        assert report["published_artifact_file"]["valid_artifact"]["http_status"] == 200
+        assert report["published_artifact_file"]["valid_artifact"]["matches_persisted_file"] is True
+        assert report["published_artifact_file"]["download_artifact"]["http_status"] == 200
+        assert report["published_artifact_file"]["traversal_all_rejected"] is True
+        assert live_secret not in json.dumps(report)
+        assert not (state_dir / "bridge_traversal_sentinel.txt").exists()
 
 
 class TestRunLocalStackCrossServiceUrlsAndBridgeCheck:
