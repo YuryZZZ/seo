@@ -91,6 +91,7 @@ SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
 _BUNDLE_CACHE: dict[str, Any] | None = None
 _CONTRACT_ENFORCER_CACHE: Any | None = None
 _CONTRACT_RUNTIME_ENFORCER_CACHE: Any | None = None
+_SITE_DISCOVERY_MODULE_CACHE: Any | None = None
 _FRAMEWORK_MODULE_CACHE: Any | None = None
 
 
@@ -432,6 +433,23 @@ def _get_contract_runtime_enforcer() -> Any:
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     _CONTRACT_RUNTIME_ENFORCER_CACHE = mod
+    return mod
+
+
+def _get_site_discovery_module() -> Any:
+    """Lazy-load site_discovery from sibling module."""
+    global _SITE_DISCOVERY_MODULE_CACHE
+    if _SITE_DISCOVERY_MODULE_CACHE is not None:
+        return _SITE_DISCOVERY_MODULE_CACHE
+    path = SCRIPT_DIR / "site_discovery.py"
+    if not path.exists():
+        return None
+    spec = importlib.util.spec_from_file_location("site_discovery", str(path))
+    if spec is None or spec.loader is None:
+        return None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    _SITE_DISCOVERY_MODULE_CACHE = mod
     return mod
 
 
@@ -1927,8 +1945,9 @@ def parse_excel_intake_row(raw_intake: Any) -> dict[str, Any]:
             extra_inputs["research_brief_sha256"] = research_brief_sha256
         if isinstance(norm_map.get("research_brief"), dict) and norm_map["research_brief"]:
             extra_inputs["research_brief"] = norm_map["research_brief"]
-        if isinstance(norm_map.get("first_party_evidence"), dict) and norm_map["first_party_evidence"]:
-            extra_inputs["first_party_evidence"] = norm_map["first_party_evidence"]
+        raw_fpe = norm_map.get("first_party_evidence")
+        if raw_fpe not in (None, "", [], {}, ()) and not (isinstance(raw_fpe, str) and not raw_fpe.strip()):
+            extra_inputs["first_party_evidence"] = raw_fpe
 
     if isinstance(raw_intake, str):
         intake_mode = "single_first_column_excel"
@@ -2367,6 +2386,19 @@ def render_dynamic_prompt(
                 "FIRST-PARTY EVIDENCE STATUS: ABSENT. Output `INSUFFICIENT_EVIDENCE` if no verified "
                 "first-party evidence is supplied; never fabricate case studies or numbers."
             )
+        sd = _get_site_discovery_module()
+        if sd is not None:
+            discovery_plan = sd.build_site_discovery_plan(
+                context_by_name,
+                research_brief=context_by_name.get("research_brief"),
+                first_party_evidence=ev_data,
+            )
+            discovery_block = sd.format_site_discovery_prompt_block(discovery_plan)
+            if discovery_block:
+                extras.append(
+                    "SITE DISCOVERY PLAN (metadata only; never fabricate answers):\n"
+                    f"{discovery_block}"
+                )
 
     # Consistent Visual & Illustration Style Lock across all L5 visual/video fields
     if fid_cur in ("L5-902", "L5-903", "L5-904", "L5-905", "L5-906", "L5-908", "L5-909", "L5-913", "L5-914"):
@@ -3625,7 +3657,18 @@ def execute_deterministic_tool_node(
             brief.setdefault("site_base_url", site_url_clean)
         if _has_input_contract(field_def):
             ce = _get_contract_enforcer()
-            ev_list = brief.get("first_party_evidence") if isinstance(brief.get("first_party_evidence"), list) else []
+            raw_ev = brief.get("first_party_evidence")
+            if isinstance(raw_ev, list):
+                ev_list = raw_ev
+            elif raw_ev not in (None, "", [], {}, ()):
+                sd = _get_site_discovery_module()
+                ev_list = (
+                    sd.normalize_first_party_evidence(raw_ev)["canonical_items"]
+                    if sd is not None
+                    else []
+                )
+            else:
+                ev_list = []
             contracted_l1: dict[str, Any] = {
                 "status": "OK",
                 "missing": [],
@@ -3642,10 +3685,27 @@ def execute_deterministic_tool_node(
             }
             if ce is not None:
                 prov_inputs = _extract_brief_inputs(state)
+                if not isinstance(prov_inputs.get("first_party_evidence"), list):
+                    prov_ev = prov_inputs.get("first_party_evidence")
+                    if prov_ev not in (None, "", [], {}, ()):
+                        sd = _get_site_discovery_module()
+                        prov_inputs["first_party_evidence"] = (
+                            sd.normalize_first_party_evidence(prov_ev)["canonical_items"]
+                            if sd is not None
+                            else ev_list
+                        )
+                    elif ev_list:
+                        prov_inputs["first_party_evidence"] = ev_list
                 if brief.get("research_brief_sha256") and not prov_inputs.get("research_brief_sha256"):
                     prov_inputs["research_brief_sha256"] = brief["research_brief_sha256"]
                 contracted_l1 = ce.build_l1_000_provenance(prov_inputs, base_payload=contracted_l1)
             return contracted_l1
+        if "first_party_evidence" in brief and not isinstance(brief["first_party_evidence"], list):
+            raw_ev_brief = brief["first_party_evidence"]
+            if raw_ev_brief not in (None, "", [], {}, ()):
+                sd = _get_site_discovery_module()
+                if sd is not None:
+                    brief["first_party_evidence"] = sd.normalize_first_party_evidence(raw_ev_brief)["canonical_items"]
         return brief
     if fid == "L1-001":
         return keyword
@@ -7380,6 +7440,12 @@ def run_stage(
                     ce = _get_contract_enforcer()
                     if ce is not None:
                         prov_src = _extract_brief_inputs(state)
+                        if not isinstance(prov_src.get("first_party_evidence"), list):
+                            raw_prov_ev = prov_src.get("first_party_evidence")
+                            if raw_prov_ev not in (None, "", [], {}, ()):
+                                sd = _get_site_discovery_module()
+                                if sd is not None:
+                                    prov_src["first_party_evidence"] = sd.normalize_first_party_evidence(raw_prov_ev)["canonical_items"]
                         if not prov_src.get("research_brief_sha256") and value.get("research_brief_sha256"):
                             prov_src["research_brief_sha256"] = value["research_brief_sha256"]
                         if not prov_src.get("site_url") and value.get("site_url"):
