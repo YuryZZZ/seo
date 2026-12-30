@@ -24,6 +24,20 @@ class CanonicalizationAutomator(BaseAutomator):
         self.name = "canonicalization"
         self.description = "Manages canonical URL tags and validation"
     
+    @staticmethod
+    def _safe_urlparse(url: Any):
+        if not isinstance(url, str):
+            return None
+        cleaned = url.strip()
+        if not cleaned or any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+            return None
+        try:
+            parsed = urlparse(cleaned)
+            _ = parsed.port
+            return parsed
+        except ValueError:
+            return None
+
     def analyze(self, html_content: str, current_url: str) -> AutomatorResult:
         """
         Analyze HTML for canonical URL configuration.
@@ -40,10 +54,11 @@ class CanonicalizationAutomator(BaseAutomator):
         is_self_canonical = False
         is_valid = True
         alternates = []
+        html_str = html_content if isinstance(html_content, str) else ""
         
         # Extract canonical link tag
         canonical_pattern = r'<link\s+[^>]*rel=["\']canonical["\'][^>]*>'
-        canonical_match = re.search(canonical_pattern, html_content, re.IGNORECASE)
+        canonical_match = re.search(canonical_pattern, html_str, re.IGNORECASE)
         
         if canonical_match:
             canonical_tag = canonical_match.group(0)
@@ -65,25 +80,26 @@ class CanonicalizationAutomator(BaseAutomator):
             issues.extend(validation_issues)
             
             # Check if self-canonical
-            parsed_canonical = urlparse(canonical_url)
-            parsed_current = urlparse(current_url)
-            
-            # Normalize for comparison
-            canonical_normalized = f"{parsed_canonical.scheme}://{parsed_canonical.netloc}{parsed_canonical.path}".lower().rstrip('/')
-            current_normalized = f"{parsed_current.scheme}://{parsed_current.netloc}{parsed_current.path}".lower().rstrip('/')
-            
-            is_self_canonical = canonical_normalized == current_normalized
+            parsed_canonical = self._safe_urlparse(canonical_url)
+            parsed_current = self._safe_urlparse(current_url)
+            if parsed_canonical is not None and parsed_current is not None:
+                # Normalize for comparison
+                canonical_normalized = f"{parsed_canonical.scheme}://{parsed_canonical.netloc}{parsed_canonical.path}".lower().rstrip('/')
+                current_normalized = f"{parsed_current.scheme}://{parsed_current.netloc}{parsed_current.path}".lower().rstrip('/')
+                is_self_canonical = canonical_normalized == current_normalized
+            else:
+                is_self_canonical = False
         
         # Extract alternate/hreflang links
         hreflang_pattern = r'<link\s+[^>]*rel=["\']alternate["\'][^>]*hreflang=["\']([^"\']+)["\'][^>]*href=["\']([^"\']+)["\'][^>]*/?>'
-        for match in re.finditer(hreflang_pattern, html_content, re.IGNORECASE):
+        for match in re.finditer(hreflang_pattern, html_str, re.IGNORECASE):
             alternates.append({
                 "hreflang": match.group(1),
                 "href": match.group(2)
             })
         
         # Also check for multiple canonical tags
-        canonical_count = len(re.findall(r'<link\s+[^>]*rel=["\']canonical["\']', html_content, re.IGNORECASE))
+        canonical_count = len(re.findall(r'<link\s+[^>]*rel=["\']canonical["\']', html_str, re.IGNORECASE))
         if canonical_count > 1:
             issues.append(f"Multiple canonical tags found ({canonical_count})")
             is_valid = False
@@ -109,12 +125,17 @@ class CanonicalizationAutomator(BaseAutomator):
         Returns:
             HTML link tag for canonical URL
         """
+        if not isinstance(url, str) or not url.strip():
+            raise ValueError("Canonical URL must be a non-empty string")
+        cleaned = url.strip()
         # Ensure URL is absolute
-        if not url.startswith(('http://', 'https://')):
-            url = 'https://' + url
+        if not cleaned.startswith(('http://', 'https://')):
+            cleaned = 'https://' + cleaned
         
         # Normalize URL (remove trailing slash inconsistency, default ports, etc.)
-        parsed = urlparse(url)
+        parsed = self._safe_urlparse(cleaned)
+        if parsed is None or not parsed.hostname:
+            raise ValueError(f"Malformed canonical URL: {url!r}")
         
         # Remove default ports
         netloc = parsed.netloc
@@ -150,18 +171,18 @@ class CanonicalizationAutomator(BaseAutomator):
         is_valid = True
         
         # Check if canonical is a valid URL
-        try:
-            parsed_canonical = urlparse(canonical)
-            if not parsed_canonical.scheme or not parsed_canonical.netloc:
-                if not canonical.startswith('/'):
-                    issues.append("Canonical URL should be absolute")
-                    is_valid = False
-        except Exception:
+        parsed_canonical = self._safe_urlparse(canonical)
+        if parsed_canonical is None:
             issues.append("Canonical URL is malformed")
             return False, issues
+        if not parsed_canonical.scheme or not parsed_canonical.netloc:
+            if not canonical.startswith('/'):
+                issues.append("Canonical URL should be absolute")
+                is_valid = False
         
+        current_str = current if isinstance(current, str) else ""
         # Check for common issues
-        if canonical.startswith('http://') and not current.startswith('http://'):
+        if canonical.startswith('http://') and not current_str.startswith('http://'):
             issues.append("Canonical uses HTTP but page is HTTPS")
             is_valid = False
         
@@ -170,12 +191,12 @@ class CanonicalizationAutomator(BaseAutomator):
             issues.append("Canonical URL contains fragment which will be ignored")
         
         # Check for pagination parameters
-        parsed_current = urlparse(current)
+        parsed_current = self._safe_urlparse(current)
         if 'page=' in canonical.lower() or 'paged=' in canonical.lower():
             issues.append("Canonical URL contains pagination parameters")
         
         # Check scheme consistency
-        if parsed_canonical.scheme and parsed_current.scheme:
+        if parsed_canonical.scheme and parsed_current is not None and parsed_current.scheme:
             if parsed_canonical.scheme != parsed_current.scheme:
                 issues.append(f"Scheme mismatch: canonical is {parsed_canonical.scheme}, page is {parsed_current.scheme}")
         

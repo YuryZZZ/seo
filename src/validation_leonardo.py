@@ -239,9 +239,17 @@ class InputSanitizer:
             raise ValidationError("URL must be a string")
         
         url = url.strip()
+        if not url:
+            raise ValidationError("URL cannot be empty")
+        if any(ord(ch) < 32 or ord(ch) == 127 for ch in url):
+            raise ValidationError("URL must not contain control characters")
         
-        # Parse URL to check scheme
-        parsed = urlparse(url)
+        # Parse URL to check scheme and port
+        try:
+            parsed = urlparse(url)
+            _ = parsed.port
+        except ValueError as exc:
+            raise ValidationError(f"Malformed URL: {exc}") from exc
         
         # Only allow http and https schemes
         if parsed.scheme not in ['http', 'https']:
@@ -249,6 +257,8 @@ class InputSanitizer:
         
         # Check for localhost or private IP addresses (basic SSRF protection)
         hostname = parsed.hostname or ''
+        if not hostname:
+            raise ValidationError("URL must include a valid hostname")
         if hostname.lower() in ['localhost', '127.0.0.1', '::1']:
             raise SecurityError("Access to localhost is not allowed")
         

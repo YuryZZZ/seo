@@ -119,6 +119,20 @@ class RobotsTxtAutomator:
         
         return result
     
+    @staticmethod
+    def _safe_urlparse(url: Any):
+        if not isinstance(url, str):
+            return None
+        cleaned = url.strip()
+        if not cleaned or any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+            return None
+        try:
+            parsed = urlparse(cleaned)
+            _ = parsed.port
+            return parsed
+        except ValueError:
+            return None
+
     def fetch_and_analyze(self, base_url: str) -> RobotsAnalysisResult:
         """
         Fetch robots.txt from URL and analyze it.
@@ -129,8 +143,13 @@ class RobotsTxtAutomator:
         Returns:
             RobotsAnalysisResult with analysis
         """
-        parsed = urlparse(base_url)
-        robots_url = f"{parsed.scheme}://{parsed.netloc}/robots.txt"
+        parsed = self._safe_urlparse(base_url)
+        if parsed is None or parsed.scheme.lower() not in ('http', 'https') or not parsed.hostname:
+            result = RobotsAnalysisResult(url=str(base_url or ''))
+            result.has_errors = True
+            result.errors.append(f'Invalid base URL: {base_url!r}')
+            return result
+        robots_url = f"{parsed.scheme.lower()}://{parsed.netloc}/robots.txt"
         
         try:
             req = urllib.request.Request(

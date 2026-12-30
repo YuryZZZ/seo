@@ -25,6 +25,20 @@ STRIP_PARAMS = {
 class Field004Automator(BaseAutomator):
     """Canonical URL Generator — prevents duplicate content issues."""
 
+    @staticmethod
+    def _safe_urlparse(value: Any):
+        if not isinstance(value, str):
+            return None
+        cleaned = value.strip()
+        if not cleaned or any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+            return None
+        try:
+            parsed = urlparse(cleaned)
+            _ = parsed.port
+            return parsed
+        except ValueError:
+            return None
+
     def automate(self, context: Dict[str, Any]) -> Any:
         """Generate the canonical URL for a page."""
         url = context.get("page_url", context.get("target_url", context.get("url", "")))
@@ -35,7 +49,9 @@ class Field004Automator(BaseAutomator):
             return ""
 
         # Parse URL
-        parsed = urlparse(url)
+        parsed = self._safe_urlparse(url)
+        if parsed is None:
+            return ""
 
         # Force HTTPS
         scheme = "https" if force_https else (parsed.scheme or "https")
@@ -87,11 +103,13 @@ class Field004Automator(BaseAutomator):
         """Validate canonical URL format."""
         if not value:
             return False, "Canonical URL is required"
-
-        url = str(value)
+        if not isinstance(value, str):
+            return False, "Canonical URL must be a string"
 
         # Must be a valid URL
-        parsed = urlparse(url)
+        parsed = self._safe_urlparse(value)
+        if parsed is None:
+            return False, "Malformed canonical URL"
         if not parsed.scheme:
             return False, "URL missing scheme (https://)"
         if parsed.scheme not in ("http", "https"):
@@ -112,11 +130,12 @@ class Field004Automator(BaseAutomator):
 
     def score(self, value: Any) -> float:
         """Score canonical URL quality."""
-        if not value:
+        if not value or not isinstance(value, str):
             return 0.0
 
-        url = str(value)
-        parsed = urlparse(url)
+        parsed = self._safe_urlparse(value)
+        if parsed is None:
+            return 0.0
         score = 0.3
 
         # HTTPS

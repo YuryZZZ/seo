@@ -264,6 +264,20 @@ def base64_to_image(base64_string: str, output_path: str) -> str:
     return output_path
 
 
+def _safe_urlparse(url: Any):
+    if not isinstance(url, str):
+        return None
+    cleaned = url.strip()
+    if not cleaned or any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+        return None
+    try:
+        parsed = urlparse(cleaned)
+        _ = parsed.port
+        return parsed
+    except ValueError:
+        return None
+
+
 def generate_image_id(url: str) -> str:
     """
     Extract or generate an image ID from a Leonardo URL.
@@ -275,15 +289,16 @@ def generate_image_id(url: str) -> str:
         Image ID string
     """
     # Try to extract ID from URL path
-    parsed = urlparse(url)
-    path_parts = parsed.path.split("/")
-    
-    for part in reversed(path_parts):
-        if part and len(part) > 20:  # Leonardo IDs are typically long
-            return part.split(".")[0]  # Remove extension if present
-    
+    parsed = _safe_urlparse(url)
+    if parsed is not None:
+        path_parts = parsed.path.split("/")
+        for part in reversed(path_parts):
+            if part and len(part) > 20:  # Leonardo IDs are typically long
+                return part.split(".")[0]  # Remove extension if present
+
     # Generate hash from URL as fallback
-    return hashlib.md5(url.encode()).hexdigest()[:24]
+    raw = "" if url is None else str(url)
+    return hashlib.md5(raw.encode("utf-8", errors="replace")).hexdigest()[:24]
 
 
 def validate_dimensions(width: int, height: int, min_size: int = 32, max_size: int = 2048) -> bool:

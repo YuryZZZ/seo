@@ -23,6 +23,20 @@ class CanonicalURLAutomator(BaseAutomator):
         super().__init__(config)
         self.allow_cross_domain = self.config.get('allow_cross_domain', False)
     
+    @staticmethod
+    def _safe_urlparse(url: Any):
+        if not isinstance(url, str):
+            return None
+        cleaned = url.strip()
+        if not cleaned or any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+            return None
+        try:
+            parsed = urlparse(cleaned)
+            _ = parsed.port
+            return parsed
+        except ValueError:
+            return None
+
     def check(self, url: str, html_content: str) -> AutomatorResult:
         """Check canonical URL implementation.
         
@@ -38,13 +52,15 @@ class CanonicalURLAutomator(BaseAutomator):
         data: Dict[str, Any] = {}
         
         # Parse the page URL
-        parsed_page = urlparse(url)
+        parsed_page = self._safe_urlparse(url)
+        if parsed_page is None:
+            issues.append(f"Invalid page URL format: {url!r}")
         normalized_page = self._normalize_url(url)
         data['page_url'] = url
         data['normalized_page_url'] = normalized_page
         
         # Extract canonical tags
-        canonicals = self._extract_canonicals(html_content)
+        canonicals = self._extract_canonicals(html_content if isinstance(html_content, str) else "")
         data['canonical_count'] = len(canonicals)
         data['canonicals'] = canonicals
         
@@ -74,34 +90,38 @@ class CanonicalURLAutomator(BaseAutomator):
             issues.append(f"Invalid canonical URL format: {canonical_url}")
         
         # Check for self-referencing canonical
-        if normalized_canonical == normalized_page:
+        if normalized_canonical and normalized_canonical == normalized_page:
             data['is_self_referencing'] = True
         else:
             data['is_self_referencing'] = False
             warnings.append("Canonical URL does not match page URL (non-self-referencing)")
         
         # Check cross-domain
-        parsed_canonical = urlparse(canonical_url)
-        if parsed_canonical.netloc != parsed_page.netloc:
-            data['is_cross_domain'] = True
-            if not self.allow_cross_domain:
-                warnings.append(f"Cross-domain canonical: {parsed_page.netloc} -> {parsed_canonical.netloc}")
+        parsed_canonical = self._safe_urlparse(canonical_url)
+        if parsed_canonical is not None and parsed_page is not None:
+            if parsed_canonical.netloc != parsed_page.netloc:
+                data['is_cross_domain'] = True
+                if not self.allow_cross_domain:
+                    warnings.append(f"Cross-domain canonical: {parsed_page.netloc} -> {parsed_canonical.netloc}")
+            else:
+                data['is_cross_domain'] = False
+            
+            # Check protocol consistency
+            if parsed_canonical.scheme != parsed_page.scheme:
+                warnings.append(f"Protocol mismatch: page uses {parsed_page.scheme}, canonical uses {parsed_canonical.scheme}")
         else:
             data['is_cross_domain'] = False
-        
-        # Check protocol consistency
-        if parsed_canonical.scheme != parsed_page.scheme:
-            warnings.append(f"Protocol mismatch: page uses {parsed_page.scheme}, canonical uses {parsed_canonical.scheme}")
         
         # Check for common issues
         if canonical_url.endswith('/index.html') or canonical_url.endswith('/index.php'):
             warnings.append("Canonical points to index file instead of directory")
         
         # Check for trailing slash consistency
-        page_path = parsed_page.path
-        canonical_path = parsed_canonical.path
-        if page_path != canonical_path and page_path.rstrip('/') == canonical_path.rstrip('/'):
-            warnings.append("Trailing slash inconsistency between page and canonical")
+        if parsed_canonical is not None and parsed_page is not None:
+            page_path = parsed_page.path
+            canonical_path = parsed_canonical.path
+            if page_path != canonical_path and page_path.rstrip('/') == canonical_path.rstrip('/'):
+                warnings.append("Trailing slash inconsistency between page and canonical")
         
         # Generate suggestions
         suggestions = []
@@ -182,7 +202,9 @@ class CanonicalURLAutomator(BaseAutomator):
     
     def _normalize_url(self, url: str) -> str:
         """Normalize URL for comparison."""
-        parsed = urlparse(url)
+        parsed = self._safe_urlparse(url)
+        if parsed is None:
+            return ""
         # Lowercase netloc, strip default port, remove trailing slash from path
         netloc = parsed.netloc.lower()
         if netloc.endswith(':80') and parsed.scheme == 'http':
@@ -198,8 +220,7 @@ class CanonicalURLAutomator(BaseAutomator):
     
     def _is_valid_url(self, url: str) -> bool:
         """Check if URL is valid."""
-        try:
-            parsed = urlparse(url)
-            return all([parsed.scheme in ('http', 'https'), parsed.netloc])
-        except Exception:
+        parsed = self._safe_urlparse(url)
+        if parsed is None:
             return False
+        return all([parsed.scheme.lower() in ('http', 'https'), parsed.hostname])
