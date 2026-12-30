@@ -44,15 +44,24 @@ def validate_public_url(url: str) -> None:
     """Allow only http/https URLs whose host resolves to public addresses. Pages and
     sitemaps come from third-party sites, so they must never steer a request at
     localhost, a private network or a cloud metadata address."""
-    parts = urllib.parse.urlparse(url)
+    if not isinstance(url, str):
+        raise UnsafeUrl("only public http(s) URLs are fetched: <non-string>")
+    try:
+        parts = urllib.parse.urlparse(url)
+        port = parts.port
+    except ValueError as exc:
+        raise UnsafeUrl(f"invalid URL: {url[:120]}") from exc
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise UnsafeUrl(f"only public http(s) URLs are fetched: {url[:120]}")
     try:
-        addresses = RESOLVE(parts.hostname, parts.port or (443 if parts.scheme == "https" else 80))
+        addresses = RESOLVE(parts.hostname, port or (443 if parts.scheme == "https" else 80))
     except OSError as exc:
         raise UnsafeUrl(f"cannot resolve host {parts.hostname}: {exc}") from exc
     for addr in addresses:
-        ip = ipaddress.ip_address(addr.split("%")[0])
+        try:
+            ip = ipaddress.ip_address(str(addr).split("%")[0])
+        except ValueError as exc:
+            raise UnsafeUrl(f"host {parts.hostname} resolved to an invalid address") from exc
         if (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved
                 or ip.is_multicast or ip.is_unspecified or not ip.is_global):
             raise UnsafeUrl(f"host {parts.hostname} resolves to a non-public address")
@@ -68,7 +77,15 @@ _OPENER = urllib.request.build_opener(_CheckedRedirect)
 
 
 def domain_of(url: str) -> str:
-    host = urllib.parse.urlparse(url if "//" in url else "//" + url).netloc.lower()
+    if not isinstance(url, str):
+        return ""
+    raw = url.strip()
+    if not raw:
+        return ""
+    try:
+        host = urllib.parse.urlparse(raw if "//" in raw else "//" + raw).netloc.lower()
+    except ValueError:
+        return ""
     return host[4:] if host.startswith("www.") else host
 
 
@@ -92,7 +109,14 @@ FETCH: Callable[[str], tuple[int, str, str]] = _default_fetch
 def allowed_by_robots(url: str) -> bool:
     """robots.txt check. No file (4xx) means allowed. A server error or an unreachable
     robots.txt means NOT allowed (RFC 9309), so a struggling site is left alone."""
-    parts = urllib.parse.urlparse(url)
+    if not isinstance(url, str):
+        raise UnsafeUrl("invalid URL: <non-string>")
+    try:
+        parts = urllib.parse.urlparse(url)
+    except ValueError as exc:
+        raise UnsafeUrl(f"invalid URL: {url[:120]}") from exc
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        raise UnsafeUrl(f"only public http(s) URLs are fetched: {url[:120]}")
     root = f"{parts.scheme}://{parts.netloc}"
     cached = _robots.get(root)
     if cached is None or time.time() - cached[0] > ROBOTS_TTL_S:

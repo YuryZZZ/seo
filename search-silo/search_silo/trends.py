@@ -3,6 +3,7 @@ site owner can see whether they are gaining or losing. A change is only reported
 previous snapshot exists to compare against. Nothing here invents data."""
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 from typing import Any, Iterable
 
@@ -13,6 +14,30 @@ CHUNK = 500
 SUMMARY_KEYS = ["up", "down", "same", "new", "lost", "not_ranking", "no_previous_snapshot"]
 NOTE = ("Search results and AI answers vary between runs, so a change between two snapshots can be noise. "
         "Read a movement as a trend only after several snapshots show the same direction.")
+
+
+def _safe_domain_of(value: Any) -> str:
+    if not isinstance(value, str):
+        return ""
+    raw = value.strip()
+    if not raw:
+        return ""
+    try:
+        return domain_of(raw)
+    except (ValueError, TypeError):
+        return ""
+
+
+def _safe_top_n(value: Any, default: int = 10) -> int:
+    if value is None or isinstance(value, bool):
+        return default
+    if isinstance(value, float) and not math.isfinite(value):
+        return default
+    try:
+        n = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return default
+    return n if n >= 1 else default
 
 
 def _chunks(values: list[int], size: int = CHUNK) -> Iterable[list[int]]:
@@ -83,7 +108,8 @@ def rank_changes(store: Store, own_domain: str, top_n: int = 10) -> dict[str, An
     """Own position now versus the previous ok snapshot from the same provider, for every
     keyword, country and engine. A previous snapshot from another provider is not compared
     and the row reads no_previous_snapshot."""
-    own = domain_of(own_domain)
+    own = _safe_domain_of(own_domain)
+    top_n = _safe_top_n(top_n, 10)
     groups = _latest_two_ok(store)
     ids = [s["id"] for snaps in groups.values() for s in snaps]
     best = _own_best_positions(store, ids, own, top_n)
@@ -122,7 +148,8 @@ def competitor_movement(store: Store, own_domain: str, top_n: int = 10) -> dict[
     """Domains that entered or left the top_n between the previous and latest ok snapshot from the
     same provider. The own domain is left out: this report is about competitors. Only pairs with a
     previous snapshot from the same provider count."""
-    own = domain_of(own_domain)
+    own = _safe_domain_of(own_domain)
+    top_n = _safe_top_n(top_n, 10)
     pairs = {}
     for key, snaps in _latest_two_ok(store).items():
         prev = _previous_same_provider(snaps)
@@ -152,7 +179,7 @@ def competitor_movement(store: Store, own_domain: str, top_n: int = 10) -> dict[
 def ai_citation_trend(store: Store, own_domain: str) -> dict[str, Any]:
     """Per engine and calendar day: queries answered, and queries whose citations include the own domain.
     Own citation is recomputed from the domain column, not the stored is_own flag."""
-    own = domain_of(own_domain)
+    own = _safe_domain_of(own_domain)
     sdom = store.scope_domain()
     if sdom:
         rows = store.query(
@@ -170,7 +197,7 @@ def ai_citation_trend(store: Store, own_domain: str) -> dict[str, Any]:
     for r in rows:
         key = (r["engine"], r["day"])
         queries[key].add(r["query"])   # LEFT JOIN: an answer with no citations still counts
-        if r["domain"] and domain_of(r["domain"]) == own:
+        if own and r["domain"] and _safe_domain_of(r["domain"]) == own:
             own_cited[key].add(r["query"])
     by_engine: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for engine, day in sorted(queries):
@@ -200,7 +227,8 @@ def ai_overview_trend(store: Store, own_domain: str | None = None) -> list[dict[
 
 
 def full_trends(store: Store, own_domain: str, top_n: int = 10) -> dict[str, Any]:
-    own = domain_of(own_domain)
+    own = _safe_domain_of(own_domain)
+    top_n = _safe_top_n(top_n, 10)
     return {"own_domain": own, "top_n": top_n,
             "rank_changes": rank_changes(store, own, top_n),
             "competitor_movement": competitor_movement(store, own, top_n),

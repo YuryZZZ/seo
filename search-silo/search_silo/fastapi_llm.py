@@ -112,11 +112,24 @@ def _is_production() -> bool:
 _DEFAULT_TRUSTED_PROXY_HOSTS = frozenset({"stateless-llm-proxy-nrlzg5ezsa-uc.a.run.app"})
 
 
+def _safe_urlsplit(raw: Any) -> urllib.parse.SplitResult | None:
+    if not isinstance(raw, str):
+        return None
+    text = raw.strip()
+    if not text:
+        return None
+    try:
+        return urllib.parse.urlsplit(text)
+    except ValueError:
+        return None
+
+
 def _trusted_proxy_allowlist() -> tuple[set[str], tuple[str, ...]]:
     hosts: set[str] = set(_DEFAULT_TRUSTED_PROXY_HOSTS)
     suffixes: list[str] = [".run.app"]
     if DEFAULT_PROXY_URL:
-        default_netloc = urllib.parse.urlsplit(DEFAULT_PROXY_URL).netloc.lower()
+        parsed_def = _safe_urlsplit(DEFAULT_PROXY_URL)
+        default_netloc = parsed_def.netloc.lower() if parsed_def is not None else ""
         if default_netloc:
             hosts.add(default_netloc)
     for env_name in ("ALLOWED_EGRESS_HOSTS", "TRUSTED_PROXY_HOSTS", "STATELESS_LLM_ALLOWED_HOSTS", "TRUSTED_LLM_PROXY_HOSTS", "ALLOWED_CREDENTIAL_HOSTS"):
@@ -132,7 +145,10 @@ def _trusted_proxy_allowlist() -> tuple[set[str], tuple[str, ...]]:
                 suffixes.append(item)
                 continue
             if "://" in item:
-                netloc = urllib.parse.urlsplit(item).netloc.lower().rstrip(".")
+                parsed = _safe_urlsplit(item)
+                if parsed is None:
+                    continue
+                netloc = parsed.netloc.lower().rstrip(".")
             else:
                 netloc = item.split("/", 1)[0].strip().lower().rstrip(".")
             if netloc and netloc != "*" and "@" not in netloc:
@@ -146,7 +162,12 @@ def _trusted_proxy_hosts() -> set[str]:
 
 def validate_proxy_url(url: str) -> str:
     """Validate proxy URL scheme, reject private/metadata hosts, and enforce allowlist."""
-    host = (urllib.parse.urlsplit((url or "").strip()).hostname or "").lower().rstrip(".")
+    if not isinstance(url, str) or not url.strip():
+        raise ValueError("Invalid proxy URL")
+    parsed = _safe_urlsplit(url)
+    if parsed is None:
+        raise ValueError("Malformed proxy URL")
+    host = (parsed.hostname or "").lower().rstrip(".")
     if host in ("run.app", "a.run.app"):
         raise ValueError(f"Untrusted bare suffix host rejected: '{host}'")
     allowed_hosts, allow_suffixes = _trusted_proxy_allowlist()
@@ -204,9 +225,10 @@ def list_frontier_models(force_refresh: bool = False) -> dict[str, Any]:
                 raw = json.loads(resp.read().decode("utf-8", "replace"))
             if not isinstance(raw, dict):
                 raise ProviderError("fastapi_llm_proxy", None, f"Unexpected /models payload type {type(raw).__name__}")
+            raw_data = raw.get("data")
             fetched = [
                 str(item.get("id")).strip()
-                for item in (raw.get("data") or [])
+                for item in (raw_data if isinstance(raw_data, list) else [])
                 if isinstance(item, dict) and _is_text_frontier_model(str(item.get("id") or ""))
             ]
             # Put flagship models first, then alphabetical remainder
@@ -240,15 +262,27 @@ def list_frontier_models(force_refresh: bool = False) -> dict[str, Any]:
 
 
 def _extract_proxy_text(data: dict[str, Any]) -> str:
-    if isinstance(data.get("choices"), list) and data["choices"]:
-        msg = data["choices"][0].get("message") or {}
+    if not isinstance(data, dict):
+        return ""
+    choices = data.get("choices")
+    if isinstance(choices, list) and choices and isinstance(choices[0], dict):
+        msg = choices[0].get("message")
+        msg = msg if isinstance(msg, dict) else {}
         c = msg.get("content")
         if isinstance(c, str):
             return c
         if isinstance(c, list):
-            return "".join(b.get("text", "") for b in c if isinstance(b, dict) and b.get("type") in (None, "text"))
+            return "".join(
+                str(b.get("text") or "")
+                for b in c
+                if isinstance(b, dict) and b.get("type") in (None, "text") and isinstance(b.get("text"), str)
+            )
     if isinstance(data.get("content"), list):
-        return "".join(b.get("text", "") for b in data["content"] if isinstance(b, dict) and b.get("type") in (None, "text"))
+        return "".join(
+            str(b.get("text") or "")
+            for b in data["content"]
+            if isinstance(b, dict) and b.get("type") in (None, "text") and isinstance(b.get("text"), str)
+        )
     if isinstance(data.get("output_text"), str):
         return data["output_text"]
     return ""

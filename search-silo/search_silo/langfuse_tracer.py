@@ -51,6 +51,18 @@ def _is_production() -> bool:
     )
 
 
+def _safe_urlsplit(raw: Any) -> urllib.parse.SplitResult | None:
+    if not isinstance(raw, str):
+        return None
+    text = raw.strip()
+    if not text:
+        return None
+    try:
+        return urllib.parse.urlsplit(text)
+    except ValueError:
+        return None
+
+
 def _trusted_langfuse_allowlist() -> tuple[set[str], tuple[str, ...]]:
     hosts = set(_DEFAULT_LANGFUSE_HOSTS)
     suffixes: list[str] = [".cloud.langfuse.com", ".a.run.app", ".run.app"]
@@ -67,7 +79,10 @@ def _trusted_langfuse_allowlist() -> tuple[set[str], tuple[str, ...]]:
                 suffixes.append(item)
                 continue
             if "://" in item:
-                netloc = urllib.parse.urlsplit(item).netloc.lower().rstrip(".")
+                parsed = _safe_urlsplit(item)
+                if parsed is None:
+                    continue
+                netloc = parsed.netloc.lower().rstrip(".")
             else:
                 netloc = item.split("/", 1)[0].strip().lower().rstrip(".")
             if netloc and netloc != "*" and "@" not in netloc:
@@ -81,7 +96,12 @@ def _trusted_langfuse_hosts() -> set[str]:
 
 def validate_langfuse_url(host_url: str) -> str:
     """Validate Langfuse host scheme, reject private/metadata hosts, and enforce allowlist."""
-    host = (urllib.parse.urlsplit((host_url or "").strip()).hostname or "").lower().rstrip(".")
+    if not isinstance(host_url, str) or not host_url.strip():
+        raise ValueError("Invalid Langfuse host URL")
+    parsed = _safe_urlsplit(host_url)
+    if parsed is None:
+        raise ValueError("Malformed Langfuse host URL")
+    host = (parsed.hostname or "").lower().rstrip(".")
     if host in ("run.app", "a.run.app"):
         raise ValueError(f"Untrusted bare suffix host rejected: '{host}'")
     allowed_hosts, allow_suffixes = _trusted_langfuse_allowlist()
@@ -94,7 +114,9 @@ def validate_langfuse_url(host_url: str) -> str:
 
 
 def _is_trusted_host(host_url: str) -> bool:
-    clean = (host_url or "").strip().rstrip("/")
+    if not isinstance(host_url, str):
+        return False
+    clean = host_url.strip().rstrip("/")
     if not clean:
         return False
     try:
@@ -102,7 +124,8 @@ def _is_trusted_host(host_url: str) -> bool:
         return True
     except ValueError:
         # Never echo the raw URL: invalid URLs may embed userinfo or key material.
-        host_only = (urllib.parse.urlsplit(clean).hostname or "").lower().rstrip(".")
+        parsed = _safe_urlsplit(clean)
+        host_only = ((parsed.hostname if parsed is not None else "") or "").lower().rstrip(".")
         logger.warning("Rejected untrusted Langfuse host: %s", host_only or "<invalid>")
         return False
 
