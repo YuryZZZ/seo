@@ -135,6 +135,21 @@ class TechnicalSEOAnalyzer:
             "issues": issues
         }
 
+    @staticmethod
+    def _safe_urlparse(value: Any):
+        """Parse URL safely, rejecting non-strings, control chars, malformed IPv6, and bad ports."""
+        if not isinstance(value, str):
+            return None
+        cleaned = value.strip()
+        if not cleaned or any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+            return None
+        try:
+            parsed = urlparse(cleaned)
+            _ = parsed.port
+            return parsed
+        except ValueError:
+            return None
+
     def analyze_links(self, html: str, base_url: str = None) -> Dict[str, Any]:
         """Analyzes internal and external links."""
         soup = BeautifulSoup(html, 'html.parser')
@@ -144,7 +159,8 @@ class TechnicalSEOAnalyzer:
         external = []
         empty_anchor = []
         
-        base_domain = urlparse(base_url).netloc if base_url else ""
+        parsed_base = self._safe_urlparse(base_url) if base_url else None
+        base_domain = parsed_base.netloc if parsed_base else ""
         
         for a in links:
             href = a.get('href')
@@ -153,12 +169,14 @@ class TechnicalSEOAnalyzer:
             if not anchor_text and not a.find('img'):
                 empty_anchor.append(href)
                 
-            parsed_href = urlparse(href)
+            parsed_href = self._safe_urlparse(href)
+            if parsed_href is None:
+                continue
             
             # Simple heuristic for internal vs external
             if not parsed_href.netloc or parsed_href.netloc == base_domain:
                 internal.append(href)
-            elif href.startswith('http'):
+            elif isinstance(href, str) and href.strip().startswith('http'):
                 external.append(href)
                 
         return {
@@ -260,8 +278,8 @@ class TechnicalSEOAnalyzer:
 
     def analyze_https(self, url: str) -> Dict[str, Any]:
         """Analyzes if the URL uses HTTPS."""
-        parsed = urlparse(url)
-        is_https = parsed.scheme == 'https'
+        parsed = self._safe_urlparse(url)
+        is_https = bool(parsed and parsed.scheme == 'https')
         
         issues = []
         if not is_https:
@@ -274,7 +292,9 @@ class TechnicalSEOAnalyzer:
 
     def analyze_xml_sitemap(self, url: str) -> Dict[str, Any]:
         """Checks for common sitemap locations."""
-        parsed = urlparse(url)
+        parsed = self._safe_urlparse(url)
+        if not parsed or not parsed.scheme or not parsed.netloc:
+            return {"found": False, "urls": []}
         base = f"{parsed.scheme}://{parsed.netloc}"
         
         common_paths = ['/sitemap.xml', '/sitemap_index.xml']
@@ -296,7 +316,9 @@ class TechnicalSEOAnalyzer:
 
     def analyze_robots_txt(self, url: str) -> Dict[str, Any]:
         """Analyzes robots.txt existence and extracts sitemaps."""
-        parsed = urlparse(url)
+        parsed = self._safe_urlparse(url)
+        if not parsed or not parsed.scheme or not parsed.netloc:
+            return {"exists": False, "error": "Invalid URL"}
         robots_url = f"{parsed.scheme}://{parsed.netloc}/robots.txt"
         
         try:

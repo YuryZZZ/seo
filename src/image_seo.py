@@ -390,22 +390,41 @@ class ImageSEOAnalyzer:
                 "recommendations": ["Ensure Pillow is installed properly."]
             }
 
+    @staticmethod
+    def _safe_urlparse(value: Any):
+        """Parse URL safely, rejecting non-strings, control chars, malformed IPv6, and invalid ports."""
+        if not isinstance(value, str):
+            return None
+        cleaned = value.strip()
+        if not cleaned or any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+            return None
+        try:
+            parsed = urlparse(cleaned)
+            _ = parsed.port
+            return parsed
+        except ValueError:
+            return None
+
     def generate_image_metadata(self, page_context: Dict[str, Any], image_url: str) -> Dict[str, str]:
         """
         Deduces optimal metadata (filename, alt, title, caption) for an image 
         based on the page headings, target keyword, and image context.
         """
-        keyword = page_context.get("keyword", "")
-        heading = page_context.get("primary_heading", "") or page_context.get("h1", "")
+        safe_context = page_context if isinstance(page_context, dict) else {}
+        keyword = safe_context.get("keyword", "")
+        heading = safe_context.get("primary_heading", "") or safe_context.get("h1", "")
+        keyword = keyword if isinstance(keyword, str) else ""
+        heading = heading if isinstance(heading, str) else ""
         
-        parsed_url = urlparse(image_url)
-        raw_filename = os.path.basename(parsed_url.path)
+        parsed_url = self._safe_urlparse(image_url)
+        raw_filename = os.path.basename(parsed_url.path) if parsed_url else ""
         base_name, ext = os.path.splitext(raw_filename)
         
-        description = heading or keyword or base_name
+        description = heading or keyword or base_name or "seo-visual-asset"
         seo_filename = self.generate_seo_filename(description, extension="webp")
         
-        alt_text = self.generate_alt_text(image_url, context=heading, keyword=keyword)
+        safe_image_url = image_url if isinstance(image_url, str) else ""
+        alt_text = self.generate_alt_text(safe_image_url, context=heading, keyword=keyword)
         
         title = f"{keyword.title()} - {heading}" if keyword and heading else heading or keyword.title() or "SEO Visual Asset"
         caption = f"Figure: Detailed representation of {description.lower()}."

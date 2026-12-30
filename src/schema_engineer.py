@@ -16,6 +16,21 @@ except ImportError:  # pragma: no cover
 class SchemaEngineer:
     """Generates and validates structured data (JSON-LD) schemas for SEO."""
 
+    @staticmethod
+    def _safe_urlparse(value: Any):
+        """Parse URL safely, rejecting non-strings, control chars, malformed IPv6, and invalid ports."""
+        if not isinstance(value, str):
+            return None
+        cleaned = value.strip()
+        if not cleaned or any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+            return None
+        try:
+            parsed = urlparse(cleaned)
+            _ = parsed.port
+            return parsed
+        except ValueError:
+            return None
+
     def __init__(self, dom_content: Any = None, url: Optional[str] = None, config: Optional[dict] = None):
         if url is None and config is None and isinstance(dom_content, dict):
             config = dom_content
@@ -33,8 +48,9 @@ class SchemaEngineer:
             "Organization",
         ]
         self.dom_content = dom_content if isinstance(dom_content, str) else ""
-        self.url = url or self.config.get("url", "")
-        parsed = urlparse(self.url) if self.url else None
+        raw_url = url if url is not None else self.config.get("url", "")
+        self.url = raw_url if isinstance(raw_url, str) else ""
+        parsed = self._safe_urlparse(self.url) if self.url else None
         self.base_url = f"{parsed.scheme}://{parsed.netloc}" if parsed and parsed.scheme and parsed.netloc else ""
         self.soup = BeautifulSoup(self.dom_content, "html.parser") if BeautifulSoup is not None else (self.dom_content or "")
 

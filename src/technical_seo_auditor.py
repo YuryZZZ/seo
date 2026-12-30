@@ -52,15 +52,39 @@ class TechnicalSEOAuditor:
         self.session_headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.0'}
         self.crawl_budget_report: Optional[Dict[str, Any]] = None
     
+    @staticmethod
+    def _safe_urlparse(value: Any):
+        """Parse URL safely, rejecting non-strings, control chars, malformed IPv6, and invalid ports."""
+        if not isinstance(value, str):
+            return None
+        cleaned = value.strip()
+        if not cleaned or any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+            return None
+        try:
+            parsed = urlparse(cleaned)
+            _ = parsed.port
+            return parsed
+        except ValueError:
+            return None
+
     def _normalize_url(self, url: str) -> str:
-        url = url.split('#')[0].split('?')[0]
+        if not isinstance(url, str):
+            return ""
+        url = url.strip().split('#')[0].split('?')[0]
+        if not url or any(ord(ch) < 32 or ord(ch) == 127 for ch in url):
+            return ""
         if not url.startswith(('http://', 'https://')):
-            url = urljoin(self.site_url, url)
+            try:
+                url = urljoin(self.site_url, url)
+            except ValueError:
+                return ""
         return url.rstrip('/')
     
     def _is_internal_url(self, url: str) -> bool:
-        parsed = urlparse(url)
-        site_parsed = urlparse(self.site_url)
+        parsed = self._safe_urlparse(url)
+        site_parsed = self._safe_urlparse(self.site_url)
+        if parsed is None or site_parsed is None or not site_parsed.netloc:
+            return False
         return parsed.netloc == site_parsed.netloc
     
     def _fetch_page(self, url: str) -> tuple:
@@ -224,7 +248,10 @@ class TechnicalSEOAuditor:
         return fixes
     
     def _find_similar_page(self, broken_url: str) -> str:
-        path = urlparse(broken_url).path
+        parsed = self._safe_urlparse(broken_url)
+        if parsed is None:
+            return self.site_url
+        path = parsed.path
         segments = [s for s in path.split('/') if s]
         if segments:
             for url, page in self.crawled_pages.items():

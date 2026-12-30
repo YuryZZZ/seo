@@ -5,6 +5,21 @@ from bs4 import BeautifulSoup
 from typing import List, Dict, Any, Optional
 
 
+def _safe_urlparse(value: Any) -> Optional[urllib.parse.ParseResult]:
+    """Parse URL safely, rejecting non-strings, control chars, malformed IPv6, and invalid ports."""
+    if not isinstance(value, str):
+        return None
+    cleaned = value.strip()
+    if not cleaned or any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+        return None
+    try:
+        parsed = urllib.parse.urlparse(cleaned)
+        _ = parsed.port
+        return parsed
+    except ValueError:
+        return None
+
+
 class LinkAnalyzer:
     """
     Comprehensive SEO Link Analysis module.
@@ -16,16 +31,21 @@ class LinkAnalyzer:
 
     def _is_internal(self, url: str, base_url: str) -> bool:
         """Helper to determine if a URL is internal based on the base_url."""
-        if url.startswith(('javascript:', 'mailto:', 'tel:', '#')):
+        if not isinstance(url, str) or not isinstance(base_url, str):
             return False
-        
-        parsed_base = urllib.parse.urlparse(base_url)
-        parsed_url = urllib.parse.urlparse(url)
-        
+        cleaned_url = url.strip()
+        if not cleaned_url or cleaned_url.startswith(('javascript:', 'mailto:', 'tel:', '#')):
+            return False
+
+        parsed_base = _safe_urlparse(base_url)
+        parsed_url = _safe_urlparse(cleaned_url)
+        if parsed_base is None or parsed_url is None:
+            return False
+
         # If it's a relative URL, it's internal
         if not parsed_url.netloc:
             return True
-            
+
         # If the domain matches, it's internal
         return parsed_url.netloc == parsed_base.netloc
 
@@ -35,17 +55,28 @@ class LinkAnalyzer:
         if not target_base:
             raise ValueError("base_url must be provided either in __init__ or as an argument")
 
+        parsed_base = _safe_urlparse(target_base)
+        if parsed_base is None:
+            return []
+
         soup = BeautifulSoup(html, 'html.parser')
         links = []
         
         for a_tag in soup.find_all('a', href=True):
-            href = a_tag['href'].strip()
+            raw_href = a_tag['href']
+            if not isinstance(raw_href, str):
+                continue
+            href = raw_href.strip()
             if self._is_internal(href, target_base):
-                full_url = urllib.parse.urljoin(target_base, href)
-                
+                try:
+                    full_url = urllib.parse.urljoin(target_base, href)
+                except ValueError:
+                    continue
+
                 # Skip pure anchor links to the same page
-                parsed_full = urllib.parse.urlparse(full_url)
-                parsed_base = urllib.parse.urlparse(target_base)
+                parsed_full = _safe_urlparse(full_url)
+                if parsed_full is None:
+                    continue
                 if parsed_full.path == parsed_base.path and href.startswith('#'):
                     continue
                     
@@ -63,9 +94,14 @@ class LinkAnalyzer:
         links = []
         
         for a_tag in soup.find_all('a', href=True):
-            href = a_tag['href'].strip()
+            raw_href = a_tag['href']
+            if not isinstance(raw_href, str):
+                continue
+            href = raw_href.strip()
             
-            if href.startswith(('javascript:', 'mailto:', 'tel:', '#')):
+            if not href or href.startswith(('javascript:', 'mailto:', 'tel:', '#')):
+                continue
+            if _safe_urlparse(href) is None:
                 continue
                 
             if not target_base or not self._is_internal(href, target_base):

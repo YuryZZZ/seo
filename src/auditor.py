@@ -15,10 +15,29 @@ class SEOAuditor:
         self.broken_links: List[Dict[str, Any]] = []
         self.pages_audited: List[Dict[str, Any]] = []
         
+    @staticmethod
+    def _safe_urlparse(value: Any):
+        """Parse URL safely, rejecting non-strings, control chars, malformed IPv6, and invalid ports."""
+        if not isinstance(value, str):
+            return None
+        cleaned = value.strip()
+        if not cleaned or any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+            return None
+        try:
+            parsed = urlparse(cleaned)
+            _ = parsed.port
+            return parsed
+        except ValueError:
+            return None
+
     def _is_internal(self, url: str) -> bool:
         """Check if URL belongs to the base domain."""
-        base_netloc = urlparse(self.base_url).netloc
-        target_netloc = urlparse(url).netloc
+        parsed_base = self._safe_urlparse(self.base_url)
+        parsed_target = self._safe_urlparse(url)
+        if parsed_base is None or parsed_target is None:
+            return False
+        base_netloc = parsed_base.netloc
+        target_netloc = parsed_target.netloc
         return base_netloc == target_netloc or not target_netloc
 
     def crawl_and_audit(self, start_url: str = None) -> Dict[str, Any]:
