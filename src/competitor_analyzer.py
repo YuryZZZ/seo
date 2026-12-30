@@ -50,6 +50,21 @@ class CompetitorAnalyzer:
                 break
         return None
 
+    @staticmethod
+    def _safe_urlparse(value: Any):
+        """Parse URL safely, rejecting non-strings, control chars, malformed IPv6, and invalid ports."""
+        if not isinstance(value, str):
+            return None
+        cleaned = value.strip()
+        if not cleaned or any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+            return None
+        try:
+            parsed = urlparse(cleaned)
+            _ = parsed.port
+            return parsed
+        except ValueError:
+            return None
+
     def analyze_competitor(self, url: str) -> Dict[str, Any]:
         """
         Full page analysis of a single competitor URL.
@@ -84,14 +99,16 @@ class CompetitorAnalyzer:
                 continue
 
         # Extract links
-        parsed_url = urlparse(url)
-        base_domain = parsed_url.netloc
+        parsed_url = self._safe_urlparse(url)
+        base_domain = parsed_url.netloc if parsed_url else ""
         links = soup.find_all("a", href=True)
         internal_links = []
         external_links = []
         for link in links:
             href = link['href']
-            if href.startswith('/') or base_domain in href:
+            if not isinstance(href, str):
+                continue
+            if href.startswith('/') or (base_domain and base_domain in href):
                 internal_links.append(href)
             elif href.startswith('http'):
                 external_links.append(href)

@@ -59,9 +59,24 @@ class BacklinkAnalyzer:
         anchors = [b.anchor_text.lower() for b in backlinks if b.anchor_text]
         return dict(Counter(anchors))
     
+    @staticmethod
+    def _safe_netloc(value: object) -> str:
+        """Extract netloc safely, rejecting non-strings, control chars, malformed IPv6, and invalid ports."""
+        if not isinstance(value, str):
+            return ""
+        cleaned = value.strip()
+        if not cleaned or any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+            return ""
+        try:
+            parsed = urlparse(cleaned)
+            _ = parsed.port
+            return parsed.netloc
+        except ValueError:
+            return ""
+
     def get_linking_domains(self) -> Dict[str, int]:
         """Get count of backlinks per domain."""
-        domains = [urlparse(b.source_url).netloc for b in self._backlinks]
+        domains = [d for b in self._backlinks if (d := self._safe_netloc(b.source_url))]
         return dict(Counter(domains))
     
     def get_dofollow_ratio(self) -> float:

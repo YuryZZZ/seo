@@ -178,8 +178,16 @@ def _redact_obj(value: Any, extra_secrets: Optional[Sequence[str]] = None) -> An
 
 def _validate_https_url(url: str, label: str) -> str:
     """Ensure API base URLs strictly use HTTPS with a valid host."""
-    cleaned = (url or "").strip().rstrip("/")
-    parsed = urllib.parse.urlparse(cleaned)
+    if not isinstance(url, str):
+        raise GoogleAnalyticsValidationError(f"{label} must be a valid https:// URL.")
+    cleaned = url.strip().rstrip("/")
+    if not cleaned or any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+        raise GoogleAnalyticsValidationError(f"{label} must be a valid https:// URL.")
+    try:
+        parsed = urllib.parse.urlparse(cleaned)
+        _ = parsed.port
+    except ValueError as exc:
+        raise GoogleAnalyticsValidationError(f"{label} must be a valid https:// URL.") from exc
     if parsed.scheme.lower() != "https" or not parsed.netloc:
         raise GoogleAnalyticsValidationError(f"{label} must be a valid https:// URL.")
     return cleaned

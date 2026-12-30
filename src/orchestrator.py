@@ -1023,12 +1023,19 @@ class SEOGEOOrchestrator:
         target_url = data.get("target_url", "")
 
         # Extract domain from target URL
-        if target_url:
-            from urllib.parse import urlparse
-            parsed = urlparse(target_url)
-            domain = parsed.netloc or parsed.path.split("/")[0]
-        else:
-            domain = "red.builders"
+        domain = "red.builders"
+        if isinstance(target_url, str):
+            cleaned_target = target_url.strip()
+            if cleaned_target and not any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned_target):
+                from urllib.parse import urlparse
+                try:
+                    parsed = urlparse(cleaned_target)
+                    _ = parsed.port
+                    extracted = parsed.netloc or parsed.path.split("/")[0]
+                    if extracted:
+                        domain = extracted
+                except ValueError:
+                    pass
 
         analysis_result = {}
         recommendations = []

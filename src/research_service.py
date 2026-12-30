@@ -238,13 +238,28 @@ class ResearchService:
                     url=url,
                     title=item.get("title", ""),
                     snippet=item.get("snippet", ""),
-                    domain=urlparse(url).netloc,
+                    domain=self._safe_domain(url),
                     is_featured=False,
                     is_paa=False,
                 )
             )
 
         return results
+
+    @staticmethod
+    def _safe_domain(url: Any) -> str:
+        """Extract domain safely, rejecting non-strings, control chars, malformed IPv6, and invalid ports."""
+        if not isinstance(url, str):
+            return ""
+        cleaned = url.strip()
+        if not cleaned or any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+            return ""
+        try:
+            parsed = urlparse(cleaned)
+            _ = parsed.port
+            return parsed.netloc
+        except ValueError:
+            return ""
 
     def _fetch_brave_search(self, query: str, num_results: int, location: str) -> List[SERPResult]:
         """Fetch SERP data via Brave Search API."""
@@ -277,7 +292,7 @@ class ResearchService:
                     url=url,
                     title=item.get("title", ""),
                     snippet=item.get("description", ""),
-                    domain=urlparse(url).netloc,
+                    domain=self._safe_domain(url),
                     is_featured=False,
                     is_paa=False,
                 )
@@ -314,7 +329,7 @@ class ResearchService:
                 url=url,
                 title=title,
                 snippet=snippet,
-                domain=urlparse(url).netloc,
+                domain=self._safe_domain(url),
                 is_featured=False,
                 is_paa=False
             ))

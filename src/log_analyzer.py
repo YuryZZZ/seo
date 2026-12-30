@@ -82,6 +82,21 @@ class LogAnalyzer:
         # Convert to standard dict
         return dict(frequency)
 
+    @staticmethod
+    def _safe_urlparse(value: Any):
+        """Parse URL safely, rejecting non-strings, control chars, malformed IPv6, and invalid ports."""
+        if not isinstance(value, str):
+            return None
+        cleaned = value.strip()
+        if not cleaned or any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+            return None
+        try:
+            parsed = urlparse(cleaned)
+            _ = parsed.port
+            return parsed
+        except ValueError:
+            return None
+
     def detect_crawl_traps(self) -> Dict[str, List[str]]:
         """
         Identifies potential crawl traps based on URL patterns from crawled hits:
@@ -101,7 +116,9 @@ class LogAnalyzer:
         for hit in all_bot_hits:
             url = hit.get("url", "")
             status = hit.get("status", "200")
-            parsed = urlparse(url)
+            parsed = self._safe_urlparse(url)
+            if parsed is None:
+                continue
             
             # 1. Check excessive query parameters (>= 3)
             params = parse_qs(parsed.query)
