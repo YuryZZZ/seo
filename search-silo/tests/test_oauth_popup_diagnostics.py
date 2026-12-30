@@ -166,9 +166,10 @@ class TestOAuthPopupDiagnostics(unittest.TestCase):
     def test_studio_ui_renders_escaped_oauth_hint_without_inline_handlers(self):
         studio = Path(api_module.__file__).resolve().parent / "web" / "studio.html"
         html = studio.read_text(encoding="utf-8")
-        self.assertIn('data-role="oauth-hint"', html)
-        self.assertIn("escapeHtml(hintText)", html)
-        self.assertIn('data-action="start-service-popup"', html)
+        self.assertNotIn("innerHTML", html)
+        self.assertIn('role: "oauth-hint"', html)
+        self.assertIn("hintText", html)
+        self.assertIn('action: "start-service-popup"', html)
 
 
 if __name__ == "__main__":

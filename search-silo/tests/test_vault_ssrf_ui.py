@@ -306,11 +306,12 @@ class TestVaultSecurityAndSSRF(unittest.TestCase):
     def test_s7_and_s14_studio_html_xss_and_session_storage_audit(self):
         html_text = STUDIO_HTML_PATH.read_text(encoding="utf-8")
 
-        # S7: zero inline onclick handlers and zero JSON.stringify inside onclick
+        # S7: zero inline onclick handlers, zero innerHTML, and zero JSON.stringify inside onclick
         self.assertIsNone(re.search(r"\bonclick\s*=", html_text, re.IGNORECASE))
+        self.assertNotIn("innerHTML", html_text)
         self.assertNotIn("JSON.stringify(s.service)", html_text)
-        self.assertIn('data-action="generate-page"', html_text)
-        self.assertIn('data-service="${escapeHtml(s.service)}"', html_text)
+        self.assertIn('action: "generate-page"', html_text)
+        self.assertIn('service: String(s.service || "")', html_text)
         self.assertIn('$("view-out").addEventListener("click"', html_text)
 
         # Stale UI copy fixed & Google popup / model select preserved

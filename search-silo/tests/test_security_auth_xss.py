@@ -241,9 +241,11 @@ class TestSecurityAuthAndXss(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         studio = r.text
         self.assertIsNone(re.search(r"\bonclick\s*=", studio, re.IGNORECASE))
+        self.assertNotIn("innerHTML", studio)
         self.assertNotIn("onclick='generatePageForNode", studio)
         self.assertNotIn('onclick="startServicePopup', studio)
-        self.assertIn('data-action="generate-page"', studio)
+        self.assertIn('action: "generate-page"', studio)
+        self.assertIn('action === "generate-page"', studio)
         self.assertIn('addEventListener("click"', studio)
         self.assertNotIn("Sign in with Gmail (Popup)", studio)
         self.assertIn("Sign in with Google (Choose Any Email)", studio)
