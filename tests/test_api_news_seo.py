@@ -751,4 +751,5 @@ def test_api_get_standards_error(client):
     with patch("src.api.routes.news_seo._engine.get_standards_catalog", side_effect=RuntimeError("Catalog unavailable")):
         resp = client.get("/api/v1/news/standards")
         assert resp.status_code == 500
-        assert "Catalog unavailable" in resp.json()["detail"]
+        assert resp.json()["detail"] == "Failed to retrieve news SEO standards."
+        assert "Catalog unavailable" not in resp.text

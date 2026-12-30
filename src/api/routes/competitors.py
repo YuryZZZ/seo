@@ -3,6 +3,7 @@ Competitor Diffing & SERP Structural Gap Analysis API Routes.
 Part of the Enterprise SEO/GEO Framework (TASK-081).
 """
 
+import logging
 from typing import Any, Dict
 from fastapi import APIRouter, HTTPException, status
 
@@ -12,6 +13,7 @@ from src.api.schemas import (
     CompetitorDiffRequest,
 )
 
+logger = logging.getLogger("SEO_GEO_Framework.Routes.Competitors")
 competitors_router = APIRouter(prefix="/api/v1/competitors", tags=["competitors"])
 
 
@@ -35,10 +37,13 @@ async def diff_competitors_endpoint(request: CompetitorDiffRequest) -> Competito
     try:
         report = CompetitorDiffEngine.diff_competitors(request)
         return report
+    except HTTPException:
+        raise
     except Exception as e:
+        logger.error("Competitor diff analysis failed: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to execute competitor diff analysis: {str(e)}",
+            detail="Failed to execute competitor diff analysis.",
         )
 
 

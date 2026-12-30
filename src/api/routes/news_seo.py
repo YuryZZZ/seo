@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from fastapi import APIRouter, HTTPException, status
 
 from src.news_seo import EnterpriseNewsSEOEngine
@@ -15,6 +16,7 @@ from src.api.schemas import (
     NewsStandardsResponse,
 )
 
+logger = logging.getLogger("SEO_GEO_Framework.Routes.NewsSEO")
 router = APIRouter(prefix="/api/v1/news", tags=["news-seo"])
 _engine = EnterpriseNewsSEOEngine()
 
@@ -71,5 +73,11 @@ def get_standards_catalog_endpoint() -> NewsStandardsResponse:
     """Returns authoritative technical specifications for Google News, Discover feeds, and paywalls."""
     try:
         return _engine.get_standards_catalog()
+    except HTTPException:
+        raise
     except Exception as exc:
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc))
+        logger.error("News SEO standards retrieval failed: %s", exc, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to retrieve news SEO standards.",
+        )

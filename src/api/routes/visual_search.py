@@ -1,3 +1,4 @@
+import logging
 from fastapi import APIRouter, HTTPException, status
 from typing import List, Dict, Any, Optional
 
@@ -14,6 +15,7 @@ from src.api.schemas import (
     VisualSearchStandardsResponse,
 )
 
+logger = logging.getLogger("SEO_GEO_Framework.Routes.VisualSearch")
 router = APIRouter(prefix="/api/v1/visual-search", tags=["visual-search"])
 _engine = EnterpriseVisualSearchEngine()
 
@@ -107,5 +109,11 @@ def get_visual_standards_endpoint() -> VisualSearchStandardsResponse:
     """Returns official criteria for Google Discover, Google Lens multi-search, and Licensable badges."""
     try:
         return _engine.get_standards_catalog()
+    except HTTPException:
+        raise
     except Exception as exc:
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc))
+        logger.error("Visual search standards retrieval failed: %s", exc, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to retrieve visual search standards.",
+        )

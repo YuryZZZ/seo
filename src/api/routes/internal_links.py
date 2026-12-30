@@ -2,12 +2,14 @@
 FastAPI Route Module for Internal Linking & Topic Cluster Architecture (TASK-082).
 """
 
+import logging
 from typing import Any, Dict
 from fastapi import APIRouter, HTTPException, status
 
 from src.api.internal_link_engine import InternalLinkEngine
 from src.api.schemas import InternalLinkRequest, InternalLinkResponse
 
+logger = logging.getLogger("SEO_GEO_Framework.Routes.InternalLinks")
 links_router = APIRouter(
     prefix="/api/v1/links",
     tags=["Internal Linking & Topic Clusters"],
@@ -31,10 +33,13 @@ async def get_internal_link_recommendations(
     """Generate bidirectional link recommendations and topic cluster classification."""
     try:
         return InternalLinkEngine.recommend_links(request)
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Internal link analysis failed: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Internal link analysis failed: {str(exc)}",
+            detail="Internal link analysis failed.",
         ) from exc
 
 

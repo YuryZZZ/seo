@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from fastapi import APIRouter, HTTPException, status
 
 from src.podcast_seo import EnterprisePodcastAudioSEOEngine
@@ -17,6 +18,7 @@ from src.api.schemas import (
     PodcastWebVTTGenerateResponse,
 )
 
+logger = logging.getLogger("SEO_GEO_Framework.Routes.PodcastSEO")
 router = APIRouter(prefix="/api/v1/podcast", tags=["podcast-seo"])
 _engine = EnterprisePodcastAudioSEOEngine()
 
@@ -87,5 +89,11 @@ def get_podcast_standards_endpoint() -> PodcastStandardsResponse:
     """Returns technical criteria for RSS feeds, enclosures, artwork, and Schema.org audio markup."""
     try:
         return _engine.get_standards()
+    except HTTPException:
+        raise
     except Exception as exc:
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc))
+        logger.error("Podcast SEO standards retrieval failed: %s", exc, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to retrieve podcast SEO standards.",
+        )

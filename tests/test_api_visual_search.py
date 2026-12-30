@@ -612,4 +612,5 @@ def test_api_standards_success_and_error():
     with patch.object(EnterpriseVisualSearchEngine, "get_standards_catalog", side_effect=Exception("Standards fetch failure")):
         err_resp = client.get("/api/v1/visual-search/standards")
         assert err_resp.status_code == 500
-        assert "Standards fetch failure" in err_resp.json()["detail"]
+        assert err_resp.json()["detail"] == "Failed to retrieve visual search standards."
+        assert "Standards fetch failure" not in err_resp.text

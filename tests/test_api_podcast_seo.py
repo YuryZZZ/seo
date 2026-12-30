@@ -679,7 +679,8 @@ def test_route_standards_exception():
     with patch.object(EnterprisePodcastAudioSEOEngine, "get_standards", side_effect=Exception("Standards DB Error")):
         response = client.get("/api/v1/podcast/standards")
         assert response.status_code == 500
-        assert "Standards DB Error" in response.json()["detail"]
+        assert response.json()["detail"] == "Failed to retrieve podcast SEO standards."
+        assert "Standards DB Error" not in response.text
 
 
 # ============================================================================
