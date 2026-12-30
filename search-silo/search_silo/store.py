@@ -6,6 +6,7 @@ or ``psycopg2``). All queries and return shapes are identical across backends.""
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import sqlite3
@@ -62,6 +63,53 @@ def _global_daily_call_cap() -> int:
     return _DEFAULT_GLOBAL_DAILY_CAP
 
 
+def _safe_nonneg_int(raw: Any, default: int = 0) -> int:
+    if isinstance(raw, bool) or raw is None:
+        return default
+    try:
+        if isinstance(raw, int):
+            return max(0, raw)
+        num = float(raw)
+        if not math.isfinite(num):
+            return default
+        return max(0, int(num))
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
+def _safe_finite_float(raw: Any, default: float = 0.0) -> float:
+    if isinstance(raw, bool) or raw is None:
+        return default
+    try:
+        num = float(raw)
+    except (TypeError, ValueError, OverflowError):
+        return default
+    if not math.isfinite(num):
+        return default
+    return max(0.0, num)
+
+
+def _safe_domain(value: Any, default: str = "") -> str:
+    if not isinstance(value, str) or not value.strip():
+        return default
+    try:
+        return domain_of(value)
+    except (ValueError, TypeError):
+        return default
+
+
+def _safe_json_dict(raw: Any) -> dict[str, Any] | None:
+    if isinstance(raw, dict):
+        return dict(raw)
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, ValueError):
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
 def _global_daily_budget_usd() -> float | None:
     raw = (
         os.getenv("SEARCH_SILO_GLOBAL_DAILY_BUDGET_USD")
@@ -71,16 +119,20 @@ def _global_daily_budget_usd() -> float | None:
     if not raw:
         return None
     try:
-        return max(0.0, float(raw))
-    except ValueError:
+        val = float(raw)
+    except (TypeError, ValueError, OverflowError):
         return 0.0
+    if not math.isfinite(val):
+        return 0.0
+    return max(0.0, val)
 
 
 def _call_cost_micro_usd(provider: str, calls: int, cost_usd: float | None = None) -> int:
     if cost_usd is not None:
-        return max(0, int(round(float(cost_usd) * 1_000_000)))
+        safe_cost = _safe_finite_float(cost_usd, 0.0)
+        return max(0, int(round(safe_cost * 1_000_000)))
     unit = PROVIDER_COST_USD.get((provider or "").strip().lower(), DEFAULT_CALL_COST_USD)
-    return max(0, int(round(unit * 1_000_000))) * max(0, int(calls))
+    return max(0, int(round(unit * 1_000_000))) * _safe_nonneg_int(calls, 0)
 
 
 def is_postgres_dsn(path: str | None) -> bool:
@@ -435,7 +487,7 @@ class Store:
                 continue
             seen.add(it.position)
             self._exec("INSERT INTO serp_results VALUES (?,?,?,?,?,?)",
-                       (sid, it.position, it.url, domain_of(it.url), it.title, it.snippet))
+                       (sid, it.position, it.url, _safe_domain(it.url), it.title, it.snippet))
         self.db.commit()
         return sid
 
@@ -590,7 +642,7 @@ class Store:
                 cur = self._exec(base_sql, params)
                 aid = int(cur.lastrowid)
             for i, url in enumerate(citations, 1):
-                d = domains[i - 1] if domains and len(domains) >= i and domains[i - 1] else domain_of(url)
+                d = domains[i - 1] if domains and len(domains) >= i and domains[i - 1] else _safe_domain(url)
                 self._exec("INSERT INTO ai_citations VALUES (?,?,?,?,?)", (aid, i, url, d, int(d == own_dom)))
             self.db.commit()
         return aid
@@ -689,7 +741,9 @@ class Store:
         if not rows:
             return None
         row = rows[0]
-        data = json.loads(row["silo_map_json"])
+        data = _safe_json_dict(row["silo_map_json"])
+        if data is None:
+            return None
         data["db_id"] = row["id"]
         return data
 
@@ -728,8 +782,8 @@ class Store:
                 "country": r["country"],
                 "slug": r["slug"],
                 "updated_at": r["updated_at"],
-                "brief": json.loads(r["brief_json"]),
-                "geo_2027": json.loads(r["geo_2027_json"]),
+                "brief": _safe_json_dict(r["brief_json"]) or {},
+                "geo_2027": _safe_json_dict(r["geo_2027_json"]) or {},
             }
             for r in rows
         ]
@@ -1183,5 +1237,5 @@ class Store:
             (dom,),
         )
         for r in rows:
-            r["jsonld"] = json.loads(r.pop("jsonld_json") or "{}")
+            r["jsonld"] = _safe_json_dict(r.pop("jsonld_json")) or {}
         return rows

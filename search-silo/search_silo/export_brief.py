@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
 import urllib.parse
@@ -30,22 +31,53 @@ def slug(keyword: str) -> str:
     return base or "keyword"
 
 
+def _safe_domain_of(value: Any) -> str:
+    if not isinstance(value, str) or not value.strip():
+        return ""
+    try:
+        return domain_of(value)
+    except (ValueError, TypeError):
+        return ""
+
+
+def _safe_finite_num(value: Any) -> float | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        num = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not math.isfinite(num):
+        return None
+    return num
+
+
 def _site_domain(site: str) -> str:
-    s = (site or "").strip()
+    if not isinstance(site, str):
+        return ""
+    s = site.strip()
     if s.lower().startswith(_SITE_PREFIX):
         s = s[len(_SITE_PREFIX):]
-    return domain_of(s)
+    return _safe_domain_of(s)
 
 
 def _page_key(url: str | None) -> tuple[str, str, str] | None:
     """Normalise an owned page URL to (domain, path, query) for matching GSC page-level rows."""
-    raw = (url or "").strip()
+    if not isinstance(url, str):
+        return None
+    raw = url.strip()
     if not raw:
         return None
-    parts = urllib.parse.urlsplit(raw)
+    try:
+        parts = urllib.parse.urlsplit(raw)
+    except ValueError:
+        return None
     if not parts.netloc:
         return ("", raw.rstrip("/") or "/", "")
-    return (domain_of(raw), parts.path.rstrip("/") or "/", parts.query)
+    dom = _safe_domain_of(raw)
+    if not dom:
+        return None
+    return (dom, parts.path.rstrip("/") or "/", parts.query)
 
 
 def _latest_window_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -255,11 +287,15 @@ def _build(store: Store, keyword: str, own_domain: str, top_n: int,
     gsc = _latest_window_rows(gsc)
     search_console: dict[str, Any] | None = None
     if gsc:
-        total_clicks = sum(r["clicks"] or 0 for r in gsc)
-        total_imp = sum(r["impressions"] or 0 for r in gsc)
-        with_pos = [r for r in gsc if r["position"] is not None]
-        pos_weight = sum(r["impressions"] or 0 for r in with_pos)
-        avg_pos = round(sum(r["position"] * (r["impressions"] or 0) for r in with_pos) / pos_weight, 2) \
+        total_clicks = sum(_safe_finite_num(r.get("clicks")) or 0 for r in gsc)
+        total_imp = sum(_safe_finite_num(r.get("impressions")) or 0 for r in gsc)
+        with_pos = [
+            (pos, _safe_finite_num(r.get("impressions")) or 0)
+            for r in gsc
+            if (pos := _safe_finite_num(r.get("position"))) is not None
+        ]
+        pos_weight = sum(imp for _pos, imp in with_pos)
+        avg_pos = round(sum(pos * imp for pos, imp in with_pos) / pos_weight, 2) \
             if pos_weight else None
         search_console = {"clicks": total_clicks, "impressions": total_imp, "avg_position": avg_pos}
     else:
@@ -293,13 +329,13 @@ def _build(store: Store, keyword: str, own_domain: str, top_n: int,
     site_or_page_ai = [r for r in latest_ai_rows if not (r.get("query") or "").strip()]
     has_page_dim = any(_page_key(r.get("page")) is not None for r in site_or_page_ai)
     if ai_rows:
-        ai_feature_clicks: float | None = sum(r["clicks"] or 0 for r in ai_rows)
+        ai_feature_clicks: float | None = sum(_safe_finite_num(r.get("clicks")) or 0 for r in ai_rows)
         ai_rows_present = True
     elif site_or_page_ai and has_page_dim and kw_pages:
         ai_feature_clicks = 0
         ai_rows_present = True
     elif site_or_page_ai and not has_page_dim:
-        ai_feature_clicks = sum(r["clicks"] or 0 for r in site_or_page_ai)
+        ai_feature_clicks = sum(_safe_finite_num(r.get("clicks")) or 0 for r in site_or_page_ai)
         ai_rows_present = True
     else:
         ai_feature_clicks = None
@@ -320,8 +356,8 @@ def _build(store: Store, keyword: str, own_domain: str, top_n: int,
     ai_citations: dict[str, Any] = {}
     for a in answers:
         cits = store.query("SELECT domain FROM ai_citations WHERE answer_id=? ORDER BY position", (a["id"],))
-        domains = list(dict.fromkeys(c["domain"] for c in cits))
-        ai_citations[a["engine"]] = {"own_cited": any(domain_of(d) == own for d in domains),
+        domains = list(dict.fromkeys(c["domain"] for c in cits if isinstance(c.get("domain"), str) and c["domain"].strip()))
+        ai_citations[a["engine"]] = {"own_cited": any(_safe_domain_of(d) == own for d in domains),
                                      "cited_domains": domains}
     if not ai_citations:
         missing.append("no successful AI answer recorded for this keyword")

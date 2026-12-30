@@ -12,6 +12,7 @@ import hashlib
 import hmac
 import html
 import json
+import math
 import os
 import re
 import secrets
@@ -221,15 +222,17 @@ def _as_list(value: Any) -> list[Any]:
 
 
 def _safe_int(value: Any) -> int:
-    if isinstance(value, bool):
-        return int(value)
+    if isinstance(value, bool) or value is None:
+        return 0
     try:
-        return int(value)
-    except (TypeError, ValueError):
-        try:
-            return int(float(value))
-        except (TypeError, ValueError, OverflowError):
+        if isinstance(value, int):
+            return value
+        num = float(value)
+        if not math.isfinite(num):
             return 0
+        return int(num)
+    except (TypeError, ValueError, OverflowError):
+        return 0
 
 
 def build_site_developments(dom: str, pack: dict[str, Any]) -> Optional[dict[str, Any]]:
@@ -500,7 +503,10 @@ def checked_domain(own_domain: Optional[str]) -> str:
     if (not value or len(value) > MAX_DOMAIN_CHARS or ".." in value or value[0] in ".-"
             or not _HOST_RE.fullmatch(value)):
         raise HTTPException(422, "own_domain must be a plain host name such as example.com")
-    return domain_of(value)
+    try:
+        return domain_of(value)
+    except ValueError:
+        raise HTTPException(422, "own_domain must be a plain host name such as example.com")
 
 
 def store_for(own_domain: str) -> Store:
@@ -1138,10 +1144,14 @@ def _sign_oauth_browser_state(service: str, family: str, authed: bool, admin_act
 
 def _verify_oauth_browser_state(cookie_val: str | None) -> dict[str, Any] | None:
     secret = _oauth_state_secret()
-    if not secret or not cookie_val or "." not in cookie_val:
+    if not secret or not isinstance(cookie_val, str) or "." not in cookie_val:
         return None
     body, sig = cookie_val.rsplit(".", 1)
-    expected = hmac.new(secret, body.encode("ascii"), hashlib.sha256).hexdigest()
+    try:
+        body_bytes = body.encode("ascii")
+    except UnicodeEncodeError:
+        return None
+    expected = hmac.new(secret, body_bytes, hashlib.sha256).hexdigest()
     if not hmac.compare_digest(sig, expected):
         return None
     try:
@@ -1149,9 +1159,13 @@ def _verify_oauth_browser_state(cookie_val: str | None) -> dict[str, Any] | None
         data = json.loads(base64.urlsafe_b64decode(body + pad).decode("utf-8"))
     except Exception:
         return None
-    if not isinstance(data, dict) or data.get("exp", 0) < time.time():
+    if not isinstance(data, dict):
         return None
-    if data.get("service") not in cloud_vault.POPUP_SERVICES:
+    exp = data.get("exp")
+    if isinstance(exp, bool) or not isinstance(exp, (int, float)) or not math.isfinite(exp) or exp < time.time():
+        return None
+    svc = data.get("service")
+    if not isinstance(svc, str) or svc not in cloud_vault.POPUP_SERVICES:
         return None
     return data
 
@@ -1257,11 +1271,17 @@ def oauth_start_service(service: str, request: Request):
 
 
 def _validate_bing_broker_payload(encoded_payload: str) -> None:
-    pad = "=" * (-len(encoded_payload) % 4)
-    tok = json.loads(base64.urlsafe_b64decode(encoded_payload + pad).decode("utf-8"))
+    if not isinstance(encoded_payload, str) or not encoded_payload.strip():
+        raise ValueError("Invalid Bing OAuth payload")
+    try:
+        pad = "=" * (-len(encoded_payload) % 4)
+        tok = json.loads(base64.urlsafe_b64decode(encoded_payload + pad).decode("utf-8"))
+    except Exception as exc:
+        raise ValueError("Invalid Bing OAuth payload") from exc
     if not isinstance(tok, dict):
         raise ValueError("Invalid Bing OAuth payload")
-    access = (tok.get("access_token") or "").strip()
+    access_raw = tok.get("access_token")
+    access = access_raw.strip() if isinstance(access_raw, str) else ""
     if not access or len(access) < 8:
         raise ValueError("Bing OAuth token is missing or malformed")
     req = urllib.request.Request(
@@ -1269,7 +1289,10 @@ def _validate_bing_broker_payload(encoded_payload: str) -> None:
         headers={"Authorization": f"Bearer {access}", "Accept": "application/json"},
     )
     with http.no_redirect_urlopen(req, timeout=15) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
+        try:
+            data = json.loads(resp.read().decode("utf-8", "replace"))
+        except ValueError as exc:
+            raise ValueError("Bing token validation failed: invalid JSON response") from exc
     if not isinstance(data, dict) or not isinstance(data.get("d"), list):
         raise ValueError("Bing token validation failed: unexpected GetUserSites response")
 
@@ -1323,7 +1346,13 @@ def _handle_broker_receive(
                     try:
                         pad = "=" * (-len(body) % 4)
                         sdata = json.loads(base64.urlsafe_b64decode(body + pad).decode("utf-8"))
-                        if isinstance(sdata, dict) and sdata.get("exp", 0) >= time.time():
+                        sexp = sdata.get("exp") if isinstance(sdata, dict) else None
+                        if (
+                            isinstance(sexp, (int, float))
+                            and not isinstance(sexp, bool)
+                            and math.isfinite(sexp)
+                            and sexp >= time.time()
+                        ):
                             valid_param = True
                     except Exception:
                         valid_param = False
