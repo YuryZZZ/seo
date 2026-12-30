@@ -532,6 +532,16 @@ class TestLocalStudioUI(unittest.TestCase):
                 )
                 self.assertEqual(proc.returncode, 0, f"node --check failed:\n{proc.stderr}")
 
+    def test_cross_app_loopback_navigation_header_links(self) -> None:
+        """TASK-217: Topbar includes loopback nav links to Root Dashboard (:8080) and Search Silo (:8081)."""
+        self.assertIn("nav_root_dashboard", self.dom.ids)
+        self.assertIn("nav_search_silo_studio", self.dom.ids)
+        self.assertIn('id="nav_root_dashboard"', self.html)
+        self.assertIn('href="http://127.0.0.1:8080/dashboard"', self.html)
+        self.assertIn('id="nav_search_silo_studio"', self.html)
+        self.assertIn('href="http://127.0.0.1:8081/"', self.html)
+        self.assertIn('rel="noopener noreferrer"', self.html)
+
 
 if __name__ == "__main__":
     unittest.main()

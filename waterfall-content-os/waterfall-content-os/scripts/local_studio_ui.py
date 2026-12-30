@@ -151,6 +151,20 @@ header.topbar {
   align-items: center;
   gap: 8px;
 }
+.topbar-nav {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+a.nav-link {
+  text-decoration: none;
+  color: var(--text);
+}
+a.nav-link:hover {
+  border-color: var(--accent);
+  color: #fff;
+}
 .pill {
   display: inline-flex;
   align-items: center;
@@ -754,6 +768,10 @@ details.trace-payload-details summary {
     </div>
   </div>
   <div class="topbar-right">
+    <nav class="topbar-nav" aria-label="Local SEO Stack Navigation">
+      <a id="nav_root_dashboard" class="btn sm nav-link" href="http://127.0.0.1:8080/dashboard" target="_blank" rel="noopener noreferrer" title="Open Root SEO/GEO Local Dashboard">Root Dashboard (:8080)</a>
+      <a id="nav_search_silo_studio" class="btn sm nav-link" href="http://127.0.0.1:8081/" target="_blank" rel="noopener noreferrer" title="Open Search Silo Local Studio">Search Silo (:8081)</a>
+    </nav>
     <label class="api-base-wrap" title="Optional base URL when opened as a static HTML file">
       <span>API</span>
       <input id="api_base_input" type="text" placeholder="(same origin)" aria-label="API Base URL">
