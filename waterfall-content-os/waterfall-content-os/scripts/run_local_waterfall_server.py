@@ -15,6 +15,7 @@ import html as html_lib
 import importlib.util
 import inspect
 import json
+import math
 import os
 import re
 import sys
@@ -385,8 +386,32 @@ def _is_secret_trace_key(key: str) -> bool:
     return any(tok in low for tok in _TRACE_SECRET_KEY_SUBSTRINGS)
 
 
-def _redact_trace_secrets(value: Any) -> Any:
-    """Recursively redact secret-looking keys from offline trace payloads."""
+_MAX_TRACE_DEPTH = 32
+
+
+def _reject_nonfinite_json_constant(token: str) -> Any:
+    raise ValueError(f"Non-finite JSON constant not allowed: {token!r}")
+
+
+def _sanitize_json_value(value: Any, _depth: int = 0) -> Any:
+    """Convert non-finite floats to None and cap nesting depth for strict RFC 8259 JSON."""
+    if _depth > _MAX_TRACE_DEPTH:
+        return "[TRUNCATED]"
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, dict):
+        return {str(k): _sanitize_json_value(v, _depth + 1) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_sanitize_json_value(item, _depth + 1) for item in value]
+    return value
+
+
+def _redact_trace_secrets(value: Any, _depth: int = 0) -> Any:
+    """Recursively redact secret-looking keys and sanitize non-finite floats from offline trace payloads."""
+    if _depth > _MAX_TRACE_DEPTH:
+        return "[TRUNCATED]"
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
     if isinstance(value, dict):
         out: dict[str, Any] = {}
         for k, v in value.items():
@@ -394,12 +419,10 @@ def _redact_trace_secrets(value: Any) -> Any:
             if _is_secret_trace_key(key_str):
                 out[key_str] = "[REDACTED]"
             else:
-                out[key_str] = _redact_trace_secrets(v)
+                out[key_str] = _redact_trace_secrets(v, _depth + 1)
         return out
-    if isinstance(value, list):
-        return [_redact_trace_secrets(item) for item in value]
-    if isinstance(value, tuple):
-        return [_redact_trace_secrets(item) for item in value]
+    if isinstance(value, (list, tuple)):
+        return [_redact_trace_secrets(item, _depth + 1) for item in value]
     return value
 
 
@@ -448,11 +471,15 @@ def _redact_trace_string(text: str, secret_values: tuple[str, ...]) -> str:
     return out
 
 
-def _redact_trace_payload(value: Any, secret_values: tuple[str, ...]) -> Any:
+def _redact_trace_payload(value: Any, secret_values: tuple[str, ...], _depth: int = 0) -> Any:
+    if _depth > _MAX_TRACE_DEPTH:
+        return "[TRUNCATED]"
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
     if isinstance(value, str):
         return _redact_trace_string(value, secret_values)
-    if isinstance(value, list):
-        return [_redact_trace_payload(item, secret_values) for item in value]
+    if isinstance(value, (list, tuple)):
+        return [_redact_trace_payload(item, secret_values, _depth + 1) for item in value]
     if isinstance(value, dict):
         cleaned: dict[str, Any] = {}
         for k, v in value.items():
@@ -460,7 +487,7 @@ def _redact_trace_payload(value: Any, secret_values: tuple[str, ...]) -> Any:
             if _is_trace_secret_field(sk):
                 cleaned[sk] = "[REDACTED]" if v not in (None, "") else v
             else:
-                cleaned[sk] = _redact_trace_payload(v, secret_values)
+                cleaned[sk] = _redact_trace_payload(v, secret_values, _depth + 1)
         return cleaned
     return value
 
@@ -476,9 +503,15 @@ def _cors_origin_for(headers: dict[str, str] | None) -> str | None:
             break
     if not origin:
         return None
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in origin):
+        return None
     if origin.lower() == "null":
         return "null"
-    parsed = urllib.parse.urlsplit(origin)
+    try:
+        parsed = urllib.parse.urlsplit(origin)
+        _ = parsed.port
+    except ValueError:
+        return None
     if parsed.scheme.lower() not in ("http", "https"):
         return None
     host = (parsed.hostname or "").lower()
@@ -494,7 +527,7 @@ def _validate_site_url_or_domain(raw_value: Any, field_name: str) -> tuple[str, 
     cleaned = raw_value.strip()
     if not cleaned:
         return "", "", None
-    if any(ch.isspace() or ord(ch) < 32 for ch in cleaned):
+    if any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
         return "", "", f"Field {field_name!r} must not contain whitespace or control characters."
 
     has_scheme = "://" in cleaned
@@ -720,7 +753,10 @@ def dispatch_local_request(
     """Dispatch a request through the local server layer with `LocalStateStore`, `LocalLLMRouter`, and `/v2/studio`."""
     if body is not None and not isinstance(body, dict):
         return 400, {"error": "Request body must be a JSON object."}
-    split = urllib.parse.urlsplit(path)
+    try:
+        split = urllib.parse.urlsplit(path)
+    except ValueError:
+        return 400, {"status": "error", "error": "Malformed request path."}
     clean_path = split.path.rstrip("/") or "/"
     query = {k: v[-1] for k, v in urllib.parse.parse_qs(split.query).items() if v}
 
@@ -968,7 +1004,8 @@ def build_local_handler(
             self.send_header("Vary", "Origin")
 
         def _send_json(self, code: int, data: dict[str, Any]) -> None:
-            raw = json.dumps(data, ensure_ascii=False).encode("utf-8")
+            safe_data = _sanitize_json_value(data)
+            raw = json.dumps(safe_data, ensure_ascii=False, allow_nan=False).encode("utf-8")
             self.send_response(code)
             self._send_cors_headers()
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -1030,9 +1067,13 @@ def build_local_handler(
                     llm_router=active_router,
                     loaded_env_files=env_files_tuple,
                 )
-                sp = urllib.parse.urlsplit(self.path)
-                clean_path = sp.path.rstrip("/") or "/"
-                qs = urllib.parse.parse_qs(sp.query)
+                try:
+                    sp = urllib.parse.urlsplit(self.path)
+                    clean_path = sp.path.rstrip("/") or "/"
+                    qs = urllib.parse.parse_qs(sp.query)
+                except ValueError:
+                    clean_path = ""
+                    qs = {}
                 if (
                     code == 200
                     and clean_path == "/v2/published-artifacts/file"
@@ -1096,8 +1137,8 @@ def build_local_handler(
                     return
                 try:
                     raw = raw_bytes.decode("utf-8")
-                    body = json.loads(raw) if raw.strip() else {}
-                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    body = json.loads(raw, parse_constant=_reject_nonfinite_json_constant) if raw.strip() else {}
+                except (UnicodeDecodeError, json.JSONDecodeError, ValueError, RecursionError) as exc:
                     self._send_json(400, {"error": f"Invalid JSON request body: {exc}"})
                     return
                 if not isinstance(body, dict):
