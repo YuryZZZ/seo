@@ -1,4 +1,4 @@
-"""AST master gate for Waterfall local scripts & Waterfall Contracts scripts (TASK-238 / TASK-239).
+"""AST master gate for Waterfall local scripts & Waterfall Contracts scripts (TASK-238 / TASK-239 / TASK-244).
 
 Scans all 13 git-tracked local Waterfall scripts under
 `waterfall-content-os/waterfall-content-os/scripts/` (`local_*.py` and `run_local_*.py`,
@@ -10,9 +10,9 @@ including `run_local_waterfall_server.py`) plus all 4 git-tracked
   3. Strictly 0 unguarded `urlparse()` / `urlsplit()` calls across all scanned scripts
      (verifying >= 9 guarded URL parse call sites remain in local Waterfall scripts).
   4. Strictly 100% `allow_nan=False` on EVERY `json.dump()` / `json.dumps()` call
-     across ALL 13 git-tracked local Waterfall scripts (0 allowed violations, zero
-     exclusions), with a tight non-growing cap on the 2 Waterfall Contracts scripts
-     (4 total sites) tracked for their separate cleanup task.
+     across ALL 13 git-tracked local Waterfall scripts AND ALL 4 git-tracked
+     `waterfall-contracts/scripts/*.py` files (17/17 scripts, 0 allowed violations,
+     zero exclusions).
 
 Zero GCP, zero external network, zero paid APIs.
 """
@@ -44,13 +44,6 @@ REQUIRED_LOCAL_WATERFALL_SCRIPTS: tuple[str, ...] = (
     "run_local_langflow_article_graph.py",
     "run_local_waterfall_server.py",
 )
-
-# Tight ratchet cap for remaining json.dump(s) calls in waterfall-contracts/scripts/
-# (handled by a separate Contracts task; shrinking toward 0 always passes).
-LEGACY_CONTRACTS_NON_STRICT_JSON_CAPS: dict[str, int] = {
-    "contract_report.py": 2,    # L237, 717
-    "validate_contracts.py": 2, # L457, 643
-}
 
 
 def _git_tracked_py_files(prefix: str) -> list[Path]:
@@ -203,23 +196,26 @@ def test_local_waterfall_scripts_enforce_100_percent_strict_json_allow_nan_false
     assert total_strict >= 43, f"Expected >= 43 strict allow_nan=False json calls, observed {total_strict}"
 
 
-def test_waterfall_contracts_scripts_zero_utcnow_unguarded_url_and_strict_json_ratchet() -> None:
+def test_waterfall_contracts_scripts_enforce_100_percent_strict_json_and_clean_ast() -> None:
     scripts = _git_tracked_py_files(CONTRACTS_SCRIPTS_PREFIX)
     assert len(scripts) >= 4
 
     failures: list[str] = []
+    total_strict = 0
     for path in scripts:
         res = _audit_python_file(path)
+        total_strict += len(res["strict_json"])
         if res["utcnow"]:
             failures.append(f"{path.name} utcnow: {res['utcnow']}")
         if res["http422"]:
             failures.append(f"{path.name} 422: {res['http422']}")
         if res["unguarded_url"]:
             failures.append(f"{path.name} unguarded_url: {res['unguarded_url']}")
-        cap = LEGACY_CONTRACTS_NON_STRICT_JSON_CAPS.get(path.name, 0)
-        if len(res["non_strict_json"]) > cap:
+        if res["non_strict_json"]:
             failures.append(
-                f"{path.name} non_strict_json={len(res['non_strict_json'])} > cap={cap}: {res['non_strict_json']}"
+                f"{path.name}: found {len(res['non_strict_json'])} json.dump(s) without allow_nan=False "
+                f"(lines={res['non_strict_json']})"
             )
 
     assert not failures, "Waterfall Contracts script audit failures:\n" + "\n".join(failures)
+    assert total_strict >= 7, f"Expected >= 7 strict allow_nan=False json calls in Contracts scripts, observed {total_strict}"

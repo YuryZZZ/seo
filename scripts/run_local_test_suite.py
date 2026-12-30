@@ -191,7 +191,7 @@ def build_steps(
         SuiteStep(
             step_id="repo_master_ast_gates",
             app="cross-app",
-            description="Repo-wide AST gates (zero unguarded urlparse, zero utcnow/422, local scripts)",
+            description="Repo-wide AST gates (zero unguarded urlparse, zero utcnow/422, local & waterfall scripts)",
             command=(
                 py,
                 "-m",
@@ -199,6 +199,7 @@ def build_steps(
                 "tests/test_src_zero_unguarded_urlparse_gate.py",
                 "tests/test_zero_deprecation_antipatterns_gate.py",
                 "tests/test_local_scripts_zero_utcnow_gate.py",
+                "tests/test_waterfall_local_strict_json_gate.py",
                 "-q",
             ),
             cwd=repo_root,

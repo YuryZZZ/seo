@@ -132,6 +132,7 @@ def test_dry_run_json_cli_does_not_execute_and_strips_secrets_safely(profile: st
         "tests/test_src_zero_unguarded_urlparse_gate.py",
         "tests/test_zero_deprecation_antipatterns_gate.py",
         "tests/test_local_scripts_zero_utcnow_gate.py",
+        "tests/test_waterfall_local_strict_json_gate.py",
     ):
         assert gate_file in ast_gate_step["command"]
     assert all(s["status"] == "planned" and s["exit_code"] is None for s in payload["steps"])
