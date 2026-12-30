@@ -29,6 +29,11 @@ router = indexnow_router
 )
 async def submit_urls(request: IndexNowSubmissionRequest) -> IndexNowSubmissionResponse:
     """Submit URLs to IndexNow protocol endpoints."""
+    if any(not isinstance(u, str) or not u.strip() for u in (request.url_list or [])):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="URL list must not contain empty or whitespace-only entries.",
+        )
     try:
         return IndexNowEngine.submit(request)
     except HTTPException:

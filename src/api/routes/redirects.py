@@ -1,6 +1,7 @@
 """FastAPI routes for HTTP Redirect Chains, Loops & Canonical Authority Consolidation (TASK-094)."""
 
 import logging
+import math
 from fastapi import APIRouter, HTTPException, status
 
 from src.api.redirect_engine import RedirectEngine
@@ -22,6 +23,15 @@ router = APIRouter(
 )
 
 
+def _ensure_finite_hop_latencies(trace: RedirectTraceRequest) -> None:
+    for hop in trace.hops or []:
+        if hop.latency_ms is not None and not math.isfinite(hop.latency_ms):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Hop latency_ms must be a finite number.",
+            )
+
+
 @router.post(
     "/trace",
     response_model=RedirectTraceResult,
@@ -35,6 +45,7 @@ def trace_redirect_path(request: RedirectTraceRequest) -> RedirectTraceResult:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Initial URL must not be empty.",
         )
+    _ensure_finite_hop_latencies(request)
 
     try:
         return RedirectEngine.trace_path(request)
@@ -59,6 +70,8 @@ def trace_redirect_path(request: RedirectTraceRequest) -> RedirectTraceResult:
 )
 def audit_redirect_batch(request: RedirectBatchAuditRequest) -> RedirectBatchAuditResponse:
     """Audit a collection of redirect traces to identify systemic chains, loops, and crawl waste."""
+    for trace in request.traces or []:
+        _ensure_finite_hop_latencies(trace)
     try:
         return RedirectEngine.audit_batch(request)
     except HTTPException:
