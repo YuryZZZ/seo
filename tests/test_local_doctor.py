@@ -62,6 +62,7 @@ class TestLocalDoctorHealthyAndCli:
             "sqlite_temp",
             "pytest_config",
             "entrypoints",
+            "local_clis_and_gates",
             "zero_gcp_env",
         }
         assert checks["python_runtime"]["ok"] is True
@@ -87,6 +88,13 @@ class TestLocalDoctorHealthyAndCli:
         assert checks["pytest_config"]["pyproject_shadowed"] is False
         assert checks["entrypoints"]["ok"] is True
         assert checks["entrypoints"]["missing"] == []
+        assert checks["local_clis_and_gates"]["ok"] is True
+        assert checks["local_clis_and_gates"]["clis_checked"] == 8
+        assert checks["local_clis_and_gates"]["gates_checked"] == 6
+        assert checks["local_clis_and_gates"]["clis_missing"] == []
+        assert checks["local_clis_and_gates"]["gates_missing"] == []
+        assert checks["local_clis_and_gates"]["syntax_errors"] == []
+        assert checks["local_clis_and_gates"]["hygiene_violations"] == []
         # Env audit records names only (never values)
         assert "OPENAI_API_KEY" in checks["zero_gcp_env"]["cloud_or_paid_env_names_in_shell"]
 
@@ -158,3 +166,30 @@ class TestLocalDoctorFailureAndEdgePaths:
 
         with pytest.raises(ValueError):
             doctor.parse_ports("abc")
+
+    def test_local_clis_and_gates_detects_syntax_and_hygiene_violations(self, tmp_path: Path) -> None:
+        (tmp_path / "scripts").mkdir()
+        (tmp_path / "tests").mkdir()
+
+        bad_cli = tmp_path / "scripts" / "bad_cli.py"
+        bad_cli.write_text(
+            "import json\nfrom datetime import datetime\n"
+            "x = datetime.utcnow()\n"
+            "y = json.dumps({'a': 1})\n",
+            encoding="utf-8",
+        )
+        broken_gate = tmp_path / "tests" / "broken_gate.py"
+        broken_gate.write_text("def oops(:\n    pass\n", encoding="utf-8")
+
+        res = doctor.check_local_clis_and_gates(
+            repo_root=tmp_path,
+            clis=("scripts/bad_cli.py", "scripts/missing_cli.py"),
+            gates=("tests/broken_gate.py", "tests/missing_gate.py"),
+        )
+        assert res["ok"] is False
+        assert res["status"] == "error"
+        assert res["clis_missing"] == ["scripts/missing_cli.py"]
+        assert res["gates_missing"] == ["tests/missing_gate.py"]
+        assert any("broken_gate.py" in e for e in res["syntax_errors"])
+        assert any("utcnow" in v for v in res["hygiene_violations"])
+        assert any("allow_nan=False" in v for v in res["hygiene_violations"])

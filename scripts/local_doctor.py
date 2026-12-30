@@ -19,6 +19,7 @@ Checks performed:
 from __future__ import annotations
 
 import argparse
+import ast
 from datetime import datetime, timezone
 import importlib.metadata
 import importlib.util
@@ -55,6 +56,26 @@ KEY_LOCAL_ENTRYPOINTS: tuple[str, ...] = (
     "waterfall-content-os/waterfall-content-os/scripts/run_local_waterfall_server.py",
     "search-silo/search_silo/api.py",
     "waterfall-contracts/scripts/validate_contracts.py",
+)
+
+LOCAL_OPERATOR_CLIS: tuple[str, ...] = (
+    "scripts/local_doctor.py",
+    "scripts/run_local_test_suite.py",
+    "scripts/local_bridge_e2e.py",
+    "scripts/run_local_stack.py",
+    "scripts/validate_costs_contracts_outputs.py",
+    "scripts/local_export_bundle.py",
+    "scripts/local_site_audit_cli.py",
+    "scripts/local_article_gate_cli.py",
+)
+
+MASTER_GATE_TESTS: tuple[str, ...] = (
+    "tests/test_all_local_web_uis_zero_innerhtml_gate.py",
+    "tests/test_src_zero_unguarded_urlparse_gate.py",
+    "tests/test_zero_deprecation_antipatterns_gate.py",
+    "tests/test_local_scripts_zero_utcnow_gate.py",
+    "tests/test_waterfall_local_strict_json_gate.py",
+    "tests/test_all_55_api_routes_fuzz_coverage_gate.py",
 )
 
 CLOUD_OR_PAID_ENV_NAMES: tuple[str, ...] = (
@@ -318,6 +339,91 @@ def check_entrypoints(
     }
 
 
+def check_local_clis_and_gates(
+    repo_root: Path = REPO_ROOT,
+    clis: Sequence[str] = LOCAL_OPERATOR_CLIS,
+    gates: Sequence[str] = MASTER_GATE_TESTS,
+) -> dict[str, Any]:
+    """Verify all 8 local operator CLIs and 6 master gate suites exist, AST-parse cleanly,
+    and (for all CLIs) enforce strict allow_nan=False JSON and zero datetime.utcnow()."""
+    clis_present: list[str] = []
+    clis_missing: list[str] = []
+    gates_present: list[str] = []
+    gates_missing: list[str] = []
+    syntax_errors: list[str] = []
+    hygiene_violations: list[str] = []
+
+    for rel in clis:
+        path = repo_root / rel
+        if not path.is_file():
+            clis_missing.append(rel)
+            continue
+        clis_present.append(rel)
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=rel)
+        except (OSError, UnicodeDecodeError, SyntaxError) as exc:
+            syntax_errors.append(f"{rel}: {type(exc).__name__}: {exc}")
+            continue
+
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
+                continue
+            if node.func.attr in ("utcnow", "utcfromtimestamp"):
+                hygiene_violations.append(f"{rel}:{node.lineno} forbidden {node.func.attr}()")
+            elif (
+                isinstance(node.func.value, ast.Name)
+                and node.func.value.id == "json"
+                and node.func.attr in ("dumps", "dump")
+            ):
+                kw = next((k for k in node.keywords if k.arg == "allow_nan"), None)
+                if kw is None or not isinstance(kw.value, ast.Constant) or kw.value.value is not False:
+                    hygiene_violations.append(f"{rel}:{node.lineno} json.{node.func.attr}() missing allow_nan=False")
+
+    for rel in gates:
+        path = repo_root / rel
+        if not path.is_file():
+            gates_missing.append(rel)
+            continue
+        gates_present.append(rel)
+        try:
+            ast.parse(path.read_text(encoding="utf-8"), filename=rel)
+        except (OSError, UnicodeDecodeError, SyntaxError) as exc:
+            syntax_errors.append(f"{rel}: {type(exc).__name__}: {exc}")
+
+    ok = not clis_missing and not gates_missing and not syntax_errors and not hygiene_violations
+    if ok:
+        detail = (
+            f"{len(clis_present)}/{len(clis)} local CLIs (strict JSON + zero utcnow) & "
+            f"{len(gates_present)}/{len(gates)} master gates verified"
+        )
+    else:
+        parts: list[str] = []
+        if clis_missing:
+            parts.append(f"missing CLIs: {', '.join(clis_missing)}")
+        if gates_missing:
+            parts.append(f"missing gates: {', '.join(gates_missing)}")
+        if syntax_errors:
+            parts.append(f"syntax errors: {len(syntax_errors)}")
+        if hygiene_violations:
+            parts.append(f"hygiene violations: {len(hygiene_violations)}")
+        detail = "; ".join(parts)
+
+    return {
+        "name": "local_clis_and_gates",
+        "ok": ok,
+        "status": "ok" if ok else "error",
+        "clis_present": clis_present,
+        "clis_missing": clis_missing,
+        "gates_present": gates_present,
+        "gates_missing": gates_missing,
+        "syntax_errors": syntax_errors,
+        "hygiene_violations": hygiene_violations,
+        "clis_checked": len(clis),
+        "gates_checked": len(gates),
+        "detail": detail,
+    }
+
+
 def check_env_hygiene(env: Mapping[str, str] | None = None) -> dict[str, Any]:
     """Inspect shell env for cloud/paid variable names only (never reads/prints secret values)."""
     source = env if env is not None else os.environ
@@ -353,6 +459,7 @@ def run_doctor(
         check_sqlite_temp(),
         check_pytest_config(root),
         check_entrypoints(root),
+        check_local_clis_and_gates(root),
         check_env_hygiene(env=env),
     ]
     all_ok = all(bool(c["ok"]) for c in checks)
@@ -376,13 +483,13 @@ def format_doctor_table(report: Mapping[str, Any]) -> str:
     lines = [
         "LOCAL PC OPERATOR DIAGNOSTICS (Zero GCP / Zero Network / Zero Paid APIs)",
         "-" * 96,
-        f"{'CHECK':<18} | {'STATUS':<6} | DETAIL",
+        f"{'CHECK':<22} | {'STATUS':<6} | DETAIL",
         "-" * 96,
     ]
     for name, item in checks.items():
         status = "PASS" if item.get("ok") else "FAIL"
         detail = str(item.get("detail") or "")
-        lines.append(f"{name:<18} | {status:<6} | {detail}")
+        lines.append(f"{name:<22} | {status:<6} | {detail}")
     lines.append("-" * 96)
     lines.append(
         f"OVERALL: {'HEALTHY' if report.get('ok') else 'UNHEALTHY'} "
