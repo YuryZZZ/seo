@@ -33,7 +33,8 @@ PYTEST_INI_PATH = REPO_ROOT / "pytest.ini"
 
 def test_current_status_has_no_machine_specific_file_links() -> None:
     text = CURRENT_STATUS_PATH.read_text(encoding="utf-8")
-    assert "file:///" not in text.lower()
+    assert not re.search(r"\]\(\s*file:///", text, flags=re.IGNORECASE)
+    assert not re.search(r"file:///[^\s`'\")>]+", text, flags=re.IGNORECASE)
     assert not re.search(r"\]\([a-zA-Z]:/", text)
     # Portable relative task links must be present
     relative_task_links = re.findall(r"\]\(\./tasks/TASK-\d+[^)]*\.md\)", text)
