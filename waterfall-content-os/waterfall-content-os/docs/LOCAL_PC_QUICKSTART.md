@@ -175,10 +175,14 @@ python -m unittest discover -s tests -p "test_local_*.py" -v
 # Full Waterfall regression suite
 python -m pytest tests -q
 
-# Unified 3-app zero-GCP operator checks (from repo root D:\GitHub\Websites\seo)
+# Unified 3-app zero-GCP operator checks (from repo root)
 pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Doctor -Json
+pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode TestFast -Json
+pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Bundle -OutputDir .local_runtime/handoff -IncludeDoctor -Json
+pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Bundle -VerifyBundle .local_runtime/handoff -Json
 python scripts/local_doctor.py --json
 python scripts/run_local_stack.py --check --json
 python scripts/run_local_stack.py --bridge-check --json
 python scripts/local_bridge_e2e.py --json
+python scripts/local_export_bundle.py --output-dir .local_runtime/handoff --include-doctor --json
 ```

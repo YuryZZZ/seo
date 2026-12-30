@@ -45,6 +45,7 @@ All three local services — **Root SEO/GEO API** (`127.0.0.1:8080`), **Search S
 | `Status` | `pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Status -Json` | Probes `/health` on each configured local port and reports `UP`/`DOWN`. |
 | `TestFast` | `pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode TestFast -Json` | Runs `scripts/run_local_test_suite.py --profile fast --json` across Doctor, all-3-UIs zero-`innerHTML` gate, Waterfall Contracts, and Waterfall Studio loopback E2E (supports `-DryRun`). |
 | `TestFull` | `pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode TestFull -Json` | Runs `scripts/run_local_test_suite.py --profile full --json` across all 4 apps including 3-app bridge E2E, stack launcher, full Search Silo bare-pytest suite, and root core/security suites (supports `-DryRun`). |
+| `Bundle` | `pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Bundle -OutputDir .local_runtime/handoff -IncludeDoctor -Json` | Delegates to `scripts/local_export_bundle.py` to package local brief/article/audit/doctor artifacts into a SHA-256 verified offline handoff bundle (supports `-Brief`, `-Article`, `-Audit`, `-IncludeDoctor`, and `-VerifyBundle`). |
 
 ### Cross-Platform Python Operator CLIs
 
@@ -65,7 +66,11 @@ python scripts/local_bridge_e2e.py --json
 python scripts/run_local_test_suite.py --profile fast --json
 python scripts/run_local_test_suite.py --profile full --json
 
-# 6. Start all 3 local services together
+# 6. Package and SHA-256 verify a portable offline handoff bundle
+python scripts/local_export_bundle.py --output-dir .local_runtime/handoff --include-doctor --json
+python scripts/local_export_bundle.py --verify .local_runtime/handoff --json
+
+# 7. Start all 3 local services together
 python scripts/run_local_stack.py --serve
 ```
 

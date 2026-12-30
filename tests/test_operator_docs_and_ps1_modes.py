@@ -30,7 +30,9 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 PS1_PATH = REPO_ROOT / "scripts" / "Start-LocalSEOStack.ps1"
 DOCTOR_SCRIPT_PATH = REPO_ROOT / "scripts" / "local_doctor.py"
 TEST_SUITE_SCRIPT_PATH = REPO_ROOT / "scripts" / "run_local_test_suite.py"
+BUNDLE_SCRIPT_PATH = REPO_ROOT / "scripts" / "local_export_bundle.py"
 README_PATH = REPO_ROOT / "README.md"
+QUICKSTART_PATH = REPO_ROOT / "waterfall-content-os" / "waterfall-content-os" / "docs" / "LOCAL_PC_QUICKSTART.md"
 
 OPERATOR_DOCS: tuple[Path, ...] = (
     REPO_ROOT / "README.md",
@@ -92,17 +94,107 @@ def test_start_local_seo_stack_ps1_declares_all_modes_and_doctor_delegation() ->
     assert validate_match is not None, "Missing [ValidateSet(...)] for -Mode"
 
     declared_modes = set(re.findall(r"'([^']+)'", validate_match.group(1)))
-    assert declared_modes == {"Doctor", "Check", "Bridge", "Serve", "Status", "TestFast", "TestFull"}
+    assert declared_modes == {"Doctor", "Check", "Bridge", "Serve", "Status", "TestFast", "TestFull", "Bundle"}
     assert "[switch]$BridgeCheck" in content
     assert "[switch]$Json" in content
     assert "[switch]$DryRun" in content
+    assert "[string]$OutputDir" in content
+    assert "[string]$Brief" in content
+    assert "[string]$Article" in content
+    assert "[string]$Audit" in content
+    assert "[string]$VerifyBundle" in content
+    assert "[switch]$IncludeDoctor" in content
     assert "local_doctor.py" in content
     assert "run_local_stack.py" in content
     assert "run_local_test_suite.py" in content
+    assert "local_export_bundle.py" in content
     assert "--profile" in content
     assert "--json" in content
     assert "--bridge-check" in content
+    assert "--verify" in content
+    assert "--include-doctor" in content
     assert TEST_SUITE_SCRIPT_PATH.is_file(), f"Missing {TEST_SUITE_SCRIPT_PATH}"
+    assert BUNDLE_SCRIPT_PATH.is_file(), f"Missing {BUNDLE_SCRIPT_PATH}"
+
+
+def test_start_local_seo_stack_ps1_bundle_mode_packages_and_verifies(tmp_path: Path) -> None:
+    pwsh = _pwsh_executable()
+
+    brief_path = tmp_path / "brief.json"
+    article_path = tmp_path / "article.md"
+    audit_path = tmp_path / "audit.json"
+    out_dir = tmp_path / "handoff_bundle"
+
+    brief_path.write_text(json.dumps({"keyword": "uk adjudication", "status": "ok"}), encoding="utf-8")
+    article_path.write_text("# UK Adjudication Guide\n\nStructured offline draft.\n", encoding="utf-8")
+    audit_path.write_text(json.dumps({"score": 94.5, "passed": True}), encoding="utf-8")
+
+    pack_proc = subprocess.run(
+        [
+            pwsh,
+            "-NoProfile",
+            "-File",
+            str(PS1_PATH),
+            "-Mode",
+            "Bundle",
+            "-OutputDir",
+            str(out_dir),
+            "-Brief",
+            str(brief_path),
+            "-Article",
+            str(article_path),
+            "-Audit",
+            str(audit_path),
+            "-IncludeDoctor",
+            "-Json",
+        ],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        timeout=45,
+    )
+    assert pack_proc.returncode == 0, f"Bundle package failed (rc={pack_proc.returncode}):\n{pack_proc.stdout}\n{pack_proc.stderr}"
+    pack_payload = json.loads(pack_proc.stdout)
+    assert pack_payload["tool"] == "local_export_bundle"
+    assert pack_payload["mode"] == "package"
+    assert pack_payload["ok"] is True
+    assert pack_payload["zero_gcp"] is True
+    assert pack_payload["artifact_count"] == 4
+    assert (out_dir / "bundle_manifest.json").is_file()
+    assert (out_dir / "HANDOFF_SUMMARY.md").is_file()
+
+    verify_proc = subprocess.run(
+        [
+            pwsh,
+            "-NoProfile",
+            "-File",
+            str(PS1_PATH),
+            "-Mode",
+            "Bundle",
+            "-VerifyBundle",
+            str(out_dir),
+            "-Json",
+        ],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        timeout=45,
+    )
+    assert verify_proc.returncode == 0, f"Bundle verify failed (rc={verify_proc.returncode}):\n{verify_proc.stdout}\n{verify_proc.stderr}"
+    verify_payload = json.loads(verify_proc.stdout)
+    assert verify_payload["tool"] == "local_export_bundle"
+    assert verify_payload["mode"] == "verify"
+    assert verify_payload["ok"] is True
+    assert verify_payload["zero_gcp"] is True
+    assert verify_payload["verified_count"] == 4
+    assert verify_payload["failed_count"] == 0
+
+
+def test_docs_document_bundle_mode_and_local_export_bundle() -> None:
+    for doc_path in (README_PATH, QUICKSTART_PATH):
+        text = doc_path.read_text(encoding="utf-8")
+        for token in ("-Mode Bundle", "scripts/local_export_bundle.py", "-VerifyBundle", "-IncludeDoctor"):
+            assert token in text, f"{doc_path.relative_to(REPO_ROOT)} missing TASK-256 token: {token}"
 
 
 @pytest.mark.parametrize(

@@ -4,7 +4,8 @@
 
 .DESCRIPTION
     Thin wrapper around scripts/local_doctor.py (Doctor mode), scripts/run_local_test_suite.py
-    (TestFast / TestFull modes), and scripts/run_local_stack.py for all three local services:
+    (TestFast / TestFull modes), scripts/local_export_bundle.py (Bundle mode), and
+    scripts/run_local_stack.py for all three local services:
       1. Root SEO/GEO Framework API     (default http://127.0.0.1:8080)
       2. Search Silo Studio & API       (default http://127.0.0.1:8081)
       3. Waterfall Content OS v2 Runner (default http://127.0.0.1:8082)
@@ -34,10 +35,16 @@
 
 .EXAMPLE
     pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode TestFull -Json
+
+.EXAMPLE
+    pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Bundle -OutputDir .local_runtime/handoff -IncludeDoctor -Json
+
+.EXAMPLE
+    pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Bundle -VerifyBundle .local_runtime/handoff -Json
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Doctor', 'Check', 'Bridge', 'Serve', 'Status', 'TestFast', 'TestFull')]
+    [ValidateSet('Doctor', 'Check', 'Bridge', 'Serve', 'Status', 'TestFast', 'TestFull', 'Bundle')]
     [string]$Mode = 'Check',
 
     [switch]$BridgeCheck,
@@ -45,6 +52,18 @@ param(
     [switch]$Json,
 
     [switch]$DryRun,
+
+    [string]$OutputDir = '',
+
+    [string]$Brief = '',
+
+    [string]$Article = '',
+
+    [string]$Audit = '',
+
+    [string]$VerifyBundle = '',
+
+    [switch]$IncludeDoctor,
 
     [ValidateNotNullOrEmpty()]
     [string]$HostAddress = '127.0.0.1',
@@ -69,6 +88,7 @@ $repoRoot = Split-Path -Parent $scriptDir
 $launcherScript = Join-Path $scriptDir 'run_local_stack.py'
 $doctorScript = Join-Path $scriptDir 'local_doctor.py'
 $testSuiteScript = Join-Path $scriptDir 'run_local_test_suite.py'
+$bundleScript = Join-Path $scriptDir 'local_export_bundle.py'
 
 if ($Mode -eq 'Doctor') {
     if (-not (Test-Path -LiteralPath $doctorScript -PathType Leaf)) {
@@ -77,6 +97,10 @@ if ($Mode -eq 'Doctor') {
 } elseif ($Mode -eq 'TestFast' -or $Mode -eq 'TestFull') {
     if (-not (Test-Path -LiteralPath $testSuiteScript -PathType Leaf)) {
         throw "Local test suite script not found: $testSuiteScript"
+    }
+} elseif ($Mode -eq 'Bundle') {
+    if (-not (Test-Path -LiteralPath $bundleScript -PathType Leaf)) {
+        throw "Local export bundle script not found: $bundleScript"
     }
 } else {
     if (-not (Test-Path -LiteralPath $launcherScript -PathType Leaf)) {
@@ -132,6 +156,35 @@ if ($Mode -eq 'Doctor') {
     [void]$cliArgs.Add($suiteProfile)
     if ($DryRun.IsPresent) {
         [void]$cliArgs.Add('--dry-run')
+    }
+    if ($Json.IsPresent) {
+        [void]$cliArgs.Add('--json')
+    }
+} elseif ($Mode -eq 'Bundle') {
+    [void]$cliArgs.Add($bundleScript)
+    if (-not [string]::IsNullOrWhiteSpace($VerifyBundle)) {
+        [void]$cliArgs.Add('--verify')
+        [void]$cliArgs.Add($VerifyBundle)
+    } else {
+        if (-not [string]::IsNullOrWhiteSpace($OutputDir)) {
+            [void]$cliArgs.Add('--output-dir')
+            [void]$cliArgs.Add($OutputDir)
+        }
+        if (-not [string]::IsNullOrWhiteSpace($Brief)) {
+            [void]$cliArgs.Add('--brief')
+            [void]$cliArgs.Add($Brief)
+        }
+        if (-not [string]::IsNullOrWhiteSpace($Article)) {
+            [void]$cliArgs.Add('--article')
+            [void]$cliArgs.Add($Article)
+        }
+        if (-not [string]::IsNullOrWhiteSpace($Audit)) {
+            [void]$cliArgs.Add('--audit')
+            [void]$cliArgs.Add($Audit)
+        }
+        if ($IncludeDoctor.IsPresent) {
+            [void]$cliArgs.Add('--include-doctor')
+        }
     }
     if ($Json.IsPresent) {
         [void]$cliArgs.Add('--json')
