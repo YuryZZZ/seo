@@ -12,11 +12,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 import uvicorn
 
+from src.api.config import settings
 from src.api.exceptions import register_exception_handlers
 from src.api.routes import include_routers
 from src.middleware_security import SecurityHeadersMiddleware, RateLimitingMiddleware
 
-_DASHBOARD_PATH = Path(__file__).resolve().parents[1] / "dashboard.html"
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+_DASHBOARD_PATH = _REPO_ROOT / "dashboard.html"
+_FULL_SCALE_SUMMARY_PATH = _REPO_ROOT / "output" / "full_scale" / "summary.json"
 
 # Configure logging
 logging.basicConfig(
@@ -92,8 +95,8 @@ app = FastAPI(
 # CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=settings.cors_origins,
+    allow_credentials=settings.cors_allow_credentials,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -117,7 +120,7 @@ async def global_exception_handler(request: Request, exc: Exception):
         status_code=500,
         content={
             "error": "Internal server error",
-            "detail": str(exc),
+            "detail": "Internal server error",
             "timestamp": timestamp
         }
     )
@@ -150,6 +153,14 @@ async def dashboard():
     if not _DASHBOARD_PATH.is_file():
         raise HTTPException(status_code=404, detail="Dashboard UI file not found")
     return FileResponse(_DASHBOARD_PATH, media_type="text/html")
+
+
+@app.get("/api/v1/local/costs-contracts/summary", tags=["local"])
+async def local_costs_contracts_summary():
+    """Read-only local summary of preloaded Costs & Contracts metadata and optional disk output."""
+    from src.api.main import build_local_costs_contracts_summary
+
+    return build_local_costs_contracts_summary(_FULL_SCALE_SUMMARY_PATH)
 
 
 @app.get("/health")

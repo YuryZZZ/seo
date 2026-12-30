@@ -6,27 +6,41 @@
     <title>SEO/GEO API Dashboard</title>
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #f4f7f6; color: #333; margin: 0; padding: 20px; }
-        .container { max-width: 800px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-        h1 { border-bottom: 2px solid #0070f3; padding-bottom: 10px; }
+        .container { max-width: 920px; margin: 0 auto; background: white; padding: 24px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h1 { border-bottom: 2px solid #0070f3; padding-bottom: 10px; margin-top: 0; }
+        h3 { margin-top: 20px; }
         .status-card { background: #fafafa; border: 1px solid #ddd; padding: 15px; border-radius: 5px; margin-bottom: 15px; }
         .success { color: #2e7d32; font-weight: bold; }
         .error { color: #d32f2f; font-weight: bold; }
-        .btn { display: inline-block; background: #0070f3; color: white; padding: 10px 15px; text-decoration: none; border-radius: 5px; border: none; cursor: pointer; }
+        .muted { color: #555; font-size: 14px; }
+        .btn { display: inline-block; background: #0070f3; color: white; padding: 10px 15px; text-decoration: none; border-radius: 5px; border: none; cursor: pointer; font-size: 14px; }
         .btn:hover { background: #005bb5; }
-        #metrics { display: flex; gap: 15px; flex-wrap: wrap; }
-        .metric-box { flex: 1; min-width: 200px; background: #e3f2fd; padding: 15px; border-radius: 5px; text-align: center; border: 1px solid #bbdefb; }
+        .nav-links { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+        .btn-secondary { display: inline-block; background: #1e293b; color: white; padding: 9px 14px; text-decoration: none; border-radius: 5px; font-size: 14px; }
+        .btn-secondary:hover { background: #0f172a; }
+        #metrics, .cc-metrics { display: flex; gap: 15px; flex-wrap: wrap; margin-bottom: 12px; }
+        .metric-box { flex: 1; min-width: 180px; background: #e3f2fd; padding: 15px; border-radius: 5px; text-align: center; border: 1px solid #bbdefb; }
         .metric-value { font-size: 24px; font-weight: bold; margin: 10px 0; color: #1565c0; }
+        .pill-list { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; padding: 0; list-style: none; }
+        .pill { background: #eef2ff; color: #1e3a8a; border: 1px solid #c7d2fe; border-radius: 999px; padding: 4px 10px; font-size: 13px; }
+        .family-list { margin: 8px 0 0; padding-left: 18px; font-size: 14px; }
+        .family-list li { margin-bottom: 6px; }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>SEO/GEO API Dashboard</h1>
-        
+
         <div class="status-card">
             <h3>API Status: <span id="api-status">Checking...</span></h3>
-            <button class="btn" onclick="checkStatus()">Refresh Status</button>
+            <button class="btn" type="button" onclick="refreshAll()">Refresh Status</button>
+            <div class="nav-links" aria-label="Local Studio Navigation">
+                <a class="btn-secondary" id="link-search-silo" href="http://127.0.0.1:8081/" target="_blank" rel="noopener noreferrer">Search Silo Studio (8081)</a>
+                <a class="btn-secondary" id="link-waterfall-studio" href="http://127.0.0.1:8082/v2/studio" target="_blank" rel="noopener noreferrer">Waterfall Studio (8082)</a>
+                <a class="btn-secondary" href="/docs">OpenAPI Docs</a>
+            </div>
         </div>
-        
+
         <h3>Performance Profile</h3>
         <div id="metrics">
             <div class="metric-box">
@@ -42,40 +56,153 @@
                 <div class="metric-value" id="thread-val">-</div>
             </div>
         </div>
+
+        <div class="status-card" id="costs-contracts-card">
+            <h3>Costs &amp; Contracts Local Research Summary</h3>
+            <p class="muted" id="cc-status">Loading local summary...</p>
+            <div class="cc-metrics">
+                <div class="metric-box">
+                    <div>Clause Families</div>
+                    <div class="metric-value" id="cc-families-count">-</div>
+                </div>
+                <div class="metric-box">
+                    <div>Child Page Types</div>
+                    <div class="metric-value" id="cc-page-types-count">-</div>
+                </div>
+                <div class="metric-box">
+                    <div>Clause Signals</div>
+                    <div class="metric-value" id="cc-signals-count">-</div>
+                </div>
+            </div>
+            <div>
+                <strong>Service Child Page Types</strong>
+                <ul class="pill-list" id="cc-page-types-list"></ul>
+            </div>
+            <div>
+                <strong>Clause Families</strong>
+                <ul class="family-list" id="cc-families-list"></ul>
+            </div>
+        </div>
     </div>
 
     <script>
         async function checkStatus() {
-            document.getElementById('api-status').innerHTML = "Checking...";
-            document.getElementById('api-status').className = "";
-            
+            const statusEl = document.getElementById('api-status');
+            statusEl.textContent = "Checking...";
+            statusEl.className = "";
+
             try {
                 // Check health
                 const res = await fetch('/health');
                 if (res.ok) {
-                    document.getElementById('api-status').innerHTML = "Online";
-                    document.getElementById('api-status').className = "success";
+                    statusEl.textContent = "Online";
+                    statusEl.className = "success";
                 } else {
                     throw new Error("Not OK");
                 }
-                
+
                 // Fetch profile
                 const profRes = await fetch('/api/v1/profile');
                 if (profRes.ok) {
                     const profData = await profRes.json();
-                    document.getElementById('cpu-val').innerText = profData.cpu_percent + " %";
-                    document.getElementById('mem-val').innerText = profData.memory_rss_mb.toFixed(2) + " MB";
-                    document.getElementById('thread-val').innerText = profData.threads;
+                    document.getElementById('cpu-val').textContent = profData.cpu_percent + " %";
+                    document.getElementById('mem-val').textContent = Number(profData.memory_rss_mb).toFixed(2) + " MB";
+                    document.getElementById('thread-val').textContent = String(profData.threads);
                 }
             } catch (err) {
-                document.getElementById('api-status').innerHTML = "Offline / Error";
-                document.getElementById('api-status').className = "error";
+                statusEl.textContent = "Offline / Error";
+                statusEl.className = "error";
                 console.error(err);
             }
         }
-        
+
+        function safeHttpUrl(candidate) {
+            if (typeof candidate !== 'string') {
+                return null;
+            }
+            try {
+                const parsed = new URL(candidate);
+                if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+                    return parsed.href;
+                }
+            } catch (_err) {
+                return null;
+            }
+            return null;
+        }
+
+        async function loadCostsContractsSummary() {
+            const ccStatus = document.getElementById('cc-status');
+            const pageTypesList = document.getElementById('cc-page-types-list');
+            const familiesList = document.getElementById('cc-families-list');
+            ccStatus.textContent = "Loading local summary...";
+
+            try {
+                const res = await fetch('/api/v1/local/costs-contracts/summary');
+                if (!res.ok) {
+                    throw new Error("Summary request failed: " + res.status);
+                }
+                const data = await res.json();
+                const counts = data.counts || {};
+
+                const services = data.local_services || {};
+                const siloHref = safeHttpUrl(services.search_silo_url);
+                const waterfallHref = safeHttpUrl(services.waterfall_studio_url);
+                const siloLink = document.getElementById('link-search-silo');
+                const waterfallLink = document.getElementById('link-waterfall-studio');
+                if (siloLink && siloHref) {
+                    siloLink.setAttribute('href', siloHref);
+                }
+                if (waterfallLink && waterfallHref) {
+                    waterfallLink.setAttribute('href', waterfallHref);
+                }
+
+                document.getElementById('cc-families-count').textContent = String(counts.clause_families ?? 0);
+                document.getElementById('cc-page-types-count').textContent = String(counts.service_child_page_types ?? 0);
+                document.getElementById('cc-signals-count').textContent = String(counts.total_clause_signals ?? 0);
+
+                pageTypesList.replaceChildren();
+                for (const pageType of (data.service_child_page_types || [])) {
+                    const li = document.createElement('li');
+                    li.className = 'pill';
+                    li.textContent = String(pageType);
+                    pageTypesList.appendChild(li);
+                }
+
+                familiesList.replaceChildren();
+                for (const family of (data.clause_families || [])) {
+                    const li = document.createElement('li');
+                    const strong = document.createElement('strong');
+                    strong.textContent = String(family.id || '');
+                    li.appendChild(strong);
+                    li.appendChild(document.createTextNode(': ' + String(family.description || '')));
+                    familiesList.appendChild(li);
+                }
+
+                const artifact = data.summary_artifact || {};
+                if (artifact.present && artifact.data) {
+                    const artifactCounts = artifact.data.counts || {};
+                    const servicesCount = artifactCounts.services ?? '-';
+                    const pagesCount = artifactCounts.pages ?? '-';
+                    ccStatus.textContent = "Local artifact loaded (" + artifact.path + " — services: " + servicesCount + ", pages: " + pagesCount + ")";
+                } else if (artifact.present && artifact.error) {
+                    ccStatus.textContent = "Preloaded schema ready (local summary.json unreadable: " + artifact.error + ")";
+                } else {
+                    ccStatus.textContent = "Preloaded schema ready (read-only local mode; no generated output/full_scale/summary.json on disk yet).";
+                }
+            } catch (err) {
+                ccStatus.textContent = "Unable to load Costs & Contracts summary.";
+                console.error(err);
+            }
+        }
+
+        function refreshAll() {
+            checkStatus();
+            loadCostsContractsSummary();
+        }
+
         // Initial load
-        window.onload = checkStatus;
+        window.onload = refreshAll;
     </script>
 </body>
 </html>

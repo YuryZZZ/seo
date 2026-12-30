@@ -234,7 +234,8 @@ class TestSrcMainHardening:
                 assert resp.status_code == 500
                 data = resp.json()
                 assert data["error"] == "Internal server error"
-                assert "simulated profile boom" in data["detail"]
+                assert data["detail"] == "Internal server error"
+                assert "simulated profile boom" not in data["detail"]
                 assert data["timestamp"]
 
 

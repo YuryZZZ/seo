@@ -144,12 +144,35 @@ class GateRegistry:
         results = data.get("results", {})
         p6 = results.get("phase_6", {})
 
-        schema_types = p6.get("schema_types_generated", []) if p6 else []
-        if isinstance(schema, dict):
-            schema_type = schema.get("@type", "")
-            schema_types = [schema_type] if schema_type else schema_types
+        raw_p6_types = p6.get("schema_types_generated", []) if isinstance(p6, dict) else []
+        schema_types: List[str] = [
+            t.strip() for t in raw_p6_types if isinstance(t, str) and t.strip()
+        ]
 
-        if not schema_types and not schema:
+        extracted_types: List[str] = []
+
+        def _extract_types(obj: Any) -> None:
+            if isinstance(obj, dict):
+                t = obj.get("@type")
+                if isinstance(t, str) and t.strip():
+                    extracted_types.append(t.strip())
+                elif isinstance(t, list):
+                    for item in t:
+                        if isinstance(item, str) and item.strip():
+                            extracted_types.append(item.strip())
+                graph = obj.get("@graph")
+                if isinstance(graph, list):
+                    for node in graph:
+                        _extract_types(node)
+            elif isinstance(obj, list):
+                for item in obj:
+                    _extract_types(item)
+
+        _extract_types(schema)
+        if extracted_types:
+            schema_types = extracted_types
+
+        if not schema_types:
             return GateResult(passed=False, message="No schema markup found", details={"schema_types": []})
 
         return GateResult(passed=True, message=f"Schema fidelity verified: {schema_types}", details={"schema_types": schema_types})
