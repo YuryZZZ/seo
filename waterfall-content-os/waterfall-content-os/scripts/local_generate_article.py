@@ -1,0 +1,779 @@
+#!/usr/bin/env python3
+"""
+Turnkey Local PC Article & Excel/CSV Batch Generator CLI for Enterprise Waterfall v3.
+
+Runs the full 60-column L1-L7 Waterfall pipeline directly on a local machine
+(zero external dependencies, zero GCP/gcloud calls) for ANY subject:
+  - Single keyword brief mode (`--keyword ...`)
+  - Multi-row CSV / Excel batch mode (`--batch-csv <path>`)
+
+Writes a clean, publish-ready deliverable folder to `--output-dir`:
+  - article.html
+  - article.md
+  - seo_head.json
+  - schema_graph.json
+  - deliverable_bundle.json
+  - audit_and_score.json
+  - summary.json
+
+Prints a clean JSON summary to stdout.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import importlib.util
+import json
+import os
+import re
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+CLI_VERSION = "1.0.0"
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+WATERFALL_ROOT = SCRIPT_DIR.parent
+DEFAULT_ARTICLES_ROOT = WATERFALL_ROOT / "data" / "local_articles"
+
+SUPPORTED_ARCHETYPES: tuple[str, ...] = (
+    "informational_blog",
+    "landing_page_sales",
+    "main_service_page",
+    "technical_deep_dive",
+)
+
+CMS_TARGET_MAP: dict[str, tuple[str, ...]] = {
+    "wordpress": ("wordpress_rest_v2",),
+    "webflow": ("webflow_cms_v2",),
+    "shopify": ("shopify_os2",),
+    "nextjs": ("nextjs_app_router",),
+    "all": (
+        "wordpress_rest_v2",
+        "webflow_cms_v2",
+        "shopify_os2",
+        "nextjs_app_router",
+    ),
+}
+
+_MODULE_CACHE: dict[str, Any] = {}
+
+
+def _load_sibling_module(module_name: str, filename: str) -> Any:
+    """Lazy-load a sibling production script from `scripts/` without mutating sys.path."""
+    if module_name in _MODULE_CACHE:
+        return _MODULE_CACHE[module_name]
+    path = SCRIPT_DIR / filename
+    if not path.exists():
+        raise FileNotFoundError(f"Required production script not found: {path}")
+    spec = importlib.util.spec_from_file_location(module_name, str(path))
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Unable to load module spec for {path}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    _MODULE_CACHE[module_name] = mod
+    return mod
+
+
+def get_stage_runner() -> Any:
+    return _load_sibling_module(
+        "wf_local_stage_runner", "run_enterprise_waterfall_7stage.py"
+    )
+
+
+def get_deliverable_assembler() -> Any:
+    return _load_sibling_module(
+        "wf_local_deliverable_assembler", "assemble_masterpiece_deliverable.py"
+    )
+
+
+def get_masterpiece_scorer() -> Any:
+    return _load_sibling_module(
+        "wf_local_masterpiece_scorer", "masterpiece_scorer.py"
+    )
+
+
+def get_excel_batch_runner() -> Any:
+    return _load_sibling_module(
+        "wf_local_excel_batch_runner", "excel_batch_runner.py"
+    )
+
+
+def slugify(text: str, fallback: str = "article") -> str:
+    """Generate a deterministic URL/filesystem-safe slug."""
+    cleaned = re.sub(r"[^a-z0-9]+", "-", (text or "").strip().lower()).strip("-")
+    return cleaned[:72] or fallback
+
+
+def parse_topics_outcome(raw: str) -> tuple[str, str]:
+    """Split `--topics-outcome` into (topic, desired_outcome) cleanly."""
+    text = (raw or "").strip()
+    if not text:
+        return "", ""
+    # Explicit "Outcome:" marker
+    m = re.search(r"\boutcome\s*:\s*", text, flags=re.IGNORECASE)
+    if m:
+        topic_part = text[: m.start()].strip(" |;->\t\n")
+        outcome_part = text[m.end() :].strip(" |;->\t\n")
+        return topic_part or text, outcome_part
+    for sep in ("->", "|", ";"):
+        if sep in text:
+            left, right = text.split(sep, 1)
+            return left.strip(), right.strip()
+    return text, ""
+
+
+def _write_text_tracked(
+    out_dir: Path, name: str, content: str, written: list[dict[str, Any]]
+) -> Path:
+    path = out_dir / name
+    payload = content.encode("utf-8")
+    path.write_bytes(payload)
+    written.append(
+        {
+            "name": name,
+            "path": str(path),
+            "bytes": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+        }
+    )
+    return path
+
+
+def _write_json_tracked(
+    out_dir: Path, name: str, obj: Any, written: list[dict[str, Any]]
+) -> Path:
+    serialized = json.dumps(obj, ensure_ascii=False, indent=2) + "\n"
+    return _write_text_tracked(out_dir, name, serialized, written)
+
+
+def _extract_meta_description(fields: dict[str, Any], html_text: str) -> str:
+    raw = fields.get("L4-302")
+    if isinstance(raw, str) and raw.strip():
+        return raw.strip()
+    if isinstance(raw, dict):
+        for k in ("meta_description", "description", "text", "value"):
+            if isinstance(raw.get(k), str) and raw[k].strip():
+                return raw[k].strip()
+    m = re.search(
+        r'<meta\s+name=["\']description["\']\s+content=["\']([^"\']*)["\']',
+        html_text or "",
+        flags=re.IGNORECASE,
+    )
+    return m.group(1).strip() if m else ""
+
+
+def _extract_og_image(html_text: str) -> str:
+    m = re.search(
+        r'<meta\s+property=["\']og:image["\']\s+content=["\']([^"\']*)["\']',
+        html_text or "",
+        flags=re.IGNORECASE,
+    )
+    return m.group(1).strip() if m else ""
+
+
+def generate_single_article(
+    *,
+    keyword: str,
+    location: str = "Global",
+    site_base_url: str = "",
+    site_description: str = "",
+    topics_outcome: str = "",
+    archetype: str = "informational_blog",
+    output_dir: str | Path | None = None,
+    dry_run: bool = False,
+    defer_media: bool = True,
+    cms_target: str = "all",
+    analysis_date: str | None = None,
+    executor: Callable[[dict[str, Any], dict[str, Any], str, dict[str, Any]], Any]
+    | None = None,
+    extra_initial_inputs: dict[str, Any] | None = None,
+    source_text: str = "",
+    excel_base_brief: Any = None,
+    excel_row: Any = None,
+) -> dict[str, Any]:
+    """
+    Execute the 7-stage Enterprise Waterfall pipeline for a single subject,
+    compile publish-ready deliverables + CMS import pack + HTML SEO audit +
+    Masterpiece score, and write all 7 structured files to `output_dir`.
+    """
+    if archetype not in SUPPORTED_ARCHETYPES:
+        raise ValueError(
+            f"Unsupported archetype '{archetype}'. Choose from: {SUPPORTED_ARCHETYPES}"
+        )
+    if cms_target not in CMS_TARGET_MAP:
+        raise ValueError(
+            f"Unsupported cms_target '{cms_target}'. Choose from: {tuple(CMS_TARGET_MAP.keys())}"
+        )
+    if not (keyword or "").strip() and not excel_base_brief and not excel_row:
+        raise ValueError("A non-empty --keyword is required in single-article mode.")
+
+    t0 = time.perf_counter()
+    runner = get_stage_runner()
+    assembler = get_deliverable_assembler()
+    scorer = get_masterpiece_scorer()
+
+    topic, desired_outcome = parse_topics_outcome(topics_outcome)
+    initial_inputs: dict[str, Any] = dict(extra_initial_inputs or {})
+    clean_base_url = (site_base_url or "").strip().rstrip("/")
+    if clean_base_url:
+        initial_inputs["site_base_url"] = clean_base_url
+        initial_inputs.setdefault("L1-007", clean_base_url)
+    if topics_outcome.strip():
+        initial_inputs.setdefault("L1-904", topics_outcome.strip())
+
+    # Fetch stage manifest for traceability
+    manifest = runner.get_stage_manifest(archetype)
+
+    # 1. Execute 60-column L1-L7 Waterfall pipeline
+    pipeline_result = runner.run_pipeline(
+        content_type=archetype,
+        keyword=keyword.strip(),
+        location=(location or "Global").strip(),
+        analysis_date=analysis_date,
+        start_stage=1,
+        end_stage=7,
+        dry_run=dry_run,
+        initial_inputs=initial_inputs or None,
+        executor=executor,
+        topic=topic,
+        desired_outcome=desired_outcome,
+        source_text=source_text,
+        site_description=(site_description or "").strip(),
+        excel_base_brief=excel_base_brief,
+        excel_row=excel_row,
+        defer_media=defer_media,
+    )
+
+    # 2. Score via production masterpiece_scorer (reuse if already attached)
+    masterpiece_score = pipeline_result.get("masterpiece_score")
+    if not isinstance(masterpiece_score, dict):
+        masterpiece_score = scorer.score_pipeline_output(pipeline_result)
+        pipeline_result["masterpiece_score"] = masterpiece_score
+
+    # 3. Compile deliverables (Markdown, SSR HTML, Media/Voice pack, Commerce pack)
+    compiled = assembler.compile_deliverables(
+        pipeline_result, site_base_url=clean_base_url or None
+    )
+    compiled_summary = dict(compiled.get("summary") or {})
+    html_text = str(compiled.get("masterpiece_page_ssr_html") or "")
+    md_text = str(compiled.get("masterpiece_page_md") or "")
+    fields = pipeline_result.get("fields") or {}
+
+    resolved_slug = slugify(
+        str(compiled_summary.get("slug") or pipeline_result.get("keyword") or keyword)
+    )
+    target_dir = (
+        Path(output_dir)
+        if output_dir is not None
+        else DEFAULT_ARTICLES_ROOT / resolved_slug
+    )
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    # 4. Build SEO head metadata + clean JSON-LD @graph + CMS import pack + HTML SEO audit
+    seo_title = str(
+        compiled_summary.get("seo_title")
+        or fields.get("L4-301")
+        or pipeline_result.get("keyword")
+        or keyword
+    ).strip()
+    meta_description = _extract_meta_description(fields, html_text)
+    canonical_url = str(compiled_summary.get("canonical_url") or "").strip()
+    og_image = _extract_og_image(html_text)
+
+    json_ld_graph, stripped_schema_types, ld_source = assembler.build_json_ld(
+        fields, seo_title, meta_description, canonical_url
+    )
+
+    content_sha256 = assembler.compute_content_sha256(html_text, md_text)
+    seo_head_meta: dict[str, Any] = {
+        "title": seo_title,
+        "description": meta_description,
+        "slug": resolved_slug,
+        "canonical_url": canonical_url,
+        "og_type": "article",
+        "og_title": seo_title,
+        "og_description": meta_description,
+        "og_image": og_image,
+        "robots": "index,follow,max-image-preview:large,max-snippet:-1",
+        "content_sha256": content_sha256,
+    }
+    seo_head_meta["head_tags_html"] = assembler.compile_seo_head_tags(
+        {**seo_head_meta, "json_ld_graph": json_ld_graph}
+    )
+
+    resolved_cms_targets = CMS_TARGET_MAP[cms_target]
+    cms_import_pack = assembler.compile_multi_cms_import_pack(
+        pipeline_result, assembled=compiled, targets=resolved_cms_targets
+    )
+
+    html_seo_audit = assembler.audit_rendered_html_seo(html_text)
+
+    # 5. Assemble bundle & audit payloads
+    deliverable_bundle: dict[str, Any] = {
+        "cli_version": CLI_VERSION,
+        "assembler_version": compiled_summary.get("assembler_version"),
+        "content_type": pipeline_result.get("content_type", archetype),
+        "keyword": pipeline_result.get("keyword", keyword),
+        "location": pipeline_result.get("location", location),
+        "slug": resolved_slug,
+        "canonical_url": canonical_url,
+        "dry_run": bool(dry_run),
+        "defer_media": bool(defer_media),
+        "cms_target_requested": cms_target,
+        "cms_targets_resolved": list(resolved_cms_targets),
+        "stage_manifest": {
+            "orchestrator": manifest.get("orchestrator"),
+            "content_type": manifest.get("content_type"),
+            "stages": [
+                {
+                    "stage_level": s.get("stage_level"),
+                    "node_id": s.get("node_id"),
+                    "node_name": s.get("node_name"),
+                    "active_field_count": s.get("active_field_count"),
+                }
+                for s in (manifest.get("stages") or [])
+            ],
+        },
+        "cms_import_pack": cms_import_pack,
+        "media_and_voice_production_pack": compiled.get(
+            "media_and_voice_production_pack", {}
+        ),
+        "agentic_commerce_and_paid_pack": compiled.get(
+            "agentic_commerce_and_paid_pack", {}
+        ),
+        "assembler_summary": compiled_summary,
+        "fields_count": len(fields),
+        "fields": fields,
+    }
+
+    audit_and_score: dict[str, Any] = {
+        "cli_version": CLI_VERSION,
+        "status": pipeline_result.get("status", "UNKNOWN"),
+        "dry_run": bool(dry_run),
+        "defer_media": bool(defer_media),
+        "content_type": pipeline_result.get("content_type", archetype),
+        "keyword": pipeline_result.get("keyword", keyword),
+        "html_seo_audit": html_seo_audit,
+        "masterpiece_score": masterpiece_score,
+        "validation_summary": pipeline_result.get("validation_summary", {}),
+        "stage_reports": pipeline_result.get("stage_reports", []),
+        "ssr_token_parity": compiled_summary.get("ssr_token_parity"),
+        "ssr_token_parity_ok": compiled_summary.get("ssr_token_parity_ok"),
+        "json_ld_source": ld_source,
+        "json_ld_graph_nodes": compiled_summary.get("json_ld_graph_nodes", 0),
+        "retired_schema_types_stripped": sorted(set(stripped_schema_types)),
+        "retired_schema_types_in_output": compiled_summary.get(
+            "retired_schema_types_in_output", []
+        ),
+    }
+
+    # 6. Write all deliverable files
+    written_files: list[dict[str, Any]] = []
+    _write_text_tracked(target_dir, "article.html", html_text, written_files)
+    _write_text_tracked(target_dir, "article.md", md_text, written_files)
+    _write_json_tracked(target_dir, "seo_head.json", seo_head_meta, written_files)
+    _write_json_tracked(target_dir, "schema_graph.json", json_ld_graph, written_files)
+    _write_json_tracked(
+        target_dir, "deliverable_bundle.json", deliverable_bundle, written_files
+    )
+    _write_json_tracked(
+        target_dir, "audit_and_score.json", audit_and_score, written_files
+    )
+
+    elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    summary_obj: dict[str, Any] = {
+        "cli_version": CLI_VERSION,
+        "mode": "single",
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "status": pipeline_result.get("status", "UNKNOWN"),
+        "dry_run": bool(dry_run),
+        "defer_media": bool(defer_media),
+        "media_status": pipeline_result.get("media_status"),
+        "archetype": pipeline_result.get("content_type", archetype),
+        "keyword": pipeline_result.get("keyword", keyword),
+        "location": pipeline_result.get("location", location),
+        "site_base_url": clean_base_url,
+        "slug": resolved_slug,
+        "canonical_url": canonical_url,
+        "seo_title": seo_title,
+        "cms_target": cms_target,
+        "cms_targets_resolved": list(resolved_cms_targets),
+        "metrics": {
+            "markdown_words": compiled_summary.get("markdown_words", 0),
+            "markdown_chars": len(md_text),
+            "html_chars": len(html_text),
+            "html_word_count": html_seo_audit.get("word_count", 0),
+            "ssr_token_parity": compiled_summary.get("ssr_token_parity"),
+            "ssr_token_parity_ok": compiled_summary.get("ssr_token_parity_ok"),
+            "json_ld_graph_nodes": compiled_summary.get("json_ld_graph_nodes", 0),
+            "fields_generated": len(fields),
+            "content_sha256": content_sha256,
+        },
+        "masterpiece_score": {
+            "composite_score": masterpiece_score.get("composite_score"),
+            "tier": masterpiece_score.get("tier"),
+            "scoring_mode": masterpiece_score.get("scoring_mode"),
+            "scores": masterpiece_score.get("scores", {}),
+        },
+        "html_seo_audit": {
+            "score_0_100": html_seo_audit.get("score_0_100"),
+            "passed": html_seo_audit.get("passed"),
+            "h1_count": html_seo_audit.get("h1_count"),
+            "h2_count": html_seo_audit.get("h2_count"),
+            "has_json_ld": html_seo_audit.get("has_json_ld"),
+            "issues": html_seo_audit.get("issues", []),
+        },
+        "validation_summary": pipeline_result.get("validation_summary", {}),
+        "output_dir": str(target_dir),
+        "files": list(written_files),
+        "elapsed_ms": elapsed_ms,
+    }
+    _write_json_tracked(target_dir, "summary.json", summary_obj, written_files)
+    # Record summary.json itself in the returned summary (file already written)
+    summary_obj["files"] = written_files
+    return summary_obj
+
+
+def generate_batch_articles(
+    *,
+    batch_path: str | Path,
+    output_dir: str | Path | None = None,
+    site_base_url: str = "",
+    dry_run: bool = False,
+    defer_media: bool = True,
+    cms_target: str = "all",
+    analysis_date: str | None = None,
+    max_rows: int = 25,
+    executor: Callable[[dict[str, Any], dict[str, Any], str, dict[str, Any]], Any]
+    | None = None,
+) -> dict[str, Any]:
+    """
+    Execute the 7-stage Waterfall pipeline across every row in a CSV or XLSX batch file,
+    writing per-row deliverable folders plus a top-level batch `summary.json` and
+    63-column `batch_export.csv` / `batch_export.xlsx`.
+    """
+    t0 = time.perf_counter()
+    batch_file = Path(batch_path)
+    if not batch_file.exists():
+        raise FileNotFoundError(f"Batch file not found: {batch_file}")
+
+    batch_runner = get_excel_batch_runner()
+    runner = get_stage_runner()
+    bundle = runner.load_enterprise_bundle()
+    active_fields, headers = batch_runner.get_active_export_columns(bundle)
+
+    if batch_file.suffix.lower() == ".xlsx":
+        xlsx_b64 = base64.b64encode(batch_file.read_bytes()).decode("ascii")
+        parsed_rows = batch_runner.parse_uploaded_excel_payload(xlsx_base64=xlsx_b64)
+    else:
+        csv_text = batch_file.read_text(encoding="utf-8-sig")
+        parsed_rows = batch_runner.parse_uploaded_excel_payload(csv_text=csv_text)
+
+    effective_max_rows = max(0, int(max_rows))
+    selected_rows = parsed_rows[:effective_max_rows]
+    cross_row_graph = batch_runner.build_cross_row_sibling_link_index(selected_rows)
+    sibling_nodes = cross_row_graph.get("nodes") or []
+
+    batch_dir = (
+        Path(output_dir)
+        if output_dir is not None
+        else DEFAULT_ARTICLES_ROOT / f"batch-{slugify(batch_file.stem, 'batch')}"
+    )
+    batch_dir.mkdir(parents=True, exist_ok=True)
+
+    output_table: list[list[Any]] = [headers]
+    row_summaries: list[dict[str, Any]] = []
+    passed_count = 0
+
+    for idx, intake in enumerate(selected_rows, start=1):
+        row_node = sibling_nodes[idx - 1] if idx - 1 < len(sibling_nodes) else None
+        row_siblings = [
+            n
+            for n in sibling_nodes
+            if row_node is None or n.get("slug") != row_node.get("slug")
+        ]
+        row_initial_inputs = dict(intake.get("initial_inputs") or {})
+        if row_siblings:
+            row_initial_inputs["batch_sibling_pages"] = row_siblings
+
+        eff_site_url = (
+            str(row_initial_inputs.get("site_base_url") or "").strip()
+            or (site_base_url or "").strip()
+        )
+        is_single_col = intake.get("intake_mode") == "single_first_column_excel"
+        row_excel_brief = intake.get("excel_base_brief") if is_single_col else None
+        row_excel_multi: dict[str, Any] | None = None
+        if not is_single_col:
+            row_excel_multi = {
+                "L1-903": intake.get("site_description", ""),
+                "L1-901": intake.get("content_type", "informational_blog"),
+                "L1-001": intake.get("keyword", ""),
+                "L1-904": intake.get("page_topics_and_outcome", ""),
+                "L1-002": intake.get("location", "Global"),
+                "source_text": intake.get("source_text", ""),
+            }
+            if eff_site_url:
+                row_excel_multi["L1-007"] = eff_site_url
+
+        row_slug = slugify(intake.get("keyword") or f"row-{idx}", f"row-{idx}")
+        row_out_dir = batch_dir / f"{idx:02d}-{row_slug}"
+
+        try:
+            row_summary = generate_single_article(
+                keyword=str(intake.get("keyword") or ""),
+                location=str(intake.get("location") or "Global"),
+                site_base_url=eff_site_url,
+                site_description=str(intake.get("site_description") or ""),
+                topics_outcome=str(intake.get("page_topics_and_outcome") or ""),
+                archetype=str(intake.get("content_type") or "informational_blog"),
+                output_dir=row_out_dir,
+                dry_run=dry_run,
+                defer_media=defer_media,
+                cms_target=cms_target,
+                analysis_date=analysis_date,
+                executor=executor,
+                extra_initial_inputs=row_initial_inputs,
+                source_text=str(intake.get("source_text") or ""),
+                excel_base_brief=row_excel_brief,
+                excel_row=row_excel_multi,
+            )
+            row_summary["row_index"] = idx
+            row_summaries.append(row_summary)
+            if row_summary.get("status") == "PASS":
+                passed_count += 1
+
+            # Reload bundle fields for the 63-column export row
+            bundle_json = json.loads(
+                (row_out_dir / "deliverable_bundle.json").read_text(encoding="utf-8")
+            )
+            audit_json = json.loads(
+                (row_out_dir / "audit_and_score.json").read_text(encoding="utf-8")
+            )
+            pseudo_res = {
+                "status": row_summary.get("status", "PASS"),
+                "content_type": row_summary.get("archetype"),
+                "keyword": row_summary.get("keyword"),
+                "location": row_summary.get("location"),
+                "fields": bundle_json.get("fields", {}),
+                "masterpiece_score": audit_json.get("masterpiece_score"),
+            }
+            output_table.append(
+                batch_runner._build_export_row(pseudo_res, active_fields, intake=intake)
+            )
+        except Exception as exc:  # noqa: BLE001
+            row_summaries.append(
+                {
+                    "row_index": idx,
+                    "status": "ERROR",
+                    "keyword": intake.get("keyword", ""),
+                    "archetype": intake.get("content_type", ""),
+                    "output_dir": str(row_out_dir),
+                    "error": str(exc),
+                }
+            )
+            output_table.append(
+                batch_runner._build_export_row(
+                    None, active_fields, intake=intake, error=str(exc)
+                )
+            )
+
+    # Write batch-level 63-column CSV and XLSX exports
+    batch_written: list[dict[str, Any]] = []
+    exported_csv = batch_runner.write_csv_text(output_table, include_bom=True)
+    _write_text_tracked(batch_dir, "batch_export.csv", exported_csv, batch_written)
+    xlsx_bytes = batch_runner.write_xlsx_workbook(output_table, sheet_name="Waterfall_v3")
+    xlsx_path = batch_dir / "batch_export.xlsx"
+    xlsx_path.write_bytes(xlsx_bytes)
+    batch_written.append(
+        {
+            "name": "batch_export.xlsx",
+            "path": str(xlsx_path),
+            "bytes": len(xlsx_bytes),
+            "sha256": hashlib.sha256(xlsx_bytes).hexdigest(),
+        }
+    )
+
+    row_count = len(selected_rows)
+    batch_status = "PASS" if (row_count > 0 and passed_count == row_count) else "PARTIAL"
+    elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+
+    batch_summary: dict[str, Any] = {
+        "cli_version": CLI_VERSION,
+        "mode": "batch",
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "status": batch_status,
+        "dry_run": bool(dry_run),
+        "defer_media": bool(defer_media),
+        "cms_target": cms_target,
+        "batch_input": str(batch_file),
+        "row_count": row_count,
+        "passed_row_count": passed_count,
+        "failed_row_count": row_count - passed_count,
+        "truncated_row_count": max(0, len(parsed_rows) - row_count),
+        "column_count": len(headers),
+        "cross_row_interlinking_graph": cross_row_graph,
+        "output_dir": str(batch_dir),
+        "batch_files": list(batch_written),
+        "rows": row_summaries,
+        "elapsed_ms": elapsed_ms,
+    }
+    _write_json_tracked(batch_dir, "summary.json", batch_summary, batch_written)
+    batch_summary["batch_files"] = batch_written
+    return batch_summary
+
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description=(
+            "Turnkey Local PC Article & CSV/Excel Batch Generator for Enterprise Waterfall v3 "
+            "(60-column L1-L7 pipeline -> publish-ready HTML/MD/JSON deliverables)."
+        )
+    )
+    parser.add_argument(
+        "--keyword",
+        default="",
+        help="Primary target keyword (required unless --batch-csv is provided).",
+    )
+    parser.add_argument(
+        "--location",
+        default="Global",
+        help="Primary target market or location (default: Global).",
+    )
+    parser.add_argument(
+        "--site-base-url",
+        default="",
+        help="Site base URL used for canonical links and Site-DNA (e.g. https://acme.io).",
+    )
+    parser.add_argument(
+        "--site-description",
+        default="",
+        help="Overall site/brand/domain description (populates L1-903).",
+    )
+    parser.add_argument(
+        "--topics-outcome",
+        default="",
+        help="Page topics and desired outcome (e.g. 'Cloud cost governance | Outcome: book FinOps audit').",
+    )
+    parser.add_argument(
+        "--archetype",
+        choices=SUPPORTED_ARCHETYPES,
+        default="informational_blog",
+        help="Content archetype profile (default: informational_blog).",
+    )
+    parser.add_argument(
+        "--batch-csv",
+        default=None,
+        help="Optional path to a multi-row CSV (or .xlsx) batch file.",
+    )
+    parser.add_argument(
+        "--output-dir",
+        default=None,
+        help="Target deliverable directory (default: data/local_articles/<slug>).",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        default=False,
+        help="Run deterministic offline mode with zero external API calls.",
+    )
+    parser.add_argument(
+        "--defer-media",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Defer Stage L5 media generation (default: True; pass --no-defer-media to include L5).",
+    )
+    parser.add_argument(
+        "--cms-target",
+        choices=tuple(CMS_TARGET_MAP.keys()),
+        default="all",
+        help="CMS import payload target (wordpress | webflow | shopify | nextjs | all; default: all).",
+    )
+    parser.add_argument(
+        "--llm-endpoint",
+        default=None,
+        help="Optional HTTP LLM proxy URL for live (non-dry-run) mode (falls back to LLM_PROXY_URL).",
+    )
+    parser.add_argument(
+        "--analysis-date",
+        default=None,
+        help="Optional YYYY-MM-DD analysis date for Google update window checks.",
+    )
+    parser.add_argument(
+        "--max-rows",
+        type=int,
+        default=25,
+        help="Maximum rows to process in --batch-csv mode (default: 25).",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_arg_parser()
+    args = parser.parse_args(argv)
+
+    if not args.batch_csv and not (args.keyword or "").strip():
+        print(
+            "ERROR: Provide --keyword for single-article mode or --batch-csv <path> for batch mode.",
+            file=sys.stderr,
+        )
+        return 2
+
+    executor = None
+    if not args.dry_run:
+        endpoint = (args.llm_endpoint or os.environ.get("LLM_PROXY_URL", "")).strip()
+        if not endpoint:
+            print(
+                "ERROR: Pass --dry-run for deterministic offline local execution, "
+                "or provide --llm-endpoint / set LLM_PROXY_URL for live LLM execution.",
+                file=sys.stderr,
+            )
+            return 2
+        runner = get_stage_runner()
+        api_key = os.environ.get("LLM_PROXY_API_KEY") or os.environ.get(
+            "WATERFALL_LLM_API_KEY"
+        )
+        executor = runner.make_http_llm_executor(endpoint, api_key=api_key)
+
+    try:
+        if args.batch_csv:
+            summary = generate_batch_articles(
+                batch_path=args.batch_csv,
+                output_dir=args.output_dir,
+                site_base_url=args.site_base_url,
+                dry_run=args.dry_run,
+                defer_media=args.defer_media,
+                cms_target=args.cms_target,
+                analysis_date=args.analysis_date,
+                max_rows=args.max_rows,
+                executor=executor,
+            )
+        else:
+            summary = generate_single_article(
+                keyword=args.keyword,
+                location=args.location,
+                site_base_url=args.site_base_url,
+                site_description=args.site_description,
+                topics_outcome=args.topics_outcome,
+                archetype=args.archetype,
+                output_dir=args.output_dir,
+                dry_run=args.dry_run,
+                defer_media=args.defer_media,
+                cms_target=args.cms_target,
+                analysis_date=args.analysis_date,
+                executor=executor,
+            )
+    except (OSError, ValueError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
+    return 0 if summary.get("status") == "PASS" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
