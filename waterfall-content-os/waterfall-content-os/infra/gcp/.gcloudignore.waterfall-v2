@@ -30,6 +30,7 @@
 !/scripts/patch_and_validate_waterfall_v4_8_spec.py
 !/scripts/patch_and_validate_waterfall_v4_8_17_spec.py
 !/scripts/claude_validate_waterfall_spec.py
+!/scripts/Start-LocalSEOStack.ps1
 /search-silo/*
 !/search-silo/deploy-leadenrich.ps1
 /seo_geo_framework.egg-info/
@@ -64,7 +65,8 @@ nul
 /waterfall-content-os/waterfall-content-os/apps/api/src/*
 !/waterfall-content-os/waterfall-content-os/apps/api/src/app.ts
 /waterfall-content-os/waterfall-content-os/dist/
-/waterfall-content-os/waterfall-content-os/docs/
+/waterfall-content-os/waterfall-content-os/docs/*
+!/waterfall-content-os/waterfall-content-os/docs/LOCAL_PC_QUICKSTART.md
 /waterfall-content-os/waterfall-content-os/examples/
 /waterfall-content-os/waterfall-content-os/node_modules/
 /waterfall-content-os/waterfall-content-os/seeds/
