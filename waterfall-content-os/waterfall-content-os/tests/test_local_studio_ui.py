@@ -146,6 +146,7 @@ class TestLocalStudioUI(unittest.TestCase):
             "/v2/local-graphs",
             "/v2/local-graphs/run-article",
             "/v2/local-graphs/run-council",
+            "/v2/site-discovery",
         )
         for ep in required_endpoints:
             self.assertIn(ep, self.html, f"Missing API endpoint hook: {ep}")
@@ -361,6 +362,94 @@ class TestLocalStudioUI(unittest.TestCase):
             self.assertTrue(content.startswith("<!DOCTYPE html>"))
             self.assertIn('"http://127.0.0.1:8088"', content)
             self.assertIn("/v2/generate-masterpiece", content)
+            self.assertIn(f"v{STUDIO_MOD.STUDIO_VERSION}", content)
+
+    def test_studio_version_rendered_in_header_badge(self) -> None:
+        self.assertIn("studio_version_badge", self.dom.ids)
+        self.assertIn(f"v{STUDIO_MOD.STUDIO_VERSION}", self.html)
+        self.assertNotIn("__STUDIO_VERSION__", self.html)
+
+    def test_site_discovery_panel_and_endpoint_wiring(self) -> None:
+        for el_id in (
+            "site_discovery_panel",
+            "discovery_status_badge",
+            "discovery_domain_input",
+            "discovery_site_type",
+            "discovery_evidence_notes",
+            "btn_run_site_discovery",
+            "btn_clear_site_discovery",
+            "discovery_summary_grid",
+            "discovery_questions_list",
+            "discovery_prompt_block",
+            "discovery_result_json",
+        ):
+            self.assertIn(el_id, self.dom.ids, f"Missing Site Discovery UI element id={el_id!r}")
+
+        self.assertEqual(
+            self.dom.select_options.get("discovery_site_type"),
+            [
+                "",
+                "local_service",
+                "b2b_saas",
+                "professional_services",
+                "ecommerce",
+                "editorial_media",
+                "general",
+            ],
+        )
+        for token in (
+            "/v2/site-discovery",
+            "site_discovery_v1",
+            "evidence_summary",
+            "prompt_block",
+            "discovery_questions",
+        ):
+            self.assertIn(token, self.html, f"Missing Site Discovery token: {token!r}")
+
+        # Verify all Site Discovery JS renderers avoid innerHTML (XSS-safe DOM APIs only)
+        for fn_name in (
+            "function buildDiscoveryMetricCard",
+            "function renderSiteDiscovery",
+            "function clearSiteDiscovery",
+            "async function runSiteDiscovery",
+        ):
+            start = self.html.find(fn_name)
+            self.assertNotEqual(start, -1, f"Missing Site Discovery JS function: {fn_name}")
+            next_async = self.html.find("\n  async function ", start + len(fn_name))
+            next_sync = self.html.find("\n  function ", start + len(fn_name))
+            next_bind = self.html.find('\n  $("brief_form")', start + len(fn_name))
+            bounds = [i for i in (next_async, next_sync, next_bind) if i != -1]
+            end = min(bounds) if bounds else len(self.html)
+            body = self.html[start:end]
+            self.assertNotIn("innerHTML", body, f"{fn_name} must never use innerHTML")
+
+        # Verify payload shape sent by Studio JS is accepted by local POST /v2/site-discovery handler
+        server_script = REPO_ROOT / "scripts" / "run_local_waterfall_server.py"
+        spec = importlib.util.spec_from_file_location("wf_local_srv_studio_check", str(server_script))
+        assert spec and spec.loader
+        srv_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(srv_mod)
+
+        code, resp = srv_mod.handle_site_discovery_request(
+            {
+                "url": "https://acme-cloud.io",
+                "site_type": "b2b_saas",
+                "content_type": "technical_deep_dive",
+                "site_description": "Enterprise B2B SaaS workflow automation platform.",
+                "topic": "distributed workflow telemetry",
+                "location": "Global",
+                "first_party_evidence": [
+                    "ISO 27001 certified security controls",
+                    "99.98% measured API uptime across Q1 telemetry",
+                ],
+            }
+        )
+        self.assertEqual(code, 200)
+        self.assertEqual(resp["schema_version"], "site_discovery_v1")
+        self.assertEqual(resp["site_type"], "b2b_saas")
+        self.assertEqual(resp["evidence_summary"]["canonical_count"], 2)
+        self.assertTrue(resp["plan"]["discovery_questions"])
+        self.assertIn("Site Type: b2b_saas", resp["prompt_block"])
 
 
 if __name__ == "__main__":

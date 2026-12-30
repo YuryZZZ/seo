@@ -15,6 +15,7 @@ CLI:
 from __future__ import annotations
 
 import argparse
+import html
 import json
 from pathlib import Path
 
@@ -748,7 +749,7 @@ details.trace-payload-details summary {
   <div class="brand">
     <div class="brand-mark">W2</div>
     <div>
-      <h1>Waterfall v2 — Local PC Content Studio</h1>
+      <h1>Waterfall v2 — Local PC Content Studio <span id="studio_version_badge" class="pill" style="font-size:11px;padding:2px 8px;vertical-align:middle;">v__STUDIO_VERSION__</span></h1>
       <div class="sub">Zero-dependency 60-column article generator &amp; CMS pack compiler</div>
     </div>
   </div>
@@ -1174,6 +1175,61 @@ __CONTENT_TYPE_OPTIONS__
         <pre id="graph_result_json" class="code-box">Click "Refresh Local Graphs", "Run Article Graph", or "Run 5-Model Council Graph".</pre>
       </div>
     </section>
+
+    <section id="site_discovery_panel" class="card" aria-label="Site Discovery Panel" style="margin-top:4px;">
+      <div class="preview-toolbar" style="margin-bottom:10px;">
+        <div>
+          <span class="section-title" style="margin:0;">Autonomous Site Discovery (POST /v2/site-discovery)</span>
+          <h3 style="margin:2px 0 0;">Per-Site Discovery Plan &amp; First-Party Evidence Normalizer</h3>
+        </div>
+        <div class="download-group">
+          <span id="discovery_status_badge" class="pill">Site Discovery: idle</span>
+          <button type="button" class="btn primary sm" id="btn_run_site_discovery" aria-label="Run Site Discovery Plan">Run Site Discovery</button>
+          <button type="button" class="btn sm" id="btn_clear_site_discovery" aria-label="Clear Site Discovery Results">Clear</button>
+        </div>
+      </div>
+
+      <div class="inline-form-grid" style="margin-bottom:10px;">
+        <div class="field" style="margin-bottom:0;">
+          <label for="discovery_domain_input">Target Domain or Site URL</label>
+          <input id="discovery_domain_input" name="discovery_domain" type="text" placeholder="e.g. https://acme-cloud.io or acme-cloud.io" aria-label="Site Discovery Domain or URL">
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="discovery_site_type">Site Type (optional override)</label>
+          <select id="discovery_site_type" name="discovery_site_type" aria-label="Site Discovery Site Type">
+            <option value="">Auto-detect from profile signals</option>
+            <option value="local_service">Local Service</option>
+            <option value="b2b_saas">B2B SaaS</option>
+            <option value="professional_services">Professional Services</option>
+            <option value="ecommerce">E-Commerce</option>
+            <option value="editorial_media">Editorial / Media</option>
+            <option value="general">General</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field" style="margin-bottom:10px;">
+        <label for="discovery_evidence_notes">Optional First-Party Evidence Notes (one statement per line, or JSON array)</label>
+        <textarea id="discovery_evidence_notes" name="discovery_evidence_notes" placeholder="e.g. ISO 27001 certified security controls&#10;99.98% measured API uptime across Q1 telemetry" aria-label="Site Discovery Optional Evidence Notes"></textarea>
+      </div>
+
+      <div id="discovery_summary_grid" class="metrics-grid" style="margin-bottom:10px;"></div>
+
+      <div class="card" style="margin-bottom:10px;">
+        <h3>Discovery Questions (site_discovery_v1)</h3>
+        <div id="discovery_questions_list" class="status-msg">Enter a domain or site brief signals and click <strong>Run Site Discovery</strong>.</div>
+      </div>
+
+      <div class="card" style="margin-bottom:10px;">
+        <h3>Metadata-Only Discovery Prompt Block</h3>
+        <pre id="discovery_prompt_block" class="code-box">Run Site Discovery to preview the metadata-only prompt block (never leaks raw evidence statements or sources).</pre>
+      </div>
+
+      <details>
+        <summary style="cursor:pointer;color:var(--text-muted);font-size:12px;font-weight:600;">Full site_discovery_v1 JSON Payload</summary>
+        <pre id="discovery_result_json" class="code-box" style="margin-top:8px;">Run Site Discovery to inspect the deterministic site_discovery_v1 response.</pre>
+      </details>
+    </section>
   </main>
 </div>
 
@@ -1201,6 +1257,7 @@ __CONTENT_TYPE_OPTIONS__
     lastLibrary: null,
     lastLocalTraces: null,
     lastApproval: null,
+    lastSiteDiscovery: null,
     previewMode: "html",
     activeStage: "ALL",
     activeTier: "ALL",
@@ -2605,6 +2662,163 @@ __CONTENT_TYPE_OPTIONS__
     }
   }
 
+  function buildDiscoveryMetricCard(label, value, subtext) {
+    const card = document.createElement("div");
+    card.className = "metric";
+    const k = document.createElement("div");
+    k.className = "k";
+    k.textContent = String(label || "");
+    const v = document.createElement("div");
+    v.className = "v";
+    v.style.fontSize = "13px";
+    v.textContent = String(value == null ? "—" : value);
+    card.appendChild(k);
+    card.appendChild(v);
+    if (subtext) {
+      const sub = document.createElement("div");
+      sub.style.fontSize = "11px";
+      sub.style.color = "var(--text-muted)";
+      sub.style.marginTop = "4px";
+      sub.textContent = String(subtext);
+      card.appendChild(sub);
+    }
+    return card;
+  }
+
+  function renderSiteDiscovery(data) {
+    const badge = $("discovery_status_badge");
+    const grid = $("discovery_summary_grid");
+    const qHost = $("discovery_questions_list");
+    const promptPre = $("discovery_prompt_block");
+    const jsonPre = $("discovery_result_json");
+
+    if (!data || typeof data !== "object") {
+      badge.className = "pill";
+      badge.textContent = "Site Discovery: idle";
+      grid.replaceChildren();
+      const emptyMsg = document.createElement("span");
+      emptyMsg.textContent = "Enter a domain or site brief signals and click Run Site Discovery.";
+      qHost.replaceChildren(emptyMsg);
+      promptPre.textContent = "Run Site Discovery to preview the metadata-only prompt block (never leaks raw evidence statements or sources).";
+      jsonPre.textContent = "Run Site Discovery to inspect the deterministic site_discovery_v1 response.";
+      return;
+    }
+
+    const plan = (data.plan && typeof data.plan === "object") ? data.plan : {};
+    const evSummary = (data.evidence_summary && typeof data.evidence_summary === "object") ? data.evidence_summary : {};
+    const siteType = String(data.site_type || plan.site_type || "general");
+    const confidence = Number(data.site_type_confidence != null ? data.site_type_confidence : (plan.site_type_confidence || 0));
+    const canonicalCount = Number(evSummary.canonical_count || 0);
+    const coverageRatio = Number(evSummary.coverage_ratio || 0);
+    const isSufficient = Boolean(evSummary.is_sufficient_for_claims);
+    const suppliedCats = Array.isArray(evSummary.supplied_categories) ? evSummary.supplied_categories : [];
+    const missingCats = Array.isArray(evSummary.missing_categories) ? evSummary.missing_categories : [];
+    const questions = Array.isArray(plan.discovery_questions) ? plan.discovery_questions : [];
+
+    badge.className = "pill " + (isSufficient ? "ok" : "warn");
+    badge.textContent = "Site Discovery: " + siteType + " (" + confidence.toFixed(2) + ")";
+
+    grid.replaceChildren(
+      buildDiscoveryMetricCard("Site Type & Confidence", siteType, "confidence " + confidence.toFixed(2) + " | " + String(data.schema_version || "site_discovery_v1")),
+      buildDiscoveryMetricCard("Evidence Summary", canonicalCount + " item(s)", "coverage " + Math.round(coverageRatio * 100) + "% | " + (isSufficient ? "sufficient" : "gaps open")),
+      buildDiscoveryMetricCard("Supplied Categories", suppliedCats.length ? suppliedCats.join(", ") : "none", ""),
+      buildDiscoveryMetricCard("Missing Required Categories", missingCats.length ? missingCats.join(", ") : "none", "")
+    );
+
+    if (questions.length) {
+      const ol = document.createElement("ol");
+      ol.style.margin = "0";
+      ol.style.paddingLeft = "18px";
+      questions.forEach((q) => {
+        if (!q || typeof q !== "object") return;
+        const li = document.createElement("li");
+        li.style.marginBottom = "6px";
+        const tag = document.createElement("span");
+        tag.className = "tag";
+        tag.style.marginRight = "6px";
+        tag.textContent = "[P" + String(q.priority != null ? q.priority : "?") + "] " + String(q.id || "") + " (" + String(q.category || q.evidence_category || "other") + ")";
+        const qText = document.createElement("span");
+        qText.textContent = String(q.question || "");
+        li.appendChild(tag);
+        li.appendChild(qText);
+        ol.appendChild(li);
+      });
+      qHost.replaceChildren(ol);
+    } else {
+      const noQ = document.createElement("span");
+      noQ.textContent = "No discovery questions returned.";
+      qHost.replaceChildren(noQ);
+    }
+
+    promptPre.textContent = String(data.prompt_block || "");
+    jsonPre.textContent = JSON.stringify(data, null, 2);
+  }
+
+  function clearSiteDiscovery() {
+    state.lastSiteDiscovery = null;
+    $("discovery_domain_input").value = "";
+    $("discovery_site_type").value = "";
+    $("discovery_evidence_notes").value = "";
+    renderSiteDiscovery(null);
+  }
+
+  async function runSiteDiscovery() {
+    const rawTarget = ($("discovery_domain_input").value || $("site_base_url").value || "").trim();
+    const siteType = ($("discovery_site_type").value || "").trim();
+    const rawNotes = ($("discovery_evidence_notes").value || "").trim();
+    const siteDesc = ($("overall_site_description").value || "").trim();
+    const keyword = ($("keyword").value || "").trim();
+    const locationVal = ($("location").value || "").trim();
+    const contentType = ($("content_type_profile").value || "").trim();
+
+    const payload = {};
+    if (rawTarget) {
+      if (rawTarget.indexOf("://") !== -1) {
+        payload.url = rawTarget;
+      } else {
+        payload.domain = rawTarget;
+      }
+    }
+    if (siteType) payload.site_type = siteType;
+    if (contentType) payload.content_type = contentType;
+    if (siteDesc) payload.site_description = siteDesc;
+    if (keyword) payload.topic = keyword;
+    if (locationVal) payload.location = locationVal;
+    if (rawNotes) {
+      if (rawNotes.charAt(0) === "[" || rawNotes.charAt(0) === "{") {
+        try {
+          payload.first_party_evidence = JSON.parse(rawNotes);
+        } catch (_) {
+          payload.first_party_evidence = rawNotes.split(/\\r?\\n/).map((s) => s.trim()).filter(Boolean);
+        }
+      } else {
+        payload.first_party_evidence = rawNotes.split(/\\r?\\n/).map((s) => s.trim()).filter(Boolean);
+      }
+    }
+
+    $("btn_run_site_discovery").disabled = true;
+    $("discovery_status_badge").className = "pill warn";
+    $("discovery_status_badge").textContent = "Site Discovery: running...";
+    setStatus("Running <strong>POST /v2/site-discovery</strong>...");
+    try {
+      const data = await apiFetch("/v2/site-discovery", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      state.lastSiteDiscovery = data;
+      renderSiteDiscovery(data);
+      setStatus("Site Discovery completed (<strong>" + escHtml(data.site_type || "general") + "</strong>, schema " + escHtml(data.schema_version || "site_discovery_v1") + ").");
+    } catch (err) {
+      $("discovery_status_badge").className = "pill err";
+      $("discovery_status_badge").textContent = "Site Discovery: error";
+      $("discovery_result_json").textContent = String(err && err.message ? err.message : err);
+      setStatus("Site Discovery failed: <strong>" + escHtml(err && err.message ? err.message : err) + "</strong>");
+    } finally {
+      $("btn_run_site_discovery").disabled = false;
+    }
+  }
+
   $("brief_form").addEventListener("submit", runGenerateMasterpiece);
   $("brief_form").addEventListener("keydown", (ev) => {
     if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") {
@@ -2626,6 +2840,8 @@ __CONTENT_TYPE_OPTIONS__
   $("btn_list_local_graphs").addEventListener("click", () => runListLocalGraphs(false));
   $("btn_run_article_graph").addEventListener("click", runArticleGraph);
   $("btn_run_council_graph").addEventListener("click", runCouncilGraph);
+  $("btn_run_site_discovery").addEventListener("click", runSiteDiscovery);
+  $("btn_clear_site_discovery").addEventListener("click", clearSiteDiscovery);
 
   // Auto-populate Live Provider Status Bar, Local Config, Council Field Selector & 60-Column Spec Explorer
   populateCouncilFieldOptions();
@@ -2658,8 +2874,10 @@ def render_studio_html(api_base: str = "") -> str:
         f'            <option value="{value}">{label}</option>'
         for value, label in CONTENT_TYPE_PROFILES
     )
+    safe_version = html.escape(STUDIO_VERSION, quote=True)
     return (
-        _HTML_TEMPLATE.replace("__CONTENT_TYPE_OPTIONS__", options_html)
+        _HTML_TEMPLATE.replace("__STUDIO_VERSION__", safe_version)
+        .replace("__CONTENT_TYPE_OPTIONS__", options_html)
         .replace("__API_BASE_JSON__", api_base_json)
         .replace("__COLUMN_SPECS_JSON__", column_specs_json)
     )
