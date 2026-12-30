@@ -3,7 +3,7 @@ import json
 import re
 from typing import Dict, List, Optional, Any, Callable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 
 logger = logging.getLogger(__name__)
@@ -22,7 +22,7 @@ class CallIntent(Enum):
 class ConversationTurn:
     role: str  # 'user' or 'assistant'
     content: str
-    timestamp: str = field(default_factory=lambda: datetime.utcnow().isoformat())
+    timestamp: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     intent: Optional[str] = None
 
 
@@ -104,14 +104,14 @@ RESPONSE FORMAT: Speak naturally as if on a phone call. Do not use markdown or f
         self.current_session = CallSession(
             session_id=session_id or str(uuid.uuid4()),
             business_name=self.business_name,
-            start_time=datetime.utcnow().isoformat()
+            start_time=datetime.now(timezone.utc).isoformat()
         )
         return self.current_session
     
     def end_session(self) -> CallSession:
         """End current call session."""
         if self.current_session:
-            self.current_session.end_time = datetime.utcnow().isoformat()
+            self.current_session.end_time = datetime.now(timezone.utc).isoformat()
         return self.current_session
     
     def process_incoming_audio(self, audio_stream: bytes) -> str:

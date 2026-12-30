@@ -12,7 +12,7 @@ Usage:
         assert google_serp_result["position"] == 1
 """
 import pytest
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, List, Any, Optional
 
 
@@ -131,7 +131,7 @@ def serp_response_page():
         return {
             "keyword": keyword,
             "engine": engine,
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
             "results": results,
             "total": results_count,
             "features": features,

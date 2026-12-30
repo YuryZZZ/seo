@@ -31,13 +31,6 @@ INTENTIONAL_UTCNOW_CALLS: frozenset[tuple[str, str]] = frozenset(
     }
 )
 
-# Bounded legacy allowlist for out-of-scope files (optional-dep voice agent + legacy test fixture).
-# No new hits may ever be added anywhere in src/ or tests/; shrinking these counts is always allowed.
-LEGACY_UTCNOW_MAX_HITS: dict[str, int] = {
-    "src/ai_voice_agent.py": 3,
-    "tests/fixtures/serp_fixtures.py": 1,
-}
-
 
 def _tracked_py_files() -> list[str]:
     out = subprocess.check_output(
@@ -90,23 +83,24 @@ def test_zero_utcfromtimestamp_across_tracked_src_and_tests() -> None:
     assert utcf == [], f"Deprecated utcfromtimestamp() found: {utcf}"
 
 
-def test_zero_new_utcnow_across_tracked_src_and_tests() -> None:
+def test_zero_utcnow_across_all_tracked_src_and_tests() -> None:
     files = _tracked_py_files()
     utcnow, _utcf, _http_422 = _scan_deprecation_antipatterns(files)
+    assert utcnow == [], f"Deprecated datetime.utcnow() call(s) found: {utcnow}"
 
-    unexpected: list[tuple[str, int, str]] = []
-    legacy_counts: dict[str, int] = {}
-    for rel, lineno, expr in utcnow:
-        if rel in LEGACY_UTCNOW_MAX_HITS:
-            legacy_counts[rel] = legacy_counts.get(rel, 0) + 1
-        else:
-            unexpected.append((rel, lineno, expr))
 
-    assert unexpected == [], f"Unexpected datetime.utcnow() call(s) found: {unexpected}"
-    for rel, count in legacy_counts.items():
-        assert count <= LEGACY_UTCNOW_MAX_HITS[rel], (
-            f"Legacy utcnow() hit count grew in {rel}: {count} > {LEGACY_UTCNOW_MAX_HITS[rel]}"
-        )
+def test_ai_voice_agent_timestamps_are_timezone_aware_utc() -> None:
+    from src.ai_voice_agent import AIVoiceAgent, ConversationTurn
+
+    turn = ConversationTurn(role="user", content="hello")
+    assert "+00:00" in turn.timestamp or turn.timestamp.endswith("Z")
+
+    agent = AIVoiceAgent({"business_name": "Acme"})
+    session = agent.start_session("sess-1")
+    assert "+00:00" in session.start_time or session.start_time.endswith("Z")
+    ended = agent.end_session()
+    assert ended is not None and ended.end_time is not None
+    assert "+00:00" in ended.end_time or ended.end_time.endswith("Z")
 
 
 def test_schemas_validation_enrich_uses_http_422_unprocessable_content_without_deprecation() -> None:
