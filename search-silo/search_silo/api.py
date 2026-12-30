@@ -21,6 +21,7 @@ from datetime import date, timedelta
 from typing import Annotated, Any, Optional
 
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
@@ -48,7 +49,54 @@ from .providers import bing as bing_mod
 from .registry import ENGINES, Registry
 from .store import Store
 
+LOCALHOST_CORS_ORIGIN_REGEX = r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$"
+CORS_ALLOW_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+CORS_ALLOW_HEADERS = ["Authorization", "X-Silo-Token", "Content-Type", "Accept"]
+
+
+def _is_production_env() -> bool:
+    return (
+        bool((os.getenv("K_SERVICE") or "").strip())
+        or bool((os.getenv("CLOUD_RUN_JOB") or "").strip())
+        or (os.getenv("SEARCH_SILO_ENV") or "").strip().lower() == "production"
+    )
+
+
+def _cors_explicit_origins() -> list[str]:
+    raw = (os.getenv("SEARCH_SILO_CORS_ORIGINS") or "").strip()
+    if not raw:
+        return []
+    origins: list[str] = []
+    for part in raw.split(","):
+        origin = part.strip().rstrip("/")
+        if not origin or origin == "*" or "*" in origin:
+            continue
+        if not origin.startswith(("http://", "https://")):
+            continue
+        if origin not in origins:
+            origins.append(origin)
+    return origins
+
+
+def _configure_cors(target_app: FastAPI) -> bool:
+    """Register localhost-only CORS outside production, or explicit non-wildcard origins when configured."""
+    is_prod = _is_production_env()
+    explicit_origins = _cors_explicit_origins()
+    if is_prod and not explicit_origins:
+        return False
+    target_app.add_middleware(
+        CORSMiddleware,
+        allow_origins=explicit_origins,
+        allow_origin_regex=None if is_prod else LOCALHOST_CORS_ORIGIN_REGEX,
+        allow_credentials=True,
+        allow_methods=CORS_ALLOW_METHODS,
+        allow_headers=CORS_ALLOW_HEADERS,
+    )
+    return True
+
+
 app = FastAPI(title="search-silo", version="0.2.0")
+_configure_cors(app)
 reg = Registry()
 cloud_vault.install_token_sources()
 
@@ -746,9 +794,13 @@ def volumes(req: VolumesRequest):
     dom = checked_domain(req.own_domain)
     country = _norm_country(req.country)
     language = _norm_lang(req.language)
+    kws: Optional[list[str]] = None
+    if req.keywords is not None:
+        kws = _clean_keywords(req.keywords)
+        if not kws:
+            raise HTTPException(422, "keywords are required")
     store = store_for(dom)
     try:
-        kws = list(dict.fromkeys(req.keywords)) if req.keywords else None
         return competitors.fetch_volumes(store, reg, kws, country, language)
     finally:
         store.close()
@@ -1063,10 +1115,7 @@ def _cookie_secure(request: Request) -> bool:
         return True
     if _trust_proxy_headers() and _valid_proto(request.headers.get("x-forwarded-proto") or "") == "https":
         return True
-    return (
-        bool((os.getenv("K_SERVICE") or "").strip())
-        or (os.getenv("SEARCH_SILO_ENV") or "").strip().lower() == "production"
-    )
+    return _is_production_env()
 
 
 def _sign_oauth_browser_state(service: str, family: str, authed: bool, admin_actor: str = "") -> str:
@@ -1448,7 +1497,7 @@ def auth_google_callback(request: Request, code: str = "", state: str = "", erro
         value=web_auth.make_session_cookie(user["email"], user.get("name", "")),
         max_age=web_auth.SESSION_TTL_S,
         httponly=True,
-        secure=True,
+        secure=_cookie_secure(request),
         samesite="lax",
     )
     return resp

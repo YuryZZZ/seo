@@ -467,7 +467,7 @@ $("btn-load-site").addEventListener("click", async () => {
 });
 
 window.generatePageForNode = async function(service, title, slug, keyword) {
-  const dom = $("domain").value.trim() || (LAST_MAP && LAST_MAP.site && LAST_MAP.site.own_domain) || "costs-and-contracts.co.uk";
+  const dom = $("domain").value.trim() || (LAST_MAP && LAST_MAP.site && LAST_MAP.site.own_domain) || PRESET_SITE.domain;
   const mdl = $("llm-model").value || "gemini-4-carbon";
   $("domain").value = dom;
   addMsg("user", `Generate 2027 competitor-beating page for "${title}" (${slug}) targeting "${keyword}" via Langflow 1.14.1 (${mdl})`);
