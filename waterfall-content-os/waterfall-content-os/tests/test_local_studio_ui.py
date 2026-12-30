@@ -542,6 +542,91 @@ class TestLocalStudioUI(unittest.TestCase):
         self.assertIn('href="http://127.0.0.1:8081/"', self.html)
         self.assertIn('rel="noopener noreferrer"', self.html)
 
+    def test_interactive_evidence_intake_qa_and_vault_ui(self) -> None:
+        """TASK-271: Interactive per-website evidence intake, Q&A interview & vault workflow inside #site_discovery_panel."""
+        required_ids = (
+            "evidence_interview_workflow",
+            "ev_workflow_status_badge",
+            "ev_site_url",
+            "ev_keyword",
+            "ev_local_paths",
+            "ev_crawl_toggle",
+            "use_vault_evidence_toggle",
+            "btn_ev_ingest",
+            "btn_ev_load_vault",
+            "btn_ev_submit",
+            "ev_blocked_banner",
+            "ev_readiness_badges",
+            "ev_badge_l4_904",
+            "ev_badge_l6_501",
+            "ev_badge_l6_502",
+            "ev_actionable_gaps",
+            "ev_extracted_list",
+            "ev_questions_form",
+            "ev_vault_list",
+        )
+        for el_id in required_ids:
+            self.assertIn(el_id, self.dom.ids, f"Missing Evidence Intake/Vault element id={el_id!r}")
+
+        self.assertEqual(self.dom.input_types.get("ev_crawl_toggle"), "checkbox")
+        self.assertEqual(self.dom.input_types.get("use_vault_evidence_toggle"), "checkbox")
+
+        # Verify evidence workflow lives inside #site_discovery_panel
+        panel_start = self.html.find('id="site_discovery_panel"')
+        panel_end = self.html.find('id="local_graphs_panel"')
+        self.assertGreater(panel_start, 0)
+        self.assertGreater(panel_end, panel_start)
+        panel_slice = self.html[panel_start:panel_end]
+        for marker in (
+            'id="evidence_interview_workflow"',
+            'id="use_vault_evidence_toggle"',
+            'id="btn_ev_ingest"',
+            'id="btn_ev_submit"',
+            'id="btn_ev_load_vault"',
+            'id="ev_blocked_banner"',
+            'id="ev_extracted_list"',
+            'id="ev_questions_form"',
+        ):
+            self.assertIn(marker, panel_slice, f"{marker} must be nested inside #site_discovery_panel")
+
+        for token in (
+            "/v2/evidence/ingest",
+            "/v2/evidence/interview/submit",
+            "/v2/evidence/vault",
+            "use_vault_evidence",
+            "L4-904",
+            "L6-501",
+            "L6-502",
+            "READY_FOR_HUMAN_REVIEW",
+            "INSUFFICIENT_EVIDENCE",
+            "HTTP 403",
+            "Ingest Site &amp; Generate Tailored Questions",
+            "Compile &amp; Save to Site Evidence Vault",
+            "Load Vault Evidence",
+        ):
+            self.assertIn(token, self.html, f"Missing Evidence Workflow token: {token!r}")
+
+        for fn_name in (
+            "function renderEvidenceBlockedBanner",
+            "function renderEvidenceReadinessBadges",
+            "function renderExtractedEvidenceList",
+            "function renderTailoredQuestionsForm",
+            "function renderEvidenceVaultList",
+            "async function runEvidenceIngest",
+            "async function runEvidenceInterviewSubmit",
+            "async function runLoadEvidenceVault",
+            "async function runDeleteVaultItem",
+        ):
+            start = self.html.find(fn_name)
+            self.assertNotEqual(start, -1, f"Missing Evidence Workflow JS function: {fn_name}")
+            next_async = self.html.find("\n  async function ", start + len(fn_name))
+            next_sync = self.html.find("\n  function ", start + len(fn_name))
+            next_bind = self.html.find('\n  $("brief_form")', start + len(fn_name))
+            bounds = [i for i in (next_async, next_sync, next_bind) if i != -1]
+            end = min(bounds) if bounds else len(self.html)
+            body = self.html[start:end]
+            self.assertNotIn("innerHTML", body, f"{fn_name} must never use innerHTML")
+
 
 if __name__ == "__main__":
     unittest.main()

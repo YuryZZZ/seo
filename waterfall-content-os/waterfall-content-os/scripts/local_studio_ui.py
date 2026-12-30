@@ -1253,6 +1253,76 @@ __CONTENT_TYPE_OPTIONS__
         <summary style="cursor:pointer;color:var(--text-muted);font-size:12px;font-weight:600;">Full site_discovery_v1 JSON Payload</summary>
         <pre id="discovery_result_json" class="code-box" style="margin-top:8px;">Run Site Discovery to inspect the deterministic site_discovery_v1 response.</pre>
       </details>
+
+      <div id="evidence_interview_workflow" class="card" style="margin-top:12px;">
+        <div class="preview-toolbar" style="margin-bottom:10px;">
+          <div>
+            <span class="section-title" style="margin:0;">Interactive Per-Website Evidence Intake &amp; Q&amp;A Vault (/v2/evidence/*)</span>
+            <h3 style="margin:2px 0 0;">Site Evidence Discovery, Verification &amp; L4-904 / L6-501 Readiness</h3>
+          </div>
+          <div class="download-group">
+            <span id="ev_workflow_status_badge" class="pill">Evidence Vault: idle</span>
+            <button type="button" class="btn primary sm" id="btn_ev_ingest" aria-label="Ingest Site and Generate Tailored Questions">Ingest Site &amp; Generate Tailored Questions</button>
+            <button type="button" class="btn sm" id="btn_ev_load_vault" aria-label="Load Vault Evidence">Load Vault Evidence</button>
+          </div>
+        </div>
+
+        <div class="inline-form-grid" style="margin-bottom:10px;">
+          <div class="field" style="margin-bottom:0;">
+            <label for="ev_site_url">Site URL (Evidence Vault Key)</label>
+            <input id="ev_site_url" name="ev_site_url" type="url" placeholder="https://acme-cloud.io" aria-label="Evidence Intake Site URL">
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="ev_keyword">Target Keyword (Tailored Q&amp;A Context)</label>
+            <input id="ev_keyword" name="ev_keyword" type="text" placeholder="e.g. enterprise workflow automation audit" aria-label="Evidence Intake Target Keyword">
+          </div>
+        </div>
+
+        <div class="field" style="margin-bottom:10px;">
+          <label for="ev_local_paths">Optional Local Paths (HTML / Markdown / TXT files or folder drop for HTTP 403 / offline fallback — one path per line)</label>
+          <textarea id="ev_local_paths" name="ev_local_paths" placeholder="e.g. C:/site-exports/about.html&#10;C:/site-exports/case-studies.md" aria-label="Optional Local File or Folder Paths for Evidence Ingest"></textarea>
+        </div>
+
+        <div class="toggles" style="margin-bottom:10px;">
+          <label class="toggle-box" for="ev_crawl_toggle">
+            <input id="ev_crawl_toggle" name="ev_crawl_toggle" type="checkbox" checked>
+            <span>Polite site crawl (auto-falls back on HTTP 403)</span>
+          </label>
+          <label class="toggle-box" for="use_vault_evidence_toggle">
+            <input id="use_vault_evidence_toggle" name="use_vault_evidence_toggle" type="checkbox" checked>
+            <span>Use Vault Evidence in Article Generation (use_vault_evidence)</span>
+          </label>
+        </div>
+
+        <div id="ev_blocked_banner" class="card" role="alert" style="display:none;margin-bottom:10px;border-color:rgba(245, 158, 11, 0.55);background:var(--warn-soft);"></div>
+
+        <div id="ev_readiness_badges" class="download-group" style="margin-bottom:10px;flex-wrap:wrap;">
+          <span id="ev_badge_l4_904" class="pill">L4-904: not evaluated</span>
+          <span id="ev_badge_l6_501" class="pill">L6-501: —</span>
+          <span id="ev_badge_l6_502" class="pill">L6-502: BLOCKED</span>
+        </div>
+
+        <div id="ev_actionable_gaps" class="status-msg" style="margin-bottom:10px;">Ingest a site or load its Evidence Vault to evaluate L4-904 / L6-501 / L6-502 readiness.</div>
+
+        <div class="card" style="margin-bottom:10px;">
+          <h3>1. Extracted Evidence Candidates (Check Verified Claims)</h3>
+          <div id="ev_extracted_list" class="status-msg">Click <strong>Ingest Site &amp; Generate Tailored Questions</strong> to extract candidate claims from the site or dropped local files.</div>
+        </div>
+
+        <div class="card" style="margin-bottom:10px;">
+          <h3>2. Tailored Per-Website Q&amp;A Interview</h3>
+          <div id="ev_questions_form" class="status-msg">Tailored site-specific and keyword-specific questions will appear here after ingestion.</div>
+          <div class="preview-toolbar" style="margin-top:10px;">
+            <span class="status-msg">Answers and checked claims are normalized into canonical first-party evidence and saved to the per-site SQLite vault.</span>
+            <button type="button" class="btn primary sm" id="btn_ev_submit" aria-label="Compile and Save to Site Evidence Vault">Compile &amp; Save to Site Evidence Vault</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>3. Stored Site Evidence Vault</h3>
+          <div id="ev_vault_list" class="status-msg">Click <strong>Load Vault Evidence</strong> or save interview answers to view persisted per-site evidence.</div>
+        </div>
+      </div>
     </section>
 
     <section id="local_graphs_panel" class="card" aria-label="Local Graphs Status Panel" style="margin-top:4px;">
@@ -1299,6 +1369,11 @@ __CONTENT_TYPE_OPTIONS__
     lastLocalTraces: null,
     lastApproval: null,
     lastSiteDiscovery: null,
+    lastEvidenceIngest: null,
+    lastEvidenceSubmit: null,
+    lastEvidenceVault: null,
+    extractedEvidenceItems: [],
+    tailoredQuestions: [],
     previewMode: "html",
     activeStage: "ALL",
     activeTier: "ALL",
@@ -1414,6 +1489,16 @@ __CONTENT_TYPE_OPTIONS__
     };
     if (chosenModel && chosenModel.toLowerCase() !== "auto") {
       payload.llm_model = chosenModel;
+    }
+    const vaultToggle = $("use_vault_evidence_toggle");
+    if (vaultToggle && vaultToggle.checked) {
+      payload.use_vault_evidence = true;
+      if (!payload.site_base_url) {
+        const evUrlEl = $("ev_site_url");
+        const discUrlEl = $("discovery_domain_input");
+        const fallbackUrl = ((evUrlEl && evUrlEl.value) || (discUrlEl && discUrlEl.value) || "").trim();
+        if (fallbackUrl) payload.site_base_url = fallbackUrl;
+      }
     }
     return payload;
   }
@@ -3066,6 +3151,453 @@ __CONTENT_TYPE_OPTIONS__
     }
   }
 
+  function resolveEvidenceSiteUrl() {
+    const evEl = $("ev_site_url");
+    const discEl = $("discovery_domain_input");
+    const briefEl = $("site_base_url");
+    return String(
+      (evEl && evEl.value) || (discEl && discEl.value) || (briefEl && briefEl.value) || ""
+    ).trim();
+  }
+
+  function resolveEvidenceKeyword() {
+    const evKw = $("ev_keyword");
+    const briefKw = $("keyword");
+    return String((evKw && evKw.value) || (briefKw && briefKw.value) || "").trim();
+  }
+
+  function parseEvidenceLocalPaths() {
+    const el = $("ev_local_paths");
+    const raw = el ? String(el.value || "") : "";
+    return raw
+      .split(/\\r?\\n/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  function renderEvidenceBlockedBanner(blocked, reason, hint) {
+    const banner = $("ev_blocked_banner");
+    if (!banner) return;
+    if (!blocked) {
+      banner.style.display = "none";
+      banner.replaceChildren();
+      return;
+    }
+    banner.style.display = "block";
+    const title = document.createElement("strong");
+    title.style.color = "var(--warn)";
+    title.textContent = "Live Crawl Blocked (HTTP 403 / Bot Protection Fallback)";
+    const detail = document.createElement("div");
+    detail.style.fontSize = "12px";
+    detail.style.marginTop = "4px";
+    detail.textContent =
+      (reason ? "Reason: " + String(reason) + ". " : "") +
+      (hint ? String(hint) : "Drop local HTML, Markdown, or TXT files in Local Paths above and re-run Ingest.");
+    banner.replaceChildren(title, detail);
+  }
+
+  function renderEvidenceReadinessBadges(data) {
+    const b4 = $("ev_badge_l4_904");
+    const b5 = $("ev_badge_l6_501");
+    const b6 = $("ev_badge_l6_502");
+    const gapsHost = $("ev_actionable_gaps");
+    if (!b4 || !b5 || !b6 || !gapsHost) return;
+
+    const d = data && typeof data === "object" ? data : {};
+    const readiness = d.readiness && typeof d.readiness === "object" ? d.readiness : d;
+    const l4 = String(d.l4_904_status || readiness.l4_904_status || (readiness.l4_904_ready ? "PASS" : "INSUFFICIENT_EVIDENCE"));
+    const l6Status = String(d.l6_501_status || readiness.l6_501_status || (l4 === "PASS" ? "PASS" : "FAIL"));
+    const l6ScoreRaw = d.l6_501_score != null ? d.l6_501_score : readiness.l6_501_score;
+    const l6Score = typeof l6ScoreRaw === "number" ? l6ScoreRaw.toFixed(1) : "—";
+    const l6Publish = String(d.l6_502_status || readiness.l6_502_status || (l4 === "PASS" ? "READY_FOR_HUMAN_REVIEW" : "BLOCKED"));
+
+    b4.className = "pill " + (l4 === "PASS" ? "ok" : "warn");
+    b4.textContent = "L4-904: " + l4;
+
+    b5.className = "pill " + (l6Status === "PASS" ? "ok" : "warn");
+    b5.textContent = "L6-501: " + l6Score + " (" + l6Status + ")";
+
+    b6.className = "pill " + (l6Publish === "READY_FOR_HUMAN_REVIEW" ? "ok" : "err");
+    b6.textContent = "L6-502: " + l6Publish;
+
+    const gaps = Array.isArray(d.actionable_gaps)
+      ? d.actionable_gaps
+      : (Array.isArray(readiness.actionable_gaps) ? readiness.actionable_gaps : []);
+    if (!gaps.length) {
+      const okMsg = document.createElement("span");
+      okMsg.textContent =
+        l4 === "PASS"
+          ? "Verified first-party evidence meets L4-904 & L6-501 thresholds (L6-502 ready for human review)."
+          : "No structured actionable gaps returned yet.";
+      gapsHost.replaceChildren(okMsg);
+      return;
+    }
+
+    const ul = document.createElement("ul");
+    ul.style.margin = "0";
+    ul.style.paddingLeft = "18px";
+    gaps.forEach((gap) => {
+      const li = document.createElement("li");
+      li.style.marginBottom = "4px";
+      if (gap && typeof gap === "object") {
+        const cat = String(gap.category || gap.code || "gap");
+        const prompt = String(gap.prompt || gap.message || gap.reason || JSON.stringify(gap));
+        li.appendChild(makeSpan("tag", cat));
+        li.appendChild(document.createTextNode(" " + prompt));
+      } else {
+        li.textContent = String(gap);
+      }
+      ul.appendChild(li);
+    });
+    gapsHost.replaceChildren(ul);
+  }
+
+  function renderExtractedEvidenceList(items) {
+    const host = $("ev_extracted_list");
+    if (!host) return;
+    const list = Array.isArray(items) ? items : [];
+    state.extractedEvidenceItems = list;
+    if (!list.length) {
+      const empty = document.createElement("div");
+      empty.className = "status-msg";
+      empty.textContent = "No extracted candidate claims yet. Add local files or answer the tailored Q&A below.";
+      host.replaceChildren(empty);
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    list.forEach((item, idx) => {
+      if (!item || typeof item !== "object") return;
+      const row = document.createElement("label");
+      row.className = "toggle-box";
+      row.style.marginBottom = "6px";
+      row.style.alignItems = "flex-start";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.className = "ev-extracted-check";
+      cb.setAttribute("data-ev-idx", String(idx));
+      cb.checked = Boolean(item.verified);
+      const body = document.createElement("div");
+      body.style.flex = "1";
+      const head = document.createElement("div");
+      head.appendChild(makeSpan("tag", String(item.type || item.category || "other")));
+      if (item.origin) {
+        head.appendChild(document.createTextNode(" "));
+        head.appendChild(makeSpan("tag", String(item.origin)));
+      }
+      const stmt = document.createElement("div");
+      stmt.style.marginTop = "4px";
+      stmt.textContent = String(item.statement || "");
+      const src = document.createElement("div");
+      src.style.fontSize = "11px";
+      src.style.color = "var(--text-muted)";
+      src.style.marginTop = "2px";
+      src.textContent = "Source: " + String(item.source || "(unattributed)");
+      body.appendChild(head);
+      body.appendChild(stmt);
+      body.appendChild(src);
+      row.appendChild(cb);
+      row.appendChild(body);
+      frag.appendChild(row);
+    });
+    host.replaceChildren(frag);
+  }
+
+  function renderTailoredQuestionsForm(questions) {
+    const host = $("ev_questions_form");
+    if (!host) return;
+    const list = Array.isArray(questions) ? questions : [];
+    state.tailoredQuestions = list;
+    if (!list.length) {
+      const empty = document.createElement("div");
+      empty.className = "status-msg";
+      empty.textContent = "No open tailored interview questions returned.";
+      host.replaceChildren(empty);
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    list.forEach((q, idx) => {
+      if (!q || typeof q !== "object") return;
+      const card = document.createElement("div");
+      card.className = "card";
+      card.style.marginBottom = "8px";
+
+      const meta = document.createElement("div");
+      meta.style.marginBottom = "6px";
+      const qId = String(q.id || ("q_" + String(idx + 1)));
+      const qCat = String(q.category || q.evidence_category || "other");
+      meta.appendChild(makeSpan("tag", qCat));
+      meta.appendChild(document.createTextNode(" "));
+      const qLabel = document.createElement("strong");
+      qLabel.textContent = String(q.question || "");
+      meta.appendChild(qLabel);
+
+      const ansField = document.createElement("div");
+      ansField.className = "field";
+      ansField.style.marginBottom = "6px";
+      const ansLbl = document.createElement("label");
+      const ansId = "ev_qa_answer_" + String(idx);
+      ansLbl.setAttribute("for", ansId);
+      ansLbl.textContent = "Verified First-Party Answer";
+      const ta = document.createElement("textarea");
+      ta.id = ansId;
+      ta.className = "ev-answer-input";
+      ta.setAttribute("data-q-idx", String(idx));
+      ta.setAttribute("data-q-id", qId);
+      ta.setAttribute("data-q-cat", qCat);
+      ta.placeholder = "Provide specific, verifiable first-party evidence (metrics, credentials, named processes, quotes)...";
+      ta.value = String(q.answer || "");
+      ansField.appendChild(ansLbl);
+      ansField.appendChild(ta);
+
+      const srcField = document.createElement("div");
+      srcField.className = "field";
+      srcField.style.marginBottom = "0";
+      const srcLbl = document.createElement("label");
+      const srcId = "ev_qa_source_" + String(idx);
+      srcLbl.setAttribute("for", srcId);
+      srcLbl.textContent = "Source Citation / Proof URL";
+      const inp = document.createElement("input");
+      inp.id = srcId;
+      inp.type = "text";
+      inp.className = "ev-source-input";
+      inp.setAttribute("data-q-idx", String(idx));
+      inp.placeholder = "e.g. https://acme-cloud.io/security or Internal Q2 Audit Report";
+      inp.value = String(q.source || resolveEvidenceSiteUrl());
+      srcField.appendChild(srcLbl);
+      srcField.appendChild(inp);
+
+      card.appendChild(meta);
+      card.appendChild(ansField);
+      card.appendChild(srcField);
+      frag.appendChild(card);
+    });
+    host.replaceChildren(frag);
+  }
+
+  function renderEvidenceVaultList(vaultData) {
+    const host = $("ev_vault_list");
+    if (!host) return;
+    const d = vaultData && typeof vaultData === "object" ? vaultData : {};
+    const items = Array.isArray(d.items)
+      ? d.items
+      : (Array.isArray(d.first_party_evidence) ? d.first_party_evidence : []);
+    const siteUrl = String(d.site_url || resolveEvidenceSiteUrl());
+    if (!items.length) {
+      const empty = document.createElement("div");
+      empty.className = "status-msg";
+      empty.textContent = "No evidence items stored in the vault for this site yet.";
+      host.replaceChildren(empty);
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    items.forEach((item) => {
+      if (!item || typeof item !== "object") return;
+      const row = document.createElement("div");
+      row.className = "card";
+      row.style.marginBottom = "6px";
+
+      const top = document.createElement("div");
+      top.className = "preview-toolbar";
+      top.style.marginBottom = "4px";
+      const left = document.createElement("div");
+      left.className = "download-group";
+      left.appendChild(makeSpan("tag", String(item.type || "other")));
+      left.appendChild(makeSpan("pill " + (item.verified === false ? "warn" : "ok"), item.verified === false ? "unverified" : "verified"));
+      top.appendChild(left);
+
+      if (item.fingerprint && siteUrl) {
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn sm";
+        delBtn.setAttribute("aria-label", "Delete Vault Evidence Item " + String(item.fingerprint));
+        delBtn.textContent = "Delete";
+        delBtn.addEventListener("click", () => runDeleteVaultItem(siteUrl, String(item.fingerprint)));
+        top.appendChild(delBtn);
+      }
+
+      const stmt = document.createElement("div");
+      stmt.textContent = String(item.statement || "");
+      const src = document.createElement("div");
+      src.style.fontSize = "11px";
+      src.style.color = "var(--text-muted)";
+      src.style.marginTop = "2px";
+      src.textContent = "Source: " + String(item.source || "(unattributed)");
+
+      row.appendChild(top);
+      row.appendChild(stmt);
+      row.appendChild(src);
+      frag.appendChild(row);
+    });
+    host.replaceChildren(frag);
+  }
+
+  async function runEvidenceIngest() {
+    const siteUrl = resolveEvidenceSiteUrl();
+    const keyword = resolveEvidenceKeyword();
+    const localPaths = parseEvidenceLocalPaths();
+    const crawlEl = $("ev_crawl_toggle");
+    const crawl = crawlEl ? Boolean(crawlEl.checked) : true;
+
+    if (!siteUrl) {
+      $("ev_workflow_status_badge").className = "pill err";
+      $("ev_workflow_status_badge").textContent = "Evidence Vault: site_url required";
+      setStatus("Enter a <strong>Site URL</strong> before running Evidence Ingest.");
+      return;
+    }
+
+    const payload = { site_url: siteUrl, crawl: crawl };
+    if (keyword) payload.keyword = keyword;
+    if (localPaths.length) payload.local_paths = localPaths;
+
+    $("btn_ev_ingest").disabled = true;
+    $("ev_workflow_status_badge").className = "pill warn";
+    $("ev_workflow_status_badge").textContent = "Evidence Vault: ingesting...";
+    setStatus("Running <strong>POST /v2/evidence/ingest</strong>...");
+    try {
+      const data = await apiFetch("/v2/evidence/ingest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      state.lastEvidenceIngest = data;
+      renderEvidenceBlockedBanner(Boolean(data.blocked), data.blocked_reason, data.fallback_hint);
+      renderExtractedEvidenceList(data.extracted_evidence || []);
+      renderTailoredQuestionsForm(data.questions || []);
+      renderEvidenceReadinessBadges(data);
+      if (Array.isArray(data.existing_evidence) && data.existing_evidence.length) {
+        renderEvidenceVaultList({ site_url: data.site_url || siteUrl, items: data.existing_evidence });
+      }
+      const qCount = Array.isArray(data.questions) ? data.questions.length : 0;
+      const exCount = Array.isArray(data.extracted_evidence) ? data.extracted_evidence.length : 0;
+      $("ev_workflow_status_badge").className = data.blocked ? "pill warn" : "pill ok";
+      $("ev_workflow_status_badge").textContent =
+        "Evidence Vault: " + String(exCount) + " extracted, " + String(qCount) + " questions";
+      setStatus("Ingested site evidence (<strong>" + escHtml(String(exCount)) + "</strong> candidates, <strong>" + escHtml(String(qCount)) + "</strong> tailored questions).");
+    } catch (err) {
+      $("ev_workflow_status_badge").className = "pill err";
+      $("ev_workflow_status_badge").textContent = "Evidence Vault: ingest error";
+      setStatus("Evidence ingest failed: <strong>" + escHtml(err && err.message ? err.message : err) + "</strong>");
+    } finally {
+      $("btn_ev_ingest").disabled = false;
+    }
+  }
+
+  async function runEvidenceInterviewSubmit() {
+    const siteUrl = resolveEvidenceSiteUrl();
+    const keyword = resolveEvidenceKeyword();
+    const siteType = ($("discovery_site_type") && $("discovery_site_type").value) || "";
+    if (!siteUrl) {
+      $("ev_workflow_status_badge").className = "pill err";
+      $("ev_workflow_status_badge").textContent = "Evidence Vault: site_url required";
+      setStatus("Enter a <strong>Site URL</strong> before saving to the Site Evidence Vault.");
+      return;
+    }
+
+    const verifiedExtracted = [];
+    document.querySelectorAll("#ev_extracted_list input.ev-extracted-check").forEach((cb) => {
+      if (!cb.checked) return;
+      const idx = Number(cb.getAttribute("data-ev-idx"));
+      const item = state.extractedEvidenceItems[idx];
+      if (item && typeof item === "object") {
+        verifiedExtracted.push({
+          type: String(item.type || item.category || "other"),
+          statement: String(item.statement || ""),
+          source: String(item.source || siteUrl),
+          verified: true,
+          origin: String(item.origin || "extracted")
+        });
+      }
+    });
+
+    const qaPairs = [];
+    document.querySelectorAll("#ev_questions_form textarea.ev-answer-input").forEach((ta) => {
+      const ans = String(ta.value || "").trim();
+      if (!ans) return;
+      const idx = Number(ta.getAttribute("data-q-idx"));
+      const srcEl = document.querySelector('#ev_questions_form input.ev-source-input[data-q-idx="' + String(idx) + '"]');
+      const qObj = state.tailoredQuestions[idx] || {};
+      qaPairs.push({
+        id: String(ta.getAttribute("data-q-id") || qObj.id || ("q_" + String(idx + 1))),
+        category: String(ta.getAttribute("data-q-cat") || qObj.category || "other"),
+        question: String(qObj.question || ""),
+        answer: ans,
+        source: String((srcEl && srcEl.value) || siteUrl).trim()
+      });
+    });
+
+    const payload = {
+      site_url: siteUrl,
+      qa_pairs: qaPairs,
+      verified_extracted: verifiedExtracted
+    };
+    if (keyword) payload.keyword = keyword;
+    if (siteType) payload.site_type = siteType;
+
+    $("btn_ev_submit").disabled = true;
+    $("ev_workflow_status_badge").className = "pill warn";
+    $("ev_workflow_status_badge").textContent = "Evidence Vault: saving...";
+    setStatus("Submitting verified evidence via <strong>POST /v2/evidence/interview/submit</strong>...");
+    try {
+      const data = await apiFetch("/v2/evidence/interview/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      state.lastEvidenceSubmit = data;
+      renderEvidenceReadinessBadges(data);
+      const savedItems = Array.isArray(data.first_party_evidence) ? data.first_party_evidence : [];
+      renderEvidenceVaultList({ site_url: data.site_url || siteUrl, items: savedItems });
+      $("ev_workflow_status_badge").className = data.l4_904_status === "PASS" ? "pill ok" : "pill warn";
+      $("ev_workflow_status_badge").textContent =
+        "Evidence Vault: " + String(data.evidence_count != null ? data.evidence_count : savedItems.length) + " saved (" + String(data.l4_904_status || "evaluated") + ")";
+      setStatus("Saved site evidence to vault (<strong>L4-904: " + escHtml(String(data.l4_904_status || "evaluated")) + "</strong>, L6-502: " + escHtml(String(data.l6_502_status || "BLOCKED")) + ").");
+    } catch (err) {
+      $("ev_workflow_status_badge").className = "pill err";
+      $("ev_workflow_status_badge").textContent = "Evidence Vault: submit error";
+      setStatus("Evidence submit failed: <strong>" + escHtml(err && err.message ? err.message : err) + "</strong>");
+    } finally {
+      $("btn_ev_submit").disabled = false;
+    }
+  }
+
+  async function runLoadEvidenceVault() {
+    const siteUrl = resolveEvidenceSiteUrl();
+    const qs = siteUrl ? "?site_url=" + encodeURIComponent(siteUrl) : "";
+    $("btn_ev_load_vault").disabled = true;
+    $("ev_workflow_status_badge").className = "pill warn";
+    $("ev_workflow_status_badge").textContent = "Evidence Vault: loading...";
+    setStatus("Loading vault via <strong>GET /v2/evidence/vault</strong>...");
+    try {
+      const data = await apiFetch("/v2/evidence/vault" + qs);
+      state.lastEvidenceVault = data;
+      renderEvidenceVaultList(data);
+      renderEvidenceReadinessBadges(data);
+      const count = Array.isArray(data.items)
+        ? data.items.length
+        : (Array.isArray(data.first_party_evidence) ? data.first_party_evidence.length : 0);
+      $("ev_workflow_status_badge").className = count > 0 ? "pill ok" : "pill";
+      $("ev_workflow_status_badge").textContent = "Evidence Vault: " + String(count) + " item(s) loaded";
+      setStatus("Loaded <strong>" + escHtml(String(count)) + "</strong> item(s) from Site Evidence Vault.");
+    } catch (err) {
+      $("ev_workflow_status_badge").className = "pill err";
+      $("ev_workflow_status_badge").textContent = "Evidence Vault: load error";
+      setStatus("Failed to load Evidence Vault: <strong>" + escHtml(err && err.message ? err.message : err) + "</strong>");
+    } finally {
+      $("btn_ev_load_vault").disabled = false;
+    }
+  }
+
+  async function runDeleteVaultItem(siteUrl, fingerprint) {
+    const qs = "?site_url=" + encodeURIComponent(siteUrl) + "&fingerprint=" + encodeURIComponent(fingerprint);
+    setStatus("Deleting vault item via <strong>DELETE /v2/evidence/vault</strong>...");
+    try {
+      await apiFetch("/v2/evidence/vault" + qs, { method: "DELETE" });
+      await runLoadEvidenceVault();
+    } catch (err) {
+      setStatus("Failed to delete vault item: <strong>" + escHtml(err && err.message ? err.message : err) + "</strong>");
+    }
+  }
+
   function buildLocalGraphStatusCard(graph) {
     const g = graph && typeof graph === "object" ? graph : {};
     const graphId = String(g.graph_id || g.id || "unknown");
@@ -3206,6 +3738,9 @@ __CONTENT_TYPE_OPTIONS__
   $("btn_run_council_graph").addEventListener("click", runCouncilGraph);
   $("btn_run_site_discovery").addEventListener("click", runSiteDiscovery);
   $("btn_clear_site_discovery").addEventListener("click", clearSiteDiscovery);
+  $("btn_ev_ingest").addEventListener("click", runEvidenceIngest);
+  $("btn_ev_submit").addEventListener("click", runEvidenceInterviewSubmit);
+  $("btn_ev_load_vault").addEventListener("click", runLoadEvidenceVault);
   $("btn_refresh_local_graphs").addEventListener("click", () => refreshLocalGraphsPanel(false));
 
   // Auto-populate Live Provider Status Bar, Local Config, Council Field Selector & 60-Column Spec Explorer
