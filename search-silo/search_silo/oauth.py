@@ -93,7 +93,9 @@ class OAuth:
 
     # ---- sign-in
     def start(self, kind: str, redirect_uri: str) -> str:
-        spec = KINDS[kind]
+        spec = KINDS.get(kind)
+        if not spec:
+            raise ValueError("This service has no browser sign-in.")
         client = self.client(spec["family"])
         if not client:
             raise NotConfigured(kind, ["OAuth client"])
@@ -133,53 +135,76 @@ class OAuth:
         wanted = KINDS[kind]["scope"]
         if family == "google" and wanted not in str(data.get("scope", "")).split():
             raise ValueError("The permission box was left unticked. Sign in again and tick it.")
-        if not data.get("refresh_token") or not data.get("access_token"):
+        refresh, access = data.get("refresh_token"), data.get("access_token")
+        if not isinstance(refresh, str) or not refresh or not isinstance(access, str) or not access:
             raise ProviderError(kind, None, "the sign-in server returned no lasting access")
-        saved: dict[str, Any] = {"refresh_token": data["refresh_token"], "connected_at": int(self.now())}
+        saved: dict[str, Any] = {"refresh_token": refresh, "connected_at": int(self.now())}
         if data.get("refresh_token_expires_in"):
-            saved["expires_at"] = int(self.now() + int(data["refresh_token_expires_in"]))
-        self.vault.put("tokens", {kind: saved})
+            try:
+                lifetime = int(data["refresh_token_expires_in"])
+            except (TypeError, ValueError):
+                raise ProviderError(kind, None, "the sign-in server returned an invalid token lifetime") from None
+            saved["expires_at"] = int(self.now() + lifetime)
         self._remember(kind, data)
+        self.vault.put("tokens", {kind: saved})
         return kind
 
     def _remember(self, kind: str, data: dict[str, Any]) -> str:
+        access = data.get("access_token")
+        if not isinstance(access, str) or not access:
+            raise ProviderError(kind, None, "the sign-in server returned no access token")
+        try:
+            expires_in = int(data.get("expires_in", 3600))
+        except (TypeError, ValueError):
+            expires_in = 3600
         with self._lock:
-            self._access[kind] = (data["access_token"], self.now() + int(data.get("expires_in", 3600)) - 120)
-        return data["access_token"]
+            self._access[kind] = (access, self.now() + expires_in - 120)
+        return access
 
     # ---- use
     def info(self, kind: str) -> dict[str, Any] | None:
+        if kind not in KINDS:
+            return None
         saved = self.vault.get("tokens", kind)
         if not isinstance(saved, dict):
+            return None
+        refresh = saved.get("refresh_token")
+        if not isinstance(refresh, str) or not refresh:
             return None
         return {"connected_at": saved.get("connected_at"), "expires_at": saved.get("expires_at"),
                 "broken": bool(saved.get("broken"))}
 
     def token(self, kind: str) -> str | None:
         """A valid access token, refreshed when needed. None when not signed in."""
+        spec = KINDS.get(kind)
+        if not spec:
+            return None
         with self._lock:
             cached = self._access.get(kind)
             if cached and cached[1] > self.now():
                 return cached[0]
             saved = self.vault.get("tokens", kind)
-            client = self.client(KINDS[kind]["family"])
-            if not isinstance(saved, dict) or not client:
+            client = self.client(spec["family"])
+            refresh = saved.get("refresh_token") if isinstance(saved, dict) else None
+            if not isinstance(refresh, str) or not refresh or not client:
                 return None
-            form = {"grant_type": "refresh_token", "refresh_token": saved["refresh_token"],
+            form = {"grant_type": "refresh_token", "refresh_token": refresh,
                     "client_id": client["client_id"]}
             if client.get("client_secret"):
                 form["client_secret"] = client["client_secret"]
             try:
-                data = _post_form(kind, ENDPOINTS[KINDS[kind]["family"]][1], form)
+                data = _post_form(kind, ENDPOINTS[spec["family"]][1], form)
             except ProviderError as exc:
                 if exc.status in (400, 401):
                     self.vault.put("tokens", {kind: {**saved, "broken": True}})
                     raise NotConfigured(kind, ["the sign-in has expired or was revoked; sign in again"]) from None
                 raise
-            if not data.get("access_token"):
+            access = data.get("access_token")
+            if not isinstance(access, str) or not access:
                 raise ProviderError(kind, None, "the sign-in server returned no access token")
-            if data.get("refresh_token") and data["refresh_token"] != saved["refresh_token"]:
-                self.vault.put("tokens", {kind: {**saved, "refresh_token": data["refresh_token"]}})
+            new_refresh = data.get("refresh_token")
+            if isinstance(new_refresh, str) and new_refresh and new_refresh != refresh:
+                self.vault.put("tokens", {kind: {**saved, "refresh_token": new_refresh}})
             return self._remember(kind, data)
 
     def forget(self, kind: str) -> None:
@@ -189,11 +214,13 @@ class OAuth:
 
     def disconnect(self, kind: str) -> bool:
         """Revoke at Google where possible, then delete locally. Returns whether it was revoked remotely."""
+        spec = KINDS.get(kind)
         saved = self.vault.get("tokens", kind)
+        refresh = saved.get("refresh_token") if isinstance(saved, dict) else None
         revoked = False
-        if isinstance(saved, dict) and KINDS[kind]["family"] == "google":
+        if spec and spec["family"] == "google" and isinstance(refresh, str) and refresh:
             try:
-                _post_form(kind, GOOGLE_REVOKE, {"token": saved["refresh_token"]})
+                _post_form(kind, GOOGLE_REVOKE, {"token": refresh})
                 revoked = True
             except ProviderError:
                 pass

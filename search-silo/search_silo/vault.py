@@ -88,13 +88,17 @@ class Vault:
             fh.write(raw)
         os.replace(tmp, self.path)
 
+    def _bucket(self, data: dict[str, Any], section: str) -> dict[str, Any]:
+        value = data.get(section)
+        return value if isinstance(value, dict) else {}
+
     def get(self, section: str, name: str) -> Any:
         with self._lock:
-            return (self._read().get(section) or {}).get(name)
+            return self._bucket(self._read(), section).get(name)
 
     def section(self, section: str) -> dict[str, Any]:
         with self._lock:
-            return dict(self._read().get(section) or {})
+            return dict(self._bucket(self._read(), section))
 
     def names(self, section: str) -> list[str]:
         return sorted(self.section(section))
@@ -102,12 +106,19 @@ class Vault:
     def put(self, section: str, values: dict[str, Any]) -> None:
         with self._lock:
             data = self._read()
-            data.setdefault(section, {}).update(values)
+            bucket = self._bucket(data, section)
+            bucket.update(values)
+            data[section] = bucket
             self._write(data)
 
     def drop(self, section: str, names: list[str]) -> None:
         with self._lock:
             data = self._read()
-            for name in names:
-                (data.get(section) or {}).pop(name, None)
+            bucket = data.get(section)
+            if isinstance(bucket, dict):
+                for name in names:
+                    bucket.pop(name, None)
+                data[section] = bucket
+            elif section in data:
+                data[section] = {}
             self._write(data)
