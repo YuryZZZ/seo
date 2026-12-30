@@ -178,11 +178,15 @@ python -m pytest tests -q
 # Unified 3-app zero-GCP operator checks (from repo root)
 pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Doctor -Json
 pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode TestFast -Json
+pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode SiteAudit -HtmlFile article.html -Url https://example.com/ -OutputDir .local_runtime/audit -Json
+pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode ArticleGate -Article article.md -MinScore 70 -OutputJson .local_runtime/gate.json -Json
 pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Bundle -OutputDir .local_runtime/handoff -IncludeDoctor -Json
 pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Bundle -VerifyBundle .local_runtime/handoff -Json
 python scripts/local_doctor.py --json
 python scripts/run_local_stack.py --check --json
 python scripts/run_local_stack.py --bridge-check --json
 python scripts/local_bridge_e2e.py --json
+python scripts/local_site_audit_cli.py --html-file article.html --url https://example.com/ --output-dir .local_runtime/audit --json
+python scripts/local_article_gate_cli.py --article article.md --min-score 70 --output-json .local_runtime/gate.json --json
 python scripts/local_export_bundle.py --output-dir .local_runtime/handoff --include-doctor --json
 ```

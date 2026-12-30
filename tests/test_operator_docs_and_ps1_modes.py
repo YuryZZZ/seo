@@ -31,6 +31,8 @@ PS1_PATH = REPO_ROOT / "scripts" / "Start-LocalSEOStack.ps1"
 DOCTOR_SCRIPT_PATH = REPO_ROOT / "scripts" / "local_doctor.py"
 TEST_SUITE_SCRIPT_PATH = REPO_ROOT / "scripts" / "run_local_test_suite.py"
 BUNDLE_SCRIPT_PATH = REPO_ROOT / "scripts" / "local_export_bundle.py"
+SITE_AUDIT_SCRIPT_PATH = REPO_ROOT / "scripts" / "local_site_audit_cli.py"
+ARTICLE_GATE_SCRIPT_PATH = REPO_ROOT / "scripts" / "local_article_gate_cli.py"
 README_PATH = REPO_ROOT / "README.md"
 QUICKSTART_PATH = REPO_ROOT / "waterfall-content-os" / "waterfall-content-os" / "docs" / "LOCAL_PC_QUICKSTART.md"
 
@@ -94,7 +96,18 @@ def test_start_local_seo_stack_ps1_declares_all_modes_and_doctor_delegation() ->
     assert validate_match is not None, "Missing [ValidateSet(...)] for -Mode"
 
     declared_modes = set(re.findall(r"'([^']+)'", validate_match.group(1)))
-    assert declared_modes == {"Doctor", "Check", "Bridge", "Serve", "Status", "TestFast", "TestFull", "Bundle"}
+    assert declared_modes == {
+        "Doctor",
+        "Check",
+        "Bridge",
+        "Serve",
+        "Status",
+        "TestFast",
+        "TestFull",
+        "Bundle",
+        "SiteAudit",
+        "ArticleGate",
+    }
     assert "[switch]$BridgeCheck" in content
     assert "[switch]$Json" in content
     assert "[switch]$DryRun" in content
@@ -104,17 +117,130 @@ def test_start_local_seo_stack_ps1_declares_all_modes_and_doctor_delegation() ->
     assert "[string]$Audit" in content
     assert "[string]$VerifyBundle" in content
     assert "[switch]$IncludeDoctor" in content
+    assert "[string[]]$HtmlFile" in content
+    assert "[string]$Url" in content
+    assert "[string]$MinScore" in content
+    assert "[string]$OutputJson" in content
     assert "local_doctor.py" in content
     assert "run_local_stack.py" in content
     assert "run_local_test_suite.py" in content
     assert "local_export_bundle.py" in content
+    assert "local_site_audit_cli.py" in content
+    assert "local_article_gate_cli.py" in content
     assert "--profile" in content
     assert "--json" in content
     assert "--bridge-check" in content
     assert "--verify" in content
     assert "--include-doctor" in content
+    assert "--html-file" in content
+    assert "--min-score" in content
+    assert "--output-json" in content
     assert TEST_SUITE_SCRIPT_PATH.is_file(), f"Missing {TEST_SUITE_SCRIPT_PATH}"
     assert BUNDLE_SCRIPT_PATH.is_file(), f"Missing {BUNDLE_SCRIPT_PATH}"
+    assert SITE_AUDIT_SCRIPT_PATH.is_file(), f"Missing {SITE_AUDIT_SCRIPT_PATH}"
+    assert ARTICLE_GATE_SCRIPT_PATH.is_file(), f"Missing {ARTICLE_GATE_SCRIPT_PATH}"
+
+
+def test_start_local_seo_stack_ps1_site_audit_and_article_gate_modes(tmp_path: Path) -> None:
+    pwsh = _pwsh_executable()
+
+    # 1. Live -Mode SiteAudit test
+    html_file = tmp_path / "sample.html"
+    audit_out_dir = tmp_path / "site_audit_out"
+    body_words = " ".join(f"section{i}" for i in range(340))
+    html_file.write_text(
+        "<!doctype html><html lang='en'><head>"
+        "<title>Enterprise Local SEO Audit Guide for Technical Teams</title>"
+        "<meta name='description' content='Comprehensive offline local technical SEO audit guide covering metadata, headings, schema, and link hygiene for engineering teams.'>"
+        "<link rel='canonical' href='https://example.com/guide'>"
+        '<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Enterprise Local SEO Audit Guide"}</script>'
+        "</head><body>"
+        "<h1>Enterprise Local SEO Audit Guide</h1>"
+        "<h2>Core Architecture</h2>"
+        f"<p>{body_words}</p>"
+        "<a href='/docs'>Internal Docs</a>"
+        "<img src='/diagram.webp' alt='Architecture diagram'>"
+        "</body></html>",
+        encoding="utf-8",
+    )
+
+    audit_proc = subprocess.run(
+        [
+            pwsh,
+            "-NoProfile",
+            "-File",
+            str(PS1_PATH),
+            "-Mode",
+            "SiteAudit",
+            "-HtmlFile",
+            str(html_file),
+            "-Url",
+            "https://example.com/guide",
+            "-OutputDir",
+            str(audit_out_dir),
+            "-MinScore",
+            "60",
+            "-Json",
+        ],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        timeout=45,
+    )
+    assert audit_proc.returncode == 0, f"SiteAudit mode failed (rc={audit_proc.returncode}):\n{audit_proc.stdout}\n{audit_proc.stderr}"
+    audit_payload = json.loads(audit_proc.stdout)
+    assert audit_payload["status"] == "ok"
+    assert audit_payload["zero_gcp"] is True
+    assert audit_payload["summary"]["pages_audited"] == 1
+    assert audit_payload["summary"]["overall_score"] >= 60
+    assert (audit_out_dir / "site_audit.json").is_file()
+    assert (audit_out_dir / "SITE_AUDIT_REPORT.md").is_file()
+
+    # 2. Live -Mode ArticleGate test
+    article_md = tmp_path / "article.md"
+    gate_json = tmp_path / "gate_report.json"
+    prose = " ".join(f"benchmark{i}" for i in range(340))
+    article_md.write_text(
+        "---\n"
+        "title: Offline Waterfall Article Quality Gate Benchmark\n"
+        "description: Deterministic offline SEO and GEO quality gate benchmark verifying structure, metadata bounds, word depth, and placeholder hygiene.\n"
+        "---\n\n"
+        "# Offline Waterfall Article Quality Gate Benchmark\n\n"
+        "## Overview\n\n"
+        f"{prose}\n\n"
+        "## Implementation Checklist\n\n"
+        "Verified locally with zero GCP dependencies.\n",
+        encoding="utf-8",
+    )
+
+    gate_proc = subprocess.run(
+        [
+            pwsh,
+            "-NoProfile",
+            "-File",
+            str(PS1_PATH),
+            "-Mode",
+            "ArticleGate",
+            "-Article",
+            str(article_md),
+            "-MinScore",
+            "70",
+            "-OutputJson",
+            str(gate_json),
+            "-Json",
+        ],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        timeout=45,
+    )
+    assert gate_proc.returncode == 0, f"ArticleGate mode failed (rc={gate_proc.returncode}):\n{gate_proc.stdout}\n{gate_proc.stderr}"
+    gate_payload = json.loads(gate_proc.stdout)
+    assert gate_payload["tool"] == "local_article_gate_cli"
+    assert gate_payload["ok"] is True
+    assert gate_payload["zero_gcp"] is True
+    assert gate_payload["score"] >= 70
+    assert gate_json.is_file()
 
 
 def test_start_local_seo_stack_ps1_bundle_mode_packages_and_verifies(tmp_path: Path) -> None:
@@ -190,11 +316,20 @@ def test_start_local_seo_stack_ps1_bundle_mode_packages_and_verifies(tmp_path: P
     assert verify_payload["failed_count"] == 0
 
 
-def test_docs_document_bundle_mode_and_local_export_bundle() -> None:
+def test_docs_document_bundle_site_audit_and_article_gate_modes() -> None:
     for doc_path in (README_PATH, QUICKSTART_PATH):
         text = doc_path.read_text(encoding="utf-8")
-        for token in ("-Mode Bundle", "scripts/local_export_bundle.py", "-VerifyBundle", "-IncludeDoctor"):
-            assert token in text, f"{doc_path.relative_to(REPO_ROOT)} missing TASK-256 token: {token}"
+        for token in (
+            "-Mode Bundle",
+            "scripts/local_export_bundle.py",
+            "-VerifyBundle",
+            "-IncludeDoctor",
+            "-Mode SiteAudit",
+            "scripts/local_site_audit_cli.py",
+            "-Mode ArticleGate",
+            "scripts/local_article_gate_cli.py",
+        ):
+            assert token in text, f"{doc_path.relative_to(REPO_ROOT)} missing TASK-256/260 token: {token}"
 
 
 @pytest.mark.parametrize(

@@ -46,6 +46,8 @@ All three local services — **Root SEO/GEO API** (`127.0.0.1:8080`), **Search S
 | `TestFast` | `pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode TestFast -Json` | Runs `scripts/run_local_test_suite.py --profile fast --json` across Doctor, all-3-UIs zero-`innerHTML` gate, Waterfall Contracts, and Waterfall Studio loopback E2E (supports `-DryRun`). |
 | `TestFull` | `pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode TestFull -Json` | Runs `scripts/run_local_test_suite.py --profile full --json` across all 4 apps including 3-app bridge E2E, stack launcher, full Search Silo bare-pytest suite, and root core/security suites (supports `-DryRun`). |
 | `Bundle` | `pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Bundle -OutputDir .local_runtime/handoff -IncludeDoctor -Json` | Delegates to `scripts/local_export_bundle.py` to package local brief/article/audit/doctor artifacts into a SHA-256 verified offline handoff bundle (supports `-Brief`, `-Article`, `-Audit`, `-IncludeDoctor`, and `-VerifyBundle`). |
+| `SiteAudit` | `pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode SiteAudit -HtmlFile page.html -Url https://example.com/ -OutputDir .local_runtime/audit -Json` | Delegates to `scripts/local_site_audit_cli.py` for offline HTML/URL SEO auditing, writing `site_audit.json` + `SITE_AUDIT_REPORT.md` (supports `-HtmlFile`, `-Url`, `-OutputDir`, `-MinScore`). |
+| `ArticleGate` | `pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode ArticleGate -Article article.md -MinScore 70 -OutputJson .local_runtime/gate.json -Json` | Delegates to `scripts/local_article_gate_cli.py` for deterministic 7-gate offline Waterfall article quality scoring (supports `-Article`, `-MinScore`, `-OutputJson`). |
 
 ### Cross-Platform Python Operator CLIs
 
@@ -66,11 +68,15 @@ python scripts/local_bridge_e2e.py --json
 python scripts/run_local_test_suite.py --profile fast --json
 python scripts/run_local_test_suite.py --profile full --json
 
-# 6. Package and SHA-256 verify a portable offline handoff bundle
+# 6. Offline local HTML site audit & Waterfall article quality gate CLIs
+python scripts/local_site_audit_cli.py --html-file page.html --url https://example.com/ --output-dir .local_runtime/audit --json
+python scripts/local_article_gate_cli.py --article article.md --min-score 70 --output-json .local_runtime/gate.json --json
+
+# 7. Package and SHA-256 verify a portable offline handoff bundle
 python scripts/local_export_bundle.py --output-dir .local_runtime/handoff --include-doctor --json
 python scripts/local_export_bundle.py --verify .local_runtime/handoff --json
 
-# 7. Start all 3 local services together
+# 8. Start all 3 local services together
 python scripts/run_local_stack.py --serve
 ```
 

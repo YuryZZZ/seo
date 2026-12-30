@@ -1,0 +1,624 @@
+#!/usr/bin/env python3
+"""One-Command 4-Stage Offline Local PC Pipeline Runner CLI (TASK-263).
+
+Chains all 4 zero-GCP, zero-network local SEO/GEO stages into a single
+deterministic command inside `--output-dir`:
+
+  Stage 1 — Search Silo offline brief creation & export (`export_briefs` on temp SQLite)
+  Stage 2 — Waterfall Content OS v2 local article generation (`local_generate_article.py --dry-run`)
+  Stage 3 — `local_article_gate_cli.py` quality gate + optional `local_site_audit_cli.py`
+            (when `--html-file` and/or `--url` is provided)
+  Stage 4 — `local_export_bundle.py` SHA-256 handoff bundle + automatic `--verify`
+            integrity verification
+
+Emits strict RFC-8259 JSON (`allow_nan=False`), UTC ISO-8601 timestamps
+(`datetime.now(timezone.utc)`), and `zero_gcp: true`. Strictly guarded against
+null bytes, control characters, path traversal (`..`), and malformed URLs/ports.
+
+Zero GCP, zero external network, zero paid APIs.
+"""
+
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path, PurePosixPath, PureWindowsPath
+import re
+import subprocess
+import sys
+import time
+from typing import Any, Sequence
+from urllib.parse import urlparse
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS_DIR = Path(__file__).resolve().parent
+SEARCH_SILO_DIR = REPO_ROOT / "search-silo"
+WATERFALL_GENERATE_CLI = (
+    REPO_ROOT
+    / "waterfall-content-os"
+    / "waterfall-content-os"
+    / "scripts"
+    / "local_generate_article.py"
+)
+
+SCHEMA_VERSION = "local_offline_pipeline_v1"
+REPORT_FILENAME = "pipeline_report.json"
+
+CLOUD_AND_PAID_ENV_VARS: tuple[str, ...] = (
+    "GCP_PROJECT",
+    "GOOGLE_CLOUD_PROJECT",
+    "PROJECT_ID",
+    "VERTEX_PROJECT",
+    "GOOGLE_APPLICATION_CREDENTIALS",
+    "GCS_BRIEF_BUCKET",
+    "GCS_BRIEF_UPLOAD",
+    "WATERFALL_GCS_BUCKET",
+    "OPENAI_API_KEY",
+    "ANTHROPIC_API_KEY",
+    "GEMINI_API_KEY",
+    "SERPER_API_KEY",
+    "SERPAPI_KEY",
+    "LANGFUSE_SECRET_KEY",
+    "LANGFUSE_PUBLIC_KEY",
+    "STATELESS_LLM_PROXY_API_KEY",
+    "STATELESS_LLM_PROXY_URL",
+)
+
+_ALLOWED_ARCHETYPES: tuple[str, ...] = (
+    "informational_blog",
+    "landing_page_sales",
+    "main_service_page",
+    "technical_deep_dive",
+)
+_SLUG_RE = re.compile(r"[^a-z0-9]+")
+
+
+class PipelineInputError(ValueError):
+    """Raised when CLI arguments, paths, or URLs fail offline validation."""
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _has_control_or_null(text: str) -> bool:
+    return any(ord(ch) < 32 or ord(ch) == 127 for ch in text)
+
+
+def _has_traversal_segment(raw_path: str) -> bool:
+    posix_parts = PurePosixPath(raw_path.replace("\\", "/")).parts
+    win_parts = PureWindowsPath(raw_path).parts
+    return any(part == ".." for part in posix_parts) or any(part == ".." for part in win_parts)
+
+
+def _validate_path_arg(
+    raw: str | Path,
+    label: str,
+    *,
+    must_exist_file: bool = False,
+) -> Path:
+    if isinstance(raw, Path):
+        raw_str = str(raw)
+    elif isinstance(raw, str):
+        raw_str = raw
+    else:
+        raise PipelineInputError(f"{label} must be a path string.")
+
+    if not raw_str or not raw_str.strip():
+        raise PipelineInputError(f"{label} must not be empty.")
+    if "\x00" in raw_str or _has_control_or_null(raw_str):
+        raise PipelineInputError(f"{label} contains forbidden null or control characters.")
+    if _has_traversal_segment(raw_str):
+        raise PipelineInputError(f"{label} contains forbidden path traversal segment ('..').")
+
+    try:
+        resolved = Path(raw_str).expanduser().resolve()
+    except (OSError, ValueError) as exc:
+        raise PipelineInputError(f"Invalid {label}: {exc}") from exc
+
+    if must_exist_file:
+        if not resolved.exists():
+            raise PipelineInputError(f"{label} does not exist: {resolved.name}")
+        if not resolved.is_file():
+            raise PipelineInputError(f"{label} must be a regular file: {resolved.name}")
+    return resolved
+
+
+def _validate_url_arg(raw_url: str) -> tuple[str, str]:
+    """Validate optional target URL strictly offline (no HTTP requests). Returns (clean_url, hostname)."""
+    if not isinstance(raw_url, str) or not raw_url.strip():
+        raise PipelineInputError("--url must be a non-empty http(s) URL.")
+    cleaned = raw_url.strip()
+    if _has_control_or_null(cleaned) or any(ch.isspace() for ch in cleaned):
+        raise PipelineInputError("--url contains forbidden whitespace or control characters.")
+    try:
+        parsed = urlparse(cleaned)
+        _ = parsed.port
+    except ValueError as exc:
+        raise PipelineInputError(f"Malformed --url: {exc}") from exc
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc or not parsed.hostname:
+        raise PipelineInputError("--url must include an http(s) scheme and valid hostname.")
+    return cleaned, parsed.hostname.lower()
+
+
+def _validate_keyword(keyword: str) -> str:
+    if not isinstance(keyword, str) or not keyword.strip():
+        raise PipelineInputError("--keyword must be a non-empty string.")
+    cleaned = keyword.strip()
+    if _has_control_or_null(cleaned):
+        raise PipelineInputError("--keyword contains forbidden null or control characters.")
+    if len(cleaned) > 240:
+        raise PipelineInputError("--keyword exceeds maximum length of 240 characters.")
+    return cleaned
+
+
+def _slugify(text: str) -> str:
+    return _SLUG_RE.sub("-", text.lower()).strip("-")[:80] or "keyword"
+
+
+def _offline_env() -> dict[str, str]:
+    env = dict(os.environ)
+    for var in CLOUD_AND_PAID_ENV_VARS:
+        env.pop(var, None)
+    env["SEO_LOCAL_OFFLINE"] = "1"
+    env["WATERFALL_OFFLINE_LOCAL"] = "1"
+    env["NO_PROXY"] = "127.0.0.1,localhost"
+    return env
+
+
+def _ensure_local_imports() -> tuple[Any, Any, Any]:
+    scripts_str = str(SCRIPTS_DIR)
+    if scripts_str not in sys.path:
+        sys.path.insert(0, scripts_str)
+    import local_article_gate_cli  # type: ignore[import-not-found]
+    import local_export_bundle  # type: ignore[import-not-found]
+    import local_site_audit_cli  # type: ignore[import-not-found]
+
+    return local_article_gate_cli, local_site_audit_cli, local_export_bundle
+
+
+def _run_stage1_search_silo_brief(
+    *,
+    keyword: str,
+    own_domain: str,
+    country: str,
+    stage_dir: Path,
+) -> dict[str, Any]:
+    started = time.perf_counter()
+    silo_str = str(SEARCH_SILO_DIR)
+    if silo_str not in sys.path:
+        sys.path.insert(0, silo_str)
+
+    # Temporarily clear GCS upload env vars so export_briefs remains 100% offline.
+    saved_env: dict[str, str | None] = {}
+    for var in ("GCS_BRIEF_BUCKET", "GCS_BRIEF_UPLOAD", "GOOGLE_APPLICATION_CREDENTIALS", "GCP_PROJECT", "GOOGLE_CLOUD_PROJECT"):
+        saved_env[var] = os.environ.pop(var, None)
+
+    try:
+        from search_silo.export_brief import export_briefs  # type: ignore[import-not-found]
+        from search_silo.models import SerpItem, SerpResponse  # type: ignore[import-not-found]
+        from search_silo.store import Store  # type: ignore[import-not-found]
+
+        stage_dir.mkdir(parents=True, exist_ok=True)
+        db_path = stage_dir / "silo.db"
+        briefs_dir = stage_dir / "briefs"
+        kw_slug = _slugify(keyword)
+
+        store = Store(str(db_path))
+        try:
+            store.save_serp(
+                SerpResponse(
+                    engine="google",
+                    provider="offline_pipeline_seed",
+                    query=keyword,
+                    status="ok",
+                    items=[
+                        SerpItem(
+                            position=1,
+                            title=f"{keyword.title()} — Comprehensive Guide",
+                            url=f"https://competitor.example.invalid/{kw_slug}",
+                            snippet=f"Offline benchmark coverage for {keyword}.",
+                        ),
+                        SerpItem(
+                            position=2,
+                            title=f"{keyword.title()} — Practical Framework",
+                            url=f"https://{own_domain}/{kw_slug}",
+                            snippet=f"Authoritative reference for {keyword} on {own_domain}.",
+                        ),
+                    ],
+                    extras={
+                        "synthetic_demo": True,
+                        "people_also_ask": [
+                            f"What is {keyword}?",
+                            f"How to implement {keyword} effectively?",
+                        ],
+                    },
+                ),
+                country=country,
+                site_domain=own_domain,
+            )
+            export_summary = export_briefs(
+                store,
+                own_domain=own_domain,
+                out_dir=str(briefs_dir),
+                country=country,
+                site_domain=own_domain,
+            )
+        finally:
+            store.close()
+    finally:
+        for var, prev in saved_env.items():
+            if prev is not None:
+                os.environ[var] = prev
+
+    brief_files = sorted(
+        p for p in briefs_dir.glob("*.json") if p.name != "index.json"
+    )
+    if not brief_files:
+        raise RuntimeError("Search Silo export_briefs produced no keyword brief JSON file.")
+
+    brief_path = brief_files[0]
+    elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
+    return {
+        "stage": "search_silo_brief",
+        "ok": True,
+        "elapsed_ms": elapsed_ms,
+        "own_domain": own_domain,
+        "country": country,
+        "brief_path": str(brief_path),
+        "brief_filename": brief_path.name,
+        "briefs_exported": int(export_summary.get("briefs", 0)),
+    }
+
+
+def _run_stage2_waterfall_article(
+    *,
+    keyword: str,
+    own_domain: str,
+    location: str,
+    archetype: str,
+    stage_dir: Path,
+) -> dict[str, Any]:
+    started = time.perf_counter()
+    if not WATERFALL_GENERATE_CLI.is_file():
+        raise RuntimeError(f"Waterfall local generator not found: {WATERFALL_GENERATE_CLI}")
+
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(WATERFALL_GENERATE_CLI),
+            "--keyword",
+            keyword,
+            "--location",
+            location,
+            "--site-base-url",
+            f"https://{own_domain}",
+            "--site-description",
+            f"Offline local SEO/GEO pipeline site for {own_domain}.",
+            "--topics-outcome",
+            f"{keyword} implementation guide | Outcome: Actionable technical checklist",
+            "--archetype",
+            archetype,
+            "--cms-target",
+            "nextjs",
+            "--output-dir",
+            str(stage_dir),
+            "--dry-run",
+        ],
+        cwd=str(REPO_ROOT),
+        env=_offline_env(),
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"Waterfall local_generate_article.py failed (rc={proc.returncode}): "
+            f"{(proc.stderr or proc.stdout).strip()[:400]}"
+        )
+
+    article_md = stage_dir / "article.md"
+    article_html = stage_dir / "article.html"
+    summary_json = stage_dir / "summary.json"
+    if not article_md.is_file() or not article_html.is_file() or not summary_json.is_file():
+        raise RuntimeError("Waterfall dry-run did not produce expected article.md, article.html, and summary.json.")
+
+    summary_data = json.loads(summary_json.read_text(encoding="utf-8"))
+    metrics = summary_data.get("metrics") if isinstance(summary_data.get("metrics"), dict) else {}
+    return {
+        "stage": "waterfall_article",
+        "ok": True,
+        "elapsed_ms": elapsed_ms,
+        "status": summary_data.get("status", "PASS"),
+        "dry_run": True,
+        "article_md_path": str(article_md),
+        "article_html_path": str(article_html),
+        "summary_json_path": str(summary_json),
+        "markdown_words": int(metrics.get("markdown_words", 0) or 0),
+        "fields_generated": int(metrics.get("fields_generated", 0) or 0),
+    }
+
+
+def run_offline_pipeline(
+    *,
+    keyword: str,
+    output_dir: str | Path,
+    html_files: Sequence[str | Path] = (),
+    target_url: str | None = None,
+    own_domain: str | None = None,
+    location: str = "United Kingdom",
+    country: str = "gb",
+    archetype: str = "informational_blog",
+    include_doctor: bool = True,
+    strict_gate: bool = False,
+) -> dict[str, Any]:
+    """Execute all 4 offline local pipeline stages inside `output_dir` and return a strict report."""
+    started_total = time.perf_counter()
+    clean_keyword = _validate_keyword(keyword)
+    out_dir = _validate_path_arg(output_dir, "--output-dir")
+    if out_dir.exists() and not out_dir.is_dir():
+        raise PipelineInputError(f"--output-dir exists and is not a directory: {out_dir}")
+
+    if archetype not in _ALLOWED_ARCHETYPES:
+        raise PipelineInputError(f"Unsupported --archetype {archetype!r} (allowed: {', '.join(_ALLOWED_ARCHETYPES)}).")
+
+    validated_html_files = [
+        _validate_path_arg(raw_f, f"--html-file[{idx}]", must_exist_file=True)
+        for idx, raw_f in enumerate(html_files)
+    ]
+
+    clean_url: str | None = None
+    url_host: str | None = None
+    if target_url is not None:
+        clean_url, url_host = _validate_url_arg(target_url)
+
+    resolved_domain = (own_domain or url_host or "example.invalid").strip().lower()
+    if not resolved_domain or _has_control_or_null(resolved_domain) or any(ch.isspace() for ch in resolved_domain):
+        raise PipelineInputError("Invalid --domain value.")
+
+    article_gate_mod, site_audit_mod, bundle_mod = _ensure_local_imports()
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Stage 1: Search Silo offline brief
+    stage1 = _run_stage1_search_silo_brief(
+        keyword=clean_keyword,
+        own_domain=resolved_domain,
+        country=country,
+        stage_dir=out_dir / "stage1_search_silo",
+    )
+
+    # Stage 2: Waterfall offline article generation (--dry-run)
+    stage2 = _run_stage2_waterfall_article(
+        keyword=clean_keyword,
+        own_domain=resolved_domain,
+        location=location,
+        archetype=archetype,
+        stage_dir=out_dir / "stage2_waterfall",
+    )
+
+    # Stage 3: Article quality gate + optional offline site audit
+    stage3_started = time.perf_counter()
+    stage3_dir = out_dir / "stage3_quality_and_audit"
+    stage3_dir.mkdir(parents=True, exist_ok=True)
+
+    gate_report = article_gate_mod.evaluate_article_file(stage2["article_md_path"])
+    gate_json_path = stage3_dir / "article_gate.json"
+    article_gate_mod.write_report_json(gate_report, gate_json_path)
+
+    site_audit_info: dict[str, Any] | None = None
+    site_audit_json_path: Path | None = None
+    if validated_html_files or clean_url is not None:
+        audit_result = site_audit_mod.run_offline_site_audit(
+            html_files=[str(p) for p in validated_html_files],
+            target_url=clean_url,
+            output_dir=str(stage3_dir),
+        )
+        site_audit_json_path = stage3_dir / site_audit_mod.AUDIT_JSON_FILENAME
+        site_audit_info = {
+            "ran": True,
+            "overall_score": audit_result["summary"]["overall_score"],
+            "overall_grade": audit_result["summary"]["overall_grade"],
+            "pages_audited": audit_result["summary"]["pages_audited"],
+            "total_issues": audit_result["summary"]["total_issues"],
+            "audit_json_path": str(site_audit_json_path),
+            "report_md_path": str(stage3_dir / site_audit_mod.AUDIT_REPORT_FILENAME),
+        }
+    else:
+        site_audit_info = {"ran": False}
+
+    stage3_ok = True if not strict_gate else bool(gate_report.get("ok"))
+    stage3 = {
+        "stage": "quality_gate_and_site_audit",
+        "ok": stage3_ok,
+        "elapsed_ms": round((time.perf_counter() - stage3_started) * 1000.0, 2),
+        "article_gate": {
+            "ok": bool(gate_report.get("ok")),
+            "score": gate_report.get("score"),
+            "passed_gates": gate_report.get("passed_gates"),
+            "total_gates": gate_report.get("total_gates"),
+            "report_path": str(gate_json_path),
+        },
+        "site_audit": site_audit_info,
+    }
+
+    # Stage 4: Offline handoff bundle packaging + automatic SHA-256 verification
+    stage4_started = time.perf_counter()
+    bundle_dir = out_dir / "handoff_bundle"
+    primary_audit_path = site_audit_json_path if site_audit_json_path is not None else gate_json_path
+    extra_artifacts: list[Path] = [Path(stage2["article_html_path"])]
+    if site_audit_json_path is not None:
+        extra_artifacts.append(gate_json_path)
+
+    pkg_report = bundle_mod.package_handoff_bundle(
+        output_dir=bundle_dir,
+        brief_path=stage1["brief_path"],
+        article_path=stage2["article_md_path"],
+        audit_path=primary_audit_path,
+        include_doctor=bool(include_doctor),
+        extra_paths=extra_artifacts,
+        bundle_name=f"Offline Pipeline — {clean_keyword}",
+    )
+    verify_report = bundle_mod.verify_handoff_bundle(bundle_dir)
+    stage4_ok = bool(pkg_report.get("ok")) and bool(verify_report.get("ok"))
+    stage4 = {
+        "stage": "handoff_bundle_and_verify",
+        "ok": stage4_ok,
+        "elapsed_ms": round((time.perf_counter() - stage4_started) * 1000.0, 2),
+        "bundle_dir": str(bundle_dir),
+        "manifest_path": pkg_report["manifest_path"],
+        "summary_path": pkg_report["summary_path"],
+        "artifact_count": pkg_report["artifact_count"],
+        "verified_count": verify_report["verified_count"],
+        "failed_count": verify_report["failed_count"],
+        "verify_ok": bool(verify_report["ok"]),
+    }
+
+    all_ok = bool(stage1["ok"] and stage2["ok"] and stage3["ok"] and stage4["ok"])
+    report: dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
+        "tool": "local_run_offline_pipeline",
+        "status": "ok" if all_ok else "error",
+        "ok": all_ok,
+        "zero_gcp": True,
+        "zero_network": True,
+        "zero_paid_apis": True,
+        "keyword": clean_keyword,
+        "own_domain": resolved_domain,
+        "completed_at_utc": _utc_now_iso(),
+        "elapsed_ms": round((time.perf_counter() - started_total) * 1000.0, 2),
+        "output_dir": str(out_dir),
+        "stages": {
+            "stage1_search_silo_brief": stage1,
+            "stage2_waterfall_article": stage2,
+            "stage3_quality_and_audit": stage3,
+            "stage4_handoff_bundle": stage4,
+        },
+    }
+
+    report_path = out_dir / REPORT_FILENAME
+    report_path.write_text(
+        json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+    report["report_path"] = str(report_path)
+    return report
+
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="local_run_offline_pipeline.py",
+        description="One-command 4-stage offline local PC SEO/GEO pipeline runner (zero GCP / zero network).",
+    )
+    parser.add_argument("--keyword", required=True, help="Target keyword for brief + Waterfall dry-run article.")
+    parser.add_argument("--output-dir", required=True, help="Output directory for all 4 pipeline stages and handoff bundle.")
+    parser.add_argument(
+        "--html-file",
+        action="append",
+        default=[],
+        help="Optional local HTML file(s) to audit with local_site_audit_cli.py (repeatable).",
+    )
+    parser.add_argument(
+        "--url",
+        default=None,
+        help="Optional target URL for offline URL hygiene audit (no live HTTP requests).",
+    )
+    parser.add_argument("--domain", default=None, help="Optional own domain (defaults to --url host or example.invalid).")
+    parser.add_argument("--location", default="United Kingdom", help="Target geography for Waterfall brief.")
+    parser.add_argument("--country", default="gb", help="Country code for Search Silo brief (default: gb).")
+    parser.add_argument(
+        "--archetype",
+        choices=_ALLOWED_ARCHETYPES,
+        default="informational_blog",
+        help="Waterfall content archetype (default: informational_blog).",
+    )
+    parser.add_argument(
+        "--no-doctor",
+        action="store_true",
+        help="Skip capturing local_doctor snapshot in the handoff bundle.",
+    )
+    parser.add_argument(
+        "--strict-gate",
+        action="store_true",
+        help="Exit 1 if local_article_gate_cli.py reports ok=false on the generated dry-run draft.",
+    )
+    parser.add_argument(
+        "--json",
+        dest="json_output",
+        action="store_true",
+        help="Emit strict RFC-8259 JSON summary to stdout.",
+    )
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_arg_parser()
+    args = parser.parse_args(argv)
+
+    try:
+        report = run_offline_pipeline(
+            keyword=args.keyword,
+            output_dir=args.output_dir,
+            html_files=args.html_file,
+            target_url=args.url,
+            own_domain=args.domain,
+            location=args.location,
+            country=args.country,
+            archetype=args.archetype,
+            include_doctor=not bool(args.no_doctor),
+            strict_gate=bool(args.strict_gate),
+        )
+    except PipelineInputError as exc:
+        err = {
+            "schema_version": SCHEMA_VERSION,
+            "tool": "local_run_offline_pipeline",
+            "status": "error",
+            "ok": False,
+            "zero_gcp": True,
+            "zero_network": True,
+            "zero_paid_apis": True,
+            "error": str(exc),
+        }
+        if args.json_output:
+            print(json.dumps(err, indent=2, ensure_ascii=False, allow_nan=False))
+        else:
+            print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    except Exception as exc:
+        err = {
+            "schema_version": SCHEMA_VERSION,
+            "tool": "local_run_offline_pipeline",
+            "status": "error",
+            "ok": False,
+            "zero_gcp": True,
+            "zero_network": True,
+            "zero_paid_apis": True,
+            "error": f"{type(exc).__name__}: {exc}",
+        }
+        if args.json_output:
+            print(json.dumps(err, indent=2, ensure_ascii=False, allow_nan=False))
+        else:
+            print(f"ERROR: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+
+    if args.json_output:
+        print(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False))
+    else:
+        s3 = report["stages"]["stage3_quality_and_audit"]
+        s4 = report["stages"]["stage4_handoff_bundle"]
+        print(
+            f"[local-offline-pipeline] {report['status'].upper()} ({report['elapsed_ms']:.1f}ms) | "
+            f"article_gate={s3['article_gate']['score']}/100 | "
+            f"site_audit_ran={s3['site_audit']['ran']} | "
+            f"bundle_verified={s4['verified_count']}/{s4['artifact_count']}"
+        )
+        print(f"  bundle: {s4['bundle_dir']}")
+        print(f"  report: {report['report_path']}")
+
+    return 0 if report["ok"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

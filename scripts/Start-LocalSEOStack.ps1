@@ -4,8 +4,9 @@
 
 .DESCRIPTION
     Thin wrapper around scripts/local_doctor.py (Doctor mode), scripts/run_local_test_suite.py
-    (TestFast / TestFull modes), scripts/local_export_bundle.py (Bundle mode), and
-    scripts/run_local_stack.py for all three local services:
+    (TestFast / TestFull modes), scripts/local_export_bundle.py (Bundle mode),
+    scripts/local_site_audit_cli.py (SiteAudit mode), scripts/local_article_gate_cli.py
+    (ArticleGate mode), and scripts/run_local_stack.py for all three local services:
       1. Root SEO/GEO Framework API     (default http://127.0.0.1:8080)
       2. Search Silo Studio & API       (default http://127.0.0.1:8081)
       3. Waterfall Content OS v2 Runner (default http://127.0.0.1:8082)
@@ -41,10 +42,16 @@
 
 .EXAMPLE
     pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Bundle -VerifyBundle .local_runtime/handoff -Json
+
+.EXAMPLE
+    pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode SiteAudit -HtmlFile page.html -Url https://example.com/ -OutputDir .local_runtime/audit -Json
+
+.EXAMPLE
+    pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode ArticleGate -Article article.md -MinScore 70 -OutputJson .local_runtime/gate.json -Json
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Doctor', 'Check', 'Bridge', 'Serve', 'Status', 'TestFast', 'TestFull', 'Bundle')]
+    [ValidateSet('Doctor', 'Check', 'Bridge', 'Serve', 'Status', 'TestFast', 'TestFull', 'Bundle', 'SiteAudit', 'ArticleGate')]
     [string]$Mode = 'Check',
 
     [switch]$BridgeCheck,
@@ -64,6 +71,14 @@ param(
     [string]$VerifyBundle = '',
 
     [switch]$IncludeDoctor,
+
+    [string[]]$HtmlFile = @(),
+
+    [string]$Url = '',
+
+    [string]$MinScore = '',
+
+    [string]$OutputJson = '',
 
     [ValidateNotNullOrEmpty()]
     [string]$HostAddress = '127.0.0.1',
@@ -89,6 +104,8 @@ $launcherScript = Join-Path $scriptDir 'run_local_stack.py'
 $doctorScript = Join-Path $scriptDir 'local_doctor.py'
 $testSuiteScript = Join-Path $scriptDir 'run_local_test_suite.py'
 $bundleScript = Join-Path $scriptDir 'local_export_bundle.py'
+$siteAuditScript = Join-Path $scriptDir 'local_site_audit_cli.py'
+$articleGateScript = Join-Path $scriptDir 'local_article_gate_cli.py'
 
 if ($Mode -eq 'Doctor') {
     if (-not (Test-Path -LiteralPath $doctorScript -PathType Leaf)) {
@@ -101,6 +118,14 @@ if ($Mode -eq 'Doctor') {
 } elseif ($Mode -eq 'Bundle') {
     if (-not (Test-Path -LiteralPath $bundleScript -PathType Leaf)) {
         throw "Local export bundle script not found: $bundleScript"
+    }
+} elseif ($Mode -eq 'SiteAudit') {
+    if (-not (Test-Path -LiteralPath $siteAuditScript -PathType Leaf)) {
+        throw "Local site audit script not found: $siteAuditScript"
+    }
+} elseif ($Mode -eq 'ArticleGate') {
+    if (-not (Test-Path -LiteralPath $articleGateScript -PathType Leaf)) {
+        throw "Local article gate script not found: $articleGateScript"
     }
 } else {
     if (-not (Test-Path -LiteralPath $launcherScript -PathType Leaf)) {
@@ -185,6 +210,46 @@ if ($Mode -eq 'Doctor') {
         if ($IncludeDoctor.IsPresent) {
             [void]$cliArgs.Add('--include-doctor')
         }
+    }
+    if ($Json.IsPresent) {
+        [void]$cliArgs.Add('--json')
+    }
+} elseif ($Mode -eq 'SiteAudit') {
+    [void]$cliArgs.Add($siteAuditScript)
+    foreach ($hf in $HtmlFile) {
+        if (-not [string]::IsNullOrWhiteSpace($hf)) {
+            [void]$cliArgs.Add('--html-file')
+            [void]$cliArgs.Add($hf)
+        }
+    }
+    if (-not [string]::IsNullOrWhiteSpace($Url)) {
+        [void]$cliArgs.Add('--url')
+        [void]$cliArgs.Add($Url)
+    }
+    if (-not [string]::IsNullOrWhiteSpace($OutputDir)) {
+        [void]$cliArgs.Add('--output-dir')
+        [void]$cliArgs.Add($OutputDir)
+    }
+    if (-not [string]::IsNullOrWhiteSpace($MinScore)) {
+        [void]$cliArgs.Add('--min-score')
+        [void]$cliArgs.Add($MinScore.Trim())
+    }
+    if ($Json.IsPresent) {
+        [void]$cliArgs.Add('--json')
+    }
+} elseif ($Mode -eq 'ArticleGate') {
+    [void]$cliArgs.Add($articleGateScript)
+    if (-not [string]::IsNullOrWhiteSpace($Article)) {
+        [void]$cliArgs.Add('--article')
+        [void]$cliArgs.Add($Article)
+    }
+    if (-not [string]::IsNullOrWhiteSpace($MinScore)) {
+        [void]$cliArgs.Add('--min-score')
+        [void]$cliArgs.Add($MinScore.Trim())
+    }
+    if (-not [string]::IsNullOrWhiteSpace($OutputJson)) {
+        [void]$cliArgs.Add('--output-json')
+        [void]$cliArgs.Add($OutputJson)
     }
     if ($Json.IsPresent) {
         [void]$cliArgs.Add('--json')
