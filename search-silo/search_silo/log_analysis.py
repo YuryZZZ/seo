@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import math
 import re
 import urllib.parse
 from collections import Counter
@@ -42,9 +43,16 @@ _ROLES = ("search", "user", "training")
 
 
 def _to_int(value: Any, default: int | None = 0) -> int | None:
+    if isinstance(value, bool):
+        return default
+    if isinstance(value, float) and not math.isfinite(value):
+        return default
     try:
-        return int(value)
-    except (TypeError, ValueError):
+        result = int(value)
+        if not math.isfinite(result):
+            return default
+        return result
+    except (TypeError, ValueError, OverflowError):
         return default
 
 
@@ -52,7 +60,12 @@ def _parse_time(value: Any) -> datetime | None:
     if value is None or isinstance(value, bool) or value == "":
         return None
     if isinstance(value, (int, float)) or (isinstance(value, str) and value.strip().isdigit()):
-        ts = float(value)
+        try:
+            ts = float(value)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        if not math.isfinite(ts):
+            return None
         if ts > 1e11:  # epoch milliseconds
             ts /= 1000.0
         try:
