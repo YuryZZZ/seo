@@ -1,10 +1,22 @@
 import math
 import difflib
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Any, Optional
 import logging
 
 logger = logging.getLogger(__name__)
+
+
+def _parse_utc_iso(iso_str: str) -> datetime:
+    """Parse an ISO-8601 timestamp (naive, `Z`, or offset-aware) into UTC-aware datetime."""
+    cleaned = iso_str.strip()
+    if cleaned.endswith("Z"):
+        cleaned = cleaned[:-1] + "+00:00"
+    dt = datetime.fromisoformat(cleaned)
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
 
 class ContentDecayAnalyzer:
     """
@@ -20,13 +32,14 @@ class ContentDecayAnalyzer:
         Calculates freshness decay score using an exponential decay model:
         Decay = 1.0 - exp(-lambda * days_elapsed)
         """
+        now_dt = datetime.now(timezone.utc)
         try:
-            last_mod = datetime.fromisoformat(last_modified_iso)
+            last_mod = _parse_utc_iso(last_modified_iso)
         except Exception:
             # Fallback to current date minus 1 year if invalid format
-            last_mod = datetime.utcnow() - timedelta(days=365)
-            
-        elapsed_days = (datetime.utcnow() - last_mod).days
+            last_mod = now_dt - timedelta(days=365)
+
+        elapsed_days = (now_dt - last_mod).days
         elapsed_days = max(0, elapsed_days)
         
         # Exponential decay factor: 0.0 at day 0, approaches 1.0 as time passes
@@ -194,7 +207,7 @@ class EnterpriseContentDecayEngine:
         decay_lambda = math.log(2.0) / half_life_days
 
         reports: List[PageDecayReport] = []
-        now_dt = datetime.utcnow()
+        now_dt = datetime.now(timezone.utc)
 
         crit_count = 0
         high_count = 0
@@ -205,7 +218,7 @@ class EnterpriseContentDecayEngine:
 
         for page in request.pages:
             try:
-                mod_dt = datetime.fromisoformat(page.last_modified_iso.replace("Z", "+00:00")).replace(tzinfo=None)
+                mod_dt = _parse_utc_iso(page.last_modified_iso)
             except Exception:
                 mod_dt = now_dt - timedelta(days=365)
 

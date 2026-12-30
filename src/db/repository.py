@@ -2,7 +2,7 @@ import os
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from typing import List, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 
 from .models import RowModel, BatchModel, Base
 
@@ -35,7 +35,7 @@ class Repository:
             existing = session.query(RowModel).filter(RowModel.post_id == post_id).first()
             if existing:
                 existing.payload = payload
-                existing.updated_at = datetime.utcnow()
+                existing.updated_at = datetime.now(timezone.utc)
                 session.commit()
                 session.refresh(existing)
                 return existing
@@ -105,7 +105,7 @@ class Repository:
             if not row:
                 return False
             row.status = status
-            row.updated_at = datetime.utcnow()
+            row.updated_at = datetime.now(timezone.utc)
             if result is not None:
                 row.result = result
             if error is not None:
@@ -162,7 +162,7 @@ class Repository:
                 batch.processed_rows = processed_rows
             if failed_rows is not None:
                 batch.failed_rows = failed_rows
-            batch.updated_at = datetime.utcnow()
+            batch.updated_at = datetime.now(timezone.utc)
             session.commit()
             return True
         finally:

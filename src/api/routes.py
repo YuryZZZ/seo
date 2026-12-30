@@ -1,7 +1,7 @@
 """API routes for SEO/GEO Framework."""
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, Any
 
 from fastapi import APIRouter, HTTPException, BackgroundTasks
@@ -22,7 +22,7 @@ def _generate_job_id() -> str:
 async def _process_job(job_id: str, request: JobCreateRequest) -> None:
     """Background task to process a job."""
     _jobs[job_id]["status"] = JobStatus.RUNNING
-    _jobs[job_id]["updated_at"] = datetime.utcnow()
+    _jobs[job_id]["updated_at"] = datetime.now(timezone.utc)
     
     try:
         # Simulate processing - replace with actual SEO/GEO pipeline
@@ -40,7 +40,7 @@ async def _process_job(job_id: str, request: JobCreateRequest) -> None:
         _jobs[job_id]["status"] = JobStatus.FAILED
         _jobs[job_id]["error"] = str(e)
     
-    _jobs[job_id]["updated_at"] = datetime.utcnow()
+    _jobs[job_id]["updated_at"] = datetime.now(timezone.utc)
 
 
 @router.post("/jobs", response_model=JobResponse, status_code=201)
@@ -51,7 +51,7 @@ async def create_job(request: JobCreateRequest, background_tasks: BackgroundTask
     The job will be processed asynchronously in the background.
     """
     job_id = _generate_job_id()
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     
     _jobs[job_id] = {
         "job_id": job_id,
@@ -126,4 +126,4 @@ async def cancel_job(job_id: str) -> None:
     job = _jobs[job_id]
     if job["status"] in [JobStatus.PENDING, JobStatus.RUNNING]:
         job["status"] = JobStatus.CANCELLED
-        job["updated_at"] = datetime.utcnow()
+        job["updated_at"] = datetime.now(timezone.utc)

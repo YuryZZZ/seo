@@ -1,7 +1,7 @@
 import logging
 from fastapi import APIRouter, HTTPException, Body, status
 from typing import List, Dict, Any, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 from pydantic import BaseModel, Field
 
 from src.decay import (
@@ -168,6 +168,19 @@ async def get_decay_standards_endpoint() -> DecayStandardsResponse:
 # Legacy Endpoints (Backward Compatible)
 # ==============================================================================
 
+def _days_since_iso(last_modified_iso: str) -> int:
+    """Compute non-negative whole days elapsed since an ISO-8601 timestamp (naive, `Z`, or offset-aware)."""
+    cleaned = last_modified_iso.strip()
+    if cleaned.endswith("Z"):
+        cleaned = cleaned[:-1] + "+00:00"
+    dt = datetime.fromisoformat(cleaned)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    else:
+        dt = dt.astimezone(timezone.utc)
+    return max(0, (datetime.now(timezone.utc) - dt).days)
+
+
 @router.get("/queue", status_code=200)
 async def get_decay_queue():
     """
@@ -192,7 +205,7 @@ async def get_decay_queue():
                     "title": info["title"],
                     "decay_score": score,
                     "last_modified": info["last_modified"],
-                    "days_since_modification": (datetime.utcnow() - datetime.fromisoformat(info["last_modified"])).days
+                    "days_since_modification": _days_since_iso(info["last_modified"])
                 })
 
         # Sort queue by decay score descending
@@ -234,7 +247,7 @@ async def refresh_content(payload: RefreshPayload = Body(...)):
 
         # Update in-memory DB
         info["content"] = refreshed_content
-        info["last_modified"] = datetime.utcnow().isoformat()
+        info["last_modified"] = datetime.now(timezone.utc).isoformat()
         info["current_30_clicks"] = info["baseline_90_clicks"] // 3 # reset clicks to match baseline (simulated)
 
         return {
