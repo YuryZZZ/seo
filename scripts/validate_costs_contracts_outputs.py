@@ -107,8 +107,36 @@ def _sanitize_json_value(value: Any) -> Any:
     return value
 
 
+def _resolve_services_yaml_path(services_yaml: Path | None) -> Tuple[Path, bool]:
+    """Resolve services.yaml path with auto-fallback to archive/services.yaml."""
+    default_primary = ROOT / "services.yaml"
+    default_archive = ROOT / "archive" / "services.yaml"
+
+    if services_yaml is None:
+        if _exists(default_primary):
+            return default_primary, False
+        if _exists(default_archive):
+            return default_archive, True
+        return default_primary, False
+
+    if _has_null_byte(services_yaml):
+        return services_yaml, False
+
+    try:
+        is_default_primary = services_yaml.resolve() == default_primary.resolve()
+    except (OSError, ValueError):
+        is_default_primary = False
+
+    if is_default_primary and not _exists(services_yaml) and _exists(default_archive):
+        return default_archive, True
+
+    return services_yaml, False
+
+
 def _load_expected_services(
     services_yaml_path: Path,
+    *,
+    active_only: bool = False,
 ) -> Tuple[set[str], List[str], List[str]]:
     errors: List[str] = []
     warnings: List[str] = []
@@ -137,7 +165,14 @@ def _load_expected_services(
         errors.append(f"invalid_services_block:{type(services_block).__name__}")
         return set(), errors, warnings
 
-    return {str(k) for k in services_block.keys() if isinstance(k, str) and k.strip()}, errors, warnings
+    expected: set[str] = set()
+    for k, cfg in services_block.items():
+        if not isinstance(k, str) or not k.strip():
+            continue
+        if active_only and isinstance(cfg, dict) and cfg.get("enabled_by_default") is False:
+            continue
+        expected.add(str(k))
+    return expected, errors, warnings
 
 
 def _make_check(name: str, ok: bool, detail: str) -> Dict[str, Any]:
@@ -170,7 +205,7 @@ def validate_outputs(
     if implementation_dir is not None:
         input_paths.append(("implementation_dir", implementation_dir))
 
-    services_yaml_path = services_yaml if services_yaml is not None else (ROOT / "services.yaml")
+    services_yaml_path, services_yaml_fallback = _resolve_services_yaml_path(services_yaml)
     input_paths.append(("services_yaml", services_yaml_path))
 
     path_errors: List[str] = []
@@ -261,14 +296,25 @@ def validate_outputs(
     gap_report: Dict[str, Any] = parsed_artifacts["coverage_gap_report.json"]
     drafts_manifest: Dict[str, Any] = parsed_artifacts["drafts/_manifest.json"]
 
-    expected_services, yaml_errors, yaml_warnings = _load_expected_services(services_yaml_path)
+    expected_services, yaml_errors, yaml_warnings = _load_expected_services(
+        services_yaml_path,
+        active_only=services_yaml_fallback,
+    )
     errors.extend(yaml_errors)
     warnings.extend(yaml_warnings)
+    if yaml_errors:
+        services_detail = "; ".join(yaml_errors)
+    elif yaml_warnings:
+        services_detail = f"Skipped service-set comparison ({'; '.join(yaml_warnings)})"
+    elif services_yaml_fallback:
+        services_detail = f"Loaded {len(expected_services)} expected service(s) (fallback: {services_yaml_path})"
+    else:
+        services_detail = f"Loaded {len(expected_services)} expected service(s)"
     check_results.append(
         _make_check(
             "services_config",
             not yaml_errors,
-            f"Loaded {len(expected_services)} expected service(s)" if not yaml_errors else "; ".join(yaml_errors),
+            services_detail,
         )
     )
 
@@ -314,20 +360,35 @@ def validate_outputs(
     )
 
     svc_errors: List[str] = []
+    svc_warnings: List[str] = []
     if expected_services and not expected_services.issubset(framework_services):
         missing = sorted(expected_services - framework_services)
-        svc_errors.append(f"framework_missing_services:{missing}")
+        if services_yaml_fallback:
+            svc_warnings.append(f"archive_fallback_framework_missing_services:{missing}")
+        else:
+            svc_errors.append(f"framework_missing_services:{missing}")
     if expected_services and not expected_services.issubset(full_scale_services):
         missing = sorted(expected_services - full_scale_services)
-        svc_errors.append(f"full_scale_missing_services:{missing}")
+        if services_yaml_fallback:
+            svc_warnings.append(f"archive_fallback_full_scale_missing_services:{missing}")
+        else:
+            svc_errors.append(f"full_scale_missing_services:{missing}")
     errors.extend(svc_errors)
+    warnings.extend(svc_warnings)
+    if svc_errors:
+        svc_detail = "; ".join(svc_errors)
+    elif svc_warnings:
+        svc_detail = (
+            f"framework={len(framework_services)}, full_scale={len(full_scale_services)} "
+            f"(archive fallback drift warnings: {len(svc_warnings)})"
+        )
+    else:
+        svc_detail = f"framework={len(framework_services)}, full_scale={len(full_scale_services)}"
     check_results.append(
         _make_check(
             "service_coverage",
             not svc_errors,
-            f"framework={len(framework_services)}, full_scale={len(full_scale_services)}"
-            if not svc_errors
-            else "; ".join(svc_errors),
+            svc_detail,
         )
     )
 
@@ -431,6 +492,8 @@ def validate_outputs(
                 "summary_counts": summary_counts,
                 "draft_count": draft_count,
                 "expected_services": sorted(expected_services),
+                "services_yaml_path": str(services_yaml_path),
+                "services_yaml_fallback": services_yaml_fallback,
             }
         ),
     }
@@ -472,8 +535,8 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--services-yaml",
         type=Path,
-        default=ROOT / "services.yaml",
-        help="Path to services.yaml",
+        default=None,
+        help="Path to services.yaml (defaults to services.yaml with auto-fallback to archive/services.yaml)",
     )
     parser.add_argument("--min-keywords", type=int, default=300, help="Minimum required keywords")
     parser.add_argument("--min-topics", type=int, default=12, help="Minimum required topics")
