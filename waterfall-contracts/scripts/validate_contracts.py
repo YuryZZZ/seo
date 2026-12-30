@@ -7,7 +7,7 @@ CLI:
 Exit codes: 0 no failures, 1 at least one failure, 2 bad usage or unreadable input.
 Standard library only (Python 3.10+). Nothing is written to disk.
 
-Rule ids: R0, R0b, R1, R2, R3, R4, R5, R6, R7, R9, R10 (see CONTRACT_FORMAT.md).
+Rule ids: R0, R0b, R1, R2, R3, R4, R5, R6, R7, R9, R10, R11 (see CONTRACT_FORMAT.md).
 Notes (not failures) are used for R2 refs whose upstream stage is not loaded, and
 for N1: optional reads from an upstream field_id where the column has no required
 read from that field_id (an INSUFFICIENT_INPUT upstream would pass there as "(not provided)").
@@ -360,6 +360,8 @@ def _check_reads(
         elif root == "research_brief":
             if not any(ref == p or ref.startswith(p + ".") for p in brief_paths):
                 emit("R1", f"ref {ref} is not a field listed in BRIEF_FIELDS.md")
+            if ref == "research_brief.missing_data" and entry.get("required") is not False:
+                emit("R11", "research_brief.missing_data must be read with required:false")
         elif root not in depends:
             emit("R1", f"root {root} is not in depends_on for this column")
 
@@ -452,7 +454,7 @@ def _check_prompts(col: dict, refs: List[str], emit: Any) -> None:
 
 def _check_vendor_words(obj: Any, emit: Any) -> None:
     """R10: no model or vendor words anywhere in the given contract fragment."""
-    text = json.dumps(obj, ensure_ascii=False).lower()
+    text = json.dumps(obj, ensure_ascii=False, allow_nan=False).lower()
     hits = [word for word in VENDOR_WORDS if word in text]
     if hits:
         emit("R10", f"contains model or vendor word(s): {', '.join(hits)}")
@@ -638,7 +640,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     result = check_all(spec_columns, contracts, brief_paths)
     if args.json:
-        print(json.dumps(result, indent=2, ensure_ascii=False))
+        print(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False))
     else:
         print(format_human(result))
     return 1 if result["failures"] else 0

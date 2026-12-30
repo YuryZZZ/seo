@@ -234,7 +234,7 @@ def _legacy_refs(
         if fid in contracted:
             continue
         dp_count = len(LEGACY_TOKEN_RE.findall(str(col.get("dynamic_prompt") or "")))
-        si_text = json.dumps(col.get("system_instruction"), ensure_ascii=False)
+        si_text = json.dumps(col.get("system_instruction"), ensure_ascii=False, allow_nan=False)
         si_count = len(LEGACY_TOKEN_RE.findall(si_text))
         dp_total += dp_count
         si_total += si_count
@@ -714,7 +714,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 2
 
     if args.json:
-        print(json.dumps(report, indent=2, ensure_ascii=False))
+        print(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False))
     else:
         print(render(report, markdown=False, limit=5))
 
