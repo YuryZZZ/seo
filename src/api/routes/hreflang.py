@@ -31,17 +31,19 @@ async def audit_cluster(request: HreflangAuditRequest) -> HreflangAuditResponse:
     """Audit international hreflang cluster for syntax, reciprocity, and canonical conflicts."""
     try:
         return HreflangEngine.audit_cluster(request)
+    except HTTPException:
+        raise
     except ValueError as ve:
-        logger.warning(f"Hreflang cluster audit validation error: {ve}")
+        logger.warning("Hreflang cluster audit validation error: %s", ve)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(ve),
         )
     except Exception as e:
-        logger.error(f"Unexpected error during hreflang audit: {e}", exc_info=True)
+        logger.error("Unexpected error during hreflang audit: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to audit hreflang cluster: {str(e)}",
+            detail="Failed to audit hreflang cluster.",
         )
 
 
@@ -56,17 +58,19 @@ async def generate_tags(request: HreflangGenerateRequest) -> HreflangGenerateRes
     """Generate multi-format hreflang alternate tags."""
     try:
         return HreflangEngine.generate_tags(request)
+    except HTTPException:
+        raise
     except ValueError as ve:
-        logger.warning(f"Hreflang tag generation validation error: {ve}")
+        logger.warning("Hreflang tag generation validation error: %s", ve)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(ve),
         )
     except Exception as e:
-        logger.error(f"Unexpected error generating hreflang tags: {e}", exc_info=True)
+        logger.error("Unexpected error generating hreflang tags: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate hreflang tags: {str(e)}",
+            detail="Failed to generate hreflang tags.",
         )
 
 
@@ -81,9 +85,11 @@ async def get_catalog() -> HreflangCatalogResponse:
     """Retrieve recognized ISO language and region codes reference catalog."""
     try:
         return HreflangEngine.get_catalog()
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Unexpected error retrieving hreflang catalog: {e}", exc_info=True)
+        logger.error("Unexpected error retrieving hreflang catalog: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve hreflang catalog: {str(e)}",
+            detail="Failed to retrieve hreflang catalog.",
         )

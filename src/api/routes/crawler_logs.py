@@ -34,17 +34,19 @@ async def analyze_crawler_logs(request: CrawlerLogAnalyzeRequest) -> CrawlerLogA
         )
     try:
         return CrawlerLogEngine.analyze_logs(request)
+    except HTTPException:
+        raise
     except ValueError as ve:
-        logger.warning(f"Crawler log analysis validation error: {ve}")
+        logger.warning("Crawler log analysis validation error: %s", ve)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(ve),
         )
     except Exception as e:
-        logger.error(f"Unexpected error during crawler log analysis: {e}", exc_info=True)
+        logger.error("Unexpected error during crawler log analysis: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to analyze crawler logs: {str(e)}",
+            detail="Failed to analyze crawler logs.",
         )
 
 
@@ -64,17 +66,19 @@ async def verify_bot_ip(request: BotVerificationRequest) -> BotVerificationRespo
         )
     try:
         return CrawlerLogEngine.verify_bot_authenticity(request.ip, request.user_agent)
+    except HTTPException:
+        raise
     except ValueError as ve:
-        logger.warning(f"Bot verification validation error: {ve}")
+        logger.warning("Bot verification validation error: %s", ve)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(ve),
         )
     except Exception as e:
-        logger.error(f"Unexpected error during bot IP verification: {e}", exc_info=True)
+        logger.error("Unexpected error during bot IP verification: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to verify bot IP: {str(e)}",
+            detail="Failed to verify bot IP.",
         )
 
 
@@ -89,9 +93,11 @@ async def get_crawler_catalog() -> CrawlerCatalogResponse:
     """Retrieve recognized crawlers catalog and control directives."""
     try:
         return CrawlerLogEngine.get_catalog()
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Unexpected error fetching crawler catalog: {e}", exc_info=True)
+        logger.error("Unexpected error fetching crawler catalog: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to fetch crawler catalog: {str(e)}",
+            detail="Failed to fetch crawler catalog.",
         )

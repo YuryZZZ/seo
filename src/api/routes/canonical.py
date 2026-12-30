@@ -35,17 +35,19 @@ async def canonicalize_url(request: UrlCanonicalizeRequest) -> UrlCanonicalizeRe
             max_indexable_facets=request.max_indexable_facets,
             default_param_values=request.default_param_values,
         )
+    except HTTPException:
+        raise
     except ValueError as ve:
-        logger.warning(f"Validation error in URL canonicalization: {ve}")
+        logger.warning("Validation error in URL canonicalization: %s", ve)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(ve),
         )
     except Exception as e:
-        logger.error(f"Unexpected error in URL canonicalization: {e}", exc_info=True)
+        logger.error("Unexpected error in URL canonicalization: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to canonicalize URL: {str(e)}",
+            detail="Failed to canonicalize URL.",
         )
 
 
@@ -64,17 +66,19 @@ async def audit_faceted_cluster(request: FacetedClusterAnalysisRequest) -> Facet
             allowed_indexable_facets=request.allowed_indexable_facets,
             max_indexable_facets=request.max_indexable_facets,
         )
+    except HTTPException:
+        raise
     except ValueError as ve:
-        logger.warning(f"Validation error in cluster audit: {ve}")
+        logger.warning("Validation error in cluster audit: %s", ve)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(ve),
         )
     except Exception as e:
-        logger.error(f"Unexpected error in cluster audit: {e}", exc_info=True)
+        logger.error("Unexpected error in cluster audit: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to audit cluster: {str(e)}",
+            detail="Failed to audit cluster.",
         )
 
 
@@ -89,9 +93,11 @@ async def get_canonical_policies() -> CanonicalPolicyCatalogResponse:
     """Retrieve catalog of query parameter policies and crawl recommendations."""
     try:
         return CanonicalEngine.get_catalog()
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Failed to retrieve canonical policies: {e}", exc_info=True)
+        logger.error("Failed to retrieve canonical policies: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve parameter policies: {str(e)}",
+            detail="Failed to retrieve parameter policies.",
         )

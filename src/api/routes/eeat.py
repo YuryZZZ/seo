@@ -2,6 +2,7 @@
 E-E-A-T & Brand Authority Evaluation API Routes (TASK-086).
 """
 
+import logging
 from fastapi import APIRouter, HTTPException, status
 
 from src.api.eeat_engine import EEATEngine
@@ -12,6 +13,8 @@ from src.api.schemas import (
     EEATContentInput,
     EEATEvaluationResponse,
 )
+
+logger = logging.getLogger("SEO_GEO_Framework.Routes.EEAT")
 
 eeat_router = APIRouter(prefix="/api/v1/eeat", tags=["eeat"])
 
@@ -25,10 +28,13 @@ eeat_router = APIRouter(prefix="/api/v1/eeat", tags=["eeat"])
 async def evaluate_eeat(request: EEATContentInput) -> EEATEvaluationResponse:
     try:
         return EEATEngine.evaluate_content(request)
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Failed to evaluate E-E-A-T content: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to evaluate E-E-A-T content: {str(exc)}",
+            detail="Failed to evaluate E-E-A-T content.",
         ) from exc
 
 
@@ -41,10 +47,13 @@ async def evaluate_eeat(request: EEATContentInput) -> EEATEvaluationResponse:
 async def audit_author(request: AuthorAuditRequest) -> AuthorAuditResponse:
     try:
         return EEATEngine.audit_author(request)
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Failed to audit author entity: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to audit author entity: {str(exc)}",
+            detail="Failed to audit author entity.",
         ) from exc
 
 
@@ -57,8 +66,11 @@ async def audit_author(request: AuthorAuditRequest) -> AuthorAuditResponse:
 async def get_eeat_benchmarks() -> EEATBenchmarkResponse:
     try:
         return EEATEngine.get_benchmarks()
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Failed to retrieve E-E-A-T benchmarks: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve E-E-A-T benchmarks: {str(exc)}",
+            detail="Failed to retrieve E-E-A-T benchmarks.",
         ) from exc

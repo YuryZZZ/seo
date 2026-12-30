@@ -4,6 +4,7 @@ FastAPI route definitions for Keyword Cannibalization & Content Overlap Engine.
 
 from __future__ import annotations
 
+import logging
 from typing import Any, Dict
 from fastapi import APIRouter, HTTPException, status
 
@@ -16,6 +17,8 @@ from ..schemas import (
     IntentClassificationRequest,
     IntentClassificationResponse,
 )
+
+logger = logging.getLogger("SEO_GEO_Framework.Routes.Cannibalization")
 
 router = APIRouter(prefix="/api/v1/cannibalization", tags=["cannibalization"])
 
@@ -38,10 +41,13 @@ async def check_candidate(request: CandidateCheckRequest) -> CandidateCheckRespo
             existing_corpus=request.existing_corpus,
             threshold=request.threshold,
         )
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Failed to check keyword cannibalization: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to check keyword cannibalization: {str(exc)}",
+            detail="Failed to check keyword cannibalization.",
         )
 
 
@@ -61,10 +67,13 @@ async def audit_corpus(request: CorpusAuditRequest) -> CorpusAuditResponse:
             pages=request.pages,
             threshold=request.threshold,
         )
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Failed to audit corpus for cannibalization: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to audit corpus for cannibalization: {str(exc)}",
+            detail="Failed to audit corpus for cannibalization.",
         )
 
 
@@ -87,10 +96,13 @@ async def classify_intent(request: IntentClassificationRequest) -> IntentClassif
             confidence=confidence,
             matched_indicators=indicators,
         )
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Failed to classify search intent: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to classify search intent: {str(exc)}",
+            detail="Failed to classify search intent.",
         )
 
 

@@ -31,17 +31,19 @@ async def submit_urls(request: IndexNowSubmissionRequest) -> IndexNowSubmissionR
     """Submit URLs to IndexNow protocol endpoints."""
     try:
         return IndexNowEngine.submit(request)
+    except HTTPException:
+        raise
     except ValueError as ve:
-        logger.warning(f"IndexNow submission validation error: {ve}")
+        logger.warning("IndexNow submission validation error: %s", ve)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(ve),
         )
     except Exception as e:
-        logger.error(f"Unexpected error during IndexNow submission: {e}", exc_info=True)
+        logger.error("Unexpected error during IndexNow submission: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to submit to IndexNow: {str(e)}",
+            detail="Failed to submit to IndexNow.",
         )
 
 
@@ -58,17 +60,19 @@ async def generate_key(request: IndexNowKeyGenerateRequest) -> IndexNowKeyGenera
         return IndexNowEngine.generate_verification_artifacts(
             host=request.host, key_length=request.key_length
         )
+    except HTTPException:
+        raise
     except ValueError as ve:
-        logger.warning(f"IndexNow key generation validation error: {ve}")
+        logger.warning("IndexNow key generation validation error: %s", ve)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(ve),
         )
     except Exception as e:
-        logger.error(f"Unexpected error generating IndexNow key: {e}", exc_info=True)
+        logger.error("Unexpected error generating IndexNow key: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate IndexNow key: {str(e)}",
+            detail="Failed to generate IndexNow key.",
         )
 
 
@@ -83,9 +87,11 @@ async def get_endpoints() -> IndexNowEndpointsResponse:
     """Retrieve official IndexNow endpoints and protocol reference."""
     try:
         return IndexNowEngine.get_specifications()
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Unexpected error retrieving IndexNow specifications: {e}", exc_info=True)
+        logger.error("Unexpected error retrieving IndexNow specifications: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve IndexNow specifications: {str(e)}",
+            detail="Failed to retrieve IndexNow specifications.",
         )
