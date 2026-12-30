@@ -30,3 +30,8 @@ Eliminate false-positive `.status` dangling reads and array-item `W6` warnings i
 - `python scripts/contract_report.py --spec ../full_enterprise_waterfall_v4_8_audit_clean.json --contracts contracts --brief spec/BRIEF_FIELDS.md` → **`TOTAL 60/60 (100.0%)`**, **`0 dangling reads`**, **`W2: 0`**, **`W6: 0`** (exit `0`).
 - `python waterfall-content-os/waterfall-content-os/scripts/patch_and_validate_waterfall_v4_8_17_spec.py --check-only` → **`[PASS]` on all 4 production specs (`pending_changes=0 | errors=0`)** (exit `0`).
 - Offline CLI smoke checks (`harness.runner --contracts contracts --case cases/sample_synthetic_case.json --echo` and `harness.evaluate --contracts contracts --cases cases/sample_synthetic_case.json --echo`) → exit `0`, `60/60` columns schema-pass & clean.
+
+## Duplicate-Doc Audit & Follow-Up Status
+- **Canonical task doc**: Confirmed `docs/tasks/TASK-144-contracts-report-l5-908-offline-harness.md` does not exist in `docs/tasks/`; this file (`TASK-144-contracts-report-l5-and-offline-harness.md`) is the sole canonical TASK-144 doc and was retained.
+- **Local commit readiness**: TASK-144 scoped files are ready (already committed locally on `master`); ready for orchestrator selective staging/commit of any doc updates.
+- **`patch_and_validate` L5-908 follow-up**: Alignment of `_column_contract_patches()["L5-908"]["rules_override"]` in `waterfall-content-os/waterfall-content-os/scripts/patch_and_validate_waterfall_v4_8_17_spec.py` is tracked as a dedicated follow-up owned by `neon-5` (TASK-148).
