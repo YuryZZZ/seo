@@ -208,7 +208,7 @@ def _bundle_files_from_compiled(compiled: dict[str, Any]) -> list[tuple[str, byt
         files.append(
             (
                 "media_and_voice_production_pack.json",
-                json.dumps(compiled["media_and_voice_production_pack"], ensure_ascii=False, indent=2).encode("utf-8"),
+                json.dumps(compiled["media_and_voice_production_pack"], ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8"),
                 "application/json; charset=utf-8",
             )
         )
@@ -216,7 +216,7 @@ def _bundle_files_from_compiled(compiled: dict[str, Any]) -> list[tuple[str, byt
         files.append(
             (
                 "agentic_commerce_and_paid_pack.json",
-                json.dumps(compiled["agentic_commerce_and_paid_pack"], ensure_ascii=False, indent=2).encode("utf-8"),
+                json.dumps(compiled["agentic_commerce_and_paid_pack"], ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8"),
                 "application/json; charset=utf-8",
             )
         )
@@ -238,7 +238,7 @@ def _bundle_files_from_compiled(compiled: dict[str, Any]) -> list[tuple[str, byt
         files.append(
             (
                 "deliverable_manifest.json",
-                json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8"),
+                json.dumps(manifest, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8"),
                 "application/json; charset=utf-8",
             )
         )
@@ -329,7 +329,10 @@ class LocalStateStore:
             "updated_at": _utc_now_iso(),
         }
         _atomic_write_bytes(obj_path, payload)
-        _atomic_write_bytes(meta_path, json.dumps(meta_doc, ensure_ascii=False, indent=2).encode("utf-8"))
+        _atomic_write_bytes(
+            meta_path,
+            json.dumps(meta_doc, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8"),
+        )
         return {
             **meta_doc,
             "local_path": str(obj_path),
@@ -348,7 +351,7 @@ class LocalStateStore:
         bucket: str = DEFAULT_BUCKET,
     ) -> dict[str, Any]:
         """Atomically save a JSON checkpoint with optional CAS `expected_generation`."""
-        raw = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
+        raw = json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
         with self._lock:
             written = self._write_object_unlocked(
                 bucket=bucket,
@@ -577,7 +580,7 @@ class LocalStateStore:
                     raw = val.encode("utf-8")
                     ct = "text/plain; charset=utf-8"
                 else:
-                    raw = json.dumps(val, ensure_ascii=False, indent=2).encode("utf-8")
+                    raw = json.dumps(val, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
                     ct = "application/json; charset=utf-8"
                 bundle_files.append((norm_name, raw, ct))
 

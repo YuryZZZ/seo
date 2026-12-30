@@ -224,7 +224,7 @@ def execute_council_graph(
                     upstream_vals = [node_outputs[str(e["source"])] for e in incoming_edges[nid]]
                     payload = _unwrap_data(upstream_vals[-1]) if upstream_vals else {}
                     out_obj = _LocalLangflowMessage(
-                        text=json.dumps(payload, ensure_ascii=False) if isinstance(payload, dict) else str(payload),
+                        text=json.dumps(payload, ensure_ascii=False, allow_nan=False) if isinstance(payload, dict) else str(payload),
                         data=payload if isinstance(payload, dict) else {"value": payload},
                     )
                     method_name = "message_response"
@@ -353,7 +353,7 @@ def write_council_bundle(report: dict[str, Any], output_dir: Path) -> list[str]:
     written: list[str] = []
     for fname, payload in files.items():
         fpath = output_dir / fname
-        fpath.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        fpath.write_text(json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
         written.append(str(fpath))
     return written
 
@@ -430,7 +430,7 @@ def main(argv: list[str] | None = None) -> int:
             "output_dir": report.get("output_dir"),
             "written_files": report.get("written_files", []),
         }
-        print(json.dumps(summary_out, indent=2, ensure_ascii=False))
+        print(json.dumps(summary_out, indent=2, ensure_ascii=False, allow_nan=False))
     else:
         v = report["promotion_verdict"]
         print(

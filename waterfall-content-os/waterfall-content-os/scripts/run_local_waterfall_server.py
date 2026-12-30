@@ -303,7 +303,9 @@ def make_local_router_executor(stage_runner_mod: Any, llm_router: LocalLLMRouter
         st_ctx_by_id, st_ctx_by_name = stage_runner_mod._state_context_maps(state)
         rendered_si = stage_runner_mod.render_system_instruction(field_def, st_ctx_by_name, st_ctx_by_id)
         system_content = (
-            rendered_si if isinstance(rendered_si, str) else json.dumps(rendered_si, ensure_ascii=False)
+            rendered_si
+            if isinstance(rendered_si, str)
+            else json.dumps(rendered_si, ensure_ascii=False, allow_nan=False)
         )
         temperature = float(model_cfg.get("temperature") if model_cfg.get("temperature") is not None else 0.2)
         max_tokens = max(int(model_cfg.get("max_tokens") or 2048), 2048)

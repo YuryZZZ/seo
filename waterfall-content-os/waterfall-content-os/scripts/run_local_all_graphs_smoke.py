@@ -140,7 +140,7 @@ def run_all_graphs_smoke(
     if output_path is not None:
         target = Path(output_path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        target.write_text(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
         report["report_path"] = str(target.resolve())
 
     return report
@@ -189,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
         output_path=out_path,
     )
     if args.emit_json:
-        print(json.dumps(report, indent=2, ensure_ascii=False))
+        print(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False))
     else:
         print(
             f"[{report['status']}] Local All-Graphs Smoke ({report['total_elapsed_ms']:.2f} ms) | "

@@ -3165,8 +3165,8 @@ def render_studio_html(api_base: str = "") -> str:
     """
     clean_base = (api_base or "").strip().rstrip("/")
     # Escape "</" so arbitrary strings can never break out of <script>.
-    api_base_json = json.dumps(clean_base).replace("</", "<\\/")
-    column_specs_json = json.dumps(_load_column_spec_catalog(), ensure_ascii=False).replace("</", "<\\/")
+    api_base_json = json.dumps(clean_base, allow_nan=False).replace("</", "<\\/")
+    column_specs_json = json.dumps(_load_column_spec_catalog(), ensure_ascii=False, allow_nan=False).replace("</", "<\\/")
     options_html = "\n".join(
         f'            <option value="{value}">{label}</option>'
         for value, label in CONTENT_TYPE_PROFILES

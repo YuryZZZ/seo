@@ -132,7 +132,7 @@ def _origin_from_url(url: str) -> str:
 def _yaml_double_quoted(value: Any) -> str:
     """Serialize a scalar string as a single-line YAML 1.2 double-quoted string."""
     text = str("" if value is None else value).replace("\x00", "")
-    encoded = json.dumps(text, ensure_ascii=False)
+    encoded = json.dumps(text, ensure_ascii=False, allow_nan=False)
     encoded = re.sub(r"[\x7f-\x9f]", lambda m: f"\\u{ord(m.group(0)):04x}", encoded)
     return (
         encoded.replace("\u2028", "\\u2028")

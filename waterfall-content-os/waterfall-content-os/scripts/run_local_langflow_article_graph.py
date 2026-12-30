@@ -333,14 +333,15 @@ def write_output_bundle(report: dict[str, Any], output_dir: Path) -> list[str]:
     files: dict[str, str] = {
         "article.md": markdown_text + ("\n" if markdown_text and not markdown_text.endswith("\n") else ""),
         "article.html": html_text + ("\n" if html_text and not html_text.endswith("\n") else ""),
-        "schema_graph.json": json.dumps(json_ld, indent=2, ensure_ascii=False) + "\n",
-        "cms_import_pack.json": json.dumps(final_out.get("cms_import_pack") or {}, indent=2, ensure_ascii=False) + "\n",
-        "pre_publish_gate.json": json.dumps(final_out.get("pre_publish_gate") or {}, indent=2, ensure_ascii=False) + "\n",
-        "final_article_bundle.json": json.dumps(final_out, indent=2, ensure_ascii=False) + "\n",
+        "schema_graph.json": json.dumps(json_ld, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
+        "cms_import_pack.json": json.dumps(final_out.get("cms_import_pack") or {}, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
+        "pre_publish_gate.json": json.dumps(final_out.get("pre_publish_gate") or {}, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
+        "final_article_bundle.json": json.dumps(final_out, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
         "execution_report.json": json.dumps(
             {k: v for k, v in report.items() if k != "final_output"},
             indent=2,
             ensure_ascii=False,
+            allow_nan=False,
         )
         + "\n",
     }
@@ -479,7 +480,7 @@ def main(argv: list[str] | None = None) -> int:
             "output_dir": report.get("output_dir"),
             "written_files": report.get("written_files", []),
         }
-        print(json.dumps(summary_out, indent=2, ensure_ascii=False))
+        print(json.dumps(summary_out, indent=2, ensure_ascii=False, allow_nan=False))
     else:
         summary = (report.get("final_output") or {}).get("summary") or {}
         print(
