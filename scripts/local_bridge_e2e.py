@@ -9,8 +9,10 @@ Executes and verifies the complete local SEO/GEO dataflow across all 3 apps:
           (`run_local_waterfall_server.dispatch_local_request("POST", "/v2/generate-masterpiece", ...)`
           with `dry_run=True`, isolated `LocalStateStore`, `research_brief_path`,
           and `research_brief_sha256`, followed by live loopback HTTP verification of
-          `GET /v2/studio`, `GET /v2/local-traces` redaction, and
-          `GET /v2/published-artifacts/file` valid serving + traversal rejection).
+          `GET /v2/studio`, `GET /v2/local-traces` redaction,
+          `GET /v2/published-artifacts/file` valid serving + traversal rejection,
+          `POST /v2/site-discovery` deterministic 200 + malformed 400, and
+          `GET /v2/local-graphs` 200 JSON).
   Step 3: Generated SSR HTML -> Root SEO/GEO Framework Validation
           (`src.api.main:app` via FastAPI `TestClient` against `/api/v1/validation/audit`,
           `/api/v1/geo-optimizer/audit`, and `/api/v1/audit/content`).
@@ -619,6 +621,33 @@ def run_step1_search_silo_brief(
     }
 
 
+def _loopback_http_request(
+    port: int,
+    method: str,
+    raw_path: str,
+    *,
+    body: bytes | None = None,
+    headers: Mapping[str, str] | None = None,
+    timeout: float = 15.0,
+) -> tuple[int, dict[str, str], bytes]:
+    """Perform a direct loopback-only HTTP request to 127.0.0.1:<port> preserving exact raw_path."""
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
+    req_headers: dict[str, str] = {"Host": f"127.0.0.1:{port}"}
+    if headers:
+        req_headers.update({str(k): str(v) for k, v in headers.items()})
+    if body is not None:
+        req_headers.setdefault("Content-Type", "application/json")
+        req_headers.setdefault("Content-Length", str(len(body)))
+    try:
+        conn.request(method, raw_path, body=body, headers=req_headers)
+        resp = conn.getresponse()
+        resp_headers = {k.lower(): v for k, v in resp.getheaders()}
+        resp_body = resp.read()
+        return int(resp.status), resp_headers, resp_body
+    finally:
+        conn.close()
+
+
 def _loopback_http_get(
     port: int,
     raw_path: str,
@@ -626,15 +655,7 @@ def _loopback_http_get(
     timeout: float = 15.0,
 ) -> tuple[int, dict[str, str], bytes]:
     """Perform a direct loopback-only HTTP GET to 127.0.0.1:<port> preserving exact raw_path."""
-    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
-    try:
-        conn.request("GET", raw_path, headers={"Host": f"127.0.0.1:{port}"})
-        resp = conn.getresponse()
-        headers = {k.lower(): v for k, v in resp.getheaders()}
-        body = resp.read()
-        return int(resp.status), headers, body
-    finally:
-        conn.close()
+    return _loopback_http_request(port, "GET", raw_path, timeout=timeout)
 
 
 def verify_waterfall_local_http_endpoints(
@@ -643,9 +664,10 @@ def verify_waterfall_local_http_endpoints(
     state_store: Any,
     *,
     job_id: str,
+    own_domain: str = COSTS_CONTRACTS_DOMAIN,
     expected_html_bytes: bytes | None = None,
 ) -> tuple[dict[str, Any], list[str]]:
-    """Spin up an ephemeral loopback Waterfall HTTP server and verify Studio, local-traces, and artifact serving."""
+    """Spin up an ephemeral loopback Waterfall HTTP server and verify Studio, traces, artifacts, site-discovery, and local-graphs."""
     errors: list[str] = []
     handler_cls = wf_local.build_local_handler(server_mod, state_store, quiet=True)
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler_cls)
@@ -656,6 +678,8 @@ def verify_waterfall_local_http_endpoints(
     studio_info: dict[str, Any] = {"ok": False, "endpoint": "/v2/studio"}
     traces_info: dict[str, Any] = {"ok": False, "endpoint": "/v2/local-traces"}
     artifact_file_info: dict[str, Any] = {"ok": False, "endpoint": "/v2/published-artifacts/file"}
+    site_discovery_info: dict[str, Any] = {"ok": False, "endpoint": "/v2/site-discovery"}
+    local_graphs_info: dict[str, Any] = {"ok": False, "endpoint": "/v2/local-graphs"}
 
     traversal_sentinel_path = Path(state_store.root_dir) / "bridge_traversal_sentinel.txt"
     traversal_sentinel_secret = "BRIDGE_TRAVERSAL_SENTINEL_DO_NOT_LEAK"
@@ -893,6 +917,153 @@ def verify_waterfall_local_http_endpoints(
             "traversal_checks": traversal_results,
             "traversal_all_rejected": traversal_all_rejected,
         }
+
+        # 4. POST /v2/site-discovery -> deterministic 200 JSON + HTTP 400 on malformed/empty payloads
+        sd_payload = {
+            "domain": own_domain,
+            "site_description": (
+                f"Costs & Contracts ({own_domain}) delivers UK construction contract "
+                "administration, quantity surveying, and statutory adjudication support."
+            ),
+            "content_type": DEFAULT_CONTENT_TYPE,
+            "first_party_evidence": [
+                {
+                    "type": "credential",
+                    "statement": "RICS-regulated UK quantity surveying practice",
+                    "source": "synthetic-bridge-fixture",
+                }
+            ],
+        }
+        sd_payload_bytes = json.dumps(sd_payload).encode("utf-8")
+        sd_status, sd_hdrs, sd_raw = _loopback_http_request(
+            port,
+            "POST",
+            "/v2/site-discovery",
+            body=sd_payload_bytes,
+        )
+        sd_status2, _sd_hdrs2, sd_raw2 = _loopback_http_request(
+            port,
+            "POST",
+            "/v2/site-discovery",
+            body=sd_payload_bytes,
+        )
+        sd_ct = sd_hdrs.get("content-type", "")
+        try:
+            sd_body = json.loads(sd_raw.decode("utf-8"))
+        except Exception:
+            sd_body = {}
+        try:
+            sd_body2 = json.loads(sd_raw2.decode("utf-8"))
+        except Exception:
+            sd_body2 = {}
+        sd_plan = sd_body.get("plan") if isinstance(sd_body, dict) else None
+        has_non_empty_plan = (
+            isinstance(sd_plan, dict)
+            and bool(sd_plan)
+            and bool(sd_plan.get("discovery_questions"))
+        )
+        sd_deterministic = sd_status == 200 and sd_status2 == 200 and sd_body == sd_body2
+        sd_valid_ok = (
+            sd_status == 200
+            and "application/json" in sd_ct.lower()
+            and isinstance(sd_body, dict)
+            and sd_body.get("status") == "ok"
+            and sd_body.get("schema_version") == "site_discovery_v1"
+            and sd_body.get("zero_gcp") is True
+            and sd_body.get("zero_network") is True
+            and has_non_empty_plan
+            and sd_deterministic
+        )
+        if not sd_valid_ok:
+            errors.append(
+                f"POST /v2/site-discovery valid check failed (HTTP {sd_status}, schema={sd_body.get('schema_version')!r})"
+            )
+
+        sd_bad_cases: list[tuple[str, bytes]] = [
+            ("empty_object", b"{}"),
+            ("malformed_json", b"{not-valid-json"),
+            ("invalid_url", json.dumps({"url": "http://[::1"}).encode("utf-8")),
+        ]
+        sd_bad_results: list[dict[str, Any]] = []
+        for case_name, raw_payload in sd_bad_cases:
+            bad_status, _bad_hdrs, bad_raw = _loopback_http_request(
+                port,
+                "POST",
+                "/v2/site-discovery",
+                body=raw_payload,
+            )
+            try:
+                bad_body = json.loads(bad_raw.decode("utf-8"))
+            except Exception:
+                bad_body = {}
+            bad_rejected = bad_status == 400 and isinstance(bad_body, dict) and bool(bad_body.get("error"))
+            sd_bad_results.append(
+                {
+                    "case": case_name,
+                    "http_status": bad_status,
+                    "rejected": bad_rejected,
+                }
+            )
+            if not bad_rejected:
+                errors.append(
+                    f"POST /v2/site-discovery malformed case {case_name!r} was not rejected with HTTP 400 (got {bad_status})"
+                )
+
+        sd_bad_all_rejected = bool(sd_bad_results) and all(r["rejected"] for r in sd_bad_results)
+        site_discovery_ok = sd_valid_ok and sd_bad_all_rejected
+        site_discovery_info = {
+            "ok": site_discovery_ok,
+            "endpoint": "/v2/site-discovery",
+            "http_status": sd_status,
+            "content_type": sd_ct,
+            "schema_version": sd_body.get("schema_version") if isinstance(sd_body, dict) else None,
+            "zero_gcp": bool(sd_body.get("zero_gcp")) if isinstance(sd_body, dict) else False,
+            "zero_network": bool(sd_body.get("zero_network")) if isinstance(sd_body, dict) else False,
+            "site_type": sd_body.get("site_type") if isinstance(sd_body, dict) else None,
+            "deterministic": sd_deterministic,
+            "has_non_empty_plan": has_non_empty_plan,
+            "malformed_checks": sd_bad_results,
+            "malformed_all_rejected": sd_bad_all_rejected,
+        }
+
+        # 5. GET /v2/local-graphs -> HTTP 200 JSON listing registered local Langflow v2 flows
+        lg_status, lg_hdrs, lg_raw = _loopback_http_get(port, "/v2/local-graphs")
+        lg_ct = lg_hdrs.get("content-type", "")
+        try:
+            lg_body = json.loads(lg_raw.decode("utf-8"))
+        except Exception:
+            lg_body = {}
+        lg_graphs = lg_body.get("graphs") if isinstance(lg_body, dict) else None
+        lg_ids = [
+            str(g.get("graph_id"))
+            for g in (lg_graphs or [])
+            if isinstance(g, dict) and g.get("graph_id")
+        ]
+        local_graphs_ok = (
+            lg_status == 200
+            and "application/json" in lg_ct.lower()
+            and isinstance(lg_body, dict)
+            and lg_body.get("status") == "ok"
+            and lg_body.get("read_only") is True
+            and int(lg_body.get("graph_count") or 0) >= 2
+            and lg_body.get("all_ready") is True
+            and {"article_masterpiece", "five_model_council"}.issubset(set(lg_ids))
+        )
+        if not local_graphs_ok:
+            errors.append(
+                f"GET /v2/local-graphs check failed (HTTP {lg_status}, status={lg_body.get('status')!r}, graphs={lg_ids})"
+            )
+        local_graphs_info = {
+            "ok": local_graphs_ok,
+            "endpoint": "/v2/local-graphs",
+            "http_status": lg_status,
+            "content_type": lg_ct,
+            "status": lg_body.get("status") if isinstance(lg_body, dict) else None,
+            "read_only": bool(lg_body.get("read_only")) if isinstance(lg_body, dict) else False,
+            "graph_count": lg_body.get("graph_count") if isinstance(lg_body, dict) else 0,
+            "all_ready": bool(lg_body.get("all_ready")) if isinstance(lg_body, dict) else False,
+            "graph_ids": lg_ids,
+        }
     finally:
         try:
             traversal_sentinel_path.unlink(missing_ok=True)
@@ -902,7 +1073,13 @@ def verify_waterfall_local_http_endpoints(
         httpd.server_close()
         server_thread.join(timeout=5)
 
-    overall_ok = bool(studio_info.get("ok") and traces_info.get("ok") and artifact_file_info.get("ok"))
+    overall_ok = bool(
+        studio_info.get("ok")
+        and traces_info.get("ok")
+        and artifact_file_info.get("ok")
+        and site_discovery_info.get("ok")
+        and local_graphs_info.get("ok")
+    )
     return (
         {
             "ok": overall_ok,
@@ -910,6 +1087,8 @@ def verify_waterfall_local_http_endpoints(
             "studio": studio_info,
             "local_traces": traces_info,
             "published_artifact_file": artifact_file_info,
+            "site_discovery": site_discovery_info,
+            "local_graphs": local_graphs_info,
         },
         errors,
     )
@@ -1093,6 +1272,7 @@ def run_step2_waterfall_generate(
                     server_mod,
                     state_store,
                     job_id=job_id,
+                    own_domain=own_domain,
                     expected_html_bytes=persisted_html_bytes,
                 )
                 errors.extend(endpoint_errors)
@@ -1547,10 +1727,12 @@ def format_bridge_table(report: Mapping[str, Any]) -> str:
                 studio_st = (ep.get("studio") or {}).get("http_status")
                 traces_st = (ep.get("local_traces") or {}).get("http_status")
                 art_ok = (ep.get("published_artifact_file") or {}).get("ok")
+                disc_st = (ep.get("site_discovery") or {}).get("http_status")
+                graphs_st = (ep.get("local_graphs") or {}).get("http_status")
                 detail = (
                     f"HTTP {st.get('http_status')}, html={st.get('ssr_html_bytes')}B, "
                     f"md={st.get('markdown_bytes')}B, artifacts={len((st.get('local_state_store') or {}).get('persisted_files_verified') or [])}, "
-                    f"studio={studio_st}, traces={traces_st}, artifact_file_ok={art_ok}"
+                    f"studio={studio_st}, traces={traces_st}, artifact_file_ok={art_ok}, discovery={disc_st}, graphs={graphs_st}"
                 )
             else:
                 eps = st.get("endpoints") or {}

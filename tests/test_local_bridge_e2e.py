@@ -170,6 +170,31 @@ class TestLocalBridgeE2E:
             assert tr_chk["rejected"] is True
             assert tr_chk["sentinel_leaked"] is False
 
+        sd_ep = http_eps["site_discovery"]
+        assert sd_ep["ok"] is True
+        assert sd_ep["http_status"] == 200
+        assert "application/json" in sd_ep["content_type"].lower()
+        assert sd_ep["schema_version"] == "site_discovery_v1"
+        assert sd_ep["zero_gcp"] is True
+        assert sd_ep["zero_network"] is True
+        assert sd_ep["deterministic"] is True
+        assert sd_ep["has_non_empty_plan"] is True
+        assert sd_ep["malformed_all_rejected"] is True
+        assert len(sd_ep["malformed_checks"]) >= 3
+        for bad_chk in sd_ep["malformed_checks"]:
+            assert bad_chk["http_status"] == 400
+            assert bad_chk["rejected"] is True
+
+        lg_ep = http_eps["local_graphs"]
+        assert lg_ep["ok"] is True
+        assert lg_ep["http_status"] == 200
+        assert "application/json" in lg_ep["content_type"].lower()
+        assert lg_ep["status"] == "ok"
+        assert lg_ep["read_only"] is True
+        assert lg_ep["graph_count"] >= 2
+        assert lg_ep["all_ready"] is True
+        assert {"article_masterpiece", "five_model_council"}.issubset(set(lg_ep["graph_ids"]))
+
         # Step 3: Root SEO/GEO Framework validation on generated SSR HTML
         s3 = stages["step3_root_seo_validation"]
         assert s3["ok"] is True
@@ -264,6 +289,18 @@ class TestLocalBridgeE2E:
         assert report["published_artifact_file"]["valid_artifact"]["matches_persisted_file"] is True
         assert report["published_artifact_file"]["download_artifact"]["http_status"] == 200
         assert report["published_artifact_file"]["traversal_all_rejected"] is True
+        assert report["site_discovery"]["ok"] is True
+        assert report["site_discovery"]["http_status"] == 200
+        assert report["site_discovery"]["schema_version"] == "site_discovery_v1"
+        assert report["site_discovery"]["zero_gcp"] is True
+        assert report["site_discovery"]["zero_network"] is True
+        assert report["site_discovery"]["deterministic"] is True
+        assert report["site_discovery"]["has_non_empty_plan"] is True
+        assert report["site_discovery"]["malformed_all_rejected"] is True
+        assert report["local_graphs"]["ok"] is True
+        assert report["local_graphs"]["http_status"] == 200
+        assert report["local_graphs"]["all_ready"] is True
+        assert report["local_graphs"]["graph_count"] >= 2
         assert live_secret not in json.dumps(report)
         assert not (state_dir / "bridge_traversal_sentinel.txt").exists()
 
