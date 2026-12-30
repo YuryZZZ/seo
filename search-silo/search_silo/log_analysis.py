@@ -75,10 +75,16 @@ def _parse_time(value: Any) -> datetime | None:
     return dt
 
 
-def _clean_path(raw: str) -> str:
-    """Absolute-form request targets (GET http://host/x HTTP/1.1) reduce to path and query."""
-    if raw.startswith(("http://", "https://")):
-        p = urllib.parse.urlsplit(raw)
+def _clean_path(raw: str) -> str | None:
+    """Absolute-form request targets (GET http://host/x HTTP/1.1) reduce to path and query.
+
+    Returns None when the request target is malformed (e.g. invalid IPv6 URL).
+    """
+    if raw.lower().startswith(("http://", "https://")):
+        try:
+            p = urllib.parse.urlsplit(raw)
+        except ValueError:
+            return None
         return (p.path or "/") + (f"?{p.query}" if p.query else "")
     return raw
 
@@ -106,11 +112,14 @@ def _parse_json(text: str) -> dict[str, Any] | None:
     raw_path, status = pick("path"), _to_int(pick("status"), None)
     if raw_path is None or status is None:
         return None
+    path = _clean_path(str(raw_path))
+    if path is None:
+        return None
     return _record(
         ip=str(pick("ip") or ""),
         time=_parse_time(pick("time")),
         method=str(pick("method") or "").upper(),
-        path=_clean_path(str(raw_path)),
+        path=path,
         status=status,
         size=_to_int(pick("bytes"), 0) or 0,
         user_agent=str(pick("user_agent") or ""),
@@ -124,11 +133,14 @@ def _parse_access(text: str) -> dict[str, Any] | None:
     request = m.group(3).split()
     if len(request) < 2:  # e.g. "-" for a request nginx could not read
         return None
+    path = _clean_path(request[1])
+    if path is None:
+        return None
     return _record(
         ip=m.group(1),
         time=_parse_time(m.group(2)),
         method=request[0].upper(),
-        path=_clean_path(request[1]),
+        path=path,
         status=int(m.group(4)),
         size=_to_int(m.group(5), 0) or 0,
         user_agent=m.group(7) or "",
