@@ -129,6 +129,22 @@ class TestFastAPIModelSetRouter(unittest.TestCase):
         self.assertEqual(res_qwen["provider"], "qwen")
         self.assertEqual(res_qwen["model"], "qwen3.8-max")
 
+        router_ds = router_mod.LocalLLMRouter(env={"DEEPSEEK_API_KEY": "sk-deepseek-test-0004"})
+        ds_calls: list[dict[str, Any]] = []
+
+        def fake_ds_transport(spec: Any, url: str, headers: dict[str, str], payload: dict[str, Any], timeout: float) -> dict[str, Any]:
+            ds_calls.append(dict(payload))
+            return {"choices": [{"message": {"content": "DS OK"}}]}
+
+        res_ds = router_ds.complete(
+            [{"role": "user", "content": "Hello"}],
+            model="deepseek-v4.1-flash",
+            transport=fake_ds_transport,
+        )
+        self.assertEqual(res_ds["provider"], "deepseek")
+        self.assertEqual(res_ds["model"], "deepseek-flash")
+        self.assertEqual(ds_calls[0]["model"], "deepseek-flash")
+
     def test_local_models_endpoint_and_sft_rejection_on_dispatch(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             store = LocalStateStore(Path(td) / "state")

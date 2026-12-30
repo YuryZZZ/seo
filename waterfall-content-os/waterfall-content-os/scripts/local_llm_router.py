@@ -616,10 +616,18 @@ class LocalLLMRouter:
         if spec.id == "moonshot" or chosen_model.lower().startswith("kimi-"):
             temp_val = 1.0
 
-        # Direct Qwen DashScope wire ID strips `-token-plan` suffix when not routing via proxy.
+        # Direct provider wire-ID normalization (preserve canonical alias when routing via stateless_llm_proxy).
         wire_model = chosen_model
         if spec.id == "qwen" and wire_model.lower().endswith("-token-plan"):
             wire_model = wire_model[:-11]
+        elif spec.id == "deepseek" and wire_model.lower() == "deepseek-v4.1-flash":
+            wire_model = "deepseek-flash"
+        elif spec.id == "deepseek" and wire_model.lower() in (
+            "deepseek-v4-pro",
+            "deepseek-v4.1-flash",
+            "deepseek-v4-flash",
+        ):
+            wire_model = "deepseek-chat"
 
         model_meta = FASTAPI_MODELS_BY_ID.get(chosen_model)
 
@@ -753,7 +761,7 @@ class LocalLLMRouter:
         provider: str | None = None,
         temperature: float = 0.2,
         max_tokens: int | None = None,
-        timeout: float = 30.0,
+        timeout: float = 120.0,
         transport: Callable[[ProviderSpec, str, dict[str, str], dict[str, Any], float], dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         """
