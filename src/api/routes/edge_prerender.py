@@ -45,11 +45,13 @@ async def detect_bot_endpoint(request: BotDetectionRequest) -> BotDetectionRespo
     """Classifies incoming User-Agent into search engine, AI crawler, social bot, SEO tool, or browser."""
     try:
         return EdgePrerenderEngine.detect_crawler(request.user_agent)
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Error classifying user agent '{request.user_agent}': {e}", exc_info=True)
+        logger.error("Error classifying user agent '%s': %s", request.user_agent, e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to classify User-Agent: {str(e)}",
+            detail="Failed to classify User-Agent.",
         )
 
 
@@ -65,16 +67,18 @@ async def evaluate_route_endpoint(request: PrerenderDecisionRequest) -> Prerende
         if not request.url or not request.url.strip():
             raise ValueError("URL cannot be empty.")
         return EdgePrerenderEngine.evaluate_routing(request)
+    except HTTPException:
+        raise
     except ValueError as ve:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(ve),
         )
     except Exception as e:
-        logger.error(f"Error evaluating edge prerender route for '{request.url}': {e}", exc_info=True)
+        logger.error("Error evaluating edge prerender route for '%s': %s", request.url, e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to evaluate edge routing: {str(e)}",
+            detail="Failed to evaluate edge routing.",
         )
 
 
@@ -92,16 +96,18 @@ async def audit_parity_endpoint(request: ContentParityRequest) -> ContentParityR
         if not request.prerendered_html or not request.client_html:
             raise ValueError("Both prerendered_html and client_html must be provided.")
         return EdgePrerenderEngine.audit_parity(request)
+    except HTTPException:
+        raise
     except ValueError as ve:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(ve),
         )
     except Exception as e:
-        logger.error(f"Error auditing anti-cloaking content parity for '{request.url}': {e}", exc_info=True)
+        logger.error("Error auditing anti-cloaking content parity for '%s': %s", request.url, e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to audit content parity: {str(e)}",
+            detail="Failed to audit content parity.",
         )
 
 
@@ -115,11 +121,13 @@ async def generate_rules_endpoint(request: EdgeRuleGenerateRequest) -> EdgeRuleG
     """Generates production-ready proxy code for Cloudflare Workers, Fastly VCL, Nginx, Apache, or Next.js."""
     try:
         return EdgePrerenderEngine.generate_rules(request)
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Error generating edge proxy rules for '{request.platform}': {e}", exc_info=True)
+        logger.error("Error generating edge proxy rules for '%s': %s", request.platform, e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate edge rules: {str(e)}",
+            detail="Failed to generate edge rules.",
         )
 
 
@@ -133,9 +141,11 @@ async def catalog_endpoint() -> EdgePrerenderCatalogResponse:
     """Returns recognized crawlers, ignored static extensions, and Google Anti-Cloaking policy rules."""
     try:
         return EdgePrerenderEngine.get_catalog()
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Error retrieving edge prerender catalog: {e}", exc_info=True)
+        logger.error("Error retrieving edge prerender catalog: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve catalog: {str(e)}",
+            detail="Failed to retrieve catalog.",
         )

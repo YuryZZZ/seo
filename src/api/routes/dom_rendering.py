@@ -38,17 +38,19 @@ async def audit_dom_endpoint(request: DomComplexityRequest) -> DomComplexityResp
     """Evaluates HTML document structure for maximum DOM depth, total node count, fanout, and redundant containers."""
     try:
         return DomRenderingEngine.audit_dom(request)
+    except HTTPException:
+        raise
     except ValueError as e:
-        logger.warning(f"Validation error during DOM audit for '{request.url}': {e}")
+        logger.warning("Validation error during DOM audit for '%s': %s", request.url, e)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
     except Exception as e:
-        logger.error(f"Error auditing DOM complexity for '{request.url}': {e}", exc_info=True)
+        logger.error("Error auditing DOM complexity for '%s': %s", request.url, e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to audit DOM complexity: {str(e)}",
+            detail="Failed to audit DOM complexity.",
         )
 
 
@@ -62,17 +64,19 @@ async def audit_scripts_endpoint(request: HydrationBudgetRequest) -> HydrationBu
     """Evaluates JavaScript tags, render-blocking scripts, third-party tracking tags, and main-thread hydration time."""
     try:
         return DomRenderingEngine.audit_scripts(request)
+    except HTTPException:
+        raise
     except ValueError as e:
-        logger.warning(f"Validation error during script audit for '{request.url}': {e}")
+        logger.warning("Validation error during script audit for '%s': %s", request.url, e)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
     except Exception as e:
-        logger.error(f"Error evaluating hydration budget for '{request.url}': {e}", exc_info=True)
+        logger.error("Error evaluating hydration budget for '%s': %s", request.url, e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to evaluate script hydration budget: {str(e)}",
+            detail="Failed to evaluate script hydration budget.",
         )
 
 
@@ -86,9 +90,11 @@ async def get_catalog_endpoint() -> DomOptimizationCatalogResponse:
     """Returns official Google, Lighthouse, and Web Rendering Service thresholds for DOM complexity and hydration."""
     try:
         return DomRenderingEngine.get_catalog()
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Error retrieving DOM optimization catalog: {e}", exc_info=True)
+        logger.error("Error retrieving DOM optimization catalog: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve DOM optimization catalog: {str(e)}",
+            detail="Failed to retrieve DOM optimization catalog.",
         )

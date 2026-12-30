@@ -448,11 +448,12 @@ class TestDomRenderingRoutes:
         assert "wrs_guidelines" in data
 
     def test_route_catalog_server_error(self, client: TestClient):
-        """GET /api/v1/dom-rendering/catalog handles unexpected exceptions with 500."""
+        """GET /api/v1/dom-rendering/catalog handles unexpected exceptions with sanitized 500."""
         with patch.object(DomRenderingEngine, "get_catalog", side_effect=RuntimeError("Catalog failure")):
             response = client.get("/api/v1/dom-rendering/catalog")
             assert response.status_code == 500
-            assert "Catalog failure" in response.json()["detail"]
+            assert response.json()["detail"] == "Failed to retrieve DOM optimization catalog."
+            assert "Catalog failure" not in response.text
 
     def test_engine_aliases_and_critical_risk_band(self):
         """Verify method aliases and critical risk band categorization."""

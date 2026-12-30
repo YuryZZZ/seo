@@ -37,17 +37,19 @@ async def audit_resource(request: CdnAuditRequest) -> CdnAuditResponse:
             headers=request.headers,
             status_code=request.status_code,
         )
+    except HTTPException:
+        raise
     except ValueError as ve:
-        logger.warning(f"Validation error in CDN audit: {ve}")
+        logger.warning("Validation error in CDN audit: %s", ve)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(ve),
         )
     except Exception as e:
-        logger.error(f"Unexpected error in CDN audit: {e}", exc_info=True)
+        logger.error("Unexpected error in CDN audit: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to audit CDN headers: {str(e)}",
+            detail="Failed to audit CDN headers.",
         )
 
 
@@ -62,17 +64,19 @@ async def audit_batch(request: CdnBatchAuditRequest) -> CdnBatchAuditResponse:
     """Batch audit multiple resources for CDN caching health."""
     try:
         return CdnEngine.audit_batch(items=request.items)
+    except HTTPException:
+        raise
     except ValueError as ve:
-        logger.warning(f"Validation error in CDN batch audit: {ve}")
+        logger.warning("Validation error in CDN batch audit: %s", ve)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(ve),
         )
     except Exception as e:
-        logger.error(f"Unexpected error in CDN batch audit: {e}", exc_info=True)
+        logger.error("Unexpected error in CDN batch audit: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to execute CDN batch audit: {str(e)}",
+            detail="Failed to execute CDN batch audit.",
         )
 
 
@@ -87,17 +91,19 @@ async def generate_rules(request: CdnRuleGenerateRequest) -> CdnRuleGenerateResp
     """Generate server and CDN edge cache configuration snippets."""
     try:
         return CdnEngine.generate_rules(request)
+    except HTTPException:
+        raise
     except ValueError as ve:
-        logger.warning(f"Validation error in rule generation: {ve}")
+        logger.warning("Validation error in rule generation: %s", ve)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(ve),
         )
     except Exception as e:
-        logger.error(f"Unexpected error in rule generation: {e}", exc_info=True)
+        logger.error("Unexpected error in rule generation: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate CDN rules: {str(e)}",
+            detail="Failed to generate CDN rules.",
         )
 
 
@@ -112,9 +118,11 @@ async def get_standards() -> CdnStandardsCatalogResponse:
     """Retrieve catalog of edge caching standards and best practices."""
     try:
         return CdnEngine.get_standards()
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Failed to retrieve CDN standards: {e}", exc_info=True)
+        logger.error("Failed to retrieve CDN standards: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve CDN standards: {str(e)}",
+            detail="Failed to retrieve CDN standards.",
         )

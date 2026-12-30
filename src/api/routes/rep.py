@@ -38,14 +38,16 @@ def audit_rep_directives(request: RepAuditRequest) -> RepAuditResult:
 
     try:
         return RepEngine.audit_url(request)
+    except HTTPException:
+        raise
     except ValueError as e:
-        logger.warning(f"Validation error during REP audit: {e}")
+        logger.warning("Validation error during REP audit: %s", e)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     except Exception as e:
-        logger.error(f"Unexpected error during REP audit: {e}", exc_info=True)
+        logger.error("Unexpected error during REP audit: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to audit REP directives: {str(e)}",
+            detail="Failed to audit REP directives.",
         )
 
 
@@ -59,14 +61,16 @@ def audit_rep_batch(request: RepBatchAuditRequest) -> RepBatchAuditResponse:
     """Run batch diagnostic across URLs to compute aggregate REP health, Discover readiness, and conflict counts."""
     try:
         return RepEngine.audit_batch(request)
+    except HTTPException:
+        raise
     except ValueError as e:
-        logger.warning(f"Validation error during batch REP audit: {e}")
+        logger.warning("Validation error during batch REP audit: %s", e)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     except Exception as e:
-        logger.error(f"Unexpected error during batch REP audit: {e}", exc_info=True)
+        logger.error("Unexpected error during batch REP audit: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to audit REP batch: {str(e)}",
+            detail="Failed to audit REP batch.",
         )
 
 
@@ -80,14 +84,16 @@ def generate_rep_code(request: RepRuleGenerateRequest) -> RepRuleGenerateRespons
     """Generate optimized, syntax-validated robots directives for HTML, web server headers, or Next.js metadata."""
     try:
         return RepEngine.generate_rule(request)
+    except HTTPException:
+        raise
     except ValueError as e:
-        logger.warning(f"Validation error generating REP code: {e}")
+        logger.warning("Validation error generating REP code: %s", e)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     except Exception as e:
-        logger.error(f"Unexpected error generating REP code: {e}", exc_info=True)
+        logger.error("Unexpected error generating REP code: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate REP code: {str(e)}",
+            detail="Failed to generate REP code.",
         )
 
 
@@ -101,9 +107,11 @@ def get_rep_standards_catalog() -> RepStandardsCatalogResponse:
     """Retrieve official reference catalog for standard & extended directives, precedence rules, and anti-patterns."""
     try:
         return RepEngine.get_standards_catalog()
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Unexpected error retrieving REP standards catalog: {e}", exc_info=True)
+        logger.error("Unexpected error retrieving REP standards catalog: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to fetch REP standards catalog: {str(e)}",
+            detail="Failed to fetch REP standards catalog.",
         )

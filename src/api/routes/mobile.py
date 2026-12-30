@@ -37,17 +37,19 @@ async def audit_mobile_page(request: MobileAuditRequest) -> MobileAuditResponse:
     """Evaluate mobile HTML usability and parity."""
     try:
         return MobileParityEngine.audit(request)
+    except HTTPException:
+        raise
     except ValueError as ve:
-        logger.warning(f"Validation error in mobile audit: {ve}")
+        logger.warning("Validation error in mobile audit: %s", ve)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(ve),
         )
     except Exception as e:
-        logger.error(f"Unexpected error in mobile audit: {e}", exc_info=True)
+        logger.error("Unexpected error in mobile audit: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to audit mobile page: {str(e)}",
+            detail="Failed to audit mobile page.",
         )
 
 
@@ -65,17 +67,19 @@ async def audit_mobile_parity(request: MobileParityRequest) -> MobileParityRespo
     """Compare desktop vs mobile HTML for parity violations."""
     try:
         return MobileParityEngine.audit_parity_endpoint(request)
+    except HTTPException:
+        raise
     except ValueError as ve:
-        logger.warning(f"Validation error in parity audit: {ve}")
+        logger.warning("Validation error in parity audit: %s", ve)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(ve),
         )
     except Exception as e:
-        logger.error(f"Unexpected error in parity audit: {e}", exc_info=True)
+        logger.error("Unexpected error in parity audit: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to audit viewport parity: {str(e)}",
+            detail="Failed to audit viewport parity.",
         )
 
 
@@ -93,11 +97,13 @@ async def generate_mobile_fixes(request: MobileFixRequest) -> MobileFixResponse:
     """Generate responsive design fix snippets."""
     try:
         return MobileParityEngine.generate_fixes(request)
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Error generating mobile fixes: {e}", exc_info=True)
+        logger.error("Error generating mobile fixes: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate mobile fixes: {str(e)}",
+            detail="Failed to generate mobile fixes.",
         )
 
 
@@ -115,9 +121,11 @@ async def get_mobile_standards() -> MobileStandardsResponse:
     """Return mobile standards catalog."""
     try:
         return MobileParityEngine.get_standards()
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Error retrieving mobile standards: {e}", exc_info=True)
+        logger.error("Error retrieving mobile standards: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve mobile standards: {str(e)}",
+            detail="Failed to retrieve mobile standards.",
         )

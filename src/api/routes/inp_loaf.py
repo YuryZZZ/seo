@@ -52,17 +52,19 @@ async def audit_rum_corpus_endpoint(
             raise ValueError("No interaction samples or sessions provided for audit.")
 
         return engine.audit_rum_corpus(request)
+    except HTTPException:
+        raise
     except ValueError as e:
-        logger.warning(f"Validation error in RUM INP audit: {e}")
+        logger.warning("Validation error in RUM INP audit: %s", e)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
     except Exception as e:
-        logger.error(f"Error executing RUM INP audit: {e}", exc_info=True)
+        logger.error("Error executing RUM INP audit: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to execute RUM INP audit: {str(e)}",
+            detail="Failed to execute RUM INP audit.",
         )
 
 
@@ -85,17 +87,19 @@ async def diagnose_interaction_endpoint(
             raise ValueError("Interaction ID cannot be empty.")
 
         return engine.diagnose_single_interaction(request)
+    except HTTPException:
+        raise
     except ValueError as e:
-        logger.warning(f"Validation error in interaction diagnostic: {e}")
+        logger.warning("Validation error in interaction diagnostic: %s", e)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
     except Exception as e:
-        logger.error(f"Error executing interaction diagnostic: {e}", exc_info=True)
+        logger.error("Error executing interaction diagnostic: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to diagnose interaction: {str(e)}",
+            detail="Failed to diagnose interaction.",
         )
 
 
@@ -113,9 +117,11 @@ async def get_loaf_standards_endpoint() -> LoafStandardsCatalogResponse:
     """Retrieve authoritative Core Web Vitals INP and LoAF specification guidelines."""
     try:
         return engine.get_catalog()
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Error retrieving LoAF standards: {e}", exc_info=True)
+        logger.error("Error retrieving LoAF standards: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve standards catalog: {str(e)}",
+            detail="Failed to retrieve standards catalog.",
         )
