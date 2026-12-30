@@ -47,7 +47,7 @@ def enrich_schema(request: SchemaEnrichmentRequest) -> SchemaEnrichmentResponse:
         return SchemaValidatorEngine.enrich_schema(request)
     except Exception as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"Schema enrichment failed: {str(exc)}",
         ) from exc
 
