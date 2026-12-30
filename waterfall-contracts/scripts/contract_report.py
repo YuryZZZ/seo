@@ -109,6 +109,12 @@ def _output_props(contract: Mapping[str, Any]) -> List[str]:
     return [name for name in props if name not in STATUS_FIELDS]
 
 
+def _all_output_props(contract: Mapping[str, Any]) -> Set[str]:
+    schema = contract.get("output_schema") or {}
+    props = schema.get("properties") or {}
+    return set(props) if isinstance(props, dict) else set()
+
+
 def _schema_nodes(
     node: Mapping[str, Any],
     path: str,
@@ -212,7 +218,7 @@ def _data_flow(
             ref = str(read.get("ref", ""))
             root, field = _parse_ref(ref)
             if root in contracts:
-                if field in _output_props(contracts[root][1]):
+                if field in _all_output_props(contracts[root][1]):
                     readers_of.setdefault((root, field), set()).add(reader)
                 else:
                     dangling.append(
@@ -313,6 +319,7 @@ def _lint_contract(contract: Mapping[str, Any], nullable: frozenset) -> List[Tup
                 )
             if (
                 required
+                and "[]" not in path
                 and len(types) == 1
                 and types[0] in ("number", "integer")
                 and not _is_nullable(node)

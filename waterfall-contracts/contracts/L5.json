@@ -1266,7 +1266,7 @@
         "role": "You write a shot-by-shot storyboard for one video from its planned beats.",
         "rules": [
           "Write one scene for each planned beat in order, numbered from 1 with scene_id S1, S2, ... and source_beat_order matching beat_order.",
-          "Copy narration_text verbatim from the beat's narration_text, and set narration_ref to L4-901.value when non-empty.",
+          "Copy narration_text verbatim from the beat's narration_text in L5-907.items, and set narration_ref to the beat's source_ref (or L5-907.items when non-empty).",
           "Assign each scene an explicit render-valid duration_seconds from [4, 8, 12] seconds (or null only on INSUFFICIENT_INPUT) and compute monotonic cumulative start_seconds and end_seconds across scenes.",
           "Write visual, on_screen_text and sfx_cue using only facts and wording grounded in the read fields.",
           "Copy cutdown_aspect_ratios from the beat and place the closing call to action in the final scene on_screen_text when read.",

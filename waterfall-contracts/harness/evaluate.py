@@ -3,6 +3,7 @@
 CLI:
     python -m harness.evaluate --contracts contracts/L1.json contracts/L2.json \
         --cases 'cases/*.json' --writer-prefix EVAL_WRITER [--judge-prefix EVAL_JUDGE] [--out report.json]
+    python -m harness.evaluate --contracts contracts --cases cases/sample_synthetic_case.json --echo
 """
 from __future__ import annotations
 
@@ -16,7 +17,7 @@ from typing import Any, Dict, List, Optional, Sequence
 from harness.judge import CRITERIA, judge
 from harness.models import ModelFn, from_env
 from harness.prompt import build
-from harness.runner import run_column
+from harness.runner import ModelFor, _echo_model_for, _load_columns, run_column
 
 def _judge_result(contract: Dict[str, Any], prompt_user: str, output: Any, judge_model: ModelFn) -> Dict[str, Any]:
     if output is None:
@@ -27,14 +28,23 @@ def _judge_result(contract: Dict[str, Any], prompt_user: str, output: Any, judge
 def evaluate(
     contracts: List[Dict[str, Any]],
     cases: List[Dict[str, Any]],
-    writer_model: ModelFn,
+    writer_model: Optional[ModelFn] = None,
     judge_model: Optional[ModelFn] = None,
+    *,
+    writer_model_for: Optional[ModelFor] = None,
 ) -> Dict[str, Any]:
     """Run every column of every case in order; later columns read earlier outputs.
 
     Returns {"cases": [...], "summary": {field_id: stats}}. The judge runs only when
     a judge model is given and the writer model was actually called for that column.
     """
+    if writer_model_for is None:
+        if writer_model is None:
+            raise ValueError("either writer_model or writer_model_for must be provided")
+        model_for: ModelFor = lambda _contract: writer_model
+    else:
+        model_for = writer_model_for
+
     case_reports: List[Dict[str, Any]] = []
     rows: Dict[str, List[Dict[str, Any]]] = {c["field_id"]: [] for c in contracts}
 
@@ -43,7 +53,7 @@ def evaluate(
         columns: List[Dict[str, Any]] = []
         for contract in contracts:
             prompt_user = build(contract, context)["user"]
-            result = run_column(contract, context, writer_model)
+            result = run_column(contract, context, model_for(contract))
             output = result["output"]
             context[contract["field_id"]] = output
 
@@ -130,12 +140,7 @@ def compare(summary_a: Dict[str, Any], summary_b: Dict[str, Any]) -> Dict[str, s
 
 
 def load_contracts(paths: Sequence[str]) -> List[Dict[str, Any]]:
-    columns: List[Dict[str, Any]] = []
-    for path in paths:
-        with open(path, encoding="utf-8") as handle:
-            data = json.load(handle)
-        columns.extend(data["columns"] if isinstance(data, dict) else data)
-    return columns
+    return _load_columns(paths)
 
 
 def load_cases(paths: Sequence[str]) -> List[Dict[str, Any]]:
@@ -165,14 +170,33 @@ def _missing_vars(prefix: str) -> List[str]:
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Evaluate column contracts over cases.")
-    parser.add_argument("--contracts", nargs="+", required=True, help="stage files, e.g. contracts/L1.json")
+    parser.add_argument(
+        "--contracts",
+        nargs="+",
+        required=True,
+        help="stage file(s) or directory, e.g. contracts/L1.json or contracts",
+    )
     parser.add_argument("--cases", nargs="+", required=True, help="case files (globs allowed)")
-    parser.add_argument("--writer-prefix", required=True, help="env prefix for the writer model, e.g. EVAL_WRITER")
+    parser.add_argument(
+        "--writer-prefix",
+        default=None,
+        help="env prefix for the writer model, e.g. EVAL_WRITER (omit with --echo)",
+    )
     parser.add_argument("--judge-prefix", default=None, help="env prefix for the judge model, e.g. EVAL_JUDGE")
+    parser.add_argument(
+        "--echo",
+        action="store_true",
+        help="use the built-in fake echo model offline (no API or EVAL_WRITER_* env vars)",
+    )
     parser.add_argument("--out", default=None, help="write the report JSON here instead of stdout")
     args = parser.parse_args(argv)
 
-    missing = _missing_vars(args.writer_prefix)
+    if not args.echo and not args.writer_prefix:
+        parser.error("one of --writer-prefix or --echo is required")
+
+    missing: List[str] = []
+    if not args.echo:
+        missing += _missing_vars(args.writer_prefix)
     if args.judge_prefix:
         missing += _missing_vars(args.judge_prefix)
     if missing:
@@ -181,10 +205,13 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     contracts = load_contracts(args.contracts)
     cases = load_cases(_expand(args.cases))
-    writer = from_env(args.writer_prefix)
     judge_model = from_env(args.judge_prefix) if args.judge_prefix else None
 
-    report = evaluate(contracts, cases, writer, judge_model)
+    if args.echo:
+        report = evaluate(contracts, cases, judge_model=judge_model, writer_model_for=_echo_model_for)
+    else:
+        writer = from_env(args.writer_prefix)
+        report = evaluate(contracts, cases, writer, judge_model)
     text = json.dumps(report, ensure_ascii=False, indent=2)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as handle:

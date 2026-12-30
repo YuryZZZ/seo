@@ -1,7 +1,8 @@
-"""Run one pipeline stage (a list of column contracts) through a model callable.
+"""Run one or more pipeline stages (lists of column contracts) through a model callable.
 
 CLI (no API needed):
     python -m harness.runner --contracts contracts/L1.json --case cases/x.json --echo
+    python -m harness.runner --contracts contracts --case cases/x.json --echo
 """
 from __future__ import annotations
 
@@ -9,7 +10,8 @@ import argparse
 import json
 import re
 import sys
-from typing import Any, Callable, Dict, List, Optional
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 from harness.prompt import build
 from harness.schema import validate
@@ -155,15 +157,48 @@ def _echo_model_for(contract: Dict[str, Any]) -> ModelFn:
     return echo
 
 
-def _load_columns(path: str) -> List[Dict[str, Any]]:
-    with open(path, encoding="utf-8") as handle:
-        data = json.load(handle)
-    return data["columns"] if isinstance(data, dict) else data
+_STAGE_FILE_RE = re.compile(r"L(\d+)\.json$")
+
+
+def _stage_sort_key(path: Path) -> Tuple[int, int, str]:
+    match = _STAGE_FILE_RE.fullmatch(path.name)
+    if match:
+        return (0, int(match.group(1)), path.name)
+    return (1, 0, path.name)
+
+
+def _expand_contract_paths(paths: Sequence[Union[str, Path]]) -> List[Path]:
+    resolved: List[Path] = []
+    for raw in paths:
+        path = Path(raw)
+        if path.is_dir():
+            resolved.extend(sorted(path.glob("L*.json"), key=_stage_sort_key))
+        else:
+            resolved.append(path)
+    return resolved
+
+
+def _load_columns(path: Union[str, Path, Sequence[Union[str, Path]]]) -> List[Dict[str, Any]]:
+    if isinstance(path, (str, Path)):
+        targets = _expand_contract_paths([path])
+    else:
+        targets = _expand_contract_paths(path)
+    columns: List[Dict[str, Any]] = []
+    for target in targets:
+        with open(target, encoding="utf-8") as handle:
+            data = json.load(handle)
+        columns.extend(data["columns"] if isinstance(data, dict) else data)
+    return columns
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Run one pipeline stage from column contracts.")
-    parser.add_argument("--contracts", required=True, help="stage file, e.g. contracts/L1.json")
+    parser = argparse.ArgumentParser(description="Run one or more pipeline stages from column contracts.")
+    parser.add_argument(
+        "--contracts",
+        nargs="+",
+        required=True,
+        help="stage file(s) or directory, e.g. contracts/L1.json or contracts",
+    )
     parser.add_argument("--case", required=True, help="case file with user_input and research_brief")
     parser.add_argument("--echo", action="store_true", help="use the built-in fake model (no API)")
     args = parser.parse_args(argv)
@@ -173,7 +208,12 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     columns = _load_columns(args.contracts)
     with open(args.case, encoding="utf-8") as handle:
-        context = json.load(handle)
+        raw_case = json.load(handle)
+    context = (
+        {key: value for key, value in raw_case.items() if not key.startswith("_")}
+        if isinstance(raw_case, dict)
+        else raw_case
+    )
 
     results = _run_stage_with(columns, context, _echo_model_for)
     for result in results:
