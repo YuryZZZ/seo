@@ -2,8 +2,8 @@
 Pydantic models for SEO/GEO Framework API requests and responses.
 """
 from typing import Dict, List, Optional, Any
-from datetime import datetime
-from pydantic import BaseModel, Field, validator
+from datetime import datetime, timezone
+from pydantic import BaseModel, Field, field_validator
 
 
 # ============ ORCHESTRATE ============
@@ -14,7 +14,8 @@ class OrchestrateRequest(BaseModel):
     run_validation: bool = Field(True, description="Whether to run validation gates")
     phases: Optional[List[int]] = Field(None, description="Specific phases to run (0-9)")
     
-    @validator('phases')
+    @field_validator('phases')
+    @classmethod
     def validate_phases(cls, v):
         if v is not None:
             if not all(0 <= p <= 9 for p in v):
@@ -159,4 +160,4 @@ class ErrorResponse(BaseModel):
     error: str
     detail: Optional[str] = None
     task_id: Optional[str] = None
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
