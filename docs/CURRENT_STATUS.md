@@ -1,18 +1,18 @@
 # Current Status - SEO/GEO Framework
 
-**Current Loop Phase**: PHASE-4 / VALIDATED — Product Sprints 1–3 complete (`TASK-265`–`TASK-278` committed locally on `master`; **`9/9` live `run_local_test_suite.py --profile fast --json` PASSED (`ok=true`, `0` failures, `95 passed` in `evidence_interview_and_l4_904`, `51 passed` in `offline_product_clis_and_e2e`, `46 passed` in `repo_master_ast_gates`, `60/60` contracts)**)
-**Current Task**: [TASK-275: Live `LocalLLMRouter` AI Question Authoring](./tasks/TASK-275-live-llm-router-ai-question-authoring.md) (DONE; full Per-Website AI Evidence Discovery, Interactive Q&A Studio UI, Search Silo Handoff, PS1 Launcher & `L4-904` Injection complete)
-**Next Action**: Await user choice of open GCP billing account (`017AB4-E251A2-5C97ED`, `019071-E81649-38DF9E`, or `01B8F4-F698F7-DFC866`) to relink `leadenrich-a2b9d` (`015094-392C87-F3FF6E` still `OPEN: False`), or run the live local PC Studio/Interview workflow (`Start-LocalSEOStack.ps1 -Mode Serve` / `-Mode Interview` / `-Mode Pipeline`) on a real target website.
-**Last Completed**: 2026-12-30T18:50:00Z (Product Sprint 3: `TASK-278` `014aa5b`, `TASK-276` & `TASK-277` `8681927`, `TASK-275` `cc41286` + live 9/9 `--profile fast` verification)
+**Current Loop Phase**: PHASE-5 / DEPLOYED — All 195 commits merged & pushed to `origin/master` (`ac9ef84`+) and **all 3 Cloud Run services + 3 Cloud Run jobs deployed & verified `HTTP 200 OK`** in `leadenrich-a2b9d` (relinked to open billing account `017AB4-E251A2-5C97ED`)
+**Current Task**: Full Merge & Cloud Run Production Deploy (DONE — 3/3 Cloud Run services + 3/3 Cloud Run jobs live)
+**Next Action**: Run live Per-Website Evidence Interview + article generation against target website(s) and take passing (`L4-904 PASS`, `L6-502 READY_FOR_HUMAN_REVIEW`) pages to human approval.
+**Last Completed**: 2026-12-30T21:20:00Z (`seo-waterfall-v2-runner-00025-22r` `v4-8-18`, `search-silo-api-00050-xh2`, `seo-geo-framework-00008-q79`, plus `seo-waterfall-wave-runner`, `seo-waterfall-db-migrate`, and `search-silo-jobs`)
 **Compliance matrix**: [WATERFALL_COMPLIANCE_MATRIX_2026-12-29.md](./WATERFALL_COMPLIANCE_MATRIX_2026-12-29.md)  
 
 ---
 
-## Live Cloud Run Deployments (`leadenrich-a2b9d`)
-- **`search-silo-api`** (`europe-west2`): Revision `search-silo-api-00049-zlg` (`100%` traffic; `VERTEX_PROJECT=legalai-480809-eb863`; deployed 2026-12-29 19:19 UTC, image digest `sha256:bf11456fa1ec77e6f8c2c14d9b1a40c609680590f7bf1333f736036d690d0e41`). Currently returning HTTP `500` on `/health` because the linked billing account `015094-392C87-F3FF6E` is closed (`open=False`).
-- **`seo-waterfall-v2-runner`** (`europe-west2`): Revision `seo-waterfall-v2-runner-00024-2n2` (`CONDITION_SUCCEEDED`, `VERTEX_PROJECT=legalai-480809-eb863`).
-- **`seo-geo-framework`** (`us-central1`): Revision `seo-geo-framework-00007-xn2` (`100%` traffic; `19/19` live `GET` routes `200 OK`, `200` OpenAPI paths, zero startup errors, zero HTTP 5xx).
-- **Supporting v4.8.17 manifest resources**: `seo-langfuse-00002-2xr`, `langflow-v2-00011-qcv`, `stateless-llm-proxy-00004-hx7`; Cloud Run jobs `seo-waterfall-wave-runner`, `seo-waterfall-db-migrate`, and `search-silo-jobs`.
+## Live Cloud Run Deployments (`leadenrich-a2b9d` — Billing Account `017AB4-E251A2-5C97ED`, `OPEN: True`)
+- **`seo-waterfall-v2-runner`** (`europe-west2`): Revision **`seo-waterfall-v2-runner-00025-22r`** (`100%` traffic; Build `72ab4317`, tag `v4-8-18`, digest `sha256:46ba9c6548b3198369a552b957e4a209332982962f4477d4faf15e6ad469bc77`; `VERTEX_PROJECT=leadenrich-a2b9d`; deployed 2026-12-30 21:19 UTC; live `/health` **`HTTP 200 OK`**). Companion jobs **`seo-waterfall-wave-runner`** & **`seo-waterfall-db-migrate`** updated to `v4-8-18`.
+- **`search-silo-api`** (`europe-west2`): Revision **`search-silo-api-00050-xh2`** (`100%` traffic; Build `150ead4e`, digest `sha256:bd0a9419ce5a8381ab2664d58fae8098088a4c1f5a0b651718adddc241fdfaa8`; `VERTEX_PROJECT=legalai-480809-eb863`; deployed 2026-12-30 21:07 UTC; live `/health` **`HTTP 200 OK`**). Companion job **`search-silo-jobs`** updated.
+- **`seo-geo-framework`** (`us-central1`): Revision **`seo-geo-framework-00008-q79`** (`100%` traffic; Build `e6971870`, tag `v20261230`; deployed 2026-12-30 21:09 UTC; live `/health` **`HTTP 200 OK`**).
+- **Supporting v4.8.17 manifest resources**: `seo-langfuse-00002-2xr`, `langflow-v2-00012-ggz`, `stateless-llm-proxy-00004-hx7`.
 
 > **Deployment status (2026-12-29T23:08Z):** the current waterfall tree passes `388` waterfall tests and `191` contract tests; the current Search Silo tree passes its full `684`-test suite (TASK-125). The earlier Cloud Build submit (21:26 UTC) failed during source upload with `The billing account for the owning project is disabled in state delinquent`; therefore live revision `00024-2n2` predates the hybrid contract-input gate, brief-identity, freshness, and release-bundle integrity changes. Re-check at 23:08 UTC: `gcloud beta billing projects describe leadenrich-a2b9d` reports `billingEnabled: true`, but `gcloud beta billing accounts describe 015094-392C87-F3FF6E` reports `open=False`; Cloud Scheduler still returns `BILLING_DISABLED` and authenticated `GET /health` last returned HTTP `500`. Open account `01B8F4-F698F7-DFC866` is available (relink requires explicit user approval). The verified tree was **not deployed**; live state remains revision `seo-waterfall-v2-runner-00024-2n2` at 100% traffic (re-verified 23:08 UTC).
 
