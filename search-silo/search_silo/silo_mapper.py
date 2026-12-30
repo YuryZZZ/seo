@@ -15,6 +15,7 @@ audience, and brand), generates a complete, reusable JSON Silo Map Schema:
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import urllib.parse
@@ -36,6 +37,30 @@ _PLACEHOLDER_ORIGIN_HOSTS = ("example.com", "example.org", "example.net")
 
 def _slug(text: str) -> str:
     return _SLUG_RE.sub("-", (text or "").strip().lower()).strip("-")[:72] or "topic"
+
+
+def _safe_urlsplit(url: Any) -> urllib.parse.SplitResult | None:
+    if not isinstance(url, str):
+        return None
+    s = url.strip()
+    if not s:
+        return None
+    try:
+        parts = urllib.parse.urlsplit(s)
+        _ = parts.hostname
+        _ = parts.port
+        return parts
+    except ValueError:
+        return None
+
+
+def _safe_domain_of(value: Any) -> str:
+    if not isinstance(value, str) or not value.strip():
+        return ""
+    try:
+        return domain_of(value.strip())
+    except (ValueError, TypeError):
+        return ""
 
 
 def _origin_domain(domain: str) -> str:
@@ -265,12 +290,12 @@ def _enrich_keyword_live(store: Store | None, reg: Registry | None, keyword: str
             store.save_serp(resp, country, site_domain=own_domain)
         out["providers_used"].append(resp.provider)
         out["serp_by_engine"][resp.engine] = [
-            {"position": it.position, "url": it.url, "domain": domain_of(it.url), "title": it.title}
+            {"position": it.position, "url": it.url, "domain": _safe_domain_of(it.url), "title": it.title}
             for it in resp.items[:10] if it.url
         ]
         for it in resp.items[:10]:
             if it.url:
-                d = domain_of(it.url)
+                d = _safe_domain_of(it.url)
                 merged_domains.append(d)
                 if len(merged_urls) < 10 and not any(u["url"] == it.url for u in merged_urls):
                     merged_urls.append({"position": it.position, "url": it.url, "domain": d,
@@ -345,7 +370,12 @@ def _enrich_keyword_live(store: Store | None, reg: Registry | None, keyword: str
             for r in ranks:
                 out["domain_authority"][r["domain"]] = r.get("page_rank_decimal")
                 if store is not None and r.get("page_rank_decimal") is not None:
-                    store.save_domain_metric(r["domain"], "open_pagerank", "page_rank_decimal", float(r["page_rank_decimal"]))
+                    try:
+                        pr_val = float(r["page_rank_decimal"])
+                    except (TypeError, ValueError, OverflowError):
+                        pr_val = None
+                    if pr_val is not None and math.isfinite(pr_val) and not isinstance(r["page_rank_decimal"], bool):
+                        store.save_domain_metric(r["domain"], "open_pagerank", "page_rank_decimal", pr_val)
             out["providers_used"].append("open_pagerank")
     except Exception as exc:
         out["opr_error"] = str(exc)[:180]
@@ -359,7 +389,7 @@ def _enrich_keyword_live(store: Store | None, reg: Registry | None, keyword: str
             doms = []
             for i, u in enumerate(cits):
                 t = (titles[i] if i < len(titles) else "").strip().lower()
-                d = domain_of(u)
+                d = _safe_domain_of(u)
                 if "vertexaisearch.cloud.google.com" in d and "." in t:
                     d = t[4:] if t.startswith("www.") else t
                 doms.append(d)
@@ -382,7 +412,7 @@ def _enrich_keyword_live(store: Store | None, reg: Registry | None, keyword: str
                     continue
                 mdl = row["model"]
                 cits = row.get("citations") or []
-                doms = [domain_of(u) for u in cits if u]
+                doms = [_safe_domain_of(u) for u in cits if u]
                 if doms:
                     out["ai_citations_by_model"][mdl] = list(dict.fromkeys(doms))[:8]
                     combined_ai_doms.extend(doms)
@@ -416,7 +446,7 @@ def build_silo_map(
     clean_services = [s.strip() for s in services if s and s.strip()]
     if not clean_services:
         raise ValueError("Provide at least one service to build a silo map.")
-    origin = _origin_domain(domain_of(own_domain) if own_domain else "")
+    origin = _origin_domain(_safe_domain_of(own_domain) if own_domain else "")
     brand = brand_name.strip() or origin or "Brand"
 
     silos: list[dict[str, Any]] = []
@@ -577,10 +607,21 @@ def trigger_langflow(flow_id: str, input_value: str,
             if item.startswith(".") and len(item) > 1:
                 allowed_suffixes.append(item)
                 continue
-            nl = urllib.parse.urlsplit(item).netloc.lower().rstrip(".") if "://" in item else item.split("/", 1)[0].strip().lower().rstrip(".")
+            if "://" in item:
+                parts = _safe_urlsplit(item)
+                if parts is None:
+                    continue
+                nl = parts.netloc.lower().rstrip(".")
+            else:
+                nl = item.split("/", 1)[0].strip().lower().rstrip(".")
+                if nl and _safe_urlsplit("https://" + nl) is None:
+                    continue
             if nl and nl != "*" and "@" not in nl:
                 allowed_hosts.add(nl)
-    host = (urllib.parse.urlsplit(base).hostname or "").lower().rstrip(".")
+    base_parts = _safe_urlsplit(base)
+    if base_parts is None:
+        raise ValueError(f"Malformed LANGFLOW_URL: {base[:120]!r}")
+    host = (base_parts.hostname or "").lower().rstrip(".")
     if host in ("run.app", "a.run.app"):
         raise ValueError(f"Untrusted bare suffix host rejected: '{host}'")
     base = http.validate_credential_endpoint_url(

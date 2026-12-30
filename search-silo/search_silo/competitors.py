@@ -3,6 +3,7 @@ then report where the own site stands against the pages that actually rank."""
 from __future__ import annotations
 
 import json
+import math
 import statistics
 import time
 from collections import Counter, defaultdict
@@ -87,18 +88,74 @@ def _latest_results(store: Store, country: str | None = None,
     return [r for r in rows if r["country"] == country]
 
 
+def _safe_float(val: Any) -> float | None:
+    if val is None or isinstance(val, bool):
+        return None
+    try:
+        f = float(val)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return f if math.isfinite(f) else None
+
+
+def _safe_metric(val: Any) -> int | float:
+    if val is None or isinstance(val, bool):
+        return 0
+    if isinstance(val, int):
+        try:
+            f = float(val)
+        except OverflowError:
+            return 0
+        return val if math.isfinite(f) else 0
+    if isinstance(val, float):
+        return val if math.isfinite(val) else 0
+    f = _safe_float(val)
+    return f if f is not None else 0
+
+
+def _safe_str_list(val: Any) -> list[str]:
+    if not isinstance(val, (list, tuple, set)):
+        return []
+    return [x for x in val if isinstance(x, str)]
+
+
+def _safe_domain_of(val: Any) -> str:
+    if not isinstance(val, str) or not val.strip():
+        return ""
+    try:
+        return domain_of(val.strip())
+    except (ValueError, TypeError):
+        return ""
+
+
 def _latest_audit(store: Store, url: str) -> dict[str, Any] | None:
+    if not isinstance(url, str) or not url.strip():
+        return None
     rows = store.query("SELECT data_json FROM page_audits WHERE url=? AND status='ok' ORDER BY id DESC LIMIT 1", (url,))
-    return json.loads(rows[0]["data_json"]) if rows else None
+    if not rows:
+        return None
+    raw = rows[0].get("data_json")
+    if isinstance(raw, dict):
+        return raw
+    if not isinstance(raw, (str, bytes, bytearray)):
+        return None
+    if isinstance(raw, str) and not raw.strip():
+        return None
+    try:
+        parsed = json.loads(raw)
+    except (json.JSONDecodeError, TypeError, ValueError):
+        return None
+    return parsed if isinstance(parsed, dict) else None
 
 
 def leaderboard(store: Store, own_domain: str, top_n: int = 10, country: str | None = None,
                 site_domain: str | None = None) -> list[dict[str, Any]]:
-    own_domain = domain_of(own_domain)
+    own_domain = _safe_domain_of(own_domain)
     agg: dict[str, dict[str, Any]] = defaultdict(lambda: {"positions": [], "keywords": set()})
     for r in _latest_results(store, country, site_domain=site_domain):
-        if r["position"] <= top_n:
-            agg[r["domain"]]["positions"].append(r["position"])
+        pos_val = _safe_float(r.get("position"))
+        if pos_val is not None and 0 < pos_val <= top_n:
+            agg[r["domain"]]["positions"].append(pos_val)
             agg[r["domain"]]["keywords"].add(r["keyword"])
     auth = {r["domain"]: r["value"] for r in store.query(
         "SELECT domain, value FROM domain_metrics WHERE source='open_pagerank' ORDER BY fetched_at")}
@@ -122,7 +179,7 @@ def keyword_gaps(store: Store, own_domain: str, top_n: int = 10, country: str | 
     and which measured attributes the own page falls short on. Countries are never merged:
     the same keyword researched for two countries gives two entries. With country given,
     only that country is used."""
-    own_domain = domain_of(own_domain)
+    own_domain = _safe_domain_of(own_domain)
     by_kw: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     for r in _latest_results(store, country, site_domain=site_domain):
         by_kw[(r["keyword"], r["country"])].append(r)
@@ -139,8 +196,8 @@ def keyword_gaps(store: Store, own_domain: str, top_n: int = 10, country: str | 
             entry["note"] = "no competitor pages measured yet"
             report.append(entry)
             continue
-        bench = {m: statistics.median([a.get(m) or 0 for a in comp]) for m in COMPARE}
-        schema_freq = Counter(t for a in comp for t in a.get("schema_types", []))
+        bench = {m: statistics.median([_safe_metric(a.get(m)) for a in comp]) for m in COMPARE}
+        schema_freq = Counter(t for a in comp for t in _safe_str_list(a.get("schema_types")))
         common_schema = sorted(t for t, n in schema_freq.items() if n / len(comp) >= 0.5)
         bench.update({"common_schema_types": common_schema,
                       "share_with_author": round(sum(1 for a in comp if a.get("has_author")) / len(comp), 2),
@@ -153,9 +210,11 @@ def keyword_gaps(store: Store, own_domain: str, top_n: int = 10, country: str | 
         if own:
             entry["own_url"] = own_url
             for m in COMPARE:
-                if bench[m] and (own.get(m) or 0) < 0.8 * bench[m]:
-                    entry["gaps"].append({"issue": m, "own": own.get(m) or 0, "competitor_median": bench[m]})
-            missing = [t for t in common_schema if t not in own.get("schema_types", [])]
+                own_val = _safe_metric(own.get(m))
+                if bench[m] and own_val < 0.8 * bench[m]:
+                    entry["gaps"].append({"issue": m, "own": own_val, "competitor_median": bench[m]})
+            own_schemas = _safe_str_list(own.get("schema_types"))
+            missing = [t for t in common_schema if t not in own_schemas]
             if missing:
                 entry["gaps"].append({"issue": "schema_types_missing", "detail": missing})
             if bench["share_with_author"] >= 0.5 and not own.get("has_author"):
@@ -169,7 +228,7 @@ def keyword_gaps(store: Store, own_domain: str, top_n: int = 10, country: str | 
 def full_report(store: Store, own_domain: str, top_n: int = 10, country: str | None = None,
                 site_domain: str | None = None) -> dict[str, Any]:
     board = leaderboard(store, own_domain, top_n, country, site_domain=site_domain)
-    return {"own_domain": domain_of(own_domain), "top_n": top_n, "country": country,
+    return {"own_domain": _safe_domain_of(own_domain), "top_n": top_n, "country": country,
             "data_caveat": ("Benchmarks describe pages that rank; matching them does not by itself "
                             "produce a ranking. Link authority and real-user signals are not in page audits."),
             "leaderboard": board[:50],
@@ -179,14 +238,21 @@ def full_report(store: Store, own_domain: str, top_n: int = 10, country: str | N
 def fetch_backlinks(store: Store, reg: Registry, own_domain: str, top: int = 20,
                     site_domain: str | None = None) -> dict[str, Any]:
     """Real backlink totals for the own site and the top competing domains on the leaderboard."""
-    own = domain_of(own_domain)
+    own = _safe_domain_of(own_domain)
     domains = list(dict.fromkeys([own] + [r["domain"] for r in leaderboard(store, own, site_domain=site_domain)[:top]]))
     out = reg.backlinks.summaries(domains)
-    for r in out["results"]:
+    results = out.get("results") if isinstance(out, dict) else []
+    saved = 0
+    for r in results or []:
+        if not isinstance(r, dict) or not r.get("domain"):
+            continue
+        saved += 1
         for metric in ("backlinks", "referring_domains", "referring_main_domains", "rank", "spam_score"):
-            if r.get(metric) is not None:
-                store.save_domain_metric(r["domain"], "dataforseo_backlinks", metric, float(r[metric]))
-    return {"domains_requested": len(domains), "saved": len(out["results"]), "failed": out["failed"]}
+            val = _safe_float(r.get(metric))
+            if val is not None:
+                store.save_domain_metric(r["domain"], "dataforseo_backlinks", metric, val)
+    failed = out.get("failed", []) if isinstance(out, dict) else []
+    return {"domains_requested": len(domains), "saved": saved, "failed": failed}
 
 
 def fetch_volumes(store: Store, reg: Registry, keywords: list[str] | None = None,

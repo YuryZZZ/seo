@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import html
+import math
 from typing import Any
 
 from . import ai_visibility, competitors
@@ -47,22 +48,53 @@ def _e(value: Any) -> str:
     return html.escape("" if value is None else str(value), quote=True)
 
 
+def _finite_float(value: Any) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        f = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return f if math.isfinite(f) else None
+
+
+def _safe_domain_of(value: Any) -> str:
+    if not isinstance(value, str) or not value.strip():
+        return ""
+    try:
+        return domain_of(value.strip())
+    except (ValueError, TypeError):
+        return ""
+
+
 def _num(value: Any) -> str:
-    if value is None:
+    f = _finite_float(value)
+    if f is None:
         return "&mdash;"
-    return f"{round(float(value)):,}"
+    try:
+        return f"{round(f):,}"
+    except (ValueError, OverflowError):
+        return "&mdash;"
 
 
 def _dec1(value: Any) -> str:
-    return "&mdash;" if value is None else f"{float(value):.1f}"
+    f = _finite_float(value)
+    return "&mdash;" if f is None else f"{f:.1f}"
 
 
 def _vis(value: Any) -> str:
-    return f"{float(value):.2f}"
+    f = _finite_float(value)
+    return "&mdash;" if f is None else f"{f:.2f}"
 
 
 def _share(value: Any) -> str:
-    return "&mdash;" if value is None else f"{float(value) * 100:.1f}%"
+    f = _finite_float(value)
+    if f is None:
+        return "&mdash;"
+    pct = f * 100
+    if not math.isfinite(pct):
+        return "&mdash;"
+    return f"{pct:.1f}%"
 
 
 def _table(columns: list[tuple[str, bool]], rows: list[tuple[str, list[str]]]) -> str:
@@ -93,9 +125,9 @@ def _gap_phrase(g: dict[str, Any], top_n: int) -> str:
     if issue == "not_ranking":
         return "not ranking in top %d" % top_n
     if issue == "word_count":
-        return "page is shorter than rivals: %s vs %s words" % (_num(g["own"]), _num(g["competitor_median"]))
+        return "page is shorter than rivals: %s vs %s words" % (_num(g.get("own")), _num(g.get("competitor_median")))
     if issue in GAP_LABELS:
-        return "fewer %s than rivals: %s vs %s" % (GAP_LABELS[issue], _num(g["own"]), _num(g["competitor_median"]))
+        return "fewer %s than rivals: %s vs %s" % (GAP_LABELS[issue], _num(g.get("own")), _num(g.get("competitor_median")))
     if issue == "schema_types_missing":
         return "missing schema types: " + ", ".join(str(t) for t in g.get("detail", []))
     if issue == "no_author_markup":
@@ -241,7 +273,7 @@ def _latest_window(store: Store, own: str, source: str) -> dict[str, Any] | None
         site = (r["site"] or "").strip()
         if site.lower().startswith("sc-domain:"):
             site = site[len("sc-domain:"):]
-        if domain_of(site) == own:
+        if _safe_domain_of(site) == own:
             return r
     return None
 
@@ -297,7 +329,7 @@ def _search_performance(store: Store, own: str) -> tuple[str, bool]:
 
 
 def _render(store: Store, own_domain: str, top_n: int, country: str | None = None) -> tuple[str, list[str]]:
-    own = domain_of(own_domain)
+    own = _safe_domain_of(own_domain)
     full = competitors.full_report(store, own, top_n, country)
     board = competitors.leaderboard(store, own, top_n, country)
     keywords_total = len(store.all_keywords(country))

@@ -36,10 +36,41 @@ AI_BOTS: list[tuple[str, str, str]] = [
 ]
 
 
-def _root(site: str) -> str:
-    if "//" not in site:
-        site = "https://" + site
-    p = urllib.parse.urlparse(site)
+def _safe_urlparse(url: Any) -> urllib.parse.ParseResult | None:
+    if not isinstance(url, str):
+        return None
+    s = url.strip()
+    if not s:
+        return None
+    try:
+        p = urllib.parse.urlparse(s)
+        _ = p.hostname
+        _ = p.port
+        return p
+    except ValueError:
+        return None
+
+
+def _safe_domain_of(value: Any) -> str:
+    if not isinstance(value, str) or not value.strip():
+        return ""
+    try:
+        return domain_of(value.strip())
+    except (ValueError, TypeError):
+        return ""
+
+
+def _root(site: Any) -> str:
+    if not isinstance(site, str):
+        return ""
+    s = site.strip()
+    if not s:
+        return ""
+    if "//" not in s:
+        s = "https://" + s
+    p = _safe_urlparse(s)
+    if p is None or not p.scheme or not p.netloc:
+        return ""
     return f"{p.scheme}://{p.netloc}"
 
 
@@ -50,6 +81,8 @@ def check_llms_txt(site: str) -> dict[str, Any]:
         "site": root, "informational_only": True, "llms_txt": False, "llms_full_txt": False,
         "llms_txt_bytes": 0, "links": 0, "server_errors": [],
     }
+    if not root:
+        return out
     for key, path in (("llms_txt", "/llms.txt"), ("llms_full_txt", "/llms-full.txt")):
         try:
             code, text, _ = page_audit.FETCH(root + path)
@@ -90,6 +123,8 @@ def ai_crawler_access(site: str, path: str = "/") -> dict[str, Any]:
     """Read the site's robots.txt and report which AI crawlers may fetch `path`, plus /llms.txt."""
     root = _root(site)
     llms = check_llms_txt(root)
+    if not root:
+        return {"site": "", "status": "blocked_unsafe_url", "detail": "malformed or unsafe site URL", "llms_txt": llms}
     try:
         code, text, _ = page_audit.FETCH(root + "/robots.txt")
     except page_audit.UnsafeUrl as exc:
@@ -120,12 +155,17 @@ def ai_crawler_access(site: str, path: str = "/") -> dict[str, Any]:
 def ai_readiness(url: str) -> dict[str, Any]:
     """Page-level 2027 SEO/GEO checks that matter for being retrieved and cited by AI answers.
     Every check carries its evidence; nothing is scored on guesswork."""
-    a = audit_url(url)
+    try:
+        a = audit_url(url)
+    except ValueError:
+        return {"url": url, "status": "invalid_url", "checks": []}
     if a.get("status") != "ok":
         return {"url": url, "status": a.get("status"), "checks": []}
     robots_meta = (a.get("robots_meta") or "").lower()
-    final_host = urllib.parse.urlparse(a.get("final_url") or url).netloc.lower()
-    canon_host = urllib.parse.urlparse(a.get("canonical") or "").netloc.lower()
+    final_parsed = _safe_urlparse(a.get("final_url") or url)
+    canon_parsed = _safe_urlparse(a.get("canonical") or "")
+    final_host = final_parsed.netloc.lower() if final_parsed is not None else ""
+    canon_host = canon_parsed.netloc.lower() if canon_parsed is not None else ""
     types = a.get("schema_types", [])
     deprecated = a.get("deprecated_schema_types", [])
     entity_anchors = a.get("entity_anchor_types", [])
@@ -175,7 +215,7 @@ def citation_domains(urls: list[str], titles: list[str] | None = None) -> list[s
     source domain; use the title there, otherwise the URL's own host."""
     out = []
     for i, url in enumerate(urls):
-        d = domain_of(url)
+        d = _safe_domain_of(url)
         title = (titles[i] if titles and i < len(titles) else "").strip().lower()
         if d.endswith(_REDIRECT_HOSTS) and _DOMAINISH.match(title):
             d = title[4:] if title.startswith("www.") else title
@@ -184,7 +224,9 @@ def citation_domains(urls: list[str], titles: list[str] | None = None) -> list[s
 
 
 def _brand_tokens(own_domain: str) -> list[str]:
-    host = domain_of(own_domain)
+    host = _safe_domain_of(own_domain)
+    if not host:
+        return []
     stem = host.split(".")[0]
     parts = [p for p in re.split(r"[-_]+", stem) if len(p) >= 3 and not p.isdigit()]
     tokens = [host]
@@ -219,7 +261,7 @@ def expand_fanout_queries(keyword: str, country: str = "") -> list[str]:
 def citation_check(store: Store, reg: Registry, queries: list[str], own_domain: str) -> dict[str, Any]:
     """Ask each configured answer engine every query and record who gets cited and mentioned.
     Unbound engines are explicitly marked `provider_unbound` (never reported as 0% share)."""
-    own = domain_of(own_domain)
+    own = _safe_domain_of(own_domain)
     all_engines = reg.answer_engines()
     engines = [e for e in all_engines if e.is_configured()]
     unbound = {e.name: "provider_unbound" for e in all_engines if not e.is_configured()}
@@ -250,7 +292,7 @@ def citation_check(store: Store, reg: Registry, queries: list[str], own_domain: 
 
 
 def citation_report(store: Store, own_domain: str, site_domain: str | None = None) -> dict[str, Any]:
-    own = domain_of(own_domain)
+    own = _safe_domain_of(own_domain)
     sdom = store.scope_domain(site_domain)
     if sdom:
         rows = store.query(
