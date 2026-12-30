@@ -3743,8 +3743,61 @@ __CONTENT_TYPE_OPTIONS__
   $("btn_ev_load_vault").addEventListener("click", runLoadEvidenceVault);
   $("btn_refresh_local_graphs").addEventListener("click", () => refreshLocalGraphsPanel(false));
 
+  function hydrateFromQueryParams() {
+    try {
+      const search = (typeof window !== "undefined" && window.location && window.location.search) ? window.location.search : "";
+      const hash = (typeof window !== "undefined" && window.location && window.location.hash) ? window.location.hash : "";
+      if (!search && hash !== "#evidence_interview_workflow") return;
+      const params = new URLSearchParams(search);
+      const rawSiteUrl = String(params.get("site_url") || "").trim();
+      const rawKeyword = String(params.get("keyword") || "").trim();
+
+      let cleanSiteUrl = "";
+      if (rawSiteUrl && !/[\\x00-\\x1f\\x7f]/.test(rawSiteUrl)) {
+        const candidate = /^https?:\\/\\//i.test(rawSiteUrl) ? rawSiteUrl : ("https://" + rawSiteUrl);
+        try {
+          const parsed = new URL(candidate);
+          if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+            cleanSiteUrl = parsed.href.replace(/\\/+$/, "");
+          }
+        } catch (_err) {
+          cleanSiteUrl = "";
+        }
+      }
+
+      if (cleanSiteUrl) {
+        if ($("ev_site_url")) $("ev_site_url").value = cleanSiteUrl;
+        if ($("site_base_url")) $("site_base_url").value = cleanSiteUrl;
+        if ($("site_url")) $("site_url").value = cleanSiteUrl;
+        if ($("discovery_domain_input")) $("discovery_domain_input").value = cleanSiteUrl;
+      }
+      if (rawKeyword && !/[\\x00-\\x1f\\x7f]/.test(rawKeyword)) {
+        if ($("ev_keyword")) $("ev_keyword").value = rawKeyword;
+        if ($("keyword")) $("keyword").value = rawKeyword;
+      }
+
+      if (cleanSiteUrl || rawKeyword || hash === "#evidence_interview_workflow") {
+        const wfEl = $("evidence_interview_workflow");
+        if (wfEl && typeof wfEl.scrollIntoView === "function") {
+          wfEl.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+        if (cleanSiteUrl) {
+          setStatus(
+            "Pre-filled Evidence Interview from handoff query params (" +
+            escHtml(cleanSiteUrl) +
+            (rawKeyword ? " — " + escHtml(rawKeyword) : "") +
+            ")."
+          );
+        }
+      }
+    } catch (_err) {
+      // Non-fatal query param hydration fallback
+    }
+  }
+
   // Auto-populate Live Provider Status Bar, Local Config, Council Field Selector & 60-Column Spec Explorer
   populateCouncilFieldOptions();
+  hydrateFromQueryParams();
   renderWaterfallTab();
   refreshProviderStatusBar(true);
   runLocalConfig(true);

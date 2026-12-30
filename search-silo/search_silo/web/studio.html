@@ -109,8 +109,9 @@
         <input id="brief-keyword" type="text" placeholder="e.g. construction contract adjudication uk" style="flex:1">
         <button id="btn-export-brief" type="button" class="sec sm">Export Brief JSON</button>
       </div>
-      <div class="row">
+      <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">
         <a id="btn-open-waterfall" href="http://127.0.0.1:8082/v2/studio" target="_blank" rel="noopener" class="muted" style="color:#82f2b5;text-decoration:none;font-weight:600">Open Local Waterfall Studio (127.0.0.1:8082) &rarr;</a>
+        <button id="btn-open-evidence-interview" type="button" class="sec sm">Open Evidence Interview (8082) &rarr;</button>
       </div>
       <p class="muted" id="build-status" role="status" aria-live="polite" style="margin-top:8px"></p>
     </div>
@@ -1431,6 +1432,32 @@ $("btn-build").addEventListener("click", async () => {
 });
 
 $("btn-export-brief").addEventListener("click", () => exportBriefJson());
+
+function buildEvidenceInterviewUrl() {
+  const rawBase = ($("btn-open-waterfall") && $("btn-open-waterfall").href) || WATERFALL_STUDIO_URL;
+  const baseUrl = safeHttpUrl(rawBase, WATERFALL_STUDIO_URL).split(/[?#]/)[0];
+  const rawDomain = ($("domain") ? $("domain").value : "").trim();
+  let siteUrl = "";
+  if (rawDomain) {
+    siteUrl = /^https?:\/\//i.test(rawDomain) ? rawDomain : ("https://" + rawDomain);
+    siteUrl = safeHttpUrl(siteUrl, "");
+  }
+  const kwFromBrief = ($("brief-keyword") ? $("brief-keyword").value : "").trim();
+  const firstSvc = (($("services") ? $("services").value : "").split(/\r?\n/).map((s) => s.trim()).find(Boolean) || "");
+  const keyword = kwFromBrief || firstSvc;
+  const params = new URLSearchParams();
+  if (siteUrl) params.set("site_url", siteUrl);
+  if (keyword) params.set("keyword", keyword);
+  const qs = params.toString();
+  return baseUrl + (qs ? ("?" + qs) : "") + "#evidence_interview_workflow";
+}
+
+if ($("btn-open-evidence-interview")) {
+  $("btn-open-evidence-interview").addEventListener("click", () => {
+    const targetUrl = buildEvidenceInterviewUrl();
+    window.open(targetUrl, "_blank", "noopener,noreferrer");
+  });
+}
 
 $("btn-download").addEventListener("click", () => {
   const payload = LAST_MAP || LAST_PACK;

@@ -180,6 +180,8 @@ pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Doctor -Json
 pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode TestFast -Json
 pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode SiteAudit -HtmlFile article.html -Url https://example.com/ -OutputDir .local_runtime/audit -Json
 pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode ArticleGate -Article article.md -MinScore 70 -OutputJson .local_runtime/gate.json -Json
+pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Interview -SiteUrl https://example.com -Keyword "enterprise seo audit" -LocalFiles site_drop/ -AnswersFile answers.json -ExportEvidence .local_runtime/evidence.json -Json
+pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Pipeline -Keyword "enterprise seo audit" -SiteUrl https://example.com -EvidenceFile .local_runtime/evidence.json -OutputDir .local_runtime/pipeline_run -Json
 pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Bundle -OutputDir .local_runtime/handoff -IncludeDoctor -Json
 pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Bundle -VerifyBundle .local_runtime/handoff -Json
 python scripts/local_doctor.py --json
@@ -188,5 +190,17 @@ python scripts/run_local_stack.py --bridge-check --json
 python scripts/local_bridge_e2e.py --json
 python scripts/local_site_audit_cli.py --html-file article.html --url https://example.com/ --output-dir .local_runtime/audit --json
 python scripts/local_article_gate_cli.py --article article.md --min-score 70 --output-json .local_runtime/gate.json --json
+python scripts/local_evidence_interview_cli.py --site-url https://example.com --keyword "enterprise seo audit" --local-files site_drop/ --answers-file answers.json --verify-extracted --export-evidence .local_runtime/evidence.json --json
+python scripts/local_run_offline_pipeline.py --keyword "enterprise seo audit" --url https://example.com --evidence-file .local_runtime/evidence.json --output-dir .local_runtime/pipeline_run --json
 python scripts/local_export_bundle.py --output-dir .local_runtime/handoff --include-doctor --json
 ```
+
+---
+
+## 9. Per-Website AI Evidence Interview → `L4-904` Publishable Article Workflow
+
+Eliminate `L4-904 = INSUFFICIENT_EVIDENCE` and `L6-501 <= 69.9` blocks without auto-publishing:
+
+1. **Ingest Site & Generate Tailored Questions**: Run `-Mode Interview` (`scripts/local_evidence_interview_cli.py`) or use **Ingest Site & Generate Tailored Questions** (`POST /v2/evidence/ingest`) in `/v2/studio`. When a site blocks crawlers with HTTP 403, drop local HTML/Markdown/TXT exports via `-LocalFiles` or the Studio Local Paths box.
+2. **Verify Claims & Persist to Site Evidence Vault**: Submit Q&A answers and verified extracted claims (`-AnswersFile -VerifyExtracted -ExportEvidence` or **Compile & Save to Site Evidence Vault** via `POST /v2/evidence/interview/submit`). The deterministic `l4_904_evidence_gate.py` checks `>= 3` verified items across diverse categories and emits `L4-904 = PASS`, `L6-501 >= 80`, and `L6-502 = READY_FOR_HUMAN_REVIEW` (never `PUBLISHED`).
+3. **Run 4-Stage Offline Pipeline or Studio Generation**: Run `-Mode Pipeline` (`scripts/local_run_offline_pipeline.py --evidence-file ...`) or enable `#use_vault_evidence_toggle` in `/v2/studio` so real cited proof points render in `L4-904` (`article.md` & `article.html`) and package cleanly into a SHA-256 verified handoff bundle.

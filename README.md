@@ -48,6 +48,8 @@ All three local services — **Root SEO/GEO API** (`127.0.0.1:8080`), **Search S
 | `Bundle` | `pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Bundle -OutputDir .local_runtime/handoff -IncludeDoctor -Json` | Delegates to `scripts/local_export_bundle.py` to package local brief/article/audit/doctor artifacts into a SHA-256 verified offline handoff bundle (supports `-Brief`, `-Article`, `-Audit`, `-IncludeDoctor`, and `-VerifyBundle`). |
 | `SiteAudit` | `pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode SiteAudit -HtmlFile page.html -Url https://example.com/ -OutputDir .local_runtime/audit -Json` | Delegates to `scripts/local_site_audit_cli.py` for offline HTML/URL SEO auditing, writing `site_audit.json` + `SITE_AUDIT_REPORT.md` (supports `-HtmlFile`, `-Url`, `-OutputDir`, `-MinScore`). |
 | `ArticleGate` | `pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode ArticleGate -Article article.md -MinScore 70 -OutputJson .local_runtime/gate.json -Json` | Delegates to `scripts/local_article_gate_cli.py` for deterministic 7-gate offline Waterfall article quality scoring (supports `-Article`, `-MinScore`, `-OutputJson`). |
+| `Interview` | `pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Interview -SiteUrl https://example.com -Keyword "enterprise seo audit" -LocalFiles site_drop/ -AnswersFile answers.json -ExportEvidence .local_runtime/evidence.json -Json` | Delegates to `scripts/local_evidence_interview_cli.py` to ingest local site drops (or 403-resilient crawl), generate tailored per-website Q&A, persist verified proof points into the SQLite Site Evidence Vault, evaluate `L4-904` / `L6-501` / `L6-502`, and export `first_party_evidence.json` (supports `-SiteUrl`, `-Keyword`, `-LocalFiles`, `-AnswersFile`, `-ExportEvidence`, `-VaultDir`, `-VerifyExtracted`, `-Crawl`). |
+| `Pipeline` | `pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Pipeline -Keyword "enterprise seo audit" -SiteUrl https://example.com -EvidenceFile .local_runtime/evidence.json -OutputDir .local_runtime/pipeline_run -Json` | Delegates to `scripts/local_run_offline_pipeline.py` to run the full 4-stage offline pipeline (Search Silo brief → Waterfall article with `L4-904` evidence injection → quality/evidence/site audit gates → SHA-256 verified handoff bundle). |
 
 ### Cross-Platform Python Operator CLIs
 
@@ -72,13 +74,23 @@ python scripts/run_local_test_suite.py --profile full --json
 python scripts/local_site_audit_cli.py --html-file page.html --url https://example.com/ --output-dir .local_runtime/audit --json
 python scripts/local_article_gate_cli.py --article article.md --min-score 70 --output-json .local_runtime/gate.json --json
 
-# 7. Package and SHA-256 verify a portable offline handoff bundle
+# 7. Per-Website AI Evidence Interview -> L4-904 Publishable Article Pipeline (offline, zero auto-publish)
+python scripts/local_evidence_interview_cli.py --site-url https://example.com --keyword "enterprise seo audit" --local-files site_drop/ --answers-file answers.json --verify-extracted --export-evidence .local_runtime/evidence.json --json
+python scripts/local_run_offline_pipeline.py --keyword "enterprise seo audit" --url https://example.com --evidence-file .local_runtime/evidence.json --output-dir .local_runtime/pipeline_run --json
+
+# 8. Package and SHA-256 verify a portable offline handoff bundle
 python scripts/local_export_bundle.py --output-dir .local_runtime/handoff --include-doctor --json
 python scripts/local_export_bundle.py --verify .local_runtime/handoff --json
 
-# 8. Start all 3 local services together
+# 9. Start all 3 local services together
 python scripts/run_local_stack.py --serve
 ```
+
+### Per-Website AI Evidence Interview → `L4-904` Publishable Article Workflow
+
+1. **Discover & Extract (`-Mode Interview` or Studio `POST /v2/evidence/ingest`)**: Drop local HTML/Markdown/TXT site exports (`-LocalFiles`) or run a 403-resilient crawl to extract candidate claims and generate website-specific, keyword-specific Q&A questions.
+2. **Verify & Persist to Site Evidence Vault (`-AnswersFile` / `POST /v2/evidence/interview/submit`)**: Answer tailored questions and approve verified claims. Claims are normalized into canonical `first_party_evidence.json`, saved in the per-domain SQLite Evidence Vault, and evaluated by `l4_904_evidence_gate.py` (`L4-904 = PASS`, `L6-501 >= 80`, `L6-502 = READY_FOR_HUMAN_REVIEW` — never auto-published).
+3. **Generate & Package (`-Mode Pipeline` or Studio `use_vault_evidence: true`)**: Pass `-EvidenceFile .local_runtime/evidence.json` into `scripts/local_run_offline_pipeline.py` (or toggle `#use_vault_evidence_toggle` in Waterfall Studio `/v2/studio`) so real cited proof points are injected into `L1-000` / `L4-904` (`article.md` & `article.html`) and sealed into a SHA-256 verified handoff bundle.
 
 ### Key Local Service URLs & Endpoints
 

@@ -627,6 +627,21 @@ class TestLocalStudioUI(unittest.TestCase):
             body = self.html[start:end]
             self.assertNotIn("innerHTML", body, f"{fn_name} must never use innerHTML")
 
+    def test_query_param_handoff_auto_populates_evidence_interview_inputs(self) -> None:
+        self.assertIn("function hydrateFromQueryParams()", self.html)
+        self.assertIn("hydrateFromQueryParams();", self.html)
+        self.assertIn("window.location.search", self.html)
+        self.assertIn('params.get("site_url")', self.html)
+        self.assertIn('params.get("keyword")', self.html)
+        self.assertIn("#evidence_interview_workflow", self.html)
+        for target_id in ("ev_site_url", "ev_keyword", "site_base_url", "site_url", "keyword"):
+            self.assertIn(f'$("{target_id}")', self.html)
+
+        start = self.html.find("function hydrateFromQueryParams()")
+        end = self.html.find("populateCouncilFieldOptions();", start)
+        self.assertGreater(end, start)
+        self.assertNotIn("innerHTML", self.html[start:end])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -164,6 +164,9 @@ def test_cross_app_loopback_handoff_and_feature_hooks(ui_surfaces: dict[str, str
     for token in (
         'id="waterfall-studio-link"',
         'id="btn-open-waterfall"',
+        'id="btn-open-evidence-interview"',
+        "buildEvidenceInterviewUrl",
+        "#evidence_interview_workflow",
         "http://127.0.0.1:8082/v2/studio",
         "WATERFALL_STUDIO_URL",
         'id="brief-keyword"',
@@ -189,5 +192,8 @@ def test_cross_app_loopback_handoff_and_feature_hooks(ui_surfaces: dict[str, str
         "/v2/local/traces",
         "/v2/published-artifacts/file",
         'id="local_graphs_panel"',
+        'id="evidence_interview_workflow"',
+        "hydrateFromQueryParams",
+        "window.location.search",
     ):
         assert token in wf_html, f"Missing expected Waterfall Studio hook: {token}"

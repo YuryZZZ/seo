@@ -33,6 +33,8 @@ TEST_SUITE_SCRIPT_PATH = REPO_ROOT / "scripts" / "run_local_test_suite.py"
 BUNDLE_SCRIPT_PATH = REPO_ROOT / "scripts" / "local_export_bundle.py"
 SITE_AUDIT_SCRIPT_PATH = REPO_ROOT / "scripts" / "local_site_audit_cli.py"
 ARTICLE_GATE_SCRIPT_PATH = REPO_ROOT / "scripts" / "local_article_gate_cli.py"
+INTERVIEW_SCRIPT_PATH = REPO_ROOT / "scripts" / "local_evidence_interview_cli.py"
+PIPELINE_SCRIPT_PATH = REPO_ROOT / "scripts" / "local_run_offline_pipeline.py"
 README_PATH = REPO_ROOT / "README.md"
 QUICKSTART_PATH = REPO_ROOT / "waterfall-content-os" / "waterfall-content-os" / "docs" / "LOCAL_PC_QUICKSTART.md"
 
@@ -107,6 +109,8 @@ def test_start_local_seo_stack_ps1_declares_all_modes_and_doctor_delegation() ->
         "Bundle",
         "SiteAudit",
         "ArticleGate",
+        "Interview",
+        "Pipeline",
     }
     assert "[switch]$BridgeCheck" in content
     assert "[switch]$Json" in content
@@ -119,6 +123,12 @@ def test_start_local_seo_stack_ps1_declares_all_modes_and_doctor_delegation() ->
     assert "[switch]$IncludeDoctor" in content
     assert "[string[]]$HtmlFile" in content
     assert "[string]$Url" in content
+    assert "[string]$SiteUrl" in content
+    assert "[string]$Keyword" in content
+    assert "[string[]]$LocalFiles" in content
+    assert "[string]$AnswersFile" in content
+    assert "[string]$EvidenceFile" in content
+    assert "[string]$ExportEvidence" in content
     assert "[string]$MinScore" in content
     assert "[string]$OutputJson" in content
     assert "local_doctor.py" in content
@@ -127,6 +137,8 @@ def test_start_local_seo_stack_ps1_declares_all_modes_and_doctor_delegation() ->
     assert "local_export_bundle.py" in content
     assert "local_site_audit_cli.py" in content
     assert "local_article_gate_cli.py" in content
+    assert "local_evidence_interview_cli.py" in content
+    assert "local_run_offline_pipeline.py" in content
     assert "--profile" in content
     assert "--json" in content
     assert "--bridge-check" in content
@@ -135,10 +147,17 @@ def test_start_local_seo_stack_ps1_declares_all_modes_and_doctor_delegation() ->
     assert "--html-file" in content
     assert "--min-score" in content
     assert "--output-json" in content
+    assert "--site-url" in content
+    assert "--local-files" in content
+    assert "--answers-file" in content
+    assert "--evidence-file" in content
+    assert "--export-evidence" in content
     assert TEST_SUITE_SCRIPT_PATH.is_file(), f"Missing {TEST_SUITE_SCRIPT_PATH}"
     assert BUNDLE_SCRIPT_PATH.is_file(), f"Missing {BUNDLE_SCRIPT_PATH}"
     assert SITE_AUDIT_SCRIPT_PATH.is_file(), f"Missing {SITE_AUDIT_SCRIPT_PATH}"
     assert ARTICLE_GATE_SCRIPT_PATH.is_file(), f"Missing {ARTICLE_GATE_SCRIPT_PATH}"
+    assert INTERVIEW_SCRIPT_PATH.is_file(), f"Missing {INTERVIEW_SCRIPT_PATH}"
+    assert PIPELINE_SCRIPT_PATH.is_file(), f"Missing {PIPELINE_SCRIPT_PATH}"
 
 
 def test_start_local_seo_stack_ps1_site_audit_and_article_gate_modes(tmp_path: Path) -> None:
@@ -316,6 +335,116 @@ def test_start_local_seo_stack_ps1_bundle_mode_packages_and_verifies(tmp_path: P
     assert verify_payload["failed_count"] == 0
 
 
+def test_start_local_seo_stack_ps1_interview_and_pipeline_modes(tmp_path: Path) -> None:
+    pwsh = _pwsh_executable()
+
+    site_dir = tmp_path / "site_drop"
+    site_dir.mkdir(parents=True, exist_ok=True)
+    about_html = site_dir / "about.html"
+    about_html.write_text(
+        "<!doctype html><html><head><title>CloudLedger FinOps Platform</title></head>"
+        "<body><h1>CloudLedger Kubernetes FinOps</h1>"
+        "<p>SOC 2 Type II certified cloud cost platform with 99.98% measured API uptime across 2025.</p>"
+        "</body></html>",
+        encoding="utf-8",
+    )
+
+    answers_path = tmp_path / "answers.json"
+    answers_path.write_text(
+        json.dumps(
+            [
+                {
+                    "category": "measurement",
+                    "answer": "Measured 34% average Kubernetes cluster spend reduction within 60 days across 18 enterprise accounts.",
+                    "source": "https://cloudledger.example.io/benchmarks/q1-2026",
+                },
+                {
+                    "category": "credential",
+                    "answer": "SOC 2 Type II and ISO 27001:2022 audited annually by independent assessors.",
+                    "source": "https://cloudledger.example.io/trust",
+                },
+                {
+                    "category": "case_study",
+                    "answer": "Acme Logistics cut idle GKE node spend by $42,000/month after namespace chargeback rollout.",
+                    "source": "https://cloudledger.example.io/case-studies/acme-logistics",
+                },
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    vault_dir = tmp_path / "vault"
+    exported_evidence = tmp_path / "verified_evidence.json"
+
+    # 1. Live -Mode Interview test
+    iv_proc = subprocess.run(
+        [
+            pwsh,
+            "-NoProfile",
+            "-File",
+            str(PS1_PATH),
+            "-Mode",
+            "Interview",
+            "-SiteUrl",
+            "https://cloudledger.example.io",
+            "-Keyword",
+            "kubernetes finops audit",
+            "-LocalFiles",
+            str(about_html),
+            "-AnswersFile",
+            str(answers_path),
+            "-VerifyExtracted",
+            "-VaultDir",
+            str(vault_dir),
+            "-ExportEvidence",
+            str(exported_evidence),
+            "-Json",
+        ],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert iv_proc.returncode == 0, f"Interview mode failed (rc={iv_proc.returncode}):\n{iv_proc.stdout}\n{iv_proc.stderr}"
+    iv_payload = json.loads(iv_proc.stdout)
+    assert iv_payload["domain"] == "cloudledger.example.io"
+    assert iv_payload["l4_904_gate"]["l4_904_status"] == "PASS"
+    assert iv_payload["l4_904_gate"]["l6_502_status"] == "READY_FOR_HUMAN_REVIEW"
+    assert exported_evidence.is_file()
+
+    # 2. Live -Mode Pipeline test consuming exported evidence file
+    pipe_out = tmp_path / "pipeline_out"
+    pipe_proc = subprocess.run(
+        [
+            pwsh,
+            "-NoProfile",
+            "-File",
+            str(PS1_PATH),
+            "-Mode",
+            "Pipeline",
+            "-Keyword",
+            "kubernetes finops audit",
+            "-SiteUrl",
+            "https://cloudledger.example.io",
+            "-EvidenceFile",
+            str(exported_evidence),
+            "-OutputDir",
+            str(pipe_out),
+            "-Json",
+        ],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        timeout=90,
+    )
+    assert pipe_proc.returncode == 0, f"Pipeline mode failed (rc={pipe_proc.returncode}):\n{pipe_proc.stdout}\n{pipe_proc.stderr}"
+    pipe_payload = json.loads(pipe_proc.stdout)
+    assert pipe_payload["ok"] is True
+    assert pipe_payload["zero_gcp"] is True
+    assert (pipe_out / "pipeline_report.json").is_file()
+    assert (pipe_out / "handoff_bundle" / "bundle_manifest.json").is_file()
+
+
 def test_docs_document_bundle_site_audit_and_article_gate_modes() -> None:
     for doc_path in (README_PATH, QUICKSTART_PATH):
         text = doc_path.read_text(encoding="utf-8")
@@ -328,8 +457,14 @@ def test_docs_document_bundle_site_audit_and_article_gate_modes() -> None:
             "scripts/local_site_audit_cli.py",
             "-Mode ArticleGate",
             "scripts/local_article_gate_cli.py",
+            "-Mode Interview",
+            "scripts/local_evidence_interview_cli.py",
+            "-Mode Pipeline",
+            "scripts/local_run_offline_pipeline.py",
+            "L4-904",
+            "READY_FOR_HUMAN_REVIEW",
         ):
-            assert token in text, f"{doc_path.relative_to(REPO_ROOT)} missing TASK-256/260 token: {token}"
+            assert token in text, f"{doc_path.relative_to(REPO_ROOT)} missing operator mode token: {token}"
 
 
 @pytest.mark.parametrize(

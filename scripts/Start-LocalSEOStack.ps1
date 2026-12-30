@@ -6,7 +6,9 @@
     Thin wrapper around scripts/local_doctor.py (Doctor mode), scripts/run_local_test_suite.py
     (TestFast / TestFull modes), scripts/local_export_bundle.py (Bundle mode),
     scripts/local_site_audit_cli.py (SiteAudit mode), scripts/local_article_gate_cli.py
-    (ArticleGate mode), and scripts/run_local_stack.py for all three local services:
+    (ArticleGate mode), scripts/local_evidence_interview_cli.py (Interview mode),
+    scripts/local_run_offline_pipeline.py (Pipeline mode), and scripts/run_local_stack.py
+    for all three local services:
       1. Root SEO/GEO Framework API     (default http://127.0.0.1:8080)
       2. Search Silo Studio & API       (default http://127.0.0.1:8081)
       3. Waterfall Content OS v2 Runner (default http://127.0.0.1:8082)
@@ -48,10 +50,16 @@
 
 .EXAMPLE
     pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode ArticleGate -Article article.md -MinScore 70 -OutputJson .local_runtime/gate.json -Json
+
+.EXAMPLE
+    pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Interview -SiteUrl https://example.com -Keyword "enterprise seo audit" -LocalFiles site_drop/about.html -AnswersFile answers.json -ExportEvidence .local_runtime/evidence.json -Json
+
+.EXAMPLE
+    pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Pipeline -Keyword "enterprise seo audit" -SiteUrl https://example.com -EvidenceFile .local_runtime/evidence.json -OutputDir .local_runtime/pipeline_run -Json
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Doctor', 'Check', 'Bridge', 'Serve', 'Status', 'TestFast', 'TestFull', 'Bundle', 'SiteAudit', 'ArticleGate')]
+    [ValidateSet('Doctor', 'Check', 'Bridge', 'Serve', 'Status', 'TestFast', 'TestFull', 'Bundle', 'SiteAudit', 'ArticleGate', 'Interview', 'Pipeline')]
     [string]$Mode = 'Check',
 
     [switch]$BridgeCheck,
@@ -75,6 +83,24 @@ param(
     [string[]]$HtmlFile = @(),
 
     [string]$Url = '',
+
+    [string]$SiteUrl = '',
+
+    [string]$Keyword = '',
+
+    [string[]]$LocalFiles = @(),
+
+    [string]$AnswersFile = '',
+
+    [string]$EvidenceFile = '',
+
+    [string]$ExportEvidence = '',
+
+    [string]$VaultDir = '',
+
+    [switch]$VerifyExtracted,
+
+    [switch]$Crawl,
 
     [string]$MinScore = '',
 
@@ -106,6 +132,8 @@ $testSuiteScript = Join-Path $scriptDir 'run_local_test_suite.py'
 $bundleScript = Join-Path $scriptDir 'local_export_bundle.py'
 $siteAuditScript = Join-Path $scriptDir 'local_site_audit_cli.py'
 $articleGateScript = Join-Path $scriptDir 'local_article_gate_cli.py'
+$interviewScript = Join-Path $scriptDir 'local_evidence_interview_cli.py'
+$pipelineScript = Join-Path $scriptDir 'local_run_offline_pipeline.py'
 
 if ($Mode -eq 'Doctor') {
     if (-not (Test-Path -LiteralPath $doctorScript -PathType Leaf)) {
@@ -126,6 +154,14 @@ if ($Mode -eq 'Doctor') {
 } elseif ($Mode -eq 'ArticleGate') {
     if (-not (Test-Path -LiteralPath $articleGateScript -PathType Leaf)) {
         throw "Local article gate script not found: $articleGateScript"
+    }
+} elseif ($Mode -eq 'Interview') {
+    if (-not (Test-Path -LiteralPath $interviewScript -PathType Leaf)) {
+        throw "Local evidence interview script not found: $interviewScript"
+    }
+} elseif ($Mode -eq 'Pipeline') {
+    if (-not (Test-Path -LiteralPath $pipelineScript -PathType Leaf)) {
+        throw "Local offline pipeline script not found: $pipelineScript"
     }
 } else {
     if (-not (Test-Path -LiteralPath $launcherScript -PathType Leaf)) {
@@ -250,6 +286,79 @@ if ($Mode -eq 'Doctor') {
     if (-not [string]::IsNullOrWhiteSpace($OutputJson)) {
         [void]$cliArgs.Add('--output-json')
         [void]$cliArgs.Add($OutputJson)
+    }
+    if ($Json.IsPresent) {
+        [void]$cliArgs.Add('--json')
+    }
+} elseif ($Mode -eq 'Interview') {
+    [void]$cliArgs.Add($interviewScript)
+    $resolvedSiteUrl = if (-not [string]::IsNullOrWhiteSpace($SiteUrl)) { $SiteUrl } else { $Url }
+    if (-not [string]::IsNullOrWhiteSpace($resolvedSiteUrl)) {
+        [void]$cliArgs.Add('--site-url')
+        [void]$cliArgs.Add($resolvedSiteUrl)
+    }
+    if (-not [string]::IsNullOrWhiteSpace($Keyword)) {
+        [void]$cliArgs.Add('--keyword')
+        [void]$cliArgs.Add($Keyword)
+    }
+    $cleanLocalFiles = @($LocalFiles | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($cleanLocalFiles.Count -gt 0) {
+        [void]$cliArgs.Add('--local-files')
+        foreach ($lf in $cleanLocalFiles) {
+            [void]$cliArgs.Add($lf)
+        }
+    }
+    if ($Crawl.IsPresent) {
+        [void]$cliArgs.Add('--crawl')
+    }
+    if (-not [string]::IsNullOrWhiteSpace($AnswersFile)) {
+        [void]$cliArgs.Add('--answers-file')
+        [void]$cliArgs.Add($AnswersFile)
+    }
+    if ($VerifyExtracted.IsPresent) {
+        [void]$cliArgs.Add('--verify-extracted')
+    }
+    if (-not [string]::IsNullOrWhiteSpace($VaultDir)) {
+        [void]$cliArgs.Add('--vault-dir')
+        [void]$cliArgs.Add($VaultDir)
+    }
+    if (-not [string]::IsNullOrWhiteSpace($ExportEvidence)) {
+        [void]$cliArgs.Add('--export-evidence')
+        [void]$cliArgs.Add($ExportEvidence)
+    }
+    if ($Json.IsPresent) {
+        [void]$cliArgs.Add('--json')
+    }
+} elseif ($Mode -eq 'Pipeline') {
+    [void]$cliArgs.Add($pipelineScript)
+    if (-not [string]::IsNullOrWhiteSpace($Keyword)) {
+        [void]$cliArgs.Add('--keyword')
+        [void]$cliArgs.Add($Keyword)
+    }
+    if (-not [string]::IsNullOrWhiteSpace($OutputDir)) {
+        [void]$cliArgs.Add('--output-dir')
+        [void]$cliArgs.Add($OutputDir)
+    }
+    foreach ($hf in $HtmlFile) {
+        if (-not [string]::IsNullOrWhiteSpace($hf)) {
+            [void]$cliArgs.Add('--html-file')
+            [void]$cliArgs.Add($hf)
+        }
+    }
+    if (-not [string]::IsNullOrWhiteSpace($EvidenceFile)) {
+        [void]$cliArgs.Add('--evidence-file')
+        [void]$cliArgs.Add($EvidenceFile)
+    }
+    foreach ($lf in $LocalFiles) {
+        if (-not [string]::IsNullOrWhiteSpace($lf)) {
+            [void]$cliArgs.Add('--site-files')
+            [void]$cliArgs.Add($lf)
+        }
+    }
+    $resolvedTargetUrl = if (-not [string]::IsNullOrWhiteSpace($Url)) { $Url } else { $SiteUrl }
+    if (-not [string]::IsNullOrWhiteSpace($resolvedTargetUrl)) {
+        [void]$cliArgs.Add('--url')
+        [void]$cliArgs.Add($resolvedTargetUrl)
     }
     if ($Json.IsPresent) {
         [void]$cliArgs.Add('--json')
