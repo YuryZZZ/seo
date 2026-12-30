@@ -5,7 +5,8 @@ Webhook Delivery Management & Dead-Letter Queue (DLQ) API routes.
 from typing import Optional, Union
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Body, Header, HTTPException, Query, Request, status
+from pydantic import BaseModel, ConfigDict, Field
 
 from src.api.schemas import (
     ErrorResponse,
@@ -15,9 +16,32 @@ from src.api.schemas import (
     WebhookDeliveryStatus,
     WebhookRedriveResponse,
 )
-from src.api.webhooks import get_webhook_dispatcher
+from src.api.webhooks import WebhookURLError, get_webhook_dispatcher, validate_webhook_url
 
 router = APIRouter(prefix="/api/v1/webhooks", tags=["webhooks"])
+
+
+class WebhookRedriveRequest(BaseModel):
+    """Optional JSON body for redriving a webhook delivery without leaking secrets in query strings."""
+
+    model_config = ConfigDict(extra="forbid")
+    secret: Optional[str] = Field(
+        default=None,
+        description="Optional override shared secret for HMAC SHA-256 signature",
+    )
+
+
+def _reject_query_secret(request: Request) -> None:
+    """Reject 'secret' supplied in URL query parameters to prevent secret leakage into access/proxy logs."""
+    if any(key.lower() == "secret" for key in request.query_params.keys()):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "Passing 'secret' in the URL query string is not allowed because URLs are logged "
+                "by proxies and servers. Pass it via the JSON request body ({\"secret\": \"...\"}) "
+                "or the 'X-Webhook-Secret' request header instead."
+            ),
+        )
 
 
 @router.get(
@@ -76,15 +100,42 @@ async def get_webhook_delivery(delivery_id: str) -> WebhookDeliveryRecord:
     summary="Redrive failed or dead-lettered webhook delivery",
     responses={
         200: {"description": "Webhook delivery redriven successfully"},
+        400: {
+            "model": ErrorResponse,
+            "description": "Secret passed in URL query string or target webhook URL blocked by SSRF policy",
+        },
         404: {"model": ErrorResponse, "description": "Delivery ID not found"},
     },
 )
 async def redrive_webhook_delivery(
     delivery_id: str,
-    secret: Optional[str] = Query(None, description="Optional override shared secret for signature"),
+    request: Request,
+    payload: Optional[WebhookRedriveRequest] = Body(default=None),
+    x_webhook_secret: Optional[str] = Header(
+        default=None,
+        alias="X-Webhook-Secret",
+        description="Optional override shared secret for HMAC SHA-256 signature",
+    ),
 ) -> WebhookRedriveResponse:
+    _reject_query_secret(request)
+    body_secret = payload.secret if payload is not None else None
+    effective_secret = body_secret if body_secret is not None else x_webhook_secret
+
     dispatcher = get_webhook_dispatcher()
-    record = await dispatcher.redrive_delivery(delivery_id=delivery_id, secret=secret)
+    existing = dispatcher.get_delivery(delivery_id)
+    if existing is not None:
+        try:
+            validate_webhook_url(existing.url)
+        except WebhookURLError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Webhook redrive blocked by URL security policy: {exc}",
+            ) from exc
+
+    record = await dispatcher.redrive_delivery(
+        delivery_id=delivery_id,
+        secret=effective_secret,
+    )
     if record is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -133,14 +184,29 @@ async def list_webhook_dlq(
     summary="Redrive dead-lettered webhook delivery from DLQ",
     responses={
         200: {"description": "Webhook delivery redriven successfully"},
+        400: {
+            "model": ErrorResponse,
+            "description": "Secret passed in URL query string or target webhook URL blocked by SSRF policy",
+        },
         404: {"model": ErrorResponse, "description": "Delivery ID not found"},
     },
 )
 async def redrive_webhook_dlq_delivery(
     delivery_id: str,
-    secret: Optional[str] = Query(None, description="Optional override shared secret for signature"),
+    request: Request,
+    payload: Optional[WebhookRedriveRequest] = Body(default=None),
+    x_webhook_secret: Optional[str] = Header(
+        default=None,
+        alias="X-Webhook-Secret",
+        description="Optional override shared secret for HMAC SHA-256 signature",
+    ),
 ) -> WebhookRedriveResponse:
-    return await redrive_webhook_delivery(delivery_id=delivery_id, secret=secret)
+    return await redrive_webhook_delivery(
+        delivery_id=delivery_id,
+        request=request,
+        payload=payload,
+        x_webhook_secret=x_webhook_secret,
+    )
 
 
 @router.delete(

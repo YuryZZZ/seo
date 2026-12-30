@@ -10,10 +10,15 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import hmac
+import ipaddress
 import json
 import logging
+import os
+import socket
+from collections import OrderedDict
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional, Union
+from typing import Any, Dict, List, Optional, Union
+from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
 import httpx
@@ -21,6 +26,174 @@ import httpx
 from src.api.schemas import WebhookConfig, WebhookDeliveryRecord, WebhookDeliveryStatus
 
 logger = logging.getLogger("seo_api.webhooks")
+
+DEFAULT_MAX_DELIVERIES = 1000
+_ALLOWED_WEBHOOK_SCHEMES = frozenset({"http", "https"})
+_BLOCKED_METADATA_HOSTS = frozenset(
+    {
+        "metadata.google.internal",
+        "metadata.goog",
+        "metadata",
+        "instance-data",
+        "instance-data.ec2.internal",
+        "metadata.azure.internal",
+    }
+)
+_LOOPBACK_HOSTS = frozenset({"localhost", "localhost.localdomain"})
+
+
+class WebhookURLError(ValueError):
+    """Raised when a webhook target URL fails SSRF or structural validation."""
+
+
+def _allow_local_webhooks(allow_local: Optional[bool] = None) -> bool:
+    """Return True when loopback webhook targets are explicitly permitted."""
+    if allow_local is not None:
+        return bool(allow_local)
+    return os.getenv("ALLOW_LOCAL_WEBHOOKS", "").strip().lower() in {"1", "true", "yes"}
+
+
+def _parse_ip_literal(
+    host: str,
+) -> Optional[Union[ipaddress.IPv4Address, ipaddress.IPv6Address]]:
+    """Parse standard or alternate IPv4/IPv6 literals; return None for domain names."""
+    candidate = host.split("%", 1)[0]
+    try:
+        return ipaddress.ip_address(candidate)
+    except ValueError:
+        pass
+    try:
+        packed = socket.inet_aton(candidate)
+        return ipaddress.IPv4Address(packed)
+    except OSError:
+        return None
+
+
+def _validate_ip_address(
+    ip: Union[ipaddress.IPv4Address, ipaddress.IPv6Address],
+    *,
+    allow_local: bool,
+    source: str,
+) -> None:
+    """Reject non-global, private, link-local, metadata, and (unless opted in) loopback IPs."""
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped is not None:
+            _validate_ip_address(ip.ipv4_mapped, allow_local=allow_local, source=source)
+            return
+        if ip.sixtofour is not None:
+            _validate_ip_address(ip.sixtofour, allow_local=False, source=source)
+            return
+        if ip.teredo is not None:
+            server_ip, client_ip = ip.teredo
+            _validate_ip_address(server_ip, allow_local=False, source=source)
+            _validate_ip_address(client_ip, allow_local=False, source=source)
+            return
+
+    if allow_local and ip.is_loopback:
+        return
+
+    if (
+        ip.is_loopback
+        or ip.is_private
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
+        or not ip.is_global
+    ):
+        raise WebhookURLError(
+            f"Webhook target {source} uses disallowed non-global IP address '{ip}'"
+        )
+
+
+def validate_webhook_url(
+    url: str,
+    *,
+    allow_local: Optional[bool] = None,
+    resolve_dns: bool = True,
+) -> str:
+    """
+    Validate a webhook destination URL against SSRF and URL-smuggling vectors.
+
+    Requires http/https scheme, non-empty hostname, and no embedded credentials
+    (userinfo). Rejects cloud metadata endpoints and private, link-local,
+    reserved, multicast, unspecified, or non-global IP literals and DNS-resolved
+    IPs. Loopback targets (127.0.0.1, ::1, localhost) are blocked unless
+    ALLOW_LOCAL_WEBHOOKS=1 (or allow_local=True) is explicitly enabled.
+    """
+    if not isinstance(url, str) or not url.strip():
+        raise WebhookURLError("Webhook URL must be a non-empty string")
+
+    if any(ord(ch) < 32 or ord(ch) == 127 or ch.isspace() for ch in url):
+        raise WebhookURLError("Webhook URL must not contain whitespace or control characters")
+
+    parsed = urlsplit(url)
+    scheme = (parsed.scheme or "").lower()
+    if scheme not in _ALLOWED_WEBHOOK_SCHEMES:
+        raise WebhookURLError(
+            f"Webhook URL scheme '{parsed.scheme or ''}' is not allowed; only http and https are permitted"
+        )
+
+    if "\\" in (parsed.netloc or ""):
+        raise WebhookURLError("Webhook URL authority must not contain backslashes")
+
+    if parsed.username is not None or parsed.password is not None:
+        raise WebhookURLError("Webhook URL must not contain embedded username or password credentials")
+
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise WebhookURLError(f"Webhook URL contains an invalid port: {exc}") from exc
+
+    raw_hostname = parsed.hostname
+    if not raw_hostname:
+        raise WebhookURLError("Webhook URL must include a non-empty hostname")
+
+    host = raw_hostname.rstrip(".").lower()
+    if not host:
+        raise WebhookURLError("Webhook URL must include a valid hostname")
+
+    local_allowed = _allow_local_webhooks(allow_local)
+
+    if host in _BLOCKED_METADATA_HOSTS:
+        raise WebhookURLError(
+            f"Webhook target hostname '{host}' is blocked (cloud metadata endpoint)"
+        )
+
+    if host in _LOOPBACK_HOSTS or host.endswith(".localhost"):
+        if not local_allowed:
+            raise WebhookURLError(
+                f"Loopback webhook hostname '{host}' is blocked unless ALLOW_LOCAL_WEBHOOKS=1"
+            )
+        return url
+
+    ip_literal = _parse_ip_literal(host)
+    if ip_literal is not None:
+        _validate_ip_address(ip_literal, allow_local=local_allowed, source=f"host '{host}'")
+        return url
+
+    if resolve_dns:
+        target_port = port if port is not None else (443 if scheme == "https" else 80)
+        try:
+            addr_infos = socket.getaddrinfo(host, target_port, type=socket.SOCK_STREAM)
+        except socket.gaierror:
+            logger.debug(
+                "DNS resolution unavailable for webhook host '%s'; skipping DNS IP check",
+                host,
+            )
+        else:
+            for family, _, _, _, sockaddr in addr_infos:
+                if family not in (socket.AF_INET, socket.AF_INET6) or not sockaddr:
+                    continue
+                resolved_ip = _parse_ip_literal(str(sockaddr[0]))
+                if resolved_ip is not None:
+                    _validate_ip_address(
+                        resolved_ip,
+                        allow_local=local_allowed,
+                        source=f"host '{host}'",
+                    )
+
+    return url
 
 
 def compute_signature(secret: str, payload_bytes: bytes) -> str:
@@ -57,9 +230,32 @@ def is_event_subscribed(webhook: WebhookConfig, event_type: str) -> bool:
 class WebhookDispatcher:
     """Asynchronous dispatcher responsible for sending signed webhook events with delivery audit ledger and DLQ."""
 
-    def __init__(self, client: Optional[httpx.AsyncClient] = None) -> None:
+    def __init__(
+        self,
+        client: Optional[httpx.AsyncClient] = None,
+        max_entries: int = DEFAULT_MAX_DELIVERIES,
+    ) -> None:
+        if max_entries < 1:
+            raise ValueError("max_entries must be at least 1")
         self._client = client
-        self._deliveries: Dict[str, WebhookDeliveryRecord] = {}
+        self._max_entries = max_entries
+        self._deliveries: OrderedDict[str, WebhookDeliveryRecord] = OrderedDict()
+
+    @property
+    def max_entries(self) -> int:
+        """Maximum number of delivery records retained in memory."""
+        return self._max_entries
+
+    def _evict_if_needed(self) -> None:
+        """Evict oldest delivery records when the ledger exceeds max_entries."""
+        while len(self._deliveries) > self._max_entries:
+            self._deliveries.popitem(last=False)
+
+    def _store_delivery(self, delivery_id: str, record: WebhookDeliveryRecord) -> None:
+        """Insert or refresh a delivery record while enforcing the bounded ledger size."""
+        self._deliveries[delivery_id] = record
+        self._deliveries.move_to_end(delivery_id)
+        self._evict_if_needed()
 
     async def dispatch(
         self,
@@ -73,7 +269,7 @@ class WebhookDispatcher:
     ) -> bool:
         """
         Deliver signed webhook payload with retry logic, delivery ledger, and DLQ tracking.
-        Returns True on 2xx response, False upon exhaustion.
+        Returns True on 2xx response, False upon SSRF block, client error, redirect, or exhaustion.
         """
         target_webhook = webhook or config
         if target_webhook is None:
@@ -111,6 +307,7 @@ class WebhookDispatcher:
             record.attempts = 0
             record.payload = out_payload
             record.updated_at = datetime.now(timezone.utc)
+            self._store_delivery(delivery_id, record)
         else:
             record = WebhookDeliveryRecord(
                 delivery_id=delivery_id,
@@ -122,7 +319,20 @@ class WebhookDispatcher:
                 max_retries=webhook.max_retries,
                 payload=out_payload,
             )
-            self._deliveries[delivery_id] = record
+            self._store_delivery(delivery_id, record)
+
+        try:
+            validate_webhook_url(str(webhook.url))
+        except WebhookURLError as exc:
+            record.status = "failed"
+            record.last_error = str(exc)
+            record.updated_at = datetime.now(timezone.utc)
+            logger.warning(
+                "Webhook delivery blocked by SSRF validation for %s: %s",
+                webhook.url,
+                exc,
+            )
+            return False
 
         headers = {
             "Content-Type": "application/json",
@@ -136,18 +346,40 @@ class WebhookDispatcher:
 
         max_attempts = max(1, webhook.max_retries + 1)
         for attempt in range(max_attempts):
+            if attempt > 0:
+                try:
+                    validate_webhook_url(str(webhook.url))
+                except WebhookURLError as exc:
+                    record.status = "failed"
+                    record.last_error = str(exc)
+                    record.updated_at = datetime.now(timezone.utc)
+                    logger.warning(
+                        "Webhook retry blocked by SSRF validation for %s: %s",
+                        webhook.url,
+                        exc,
+                    )
+                    return False
+
             record.attempts += 1
             record.updated_at = datetime.now(timezone.utc)
             try:
                 if self._client is not None:
+                    post_kwargs: Dict[str, Any] = {
+                        "content": payload_bytes,
+                        "headers": headers,
+                        "timeout": webhook.timeout_seconds,
+                    }
+                    if isinstance(self._client, httpx.AsyncClient):
+                        post_kwargs["follow_redirects"] = False
                     response = await self._client.post(
                         str(webhook.url),
-                        content=payload_bytes,
-                        headers=headers,
-                        timeout=webhook.timeout_seconds,
+                        **post_kwargs,
                     )
                 else:
-                    async with httpx.AsyncClient(timeout=webhook.timeout_seconds) as client:
+                    async with httpx.AsyncClient(
+                        timeout=webhook.timeout_seconds,
+                        follow_redirects=False,
+                    ) as client:
                         response = await client.post(
                             str(webhook.url),
                             content=payload_bytes,
@@ -163,6 +395,15 @@ class WebhookDispatcher:
                         f"Webhook delivered: event={event_type} delivery={delivery_id} status={response.status_code}"
                     )
                     return True
+
+                if 300 <= response.status_code < 400:
+                    record.status = "failed"
+                    record.last_error = f"Redirect blocked (HTTP {response.status_code})"
+                    record.updated_at = datetime.now(timezone.utc)
+                    logger.warning(
+                        f"Webhook delivery received redirect HTTP {response.status_code} for {webhook.url} - redirects disabled"
+                    )
+                    return False
 
                 if 400 <= response.status_code < 500 and response.status_code != 429:
                     record.status = "failed"
