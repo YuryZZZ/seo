@@ -12,6 +12,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import math
 import secrets
 import threading
 import time
@@ -37,8 +38,22 @@ ENDPOINTS = {
 }
 
 
+def _safe_positive_int(value: Any) -> int | None:
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    try:
+        num = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return num if num > 0 else None
+
+
 def parse_google_client(text: str) -> dict[str, str]:
     """Read the JSON file Google offers when a Desktop client is created."""
+    if not isinstance(text, str):
+        raise ValueError("This is not the JSON file from Google.")
     try:
         data = json.loads(text)
     except ValueError:
@@ -114,15 +129,18 @@ class OAuth:
 
     def finish(self, family: str, query: dict[str, str]) -> str:
         """Handle the redirect. Returns the connected kind; raises ValueError or ProviderError."""
+        raw_state = query.get("state", "") if isinstance(query, dict) else ""
+        state = raw_state if isinstance(raw_state, str) else ""
         with self._lock:
-            flow = self._flows.pop(query.get("state", ""), None)
+            flow = self._flows.pop(state, None)
         if not flow or self.now() - flow["at"] > FLOW_SECONDS or KINDS[flow["kind"]]["family"] != family:
             raise ValueError("This sign-in has expired or was not started here. Start again from the app.")
         kind = flow["kind"]
         if query.get("error"):
-            raise ValueError("Access was not granted." if query["error"] == "access_denied"
-                             else f"The sign-in server refused: {query['error'][:80]}")
-        if not query.get("code"):
+            err_val = str(query["error"])
+            raise ValueError("Access was not granted." if err_val == "access_denied"
+                             else f"The sign-in server refused: {err_val[:80]}")
+        if not isinstance(query.get("code"), str) or not query.get("code"):
             raise ValueError("The sign-in server sent no code. Start again from the app.")
         client = self.client(family) or {}
         form = {"grant_type": "authorization_code", "code": query["code"], "client_id": client.get("client_id", ""),
@@ -139,11 +157,10 @@ class OAuth:
         if not isinstance(refresh, str) or not refresh or not isinstance(access, str) or not access:
             raise ProviderError(kind, None, "the sign-in server returned no lasting access")
         saved: dict[str, Any] = {"refresh_token": refresh, "connected_at": int(self.now())}
-        if data.get("refresh_token_expires_in"):
-            try:
-                lifetime = int(data["refresh_token_expires_in"])
-            except (TypeError, ValueError):
-                raise ProviderError(kind, None, "the sign-in server returned an invalid token lifetime") from None
+        if data.get("refresh_token_expires_in") is not None:
+            lifetime = _safe_positive_int(data["refresh_token_expires_in"])
+            if lifetime is None:
+                raise ProviderError(kind, None, "the sign-in server returned an invalid token lifetime")
             saved["expires_at"] = int(self.now() + lifetime)
         self._remember(kind, data)
         self.vault.put("tokens", {kind: saved})
@@ -153,9 +170,8 @@ class OAuth:
         access = data.get("access_token")
         if not isinstance(access, str) or not access:
             raise ProviderError(kind, None, "the sign-in server returned no access token")
-        try:
-            expires_in = int(data.get("expires_in", 3600))
-        except (TypeError, ValueError):
+        expires_in = _safe_positive_int(data.get("expires_in"))
+        if expires_in is None:
             expires_in = 3600
         with self._lock:
             self._access[kind] = (access, self.now() + expires_in - 120)

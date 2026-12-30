@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import logging
+import math
 import os
 from typing import Any
 import urllib.request
@@ -23,6 +24,16 @@ logger = logging.getLogger(__name__)
 
 RESEARCH_DATASET_NAME = "seo_research_briefs_v1"
 _ENSURED_DATASETS: set[str] = set()
+
+
+def _safe_finite_float(value: Any) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        num = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return num if math.isfinite(num) else None
 
 
 def _utc_now() -> str:
@@ -125,10 +136,12 @@ def log_trace_and_score(
     ]
     _post("/api/public/ingestion", {"batch": events})
     if score_name is not None and score_value is not None:
-        _post(
-            "/api/public/scores",
-            {"traceId": tid, "name": score_name, "value": float(score_value)},
-        )
+        safe_score = _safe_finite_float(score_value)
+        if safe_score is not None:
+            _post(
+                "/api/public/scores",
+                {"traceId": tid, "name": score_name, "value": safe_score},
+            )
     return tid
 
 
@@ -143,24 +156,26 @@ def record_exported_brief(
 ) -> bool:
     if not is_configured():
         return False
-    completeness = brief.get("data_completeness") or {}
+    brief_dict = brief if isinstance(brief, dict) else {}
+    raw_sha = brief_sha256 if isinstance(brief_sha256, str) else ""
+    completeness = brief_dict.get("data_completeness") or {}
     comp_ratio = (
         sum(1 for v in completeness.values() if bool(v)) / max(1, len(completeness))
         if isinstance(completeness, dict)
         else 0.0
     )
-    tid = f"silo-brief-{hashlib.sha1(f'{own_domain}:{keyword}:{brief_sha256}'.encode('utf-8')).hexdigest()[:20]}"
+    tid = f"silo-brief-{hashlib.sha1(f'{own_domain}:{keyword}:{raw_sha}'.encode('utf-8')).hexdigest()[:20]}"
     log_trace_and_score(
         "search_silo.export_brief",
         {
             "own_domain": own_domain,
             "keyword": keyword,
-            "country": brief.get("country"),
+            "country": brief_dict.get("country"),
             "research_brief_path": brief_path,
-            "research_brief_sha256": brief_sha256,
+            "research_brief_sha256": raw_sha,
             "gcs_uploaded": gcs_uploaded,
             "data_completeness": completeness,
-            "missing_data": brief.get("missing_data"),
+            "missing_data": brief_dict.get("missing_data"),
         },
         score_name="brief_completeness_ratio",
         score_value=round(comp_ratio, 4),
@@ -171,31 +186,33 @@ def record_exported_brief(
         RESEARCH_DATASET_NAME,
         description="Search-Silo live SERP, competitor page audit, AI citation, and canonical research brief dataset.",
     )
+    competitors = brief_dict.get("competitors")
+    comp_count = len(competitors) if isinstance(competitors, list) else 0
     return _post(
         "/api/public/dataset-items",
         {
-            "id": f"silo-rb-{brief_sha256[:24]}",
+            "id": f"silo-rb-{raw_sha[:24]}",
             "datasetName": RESEARCH_DATASET_NAME,
             "sourceTraceId": tid,
             "input": {
                 "own_domain": own_domain,
                 "keyword": keyword,
-                "country": brief.get("country"),
+                "country": brief_dict.get("country"),
                 "research_brief_path": brief_path,
-                "research_brief_sha256": brief_sha256,
+                "research_brief_sha256": raw_sha,
             },
             "expectedOutput": {
                 "data_completeness": completeness,
-                "missing_data": brief.get("missing_data"),
-                "benchmark": brief.get("benchmark"),
-                "gaps": brief.get("gaps"),
-                "competitors_count": len(brief.get("competitors") or []),
-                "ai_citations": brief.get("ai_citations"),
+                "missing_data": brief_dict.get("missing_data"),
+                "benchmark": brief_dict.get("benchmark"),
+                "gaps": brief_dict.get("gaps"),
+                "competitors_count": comp_count,
+                "ai_citations": brief_dict.get("ai_citations"),
             },
             "metadata": {
                 "source": "search_silo_export_briefs",
                 "gcs_uploaded": gcs_uploaded,
-                "schema_version": brief.get("schema_version"),
+                "schema_version": brief_dict.get("schema_version"),
             },
         },
     )

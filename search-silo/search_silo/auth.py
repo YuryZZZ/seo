@@ -65,8 +65,11 @@ def google_access_token(scopes: list[str]) -> str:
 
 def cloud_run_origin(url: str) -> str | None:
     """Return the https origin for a Cloud Run *.run.app URL, else None."""
+    if not isinstance(url, str):
+        return None
     try:
-        parts = urllib.parse.urlsplit((url or "").strip())
+        parts = urllib.parse.urlsplit(url.strip())
+        port = parts.port
     except Exception:
         return None
     if parts.scheme.lower() != "https" or parts.username or parts.password:
@@ -74,7 +77,7 @@ def cloud_run_origin(url: str) -> str | None:
     host = (parts.hostname or "").lower().rstrip(".")
     if host in ("run.app", "a.run.app") or not host.endswith(".run.app"):
         return None
-    if not host[:-len(".run.app")] or (parts.port not in (None, 443)):
+    if not host[:-len(".run.app")] or (port not in (None, 443)):
         return None
     return f"https://{host}"
 
@@ -87,8 +90,14 @@ def google_identity_token(audience: str) -> str | None:
     """
     if not (os.getenv("K_SERVICE") or os.getenv("CLOUD_RUN_JOB") or os.getenv("GCE_METADATA_HOST")):
         return None
-    aud = (audience or "").strip().rstrip("/")
-    parts = urllib.parse.urlsplit(aud)
+    if not isinstance(audience, str):
+        return None
+    aud = audience.strip().rstrip("/")
+    try:
+        parts = urllib.parse.urlsplit(aud)
+        _ = parts.port
+    except ValueError:
+        return None
     if parts.scheme.lower() != "https" or not parts.hostname or parts.username or parts.password or parts.query or parts.fragment:
         return None
     host = os.getenv("GCE_METADATA_HOST", "").strip().rstrip("/")

@@ -13,6 +13,7 @@ import hashlib
 import hmac
 import json
 import logging
+import math
 import os
 import secrets
 import time
@@ -238,19 +239,45 @@ _KEY_TRUSTED_HOST_ENVS: dict[str, tuple[str, ...]] = {
 }
 
 
+def _safe_urlsplit(raw: Any) -> urllib.parse.SplitResult | None:
+    if not isinstance(raw, str):
+        return None
+    text = raw.strip()
+    if not text:
+        return None
+    try:
+        return urllib.parse.urlsplit(text)
+    except ValueError:
+        return None
+
+
+def _safe_finite_number(value: Any) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        num = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return num if math.isfinite(num) else None
+
+
 def parse_trusted_proxy_hosts(
     raw: str | None = None,
     env_vars: tuple[str, ...] = ("ALLOWED_EGRESS_HOSTS", "ALLOWED_CREDENTIAL_HOSTS", "TRUSTED_PROXY_HOSTS"),
 ) -> set[str]:
     """Parse trusted host env var(s) into a normalized set of hostnames / host:port values."""
     src = raw if raw is not None else ",".join((os.getenv(v) or "") for v in env_vars)
+    if not isinstance(src, str):
+        return set()
     hosts: set[str] = set()
     for part in src.split(","):
         item = part.strip().lower()
         if not item or item == "*" or any(c.isspace() for c in item) or "@" in item:
             continue
         if "://" in item:
-            parsed = urllib.parse.urlsplit(item)
+            parsed = _safe_urlsplit(item)
+            if parsed is None:
+                continue
             netloc = (parsed.netloc or "").lower()
         else:
             netloc = item.split("/", 1)[0].strip().lower()
@@ -276,7 +303,9 @@ def _host_matches_allowlist(netloc: str, hostname: str, allowlist: set[str]) -> 
 
 def validate_trusted_destination_url(key_name: str, url: str) -> str:
     """Validate that a sensitive destination URL is https and explicitly allowlisted."""
-    clean = (url or "").strip()
+    if not isinstance(url, str):
+        raise ValueError(f"{key_name}: Invalid destination URL")
+    clean = url.strip()
     env_vars = _KEY_TRUSTED_HOST_ENVS.get(key_name, ("ALLOWED_EGRESS_HOSTS", "TRUSTED_PROXY_HOSTS"))
     trusted = parse_trusted_proxy_hosts(env_vars=env_vars)
     trusted.update(_DEFAULT_TRUSTED_HOSTS.get(key_name, set()))
@@ -299,11 +328,16 @@ def validate_trusted_destination_url(key_name: str, url: str) -> str:
         ev = ev.strip()
         if not ev:
             continue
-        ep = urllib.parse.urlsplit(ev)
-        if ep.netloc and ep.username is None and ep.password is None:
+        ep = _safe_urlsplit(ev)
+        if ep is not None and ep.netloc and ep.username is None and ep.password is None:
             trusted.add(ep.netloc.lower())
 
-    host = (urllib.parse.urlsplit(clean).hostname or "").lower().rstrip(".")
+    if not isinstance(url, str) or not clean:
+        raise ValueError(f"{key_name}: Invalid destination URL")
+    parsed_clean = _safe_urlsplit(clean)
+    if parsed_clean is None:
+        raise ValueError(f"{key_name}: Malformed destination URL")
+    host = (parsed_clean.hostname or "").lower().rstrip(".")
     if host in ("run.app", "a.run.app"):
         raise ValueError(f"{key_name}: Untrusted bare suffix host rejected: '{host}'")
 
@@ -480,15 +514,19 @@ def _sign_state(payload: dict[str, Any]) -> str:
 
 
 def _verify_state(state: str) -> dict[str, Any]:
-    if not state or "." not in state:
+    if not isinstance(state, str) or not state or "." not in state:
         raise ValueError("Invalid OAuth state")
     body, sig = state.rsplit(".", 1)
     expected = hmac.new(_signing_secret(), body.encode("ascii"), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(sig, expected):
         raise ValueError("OAuth state signature mismatch")
     pad = "=" * (-len(body) % 4)
-    data = json.loads(base64.urlsafe_b64decode(body + pad))
-    if not isinstance(data, dict) or data.get("exp", 0) < time.time():
+    try:
+        data = json.loads(base64.urlsafe_b64decode(body + pad).decode("utf-8"))
+    except Exception:
+        raise ValueError("Invalid OAuth state") from None
+    exp = _safe_finite_number(data.get("exp")) if isinstance(data, dict) else None
+    if not isinstance(data, dict) or exp is None or exp < time.time():
         raise ValueError("OAuth sign-in window expired; please try again.")
     return data
 
@@ -526,9 +564,15 @@ def start_popup_oauth(store: Store, service: str, redirect_uri: str, public_base
                 env_vars=("ALLOWED_CREDENTIAL_HOSTS", "TRUSTED_PROXY_HOSTS", "TRUSTED_OAUTH_BROKER_HOSTS")
             )
             if broker_base == DEFAULT_OAUTH_BROKER_URL:
-                broker_hosts.add(urllib.parse.urlsplit(DEFAULT_OAUTH_BROKER_URL).netloc.lower())
+                p_def = _safe_urlsplit(DEFAULT_OAUTH_BROKER_URL)
+                if p_def is not None and p_def.netloc:
+                    broker_hosts.add(p_def.netloc.lower())
             else:
-                broker_hosts.add(urllib.parse.urlsplit(broker_base).netloc.lower())
+                p_brk = _safe_urlsplit(broker_base)
+                if p_brk is None:
+                    raise ValueError("Malformed OAUTH_BROKER_BASE_URL")
+                if p_brk.netloc:
+                    broker_hosts.add(p_brk.netloc.lower())
             broker_base = validate_credential_endpoint_url(
                 broker_base,
                 allowed_hosts=broker_hosts,
@@ -578,11 +622,17 @@ def start_popup_oauth(store: Store, service: str, redirect_uri: str, public_base
 def finish_broker_oauth(store: Store, service: str, encoded_payload: str) -> dict[str, Any]:
     if service not in POPUP_SERVICES:
         raise ValueError(f"Unsupported popup OAuth service: {service}")
-    if not encoded_payload:
+    if not isinstance(encoded_payload, str) or not encoded_payload:
         raise ValueError("Missing broker OAuth payload")
     pad = "=" * (-len(encoded_payload) % 4)
-    tok = json.loads(base64.urlsafe_b64decode(encoded_payload + pad).decode("utf-8"))
-    access = (tok.get("access_token") or "").strip()
+    try:
+        tok = json.loads(base64.urlsafe_b64decode(encoded_payload + pad).decode("utf-8"))
+    except Exception:
+        raise ValueError("Invalid broker OAuth payload") from None
+    if not isinstance(tok, dict):
+        raise ValueError("Invalid broker OAuth payload")
+    raw_access = tok.get("access_token")
+    access = raw_access.strip() if isinstance(raw_access, str) else ""
     if not access:
         raise ValueError("OAuth broker did not return an access_token")
 
@@ -592,10 +642,10 @@ def finish_broker_oauth(store: Store, service: str, encoded_payload: str) -> dic
         ureq = urllib.request.Request(GOOGLE_USERINFO_URL, headers={"Authorization": f"Bearer {access}"})
         with no_redirect_urlopen(ureq, timeout=15) as uresp:
             uinfo = json.loads(uresp.read().decode("utf-8"))
-        email = (uinfo.get("email") or "").strip().lower()
+        email = (uinfo.get("email") or "").strip().lower() if isinstance(uinfo, dict) else ""
         if not email:
             raise ValueError("Google userinfo did not return a verified email address")
-        return {"service": service, "email": email, "name": uinfo.get("name") or email}
+        return {"service": service, "email": email, "name": (uinfo.get("name") if isinstance(uinfo, dict) else None) or email}
 
     if family == "google":
         treq = urllib.request.Request(f"{GOOGLE_TOKENINFO_URL}?access_token={urllib.parse.quote(access)}")
@@ -603,8 +653,10 @@ def finish_broker_oauth(store: Store, service: str, encoded_payload: str) -> dic
             _ = json.loads(tresp.read().decode("utf-8"))
 
     existing = get_secret(store, "oauth_tokens", service) or {}
-    refresh = (tok.get("refresh_token") or "").strip() or existing.get("refresh_token")
-    expires_at = int(tok.get("expires_at") or (int(time.time()) + 3400))
+    raw_refresh = tok.get("refresh_token")
+    refresh = (raw_refresh.strip() if isinstance(raw_refresh, str) else "") or existing.get("refresh_token")
+    raw_exp = _safe_finite_number(tok.get("expires_at"))
+    expires_at = int(raw_exp) if raw_exp is not None and raw_exp > 0 else (int(time.time()) + 3400)
     record = {
         "access_token": access,
         "refresh_token": refresh,
