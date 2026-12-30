@@ -44,8 +44,19 @@ def _iter_strings(node: Any) -> Iterator[str]:
             yield from _iter_strings(item)
 
 
+def _reject_non_finite_constant(token: str) -> Any:
+    raise ValueError(f"non-finite JSON constant not allowed: {token}")
+
+
+def _validate_path(raw: Any, label: str) -> str:
+    if not isinstance(raw, str) or not raw.strip() or "\x00" in raw:
+        raise ValueError(f"invalid {label} path: {raw!r}")
+    return raw
+
+
 def load_contracts(directory: str) -> Dict[str, Any]:
     """Load every contracts/L*.json present, keyed by the file stem (e.g. 'L1')."""
+    _validate_path(directory, "contracts directory")
     if not os.path.isdir(directory):
         raise ValueError(f"contracts directory not found: {directory}")
     contracts: Dict[str, Any] = {}
@@ -53,9 +64,12 @@ def load_contracts(directory: str) -> Dict[str, Any]:
         stage = os.path.splitext(os.path.basename(path))[0]
         with open(path, encoding="utf-8") as fh:
             try:
-                contracts[stage] = json.load(fh)
-            except json.JSONDecodeError as exc:
+                doc = json.load(fh, parse_constant=_reject_non_finite_constant)
+            except (json.JSONDecodeError, ValueError, RecursionError) as exc:
                 raise ValueError(f"{path}: invalid JSON: {exc}") from exc
+        if not isinstance(doc, dict):
+            raise ValueError(f"{path}: contract file must be a JSON object")
+        contracts[stage] = doc
     return contracts
 
 
@@ -103,18 +117,29 @@ def apply(spec: Dict[str, Any], contracts_by_stage: Dict[str, Any]) -> Tuple[Dic
     columns_in = spec.get("columns") if isinstance(spec, dict) else None
     if not isinstance(columns_in, list):
         raise ValueError("spec must be an object with a top-level 'columns' list")
+    if not isinstance(contracts_by_stage, dict):
+        raise ValueError("contracts_by_stage must be a mapping")
 
     log: List[str] = []
     contracts: Dict[str, Tuple[str, str, Dict[str, Any]]] = {}
     versions = set()
     for stage in sorted(contracts_by_stage, key=_stage_key):
         doc = contracts_by_stage[stage]
+        if not isinstance(doc, dict):
+            raise ValueError(f"contract for stage {stage} must be a JSON object")
         version = doc.get("contract_version")
         if version is None:
             raise ValueError(f"contract for stage {stage} has no contract_version")
         versions.add(version)
-        for contract in doc.get("columns", []):
-            fid = contract["field_id"]
+        doc_columns = doc.get("columns", [])
+        if not isinstance(doc_columns, list):
+            raise ValueError(f"contract for stage {stage} 'columns' must be a list")
+        for contract in doc_columns:
+            if not isinstance(contract, dict):
+                raise ValueError(f"contract entry in stage {stage} must be a JSON object")
+            fid = contract.get("field_id")
+            if not isinstance(fid, str) or not fid.strip():
+                raise ValueError(f"contract entry in stage {stage} is missing a string 'field_id'")
             if fid in contracts:
                 raise ValueError(f"duplicate contract for field_id {fid}")
             contracts[fid] = (stage, version, contract)
@@ -123,6 +148,9 @@ def apply(spec: Dict[str, Any], contracts_by_stage: Dict[str, Any]) -> Tuple[Dic
     contract_version = next(iter(versions)) if versions else None
 
     out = copy.deepcopy(spec)
+    for col in out["columns"]:
+        if not isinstance(col, dict):
+            raise ValueError("every entry in spec 'columns' must be a JSON object")
     known_ids = set(contracts) | {col.get("field_id") for col in out["columns"]}
 
     stages_used = set()
@@ -142,20 +170,41 @@ def apply(spec: Dict[str, Any], contracts_by_stage: Dict[str, Any]) -> Tuple[Dic
         columns_with += 1
         stages_used.add(stage)
         reads = contract.get("reads", [])
+        if not isinstance(reads, list):
+            raise ValueError(f"{fid}: contract 'reads' must be a list")
         field_level_refs += len(reads)
-        depends_on = col.get("depends_on", [])
+        raw_depends_on = col.get("depends_on", [])
+        depends_on = raw_depends_on if isinstance(raw_depends_on, list) else []
 
         for read in reads:
+            if not isinstance(read, dict) or not isinstance(read.get("ref"), str):
+                raise ValueError(f"{fid}: every read entry must be an object with a string 'ref'")
             ref = read["ref"]
             _rewrite_ref(ref, known_ids, fid)  # validates the root
             root = ref.partition(".")[0]
             if root not in BRIEF_ROOTS and root not in depends_on:
                 log.append(f"WARNING {fid}: reads {ref} but {root} is not in depends_on")
 
-        new_prompt, field_tokens = _rewrite_prompt(contract["dynamic_prompt"], known_ids, fid)
+        raw_prompt = contract.get("dynamic_prompt")
+        if not isinstance(raw_prompt, str):
+            raise ValueError(f"{fid}: contract 'dynamic_prompt' must be a string")
+        new_prompt, field_tokens = _rewrite_prompt(raw_prompt, known_ids, fid)
         upstream = sorted(set(field_tokens))
 
-        si = contract["system_instruction"]
+        si = contract.get("system_instruction")
+        if not isinstance(si, dict):
+            raise ValueError(f"{fid}: contract 'system_instruction' must be a JSON object")
+        for req_key in ("role", "rules", "output_rule"):
+            if req_key not in si:
+                raise ValueError(f"{fid}: system_instruction is missing '{req_key}'")
+        for req_key in ("purpose", "on_missing_input", "field_name", "output_schema"):
+            if req_key not in contract:
+                raise ValueError(f"{fid}: contract is missing '{req_key}'")
+        if not isinstance(contract["field_name"], str):
+            raise ValueError(f"{fid}: contract 'field_name' must be a string")
+        if not isinstance(contract["output_schema"], dict):
+            raise ValueError(f"{fid}: contract 'output_schema' must be a JSON object")
+
         col["system_instruction"] = {
             "role": copy.deepcopy(si["role"]),
             "rules": copy.deepcopy(si["rules"]),
@@ -167,7 +216,11 @@ def apply(spec: Dict[str, Any], contracts_by_stage: Dict[str, Any]) -> Tuple[Dic
         col["dynamic_prompt"] = new_prompt
         col["upstream_left_to_right_tokens"] = upstream
 
-        output_contract = col.setdefault("output_contract", {})
+        if "output_contract" not in col or col["output_contract"] is None:
+            col["output_contract"] = {}
+        output_contract = col["output_contract"]
+        if not isinstance(output_contract, dict):
+            raise ValueError(f"{fid}: spec 'output_contract' must be a JSON object")
         output_contract["output_type"] = "json"
         output_contract["json_schema"] = _build_schema(fid, contract["field_name"], contract["output_schema"])
 
@@ -215,25 +268,37 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("output_spec")
     args = parser.parse_args(argv)
 
-    if _same_path(args.input_spec, args.output_spec):
+    try:
+        input_spec_path = _validate_path(args.input_spec, "input_spec")
+        contracts_dir = _validate_path(args.contracts_dir, "contracts_dir")
+        output_spec_path = _validate_path(args.output_spec, "output_spec")
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    if _same_path(input_spec_path, output_spec_path):
         print("error: output path equals input path; refusing to overwrite the input spec", file=sys.stderr)
         return 2
 
+    if os.path.isdir(output_spec_path):
+        print(f"error: output path is a directory: {output_spec_path}", file=sys.stderr)
+        return 1
+
     try:
-        with open(args.input_spec, encoding="utf-8") as fh:
-            spec = json.load(fh)
-        contracts = load_contracts(args.contracts_dir)
+        with open(input_spec_path, encoding="utf-8") as fh:
+            spec = json.load(fh, parse_constant=_reject_non_finite_constant)
+        contracts = load_contracts(contracts_dir)
         new_spec, log = apply(spec, contracts)
-        with open(args.output_spec, "w", encoding="utf-8") as fh:
-            json.dump(new_spec, fh, indent=2, ensure_ascii=False)
-            fh.write("\n")
-    except (OSError, ValueError, KeyError, TypeError) as exc:
+        serialized = json.dumps(new_spec, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+        with open(output_spec_path, "w", encoding="utf-8") as fh:
+            fh.write(serialized)
+    except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
     for line in log:
         print(line)
-    print(json.dumps(new_spec["contracts_applied"], indent=2, ensure_ascii=False))
+    print(json.dumps(new_spec["contracts_applied"], indent=2, ensure_ascii=False, allow_nan=False))
     return 0
 
 

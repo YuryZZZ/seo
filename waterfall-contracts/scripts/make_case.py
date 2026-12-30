@@ -64,10 +64,20 @@ class CaseError(Exception):
 
 # ---------------------------------------------------------------- inputs
 
+def _reject_non_finite_constant(token: str) -> Any:
+    raise ValueError(f"non-finite JSON constant not allowed: {token}")
+
+
+def _validate_path_arg(raw: Any, label: str) -> Path:
+    if not isinstance(raw, str) or not raw.strip() or "\x00" in raw:
+        raise CaseError(f"invalid {label} path: {raw!r}")
+    return Path(raw)
+
+
 def parse_json_bytes(data: bytes, what: str) -> Any:
     try:
-        return json.loads(data.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError) as exc:
+        return json.loads(data.decode("utf-8"), parse_constant=_reject_non_finite_constant)
+    except (UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise CaseError(f"{what} is not valid UTF-8 JSON: {exc}") from exc
 
 
@@ -177,6 +187,8 @@ def brief_errors(brief: Any, schema: Any, mode: str) -> List[str]:
         except ValueError as exc:
             raise CaseError(f"brief schema is invalid: {exc}") from exc
     required = schema.get("required", []) if isinstance(schema, dict) else []
+    if not isinstance(required, list) or not all(isinstance(k, str) for k in required):
+        raise CaseError("brief schema 'required' must be a list of strings")
     return [f"$: missing required property '{key}'" for key in required if key not in brief]
 
 
@@ -184,11 +196,15 @@ def brief_errors(brief: Any, schema: Any, mode: str) -> List[str]:
 
 def build_case(args: argparse.Namespace) -> Tuple[Dict[str, Any], str]:
     """Return (case, schema_reason). The reason is empty when the full check ran."""
-    user_input = parse_user_input(read_json_file(Path(args.user_input), "user input")[1])
+    user_input_path = _validate_path_arg(args.user_input, "--user-input")
+    brief_path = _validate_path_arg(args.brief, "--brief")
+    schema_path = _validate_path_arg(args.brief_schema, "--brief-schema")
+    out_path = _validate_path_arg(args.out, "--out")
 
-    brief_path = Path(args.brief)
+    user_input = parse_user_input(read_json_file(user_input_path, "user input")[1])
+
     brief_bytes, brief = read_json_file(brief_path, "brief")
-    _, schema = read_json_file(Path(args.brief_schema), "brief schema")
+    _, schema = read_json_file(schema_path, "brief schema")
     if not isinstance(schema, (dict, bool)):
         raise CaseError("brief schema must be a JSON object")
 
@@ -217,7 +233,7 @@ def build_case(args: argparse.Namespace) -> Tuple[Dict[str, Any], str]:
     user_input["research_brief_path"] = brief_file
     user_input["research_brief_sha256"] = digest
 
-    label = args.label if args.label else Path(args.out).stem
+    label = args.label if args.label else out_path.stem
     created = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     case = {
         "_meta": {
@@ -237,12 +253,18 @@ def build_case(args: argparse.Namespace) -> Tuple[Dict[str, Any], str]:
 
 
 def run_build(args: argparse.Namespace) -> int:
-    out = Path(args.out)
+    out = _validate_path_arg(args.out, "--out")
+    if out.is_dir():
+        raise CaseError(f"--out path is a directory: {out}")
     if out.exists() and not args.force:
         raise CaseError(f"{out} already exists; pass --force to overwrite it")
     case, reason = build_case(args)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(case, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    try:
+        serialized = json.dumps(case, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(serialized, encoding="utf-8")
+    except (OSError, ValueError) as exc:
+        raise CaseError(f"cannot write {out}: {exc}") from exc
 
     meta = case["_meta"]
     flags = " ".join(f"{k}={str(v).lower()}" for k, v in meta["data_completeness"].items())
@@ -259,11 +281,16 @@ def run_build(args: argparse.Namespace) -> int:
 # ---------------------------------------------------------------- check
 
 def find_brief(brief_file: str) -> Optional[Path]:
-    given = Path(brief_file)
-    candidates = [given] if given.is_absolute() else [Path.cwd() / given, WORKSPACE / given]
-    for candidate in candidates:
-        if candidate.is_file():
-            return candidate
+    if not isinstance(brief_file, str) or not brief_file.strip() or "\x00" in brief_file:
+        return None
+    try:
+        given = Path(brief_file)
+        candidates = [given] if given.is_absolute() else [Path.cwd() / given, WORKSPACE / given]
+        for candidate in candidates:
+            if candidate.is_file():
+                return candidate
+    except (OSError, ValueError):
+        return None
     return None
 
 
@@ -327,11 +354,15 @@ def inspect_case(case: Any) -> Tuple[List[str], Dict[str, Any]]:
     if not errors and isinstance(meta.get("brief_file"), str) and isinstance(sha, str):
         found = find_brief(meta["brief_file"])
         if found is not None:
-            actual = hashlib.sha256(found.read_bytes()).hexdigest()
-            if actual != sha:
-                errors.append("brief file changed since the case was made (sha256 mismatch)")
+            try:
+                actual = hashlib.sha256(found.read_bytes()).hexdigest()
+            except OSError:
+                info["sha"] = "not checked (brief unreadable)"
             else:
-                info["sha"] = "matches brief file"
+                if actual != sha:
+                    errors.append("brief file changed since the case was made (sha256 mismatch)")
+                else:
+                    info["sha"] = "matches brief file"
     return errors, info
 
 
@@ -358,12 +389,15 @@ def check_case_file(path: Path) -> Tuple[str, str]:
 
 
 def run_check(target: Path) -> int:
-    if target.is_dir():
-        files = sorted(p for p in target.iterdir() if p.is_file() and p.suffix == ".json")
-    elif target.is_file():
-        files = [target]
-    else:
-        raise CaseError(f"{target} does not exist")
+    try:
+        if target.is_dir():
+            files = sorted(p for p in target.iterdir() if p.is_file() and p.suffix == ".json")
+        elif target.is_file():
+            files = [target]
+        else:
+            raise CaseError(f"{target} does not exist")
+    except (OSError, ValueError) as exc:
+        raise CaseError(f"cannot inspect {target}: {exc}") from exc
     if not files:
         print(f"no case files in {target}")
         return 0
@@ -404,7 +438,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.check is not None:
             if any(v is not None for v in (args.user_input, args.brief, args.brief_schema, args.out)):
                 parser.error("--check cannot be combined with the build options")
-            return run_check(Path(args.check))
+            return run_check(_validate_path_arg(args.check, "--check"))
         required = {"--user-input": args.user_input, "--brief": args.brief,
                     "--brief-schema": args.brief_schema, "--out": args.out}
         absent = [name for name, value in required.items() if value is None]
