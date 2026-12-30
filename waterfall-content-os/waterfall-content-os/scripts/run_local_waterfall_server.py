@@ -23,7 +23,7 @@ import threading
 import urllib.parse
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -41,7 +41,10 @@ from local_env_loader import (  # noqa: E402
 )
 from local_llm_router import LocalLLMRouter, is_prohibited_sft_model  # noqa: E402
 from local_state_store import DEFAULT_STATE_DIR, LocalStateStore  # noqa: E402
+import evidence_interview_engine  # noqa: E402
+import l4_904_evidence_gate  # noqa: E402
 import site_discovery  # noqa: E402
+import site_evidence_crawler  # noqa: E402
 
 _STUDIO_CACHE: dict[str, tuple[int, Any]] = {}
 _GRAPHS_CACHE: dict[str, tuple[int, Any]] = {}
@@ -748,6 +751,527 @@ def handle_site_discovery_request(body: dict[str, Any] | None) -> tuple[int, dic
     }
 
 
+def _has_control_or_null(text: str) -> bool:
+    return any(ord(ch) < 32 or ord(ch) == 127 for ch in text)
+
+
+def _has_path_traversal(raw_path: str) -> bool:
+    posix_parts = PurePosixPath(raw_path.replace("\\", "/")).parts
+    win_parts = PureWindowsPath(raw_path).parts
+    return any(part == ".." for part in posix_parts) or any(part == ".." for part in win_parts)
+
+
+def _resolve_required_site_url(payload: dict[str, Any]) -> tuple[str, str, str | None]:
+    """Validate and extract required `site_url` (accepting url/site_base_url/domain aliases)."""
+    for key in ("site_url", "url", "site_base_url", "domain"):
+        if key in payload and payload[key] is not None:
+            raw_val = payload[key]
+            dom, base_url, err = _validate_site_url_or_domain(raw_val, key)
+            if err:
+                return "", "", err
+            if dom and base_url:
+                return dom, base_url, None
+            return "", "", f"Field {key!r} must not be empty."
+    return "", "", "Missing required field 'site_url'."
+
+
+def _validate_optional_site_type(raw_val: Any, default: str = "") -> tuple[str, str | None]:
+    if raw_val is None:
+        return default, None
+    if not isinstance(raw_val, str):
+        return "", "Field 'site_type' must be a string."
+    cleaned = raw_val.strip().lower()
+    if not cleaned:
+        return default, None
+    if cleaned not in site_discovery.SITE_TYPES:
+        return "", (
+            f"Unsupported site_type {raw_val!r}. "
+            f"Allowed values: {', '.join(site_discovery.SITE_TYPES)}."
+        )
+    return cleaned, None
+
+
+def handle_evidence_ingest_request(
+    state_store: LocalStateStore,
+    body: dict[str, Any] | None,
+    *,
+    llm_router: LocalLLMRouter | None = None,
+) -> tuple[int, dict[str, Any]]:
+    """POST /v2/evidence/ingest — ingest local files or 403-resilient crawl + tailored interview questions."""
+    if body is None or not isinstance(body, dict):
+        return 400, {"status": "error", "error": "Request body must be a JSON object."}
+
+    domain, norm_site_url, url_err = _resolve_required_site_url(body)
+    if url_err:
+        return 400, {"status": "error", "error": url_err}
+
+    raw_keyword = body.get("keyword", "")
+    if raw_keyword is None:
+        raw_keyword = ""
+    if not isinstance(raw_keyword, str):
+        return 400, {"status": "error", "error": "Field 'keyword' must be a string."}
+    keyword = raw_keyword.strip()
+    if _has_control_or_null(keyword):
+        return 400, {"status": "error", "error": "Field 'keyword' contains forbidden control characters."}
+    if len(keyword) > 240:
+        return 400, {"status": "error", "error": "Field 'keyword' exceeds maximum length of 240 characters."}
+
+    explicit_site_type, st_err = _validate_optional_site_type(body.get("site_type"), default="")
+    if st_err:
+        return 400, {"status": "error", "error": st_err}
+
+    raw_local_paths = body.get("local_paths")
+    local_paths: list[str] = []
+    if raw_local_paths is not None:
+        if isinstance(raw_local_paths, str):
+            raw_list: list[Any] = [raw_local_paths] if raw_local_paths.strip() else []
+        elif isinstance(raw_local_paths, list):
+            raw_list = raw_local_paths
+        else:
+            return 400, {"status": "error", "error": "Field 'local_paths' must be a list of path strings."}
+        for entry in raw_list:
+            if not isinstance(entry, str) or not entry.strip():
+                return 400, {"status": "error", "error": "Every entry in 'local_paths' must be a non-empty string."}
+            cleaned_p = entry.strip()
+            if _has_control_or_null(cleaned_p) or _has_path_traversal(cleaned_p):
+                return 400, {
+                    "status": "error",
+                    "error": f"Rejected unsafe path in 'local_paths': {cleaned_p!r}.",
+                }
+            local_paths.append(cleaned_p)
+
+    raw_crawl = body.get("crawl")
+    if raw_crawl is not None and not isinstance(raw_crawl, bool):
+        return 400, {"status": "error", "error": "Field 'crawl' must be a boolean."}
+    do_crawl = raw_crawl if raw_crawl is not None else (len(local_paths) == 0)
+
+    raw_max_pages = body.get("max_pages", site_evidence_crawler.DEFAULT_MAX_PAGES)
+    if (
+        isinstance(raw_max_pages, bool)
+        or not isinstance(raw_max_pages, int)
+        or raw_max_pages < 1
+        or raw_max_pages > site_evidence_crawler.MAX_ALLOWED_PAGES
+    ):
+        return 400, {
+            "status": "error",
+            "error": f"Field 'max_pages' must be an integer between 1 and {site_evidence_crawler.MAX_ALLOWED_PAGES}.",
+        }
+
+    raw_timeout = body.get("timeout_seconds", site_evidence_crawler.DEFAULT_TIMEOUT_SECONDS)
+    if (
+        isinstance(raw_timeout, bool)
+        or not isinstance(raw_timeout, (int, float))
+        or not math.isfinite(float(raw_timeout))
+        or float(raw_timeout) <= 0
+        or float(raw_timeout) > 30.0
+    ):
+        return 400, {
+            "status": "error",
+            "error": "Field 'timeout_seconds' must be a finite number between 0 and 30.",
+        }
+    timeout_seconds = float(raw_timeout)
+
+    pages: list[dict[str, Any]] = []
+    blocked = False
+    blocked_reason = ""
+    fallback_hint = ""
+    crawl_errors: list[str] = []
+
+    if local_paths:
+        local_res = site_evidence_crawler.ingest_local_site_files(local_paths, site_url=norm_site_url)
+        pages.extend(local_res.get("pages") or [])
+        crawl_errors.extend(local_res.get("errors") or [])
+
+    if do_crawl:
+        crawl_res = site_evidence_crawler.crawl_site_pages(
+            norm_site_url,
+            max_pages=raw_max_pages,
+            timeout_seconds=timeout_seconds,
+        )
+        pages.extend(crawl_res.get("pages") or [])
+        blocked = bool(crawl_res.get("blocked", False))
+        blocked_reason = str(crawl_res.get("blocked_reason") or "")
+        fallback_hint = str(crawl_res.get("fallback_hint") or "")
+        crawl_errors.extend(crawl_res.get("errors") or [])
+
+    extracted = evidence_interview_engine.extract_evidence_from_site_content(pages, norm_site_url)
+    site_profile = dict(extracted["site_profile"])
+    if explicit_site_type:
+        site_profile["site_type"] = explicit_site_type
+    extracted_evidence = list(extracted["extracted_evidence"])
+
+    # Load existing vault records and avoid downgrading already-verified items back to verified=False.
+    existing_vault = state_store.get_site_evidence(norm_site_url, verified_only=False)
+    existing_evidence = list(existing_vault["items"])
+    verified_fps = {str(it["fingerprint"]) for it in existing_evidence if it.get("verified")}
+    verified_existing = [it for it in existing_evidence if it.get("verified")]
+
+    new_unverified_to_save = [
+        item for item in extracted_evidence if str(item.get("fingerprint") or "") not in verified_fps
+    ]
+    if new_unverified_to_save:
+        state_store.save_site_evidence(norm_site_url, new_unverified_to_save, replace=False)
+
+    llm_callable = None
+    if body.get("use_llm") is True and llm_router is not None and llm_router.select_candidates():
+        def _router_llm_callable(prompt: str) -> str:
+            res = llm_router.complete(
+                [{"role": "user", "content": prompt}],
+                temperature=0.2,
+            )
+            return str(res.get("content") or "")
+
+        llm_callable = _router_llm_callable
+
+    interview = evidence_interview_engine.generate_tailored_questions(
+        site_url=norm_site_url,
+        keyword=keyword,
+        site_profile=site_profile,
+        extracted_evidence=extracted_evidence,
+        existing_evidence=verified_existing,
+        llm_callable=llm_callable,
+    )
+
+    session_keyword = keyword or "(site discovery)"
+    session = state_store.save_interview_session(
+        site_url=norm_site_url,
+        keyword=session_keyword,
+        questions=interview["questions"],
+        answers=[],
+        status="in_progress",
+    )
+
+    readiness = l4_904_evidence_gate.evaluate_evidence_readiness(
+        verified_existing,
+        site_type=str(site_profile.get("site_type") or "general"),
+    )
+
+    return 200, {
+        "status": "ok",
+        "zero_gcp": True,
+        "site_url": norm_site_url,
+        "domain": domain,
+        "keyword": keyword,
+        "site_profile": site_profile,
+        "pages_ingested": len(pages),
+        "blocked": blocked,
+        "blocked_reason": blocked_reason,
+        "fallback_hint": fallback_hint,
+        "crawl_errors": crawl_errors,
+        "extracted_evidence": extracted_evidence,
+        "existing_evidence": existing_evidence,
+        "questions": interview["questions"],
+        "interview": interview,
+        "session_id": session["session_id"],
+        "readiness": readiness,
+    }
+
+
+def handle_evidence_interview_submit_request(
+    state_store: LocalStateStore,
+    body: dict[str, Any] | None,
+) -> tuple[int, dict[str, Any]]:
+    """POST /v2/evidence/interview/submit — compile verified answers + extracted claims & score L4-904."""
+    if body is None or not isinstance(body, dict):
+        return 400, {"status": "error", "error": "Request body must be a JSON object."}
+
+    domain, norm_site_url, url_err = _resolve_required_site_url(body)
+    if url_err:
+        return 400, {"status": "error", "error": url_err}
+
+    raw_keyword = body.get("keyword", "")
+    if raw_keyword is None:
+        raw_keyword = ""
+    if not isinstance(raw_keyword, str):
+        return 400, {"status": "error", "error": "Field 'keyword' must be a string."}
+    keyword = raw_keyword.strip()
+    if _has_control_or_null(keyword):
+        return 400, {"status": "error", "error": "Field 'keyword' contains forbidden control characters."}
+
+    if "qa_pairs" not in body and "verified_extracted" not in body:
+        return 400, {
+            "status": "error",
+            "error": "Provide at least one of 'qa_pairs' or 'verified_extracted'.",
+        }
+
+    qa_pairs = body.get("qa_pairs", [])
+    if qa_pairs is None:
+        qa_pairs = []
+    if not isinstance(qa_pairs, list):
+        return 400, {"status": "error", "error": "Field 'qa_pairs' must be a list."}
+
+    verified_extracted = body.get("verified_extracted", [])
+    if verified_extracted is None:
+        verified_extracted = []
+    if not isinstance(verified_extracted, list):
+        return 400, {"status": "error", "error": "Field 'verified_extracted' must be a list."}
+
+    resolved_site_type, st_err = _validate_optional_site_type(body.get("site_type"), default="general")
+    if st_err:
+        return 400, {"status": "error", "error": st_err}
+
+    raw_draft = body.get("draft_text", "")
+    if raw_draft is None:
+        raw_draft = ""
+    if not isinstance(raw_draft, str):
+        return 400, {"status": "error", "error": "Field 'draft_text' must be a string."}
+
+    compiled = evidence_interview_engine.compile_interview_answers_to_evidence(
+        site_url=norm_site_url,
+        qa_pairs=qa_pairs,
+        verified_extracted=verified_extracted,
+        site_type=resolved_site_type,
+    )
+
+    if compiled["verified_items"]:
+        state_store.save_site_evidence(norm_site_url, compiled["verified_items"], replace=False)
+
+    vault_verified = state_store.get_site_evidence(norm_site_url, verified_only=True)
+    canonical_verified = list(vault_verified["first_party_evidence"])
+
+    readiness = l4_904_evidence_gate.evaluate_evidence_readiness(
+        canonical_verified,
+        site_type=resolved_site_type,
+        draft_text=raw_draft,
+    )
+
+    session_keyword = keyword or "(site discovery)"
+    prev_session = state_store.get_latest_interview_session(norm_site_url, keyword=session_keyword)
+    session_questions = list(prev_session["questions"]) if isinstance(prev_session, dict) else []
+    session = state_store.save_interview_session(
+        site_url=norm_site_url,
+        keyword=session_keyword,
+        questions=session_questions,
+        answers=qa_pairs,
+        status="completed",
+    )
+
+    return 200, {
+        "status": "ok",
+        "zero_gcp": True,
+        "site_url": norm_site_url,
+        "domain": domain,
+        "keyword": keyword,
+        "site_type": resolved_site_type,
+        "first_party_evidence": canonical_verified,
+        "verified_items": list(vault_verified["items"]),
+        "evidence_count": len(canonical_verified),
+        "compiled": {
+            "newly_compiled_count": compiled["evidence_count"],
+            "skipped_answers_count": compiled["skipped_answers_count"],
+            "sha256": compiled["sha256"],
+            "l4_904_ready": compiled["l4_904_ready"],
+        },
+        "session_id": session["session_id"],
+        "readiness": readiness,
+        "l4_904_status": readiness["l4_904_status"],
+        "l6_501_status": readiness["l6_501_status"],
+        "l6_501_score": readiness["l6_501_score"],
+        "l6_502_status": readiness["l6_502_status"],
+        "actionable_gaps": readiness["actionable_gaps"],
+    }
+
+
+def handle_evidence_vault_get_request(
+    state_store: LocalStateStore,
+    query: dict[str, str],
+) -> tuple[int, dict[str, Any]]:
+    """GET /v2/evidence/vault — list all sites or inspect a site's stored evidence & live L4-904 readiness."""
+    raw_site_url = str(query.get("site_url") or query.get("domain") or "").strip()
+    if not raw_site_url:
+        sites = state_store.list_evidence_sites()
+        return 200, {
+            "status": "ok",
+            "zero_gcp": True,
+            "site_count": len(sites),
+            "sites": sites,
+        }
+
+    _domain, norm_site_url, url_err = _validate_site_url_or_domain(raw_site_url, "site_url")
+    if url_err:
+        return 400, {"status": "error", "error": url_err}
+
+    raw_verified_only = str(query.get("verified_only") or "").strip().lower()
+    if raw_verified_only in ("", "false", "0", "no"):
+        verified_only = False
+    elif raw_verified_only in ("true", "1", "yes"):
+        verified_only = True
+    else:
+        return 400, {
+            "status": "error",
+            "error": "Query parameter 'verified_only' must be 'true' or 'false'.",
+        }
+
+    resolved_site_type, st_err = _validate_optional_site_type(query.get("site_type"), default="general")
+    if st_err:
+        return 400, {"status": "error", "error": st_err}
+
+    vault = state_store.get_site_evidence(norm_site_url, verified_only=verified_only)
+    verified_vault = vault if verified_only else state_store.get_site_evidence(norm_site_url, verified_only=True)
+    readiness = l4_904_evidence_gate.evaluate_evidence_readiness(
+        verified_vault["first_party_evidence"],
+        site_type=resolved_site_type,
+    )
+    latest_session = state_store.get_latest_interview_session(norm_site_url)
+
+    return 200, {
+        "status": "ok",
+        "zero_gcp": True,
+        **vault,
+        "site_type": resolved_site_type,
+        "readiness": readiness,
+        "l4_904_status": readiness["l4_904_status"],
+        "l6_501_status": readiness["l6_501_status"],
+        "l6_501_score": readiness["l6_501_score"],
+        "l6_502_status": readiness["l6_502_status"],
+        "actionable_gaps": readiness["actionable_gaps"],
+        "latest_session": latest_session,
+    }
+
+
+def handle_evidence_vault_delete_request(
+    state_store: LocalStateStore,
+    query: dict[str, str],
+    body: dict[str, Any] | None = None,
+) -> tuple[int, dict[str, Any]]:
+    """DELETE /v2/evidence/vault?site_url=...&fingerprint=... — delete a single stored evidence item."""
+    raw_site_url = str(
+        query.get("site_url")
+        or query.get("domain")
+        or ((body or {}).get("site_url") if isinstance(body, dict) else "")
+        or ""
+    ).strip()
+    if not raw_site_url:
+        return 400, {"status": "error", "error": "Missing required query parameter 'site_url'."}
+
+    _domain, norm_site_url, url_err = _validate_site_url_or_domain(raw_site_url, "site_url")
+    if url_err:
+        return 400, {"status": "error", "error": url_err}
+
+    raw_fp = str(
+        query.get("fingerprint")
+        or ((body or {}).get("fingerprint") if isinstance(body, dict) else "")
+        or ""
+    ).strip()
+    if not raw_fp:
+        return 400, {"status": "error", "error": "Missing required query parameter 'fingerprint'."}
+
+    resolved_site_type, st_err = _validate_optional_site_type(query.get("site_type"), default="general")
+    if st_err:
+        return 400, {"status": "error", "error": st_err}
+
+    try:
+        deleted_res = state_store.delete_site_evidence_item(norm_site_url, raw_fp)
+    except ValueError as exc:
+        return 400, {"status": "error", "error": str(exc)}
+
+    remaining_verified = state_store.get_site_evidence(norm_site_url, verified_only=True)
+    readiness = l4_904_evidence_gate.evaluate_evidence_readiness(
+        remaining_verified["first_party_evidence"],
+        site_type=resolved_site_type,
+    )
+    return 200, {
+        "status": "ok",
+        "zero_gcp": True,
+        **deleted_res,
+        "readiness": readiness,
+        "l4_904_status": readiness["l4_904_status"],
+        "l6_501_status": readiness["l6_501_status"],
+        "l6_501_score": readiness["l6_501_score"],
+        "l6_502_status": readiness["l6_502_status"],
+    }
+
+
+def _inject_vault_evidence_for_generate(
+    state_store: LocalStateStore,
+    body: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any] | None, tuple[int, dict[str, Any]] | None]:
+    """Inject verified Evidence Vault items and/or top-level `first_party_evidence` for `/v2/generate-masterpiece`."""
+    raw_use_vault = body.get("use_vault_evidence", False)
+    if not isinstance(raw_use_vault, bool):
+        return body, None, (400, {"status": "error", "error": "Field 'use_vault_evidence' must be a boolean."})
+    use_vault = raw_use_vault
+
+    raw_top_ev = body.get("first_party_evidence")
+    init_in = body.get("initial_inputs") if isinstance(body.get("initial_inputs"), dict) else {}
+    raw_nested_ev = init_in.get("first_party_evidence")
+
+    if not use_vault and raw_top_ev is None:
+        return body, None, None
+
+    vault_items: list[dict[str, str]] = []
+    vault_site_url = ""
+    if use_vault:
+        candidate_url = None
+        for src_dict in (body, init_in):
+            for key in ("site_url", "site_base_url", "url", "domain"):
+                val = src_dict.get(key)
+                if val not in (None, ""):
+                    candidate_url = val
+                    break
+            if candidate_url is not None:
+                break
+        if candidate_url is None:
+            return body, None, (
+                400,
+                {
+                    "status": "error",
+                    "error": (
+                        "Field 'use_vault_evidence=true' requires a valid 'site_url', "
+                        "'site_base_url', 'url', or 'domain'."
+                    ),
+                },
+            )
+        _dom, norm_url, url_err = _validate_site_url_or_domain(candidate_url, "site_url")
+        if url_err:
+            return body, None, (400, {"status": "error", "error": url_err})
+        vault_site_url = norm_url
+        vault_res = state_store.get_site_evidence(vault_site_url, verified_only=True)
+        vault_items = list(vault_res["first_party_evidence"])
+
+    explicit_items: list[dict[str, str]] = []
+    for raw_ev in (raw_nested_ev, raw_top_ev):
+        if raw_ev is not None:
+            norm_ev = site_discovery.normalize_first_party_evidence(raw_ev)
+            if norm_ev.get("error"):
+                return body, None, (
+                    400,
+                    {"status": "error", "error": f"Invalid 'first_party_evidence': {norm_ev['error']}"},
+                )
+            explicit_items.extend(norm_ev["canonical_items"])
+
+    merged_norm = site_discovery.normalize_first_party_evidence(vault_items + explicit_items)
+    merged_canonical = list(merged_norm["canonical_items"])
+
+    effective_body = dict(body)
+    merged_init = dict(init_in)
+    merged_init["first_party_evidence"] = merged_canonical
+    if vault_site_url and not merged_init.get("site_base_url"):
+        merged_init["site_base_url"] = vault_site_url
+    effective_body["initial_inputs"] = merged_init
+    effective_body["first_party_evidence"] = merged_canonical
+
+    resolved_site_type, _ = _validate_optional_site_type(body.get("site_type"), default="general")
+    readiness = l4_904_evidence_gate.evaluate_evidence_readiness(
+        merged_canonical,
+        site_type=resolved_site_type,
+    )
+    meta = {
+        "used_vault_evidence": use_vault,
+        "vault_site_url": vault_site_url,
+        "vault_items_injected": len(vault_items),
+        "explicit_items_provided": len(explicit_items),
+        "total_evidence_items": len(merged_canonical),
+        "first_party_evidence": merged_canonical,
+        "readiness": readiness,
+        "l4_904_status": readiness["l4_904_status"],
+        "l6_501_status": readiness["l6_501_status"],
+        "l6_501_score": readiness["l6_501_score"],
+        "l6_502_status": readiness["l6_502_status"],
+    }
+    return effective_body, meta, None
+
+
 def dispatch_local_request(
     server_mod: Any,
     state_store: LocalStateStore,
@@ -894,6 +1418,36 @@ def dispatch_local_request(
             }
         return handle_site_discovery_request(body)
 
+    if clean_path == "/v2/evidence/ingest":
+        if method != "POST":
+            return 405, {
+                "status": "error",
+                "error": "Use POST /v2/evidence/ingest with a JSON request body.",
+            }
+        return handle_evidence_ingest_request(
+            state_store,
+            body,
+            llm_router=llm_router,
+        )
+
+    if clean_path == "/v2/evidence/interview/submit":
+        if method != "POST":
+            return 405, {
+                "status": "error",
+                "error": "Use POST /v2/evidence/interview/submit with a JSON request body.",
+            }
+        return handle_evidence_interview_submit_request(state_store, body)
+
+    if clean_path == "/v2/evidence/vault":
+        if method == "GET":
+            return handle_evidence_vault_get_request(state_store, query)
+        if method == "DELETE":
+            return handle_evidence_vault_delete_request(state_store, query, body=body)
+        return 405, {
+            "status": "error",
+            "error": "Use GET or DELETE /v2/evidence/vault.",
+        }
+
     if method == "GET" and clean_path in ("/v2/studio", "/studio"):
         studio_html, source = render_local_studio_html(api_base="")
         return 200, {
@@ -978,10 +1532,20 @@ def dispatch_local_request(
                     }
                 req_llm_model = cleaned_model
 
+    effective_body = body
+    evidence_injection_meta: dict[str, Any] | None = None
+    if method == "POST" and clean_path == "/v2/generate-masterpiece" and isinstance(body, dict):
+        effective_body, evidence_injection_meta, err_resp = _inject_vault_evidence_for_generate(
+            state_store,
+            body,
+        )
+        if err_resp is not None:
+            return err_resp
+
     prev_model = getattr(_REQUEST_MODEL_STATE, "llm_model", None)
     _REQUEST_MODEL_STATE.llm_model = req_llm_model
     try:
-        code, resp = server_mod.dispatch_request(method, path, body=body, headers=headers)
+        code, resp = server_mod.dispatch_request(method, path, body=effective_body, headers=headers)
     finally:
         _REQUEST_MODEL_STATE.llm_model = prev_model
 
@@ -999,10 +1563,11 @@ def dispatch_local_request(
         and clean_path == "/v2/generate-masterpiece"
         and code == 200
         and isinstance(resp, dict)
-        and isinstance(resp.get("deliverables"), dict)
     ):
-        payload = body or {}
-        if bool(payload.get("save_local", True)):
+        payload = effective_body or {}
+        if evidence_injection_meta is not None:
+            resp = {**resp, "evidence_vault_injection": evidence_injection_meta}
+        if isinstance(resp.get("deliverables"), dict) and bool(payload.get("save_local", True)):
             job_id = str(payload.get("job_id") or f"local-{uuid.uuid4().hex[:10]}")
             saved = state_store.save_published_deliverables(
                 job_id,
@@ -1032,7 +1597,7 @@ def build_local_handler(
             origin = _cors_origin_for(dict(self.headers))
             if origin:
                 self.send_header("Access-Control-Allow-Origin", origin)
-                self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
                 self.send_header(
                     "Access-Control-Allow-Headers",
                     "Content-Type, Authorization, X-Requested-With, X-Forwarded-User, "
@@ -1186,6 +1751,55 @@ def build_local_handler(
                     server_mod,
                     state_store,
                     "POST",
+                    self.path,
+                    body=body,
+                    headers=dict(self.headers),
+                    llm_router=active_router,
+                    loaded_env_files=env_files_tuple,
+                )
+                self._send_json(code, resp)
+            except Exception as exc:
+                self._send_json(500, {"error": f"{type(exc).__name__}: {exc}"})
+
+        def do_DELETE(self) -> None:  # noqa: N802
+            try:
+                body: dict[str, Any] | None = None
+                raw_len = self.headers.get("Content-Length", "0")
+                try:
+                    length = int(raw_len)
+                except (TypeError, ValueError):
+                    self._send_json(400, {"error": f"Invalid Content-Length header: {raw_len!r}"})
+                    return
+                if length < 0:
+                    self._send_json(400, {"error": "Negative Content-Length header is not allowed"})
+                    return
+                if length > 0:
+                    max_body_bytes = server_mod._effective_max_request_body_bytes()
+                    if length > max_body_bytes:
+                        self._send_json(
+                            413,
+                            {
+                                "error": "Payload Too Large",
+                                "max_bytes": max_body_bytes,
+                                "content_length": length,
+                            },
+                        )
+                        return
+                    raw_bytes = self.rfile.read(length)
+                    try:
+                        raw = raw_bytes.decode("utf-8")
+                        parsed = json.loads(raw, parse_constant=_reject_nonfinite_json_constant) if raw.strip() else {}
+                    except (UnicodeDecodeError, json.JSONDecodeError, ValueError, RecursionError) as exc:
+                        self._send_json(400, {"error": f"Invalid JSON request body: {exc}"})
+                        return
+                    if not isinstance(parsed, dict):
+                        self._send_json(400, {"error": "Request body must be a JSON object."})
+                        return
+                    body = parsed
+                code, resp = dispatch_local_request(
+                    server_mod,
+                    state_store,
+                    "DELETE",
                     self.path,
                     body=body,
                     headers=dict(self.headers),
