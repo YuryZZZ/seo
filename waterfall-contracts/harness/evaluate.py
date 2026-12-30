@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import glob
 import json
+import math
 import os
 import sys
 from typing import Any, Dict, List, Optional, Sequence
@@ -83,11 +84,24 @@ def evaluate(
     return {"cases": case_reports, "summary": summary}
 
 
+def _finite_score(value: Any) -> Optional[float]:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    val = float(value)
+    return val if math.isfinite(val) else None
+
+
 def _summarise(records: List[Dict[str, Any]]) -> Dict[str, Any]:
-    judged = [r["judge"] for r in records if r["judge"] is not None and r["judge"].get("verdict") != "error"]
+    judged = [r["judge"] for r in records if isinstance(r.get("judge"), dict) and r["judge"].get("verdict") != "error"]
     judge_mean: Dict[str, Optional[float]] = {}
     for name in CRITERIA:
-        values = [j["scores"][name] for j in judged if isinstance(j.get("scores"), dict)]
+        values: List[float] = []
+        for j in judged:
+            scores = j.get("scores")
+            if isinstance(scores, dict) and name in scores:
+                num = _finite_score(scores[name])
+                if num is not None:
+                    values.append(num)
         judge_mean[name] = sum(values) / len(values) if values else None
     return {
         "runs": len(records),
@@ -97,7 +111,7 @@ def _summarise(records: List[Dict[str, Any]]) -> Dict[str, Any]:
         "judged": len(judged),
         "judge_pass": sum(1 for j in judged if j.get("verdict") == "pass"),
         "judge_error": sum(
-            1 for r in records if r["judge"] is not None and r["judge"].get("verdict") == "error"
+            1 for r in records if isinstance(r.get("judge"), dict) and r["judge"].get("verdict") == "error"
         ),
         "judge_mean": judge_mean,
     }
@@ -119,7 +133,10 @@ def _compare_field(a: Dict[str, Any], b: Dict[str, Any]) -> str:
     ]
     if a["judged"] and b["judged"]:
         steps.append((_rate(a["judge_pass"], a["judged"]), _rate(b["judge_pass"], b["judged"])))
-        steps.append((a["judge_mean"]["usefulness"], b["judge_mean"]["usefulness"]))
+        left_use = _finite_score((a.get("judge_mean") or {}).get("usefulness"))
+        right_use = _finite_score((b.get("judge_mean") or {}).get("usefulness"))
+        if left_use is not None and right_use is not None:
+            steps.append((left_use, right_use))
     for left, right in steps:
         if left > right:
             return "a"
@@ -147,10 +164,14 @@ def load_cases(paths: Sequence[str]) -> List[Dict[str, Any]]:
     """Load case files; top-level keys starting with "_" are notes and are dropped."""
     cases: List[Dict[str, Any]] = []
     for path in paths:
+        if not isinstance(path, str) or not path.strip() or "\x00" in path:
+            raise ValueError(f"invalid case path: {path!r}")
         with open(path, encoding="utf-8") as handle:
             data = json.load(handle)
         items = data if isinstance(data, list) else [data]
         for item in items:
+            if not isinstance(item, dict):
+                raise ValueError(f"{path}: each case must be a JSON object, got {type(item).__name__}")
             cases.append({key: value for key, value in item.items() if not key.startswith("_")})
     return cases
 
@@ -194,6 +215,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     if not args.echo and not args.writer_prefix:
         parser.error("one of --writer-prefix or --echo is required")
 
+    if args.out is not None and (not args.out.strip() or "\x00" in args.out):
+        print(f"error: invalid --out path: {args.out!r}", file=sys.stderr)
+        return 2
+
     missing: List[str] = []
     if not args.echo:
         missing += _missing_vars(args.writer_prefix)
@@ -203,8 +228,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("missing environment variables: " + ", ".join(missing), file=sys.stderr)
         return 2
 
-    contracts = load_contracts(args.contracts)
-    cases = load_cases(_expand(args.cases))
+    try:
+        contracts = load_contracts(args.contracts)
+        cases = load_cases(_expand(args.cases))
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
     judge_model = from_env(args.judge_prefix) if args.judge_prefix else None
 
     if args.echo:
@@ -212,10 +242,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     else:
         writer = from_env(args.writer_prefix)
         report = evaluate(contracts, cases, writer, judge_model)
-    text = json.dumps(report, ensure_ascii=False, indent=2)
-    if args.out:
-        with open(args.out, "w", encoding="utf-8") as handle:
-            handle.write(text + "\n")
+    text = json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False)
+    if args.out is not None:
+        try:
+            with open(args.out, "w", encoding="utf-8") as handle:
+                handle.write(text + "\n")
+        except OSError as exc:
+            print(f"error: cannot write {args.out}: {exc}", file=sys.stderr)
+            return 2
     else:
         print(text)
     return 0

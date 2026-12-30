@@ -104,15 +104,21 @@ def _same_path(mention: str, ref: str) -> bool:
 
 
 def _output_props(contract: Mapping[str, Any]) -> List[str]:
-    schema = contract.get("output_schema") or {}
-    props = schema.get("properties") or {}
+    schema = contract.get("output_schema")
+    if not isinstance(schema, Mapping):
+        return []
+    props = schema.get("properties")
+    if not isinstance(props, Mapping):
+        return []
     return [name for name in props if name not in STATUS_FIELDS]
 
 
 def _all_output_props(contract: Mapping[str, Any]) -> Set[str]:
-    schema = contract.get("output_schema") or {}
-    props = schema.get("properties") or {}
-    return set(props) if isinstance(props, dict) else set()
+    schema = contract.get("output_schema")
+    if not isinstance(schema, Mapping):
+        return set()
+    props = schema.get("properties")
+    return set(props) if isinstance(props, Mapping) else set()
 
 
 def _schema_nodes(
@@ -126,7 +132,8 @@ def _schema_nodes(
     out.append((path, name, node, required))
     props = node.get("properties")
     if isinstance(props, dict):
-        req = set(node.get("required") or [])
+        raw_req = node.get("required")
+        req = {r for r in raw_req if isinstance(r, str)} if isinstance(raw_req, list) else set()
         for key, sub in props.items():
             if isinstance(sub, dict):
                 child = f"{path}.{key}" if path else key
@@ -214,7 +221,12 @@ def _data_flow(
     dangling: List[Dict[str, str]] = []
     uncontracted_reads = 0
     for reader, (_, contract) in contracts.items():
-        for read in contract.get("reads") or []:
+        raw_reads = contract.get("reads")
+        if not isinstance(raw_reads, list):
+            continue
+        for read in raw_reads:
+            if not isinstance(read, Mapping):
+                continue
             ref = str(read.get("ref", ""))
             root, field = _parse_ref(ref)
             if root in contracts:
@@ -268,14 +280,18 @@ def _lint_contract(contract: Mapping[str, Any], nullable: frozenset) -> List[Tup
     found: List[Tuple[str, str]] = []
 
     # W1 and W2 come from reads and rules.
-    reads = [str(r.get("ref", "")) for r in contract.get("reads") or []]
-    for read in contract.get("reads") or []:
+    raw_reads = contract.get("reads")
+    read_dicts = [r for r in raw_reads if isinstance(r, Mapping)] if isinstance(raw_reads, list) else []
+    reads = [str(r.get("ref", "")) for r in read_dicts]
+    for read in read_dicts:
         ref = str(read.get("ref", ""))
         if read.get("required") is True and ref.startswith("research_brief."):
             if any(ref == p or ref.startswith(p + ".") for p in nullable):
                 found.append(("W1", f"required read {ref} can be null or empty in a normal run"))
 
-    rules = (contract.get("system_instruction") or {}).get("rules") or []
+    si = contract.get("system_instruction")
+    raw_rules = si.get("rules") if isinstance(si, Mapping) else None
+    rules = raw_rules if isinstance(raw_rules, list) else []
     seen: Set[str] = set()
     for rule in rules:
         text = str(rule)
@@ -552,15 +568,24 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        for flag_name, raw_path in (
+            ("--spec", args.spec),
+            ("--contracts", args.contracts),
+            ("--brief", args.brief),
+            ("--md", args.md),
+        ):
+            if raw_path is not None and (not str(raw_path).strip() or "\x00" in str(raw_path)):
+                raise ReportInputError(f"invalid {flag_name} path: {raw_path!r}")
         spec_path = Path(args.spec)
         spec_doc = _load_json(spec_path)
-        spec_cols = spec_doc.get("columns") if isinstance(spec_doc, dict) else None
-        if not isinstance(spec_cols, list):
+        raw_spec_cols = spec_doc.get("columns") if isinstance(spec_doc, dict) else None
+        if not isinstance(raw_spec_cols, list):
             raise ReportInputError(f"{spec_path}: no top-level columns list")
+        spec_cols = [c for c in raw_spec_cols if isinstance(c, dict) and c.get("field_id")]
         contracts_by_stage = _load_contracts(Path(args.contracts))
         nullable = _load_nullable(args.brief, spec_path)
         report = build_report(spec_cols, contracts_by_stage, nullable)
-        if args.md:
+        if args.md is not None:
             try:
                 Path(args.md).write_text(render(report, markdown=True, limit=None), encoding="utf-8")
             except OSError as exc:

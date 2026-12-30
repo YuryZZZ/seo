@@ -65,10 +65,12 @@ def _empty_for(schema: Any) -> Any:
 
 
 def _fill_object(schema: Dict[str, Any], overrides: Dict[str, Any]) -> Dict[str, Any]:
-    properties = schema.get("properties", {})
+    properties = schema.get("properties") if isinstance(schema, dict) and isinstance(schema.get("properties"), dict) else {}
+    required = schema.get("required") if isinstance(schema, dict) and isinstance(schema.get("required"), list) else []
     result: Dict[str, Any] = {}
-    for key in schema.get("required", []):
-        result[key] = _empty_for(properties.get(key, {}))
+    for key in required:
+        if isinstance(key, str):
+            result[key] = _empty_for(properties.get(key, {}))
     result.update(overrides)
     return result
 
@@ -104,6 +106,10 @@ def _result(
     }
 
 
+def _reject_non_finite_constant(token: str) -> Any:
+    raise ValueError(f"non-finite JSON constant not allowed: {token!r}")
+
+
 def run_column(contract: Dict[str, Any], context: Dict[str, Any], model: ModelFn) -> Dict[str, Any]:
     """Build the prompt, call the model (unless a required read is missing), and check the output."""
     built = build(contract, context)
@@ -124,8 +130,8 @@ def run_column(contract: Dict[str, Any], context: Dict[str, Any], model: ModelFn
     if not isinstance(raw, str):
         raise TypeError(f"model must return str, got {type(raw).__name__}")
     try:
-        output = json.loads(_strip_fence(raw))
-    except json.JSONDecodeError as exc:
+        output = json.loads(_strip_fence(raw), parse_constant=_reject_non_finite_constant)
+    except (json.JSONDecodeError, ValueError) as exc:
         return _result(field_id, True, None, [f"invalid JSON: {exc}"], leaks, [], upstream)
 
     schema_errors = validate(output, schema)
@@ -183,11 +189,26 @@ def _load_columns(path: Union[str, Path, Sequence[Union[str, Path]]]) -> List[Di
         targets = _expand_contract_paths([path])
     else:
         targets = _expand_contract_paths(path)
+    if not targets:
+        raise ValueError("no contract files found")
     columns: List[Dict[str, Any]] = []
     for target in targets:
+        if "\x00" in str(target):
+            raise ValueError(f"invalid contract path: {target!r}")
         with open(target, encoding="utf-8") as handle:
             data = json.load(handle)
-        columns.extend(data["columns"] if isinstance(data, dict) else data)
+        if isinstance(data, dict):
+            cols = data.get("columns")
+            if not isinstance(cols, list):
+                raise ValueError(f"{target}: expected a top-level 'columns' list")
+        elif isinstance(data, list):
+            cols = data
+        else:
+            raise ValueError(f"{target}: expected a JSON object or list of column contracts")
+        for col in cols:
+            if not isinstance(col, dict) or not col.get("field_id"):
+                raise ValueError(f"{target}: each column contract must be an object with 'field_id'")
+            columns.append(col)
     return columns
 
 
@@ -206,18 +227,23 @@ def main(argv: Optional[List[str]] = None) -> int:
     if not args.echo:
         parser.error("only --echo is available from the CLI; call run_stage() from Python with a model")
 
-    columns = _load_columns(args.contracts)
-    with open(args.case, encoding="utf-8") as handle:
-        raw_case = json.load(handle)
-    context = (
-        {key: value for key, value in raw_case.items() if not key.startswith("_")}
-        if isinstance(raw_case, dict)
-        else raw_case
-    )
+    try:
+        if not args.case.strip() or "\x00" in args.case:
+            raise ValueError(f"invalid case path: {args.case!r}")
+        columns = _load_columns(args.contracts)
+        with open(args.case, encoding="utf-8") as handle:
+            raw_case = json.load(handle)
+        if not isinstance(raw_case, dict):
+            raise ValueError(f"{args.case}: case file must contain a JSON object")
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    context = {key: value for key, value in raw_case.items() if not key.startswith("_")}
 
     results = _run_stage_with(columns, context, _echo_model_for)
     for result in results:
-        print(json.dumps(result, ensure_ascii=False))
+        print(json.dumps(result, ensure_ascii=False, allow_nan=False))
     return 0 if all(result["passed"] for result in results) else 1
 
 
