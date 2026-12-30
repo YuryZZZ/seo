@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-\"\"\"
+"""
 Coverage Report Script for SEO/GEO Framework
 
 Runs pytest with coverage reporting and enforces minimum coverage threshold.
 Usage: python scripts/coverage_report.py
-\"\"\"
+"""
 
 
 import subprocess
@@ -13,14 +13,14 @@ import os
 
 
 def main():
-    \"\"\"Run coverage report with configured settings.\"\"\"
+    """Run coverage report with configured settings."""
     # Change to project root
     project_root = os.path.join(os.path.dirname(__file__), '..')
     os.chdir(os.path.abspath(project_root))
     
-    print(\"=\" * 60)
-    print(\"SEO/GEO Framework - Coverage Report\")
-    print(\"=\" * 60)
+    print("=" * 60)
+    print("SEO/GEO Framework - Coverage Report")
+    print("=" * 60)
     print()
     
     # Run pytest with coverage
@@ -34,18 +34,18 @@ def main():
         'tests/'
     ]
     
-    print(f\"Running: {' '.join(cmd)}")
+    print(f"Running: {' '.join(cmd)}")
     print()
     
     result = subprocess.run(cmd)
     
     print()
-    print(\"=\" * 60)
+    print("=" * 60)
     if result.returncode == 0:
-        print(\"? Coverage check PASSED (>= 90%)\")
+        print("? Coverage check PASSED (>= 90%)")
     else:
-        print(\"? Coverage check FAILED (< 90%)\")
-    print(\"=\" * 60)
+        print("? Coverage check FAILED (< 90%)")
+    print("=" * 60)
     
     sys.exit(result.returncode)
 

@@ -1417,14 +1417,14 @@ def main(argv: list[str] | None = None) -> int:
     if config.mode == "status":
         report = run_status(config)
         if config.json_output:
-            print(json.dumps(report, indent=2))
+            print(json.dumps(report, indent=2, allow_nan=False))
         else:
             print(format_report_table(report))
         return 0 if report["all_up"] else 1
 
     report = run_checks(config)
     if config.json_output:
-        print(json.dumps(report, indent=2))
+        print(json.dumps(report, indent=2, allow_nan=False))
     else:
         print(format_report_table(report))
     return 0 if report["all_ok"] else 1

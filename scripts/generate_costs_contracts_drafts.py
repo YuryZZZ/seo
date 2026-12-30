@@ -30,8 +30,12 @@ def _validate_base_url(base_url: str) -> str:
     cleaned = base_url.strip()
     if any(ord(ch) < 32 or ord(ch) == 127 or ch.isspace() for ch in cleaned):
         raise ValueError(f"Invalid whitespace or control character in base_url: {base_url!r}")
-    parsed = urlparse(cleaned)
-    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+    try:
+        parsed = urlparse(cleaned)
+        _ = parsed.port
+    except ValueError as exc:
+        raise ValueError(f"Malformed base_url: {base_url!r}") from exc
+    if parsed.scheme not in ("http", "https") or not parsed.netloc or not parsed.hostname:
         raise ValueError(f"base_url must include http(s) scheme and host: {base_url!r}")
     return cleaned.rstrip("/")
 

@@ -30,7 +30,7 @@ import sys
 import logging
 import requests
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timezone
 from dataclasses import dataclass, field, asdict
 from typing import List, Optional, Dict, Any
 
@@ -1096,7 +1096,7 @@ def main():
     manifest = {
         "campaign": campaign["name"],
         "duration": campaign["duration_seconds"],
-        "started": datetime.utcnow().isoformat(),
+        "started": datetime.now(timezone.utc).isoformat(),
         "costumes": campaign["costumes_used"],
         "scenes": [],
     }
@@ -1114,7 +1114,7 @@ def main():
     duration = time.time() - start
     successful = sum(1 for s in manifest["scenes"] if s.get("success"))
     manifest["duration_total"] = duration
-    manifest["completed"] = datetime.utcnow().isoformat()
+    manifest["completed"] = datetime.now(timezone.utc).isoformat()
     manifest["successful"] = successful
     manifest["estimated_cost"] = successful * 35
 
