@@ -67,6 +67,7 @@ and the loop continues, so rows already paid for are kept.
 from __future__ import annotations
 
 import base64
+import math
 import time
 from typing import Any, Callable
 
@@ -142,9 +143,26 @@ def _batches(items: list[str], size: int) -> list[list[str]]:
 
 
 def _int_or_none(value: Any) -> int | None:
-    if value is None or value == "":
+    if value is None or value == "" or isinstance(value, bool):
         return None
-    return int(value)
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            return None
+        return int(value)
+    try:
+        return int(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _float_or_none(value: Any) -> float | None:
+    if value is None or value == "" or isinstance(value, bool):
+        return None
+    try:
+        num = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return num if math.isfinite(num) else None
 
 
 def _run_batches(batches: list[list[str]], fetch: Callable[[list[str]], list[dict]],
@@ -213,10 +231,14 @@ class DataForSeoKeywords(Provider):
                                 headers={"Authorization": self._auth_header()}, json_body=body)
             self._check(data)
             out: list[dict] = []
-            for task in data.get("tasks") or []:
+            tasks = data.get("tasks") if isinstance(data, dict) else None
+            for task in (tasks if isinstance(tasks, list) else []):
+                if not isinstance(task, dict):
+                    continue
                 self._check(task)
-                for item in task.get("result") or []:
-                    if item.get("keyword") is None:
+                res_items = task.get("result")
+                for item in (res_items if isinstance(res_items, list) else []):
+                    if not isinstance(item, dict) or item.get("keyword") is None:
                         continue
                     out.append(self._normalise(item))
             return out
@@ -225,22 +247,28 @@ class DataForSeoKeywords(Provider):
         return rows, len(batches), failures
 
     def _check(self, obj: dict) -> None:
+        if not isinstance(obj, dict):
+            return
         code = obj.get("status_code")
         if code is not None and code != _OK:
             raise ProviderError(self.name, code, redact(str(obj.get("status_message") or "unknown error")))
 
     def _normalise(self, item: dict) -> dict:
         monthly = []
-        for m in item.get("monthly_searches") or []:
-            if m.get("year") is None or m.get("month") is None or m.get("search_volume") is None:
+        raw_monthly = item.get("monthly_searches")
+        for m in (raw_monthly if isinstance(raw_monthly, list) else []):
+            if not isinstance(m, dict):
                 continue
-            monthly.append({"year": int(m["year"]), "month": int(m["month"]),
-                            "searches": int(m["search_volume"])})
-        cpc = item.get("cpc")
-        return {"keyword": item["keyword"],
+            year = _int_or_none(m.get("year"))
+            month = _month(m.get("month"))
+            searches = _int_or_none(m.get("search_volume"))
+            if year is None or month is None or searches is None:
+                continue
+            monthly.append({"year": year, "month": month, "searches": searches})
+        return {"keyword": str(item["keyword"]),
                 "avg_monthly_searches": _int_or_none(item.get("search_volume")),
                 "competition": item.get("competition"),
-                "cpc": float(cpc) if cpc is not None else None,
+                "cpc": _float_or_none(item.get("cpc")),
                 "monthly": monthly,
                 "source": self.name}
 
@@ -294,8 +322,9 @@ class GoogleAdsKeywordPlanner(Provider):
                     "historicalMetricsOptions": {"includeAverageCpc": True}}
             data = request_json(self.name, "POST", url, headers=headers, json_body=body)
             out: list[dict] = []
-            for result in data.get("results") or []:
-                if result.get("text") is None:
+            results = data.get("results") if isinstance(data, dict) else None
+            for result in (results if isinstance(results, list) else []):
+                if not isinstance(result, dict) or result.get("text") is None:
                     continue
                 out.append(self._normalise(result))
             return out
@@ -304,17 +333,22 @@ class GoogleAdsKeywordPlanner(Provider):
         return rows, len(batches), failures
 
     def _normalise(self, result: dict) -> dict:
-        metrics = result.get("keywordMetrics") or {}
+        raw_metrics = result.get("keywordMetrics")
+        metrics = raw_metrics if isinstance(raw_metrics, dict) else {}
         monthly = []
-        for m in metrics.get("monthlySearchVolumes") or []:
+        raw_monthly = metrics.get("monthlySearchVolumes")
+        for m in (raw_monthly if isinstance(raw_monthly, list) else []):
+            if not isinstance(m, dict):
+                continue
+            year = _int_or_none(m.get("year"))
             month = _month(m.get("month"))
             searches = _int_or_none(m.get("monthlySearches"))
-            if m.get("year") is None or month is None or searches is None:
+            if year is None or month is None or searches is None:
                 continue
-            monthly.append({"year": int(m["year"]), "month": month, "searches": searches})
+            monthly.append({"year": year, "month": month, "searches": searches})
         comp = metrics.get("competition")
         micros = _int_or_none(metrics.get("averageCpcMicros"))
-        return {"keyword": result["text"],
+        return {"keyword": str(result["text"]),
                 "avg_monthly_searches": _int_or_none(metrics.get("avgMonthlySearches")),
                 "competition": None if comp in _UNKNOWN_COMPETITION else comp,
                 "cpc": micros / 1_000_000 if micros is not None else None,
@@ -324,13 +358,14 @@ class GoogleAdsKeywordPlanner(Provider):
 
 def _month(value: Any) -> int | None:
     """Accept an integer month or a MonthOfYear enum name (the enum form is unverified)."""
-    if value is None:
+    if value is None or isinstance(value, bool):
         return None
     if isinstance(value, int):
-        return value
+        return value if 1 <= value <= 12 else None
     text = str(value).strip().upper()
     if text.isdigit():
-        return int(text)
+        num = int(text)
+        return num if 1 <= num <= 12 else None
     return _MONTH_NAMES.get(text)
 
 
@@ -410,15 +445,13 @@ class KeywordsEverywhere(Provider):
     def _normalise(self, item: dict) -> dict:
         cpc_obj = item.get("cpc")
         cpc_val: float | None = None
-        if isinstance(cpc_obj, dict) and cpc_obj.get("value") not in (None, ""):
-            try:
-                cpc_val = float(cpc_obj["value"])
-            except (TypeError, ValueError):
-                cpc_val = None
-        elif isinstance(cpc_obj, (int, float)):
-            cpc_val = float(cpc_obj)
+        if isinstance(cpc_obj, dict):
+            cpc_val = _float_or_none(cpc_obj.get("value"))
+        else:
+            cpc_val = _float_or_none(cpc_obj)
         monthly = []
-        for m in item.get("trend") or []:
+        raw_trend = item.get("trend")
+        for m in (raw_trend if isinstance(raw_trend, list) else []):
             if not isinstance(m, dict):
                 continue
             month = _month(m.get("month"))

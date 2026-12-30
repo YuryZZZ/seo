@@ -43,6 +43,7 @@ VERIFICATION LOG (checked 2026-12-27 against serpapi.com; quotes paraphrased, ke
 """
 from __future__ import annotations
 
+import math
 from datetime import datetime, timezone
 from typing import Any
 
@@ -57,6 +58,29 @@ def _truthy(value: Any) -> bool:
     return bool(value)
 
 
+def _safe_domain_of(value: Any) -> str:
+    if not isinstance(value, str):
+        return ""
+    raw = value.strip()
+    if not raw:
+        return ""
+    try:
+        return domain_of(raw)
+    except (ValueError, TypeError):
+        return ""
+
+
+def _safe_pos(value: Any, fallback: int) -> int:
+    if value is None or isinstance(value, bool):
+        return fallback
+    if isinstance(value, float) and not math.isfinite(value):
+        return fallback
+    try:
+        return int(value)
+    except (TypeError, ValueError, OverflowError):
+        return fallback
+
+
 class SerpApiFeatures(Provider):
     name = "serpapi_features"
     kind = "serp_features"
@@ -69,21 +93,24 @@ class SerpApiFeatures(Provider):
     def _get(self, params: dict[str, Any]) -> dict[str, Any]:
         params = dict(params)
         params["api_key"] = self.env("SERPAPI_KEY")
-        return request_json(self.name, "GET", SEARCH_URL, params=params, timeout=60)
+        res = request_json(self.name, "GET", SEARCH_URL, params=params, timeout=60)
+        return res if isinstance(res, dict) else {}
 
     def _ai_block(self, data: dict[str, Any]) -> dict[str, Any] | None:
         block = data.get("ai_overview")
         if isinstance(block, dict) and block:
             return block
-        for item in data.get("related_questions") or []:
-            if isinstance(item, dict) and item.get("type") == "ai_overview":
-                return item
+        related = data.get("related_questions")
+        if isinstance(related, list):
+            for item in related:
+                if isinstance(item, dict) and item.get("type") == "ai_overview":
+                    return item
         return None
 
     def features(self, query: str, own_domain: str | None = None,
                  country: str = "gb", lang: str = "en") -> dict[str, Any]:
         self.require()
-        own = (domain_of(own_domain) or None) if own_domain else None
+        own = (_safe_domain_of(own_domain) or None) if own_domain else None
         data = self._get({"engine": "google", "q": query, "gl": country.lower(),
                           "hl": lang, "num": 10})
 
@@ -103,14 +130,15 @@ class SerpApiFeatures(Provider):
                 block = second.get("ai_overview") if isinstance(second.get("ai_overview"), dict) else {}
                 # A token alone is not an overview: only content from the follow-up counts.
                 ai_present = bool(block.get("text_blocks") or block.get("references"))
-        refs = block.get("references") if (ai_present and block) else []
-        for ref in refs or []:
+        raw_refs = block.get("references") if (ai_present and block) else []
+        refs = raw_refs if isinstance(raw_refs, list) else []
+        for ref in refs:
             if isinstance(ref, dict) and isinstance(ref.get("link"), str) and ref["link"]:
                 if ref["link"] not in cited_urls:
                     cited_urls.append(ref["link"])
         cited_domains: list[str] = []
         for url in cited_urls:
-            dom = domain_of(url)
+            dom = _safe_domain_of(url)
             if dom and dom not in cited_domains:
                 cited_domains.append(dom)
         ai_own = None if own is None else (own in cited_domains)
@@ -118,18 +146,21 @@ class SerpApiFeatures(Provider):
         # Featured snippet (answer box).
         answer = data.get("answer_box")
         snippet_present = isinstance(answer, dict) and bool(answer)
-        snip_url = (answer.get("link") or None) if snippet_present else None
-        snip_domain = (domain_of(snip_url) or None) if snip_url else None
+        raw_snip_url = answer.get("link") if snippet_present else None
+        snip_url = raw_snip_url if isinstance(raw_snip_url, str) and raw_snip_url else None
+        snip_domain = (_safe_domain_of(snip_url) or None) if snip_url else None
         snip_own = None if own is None else (snip_domain is not None and snip_domain == own)
 
         # People Also Ask: only real questions (AI-overview items are skipped).
-        questions = [q["question"] for q in data.get("related_questions") or []
+        raw_related = data.get("related_questions")
+        questions = [q["question"] for q in (raw_related if isinstance(raw_related, list) else [])
                      if isinstance(q, dict) and q.get("question")]
 
         # Local pack.
         local = data.get("local_results")
         if isinstance(local, dict):
-            places = local.get("places") or []
+            raw_places = local.get("places")
+            places = raw_places if isinstance(raw_places, list) else []
         elif isinstance(local, list):
             places = local
         else:
@@ -140,13 +171,10 @@ class SerpApiFeatures(Provider):
         # Organic position of the own domain.
         organic_pos = None
         if own is not None:
-            for i, row in enumerate(data.get("organic_results") or [], 1):
-                if isinstance(row, dict) and row.get("link") and domain_of(row["link"]) == own:
-                    pos = row.get("position")
-                    try:
-                        organic_pos = int(pos) if pos is not None else i
-                    except (TypeError, ValueError):
-                        organic_pos = i
+            raw_organic = data.get("organic_results")
+            for i, row in enumerate(raw_organic if isinstance(raw_organic, list) else [], 1):
+                if isinstance(row, dict) and row.get("link") and _safe_domain_of(row["link"]) == own:
+                    organic_pos = _safe_pos(row.get("position"), i)
                     break
 
         present = {

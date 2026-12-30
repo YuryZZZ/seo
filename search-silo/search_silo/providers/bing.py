@@ -5,6 +5,7 @@ the SerpApi provider (engine=bing). Bing's AI Performance report has no API yet.
 """
 from __future__ import annotations
 
+import math
 import re
 import urllib.parse
 from datetime import datetime, timezone
@@ -23,11 +24,49 @@ TOKEN_SOURCE: "Callable[[], str | None] | None" = None
 _DATE = re.compile(r"/Date\((-?\d+)")
 
 
+def _safe_finite_float(value: Any, default: float = 0.0) -> float:
+    if value is None or isinstance(value, bool):
+        return default
+    try:
+        num = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return default
+    return num if math.isfinite(num) else default
+
+
+def _safe_opt_finite_float(value: Any) -> float | None:
+    if value is None or isinstance(value, bool) or value == "":
+        return None
+    try:
+        num = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return num if math.isfinite(num) else None
+
+
+def _safe_netloc(url: Any) -> str:
+    if not isinstance(url, str):
+        raise ValueError("invalid url")
+    raw = url.strip()
+    if not raw:
+        raise ValueError("invalid url")
+    try:
+        parsed = urllib.parse.urlparse(raw)
+    except ValueError as exc:
+        raise ValueError(f"invalid url: {raw[:120]}") from exc
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+        raise ValueError(f"invalid url: {raw[:120]}")
+    return parsed.netloc
+
+
 def _date(value: Any) -> str:
     m = _DATE.search(str(value or ""))
     if not m:
         return str(value or "")
-    return datetime.fromtimestamp(int(m.group(1)) / 1000, tz=timezone.utc).date().isoformat()
+    try:
+        return datetime.fromtimestamp(int(m.group(1)) / 1000, tz=timezone.utc).date().isoformat()
+    except (ValueError, OverflowError, OSError):
+        return str(value or "")
 
 
 class BingWebmaster(Provider):
@@ -48,22 +87,31 @@ class BingWebmaster(Provider):
     def _call(self, method: str, name: str, params: dict[str, Any] | None = None, body: Any = None) -> Any:
         token = TOKEN_SOURCE() if TOKEN_SOURCE else None
         if token:
-            return request_json(self.name, method, BWT_OAUTH + name, params=params, json_body=body,
-                                headers={"Authorization": f"Bearer {token}"}).get("d")
+            res = request_json(self.name, method, BWT_OAUTH + name, params=params, json_body=body,
+                               headers={"Authorization": f"Bearer {token}"})
+            return res.get("d") if isinstance(res, dict) else None
         self.require()
         p = {"apikey": self.env("BING_WEBMASTER_API_KEY"), **(params or {})}
         # apikey is a URL parameter because the vendor requires it; http.request_json redacts key parameters from error text.
-        return request_json(self.name, method, BWT + name, params=p, json_body=body).get("d")
+        res = request_json(self.name, method, BWT + name, params=p, json_body=body)
+        return res.get("d") if isinstance(res, dict) else None
 
     def list_sites(self) -> list[dict[str, Any]]:
-        return self._call("GET", "GetUserSites") or []
+        raw = self._call("GET", "GetUserSites")
+        return [item for item in raw if isinstance(item, dict)] if isinstance(raw, list) else []
 
     def _rows(self, name: str, site_url: str, key_field: str, key_name: str) -> list[MetricRow]:
         rows = []
-        for r in self._call("GET", name, {"siteUrl": site_url}) or []:
-            imp, clk = float(r.get("Impressions", 0)), float(r.get("Clicks", 0))
+        raw = self._call("GET", name, {"siteUrl": site_url})
+        items = raw if isinstance(raw, list) else []
+        for r in items:
+            if not isinstance(r, dict):
+                continue
+            imp = _safe_finite_float(r.get("Impressions", 0), 0.0)
+            clk = _safe_finite_float(r.get("Clicks", 0), 0.0)
+            pos = _safe_opt_finite_float(r.get("AvgImpressionPosition"))
             rows.append(MetricRow({key_name: str(r.get(key_field, "")), "date": _date(r.get("Date"))},
-                                  clk, imp, (clk / imp) if imp else 0.0, r.get("AvgImpressionPosition")))
+                                  clk, imp, (clk / imp) if imp else 0.0, pos))
         return rows
 
     def query_stats(self, site_url: str) -> list[MetricRow]:
@@ -74,8 +122,13 @@ class BingWebmaster(Provider):
 
     def rank_and_traffic(self, site_url: str) -> list[MetricRow]:
         rows = []
-        for r in self._call("GET", "GetRankAndTrafficStats", {"siteUrl": site_url}) or []:
-            imp, clk = float(r.get("Impressions", 0)), float(r.get("Clicks", 0))
+        raw = self._call("GET", "GetRankAndTrafficStats", {"siteUrl": site_url})
+        items = raw if isinstance(raw, list) else []
+        for r in items:
+            if not isinstance(r, dict):
+                continue
+            imp = _safe_finite_float(r.get("Impressions", 0), 0.0)
+            clk = _safe_finite_float(r.get("Clicks", 0), 0.0)
             rows.append(MetricRow({"date": _date(r.get("Date"))}, clk, imp, (clk / imp) if imp else 0.0))
         return rows
 
@@ -94,8 +147,8 @@ class IndexNow(Provider):
         self.require()
         if not urls:
             raise ValueError("no urls")
-        host = urllib.parse.urlparse(urls[0]).netloc
-        if any(urllib.parse.urlparse(u).netloc != host for u in urls):
+        host = _safe_netloc(urls[0])
+        if any(_safe_netloc(u) != host for u in urls):
             raise ValueError("all urls must share one host")
         body = {"host": host, "key": self.env("INDEXNOW_KEY"), "urlList": urls}
         if key_location:

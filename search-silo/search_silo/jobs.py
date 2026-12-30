@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import math
 import os
 import re
 import sys
@@ -38,6 +39,30 @@ STEP_ORDER = ["import_gsc", "import_bing", "site_audit", "research", "volumes", 
 KEYWORD_STEPS = {"research", "volumes", "serp_features", "ai_citations", "export_briefs"}
 DETAIL_MAX = 300
 DEFAULT_ENGINES = ["google", "bing"]
+
+
+def _safe_domain_of(value: Any) -> str:
+    if not isinstance(value, str):
+        return ""
+    raw = value.strip()
+    if not raw:
+        return ""
+    try:
+        return domain_of(raw)
+    except (ValueError, TypeError):
+        return ""
+
+
+def _safe_nonneg_int(value: Any, default: int = 0) -> int:
+    if value is None or isinstance(value, bool) or value == "":
+        return default
+    if isinstance(value, float) and not math.isfinite(value):
+        return default
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return default
+    return parsed if parsed >= 0 else default
 
 
 def _opt_str(site: dict[str, Any], key: str, label: str) -> str | None:
@@ -138,7 +163,9 @@ def validate_config(data: Any, base_dir: str | None = None) -> dict[str, Any]:
         if not isinstance(raw, dict):
             raise ValueError(f"sites[{i}] must be an object")
         site = _validate_site(raw, i, base_dir)
-        key = domain_of(site["domain"])
+        key = _safe_domain_of(site["domain"])
+        if not key:
+            raise ValueError(f"site {site['domain']!r}: invalid domain")
         if key in seen:
             raise ValueError(f"duplicate domain {site['domain']!r} in 'sites'")
         seen.add(key)
@@ -156,14 +183,15 @@ def load_config(path: str) -> dict[str, Any]:
 def _keywords(site: dict[str, Any], store: Store) -> list[str]:
     """Configured keywords, keywords file, then the top Search Console queries by impressions
     from the most recent stored window. Duplicates (ignoring case) are dropped."""
-    kws: list[str] = list(site.get("keywords") or [])
+    raw_kws = site.get("keywords")
+    kws: list[str] = [k for k in raw_kws if isinstance(k, str)] if isinstance(raw_kws, list) else []
     if site.get("keywords_file"):
         with open(site["keywords_file"], encoding="utf-8") as fh:
             for line in fh:
                 line = line.strip()
                 if line and not line.startswith("#"):
                     kws.append(line)
-    top = int(site.get("use_search_console_queries") or 0)
+    top = _safe_nonneg_int(site.get("use_search_console_queries"), 0)
     gsc_site = site.get("search_console_site")
     if top > 0 and gsc_site:
         sdom = store.scope_domain()
@@ -433,7 +461,7 @@ def run_all(config: dict[str, Any]) -> dict[str, Any]:
 
 
 def _norm_domain(value: str) -> str:
-    return domain_of(value.strip())
+    return _safe_domain_of(value)
 
 
 def ensure_job_runs_table(store: Store) -> None:
