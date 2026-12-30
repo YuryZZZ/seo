@@ -3,7 +3,7 @@
 - **Status:** COMPLETED (verified locally 2026-12-30T11:43:34Z)
 - **Date:** 2026-12-30
 - **Owner:** `neon-3` (Cross-App Local E2E Bridge Verification & Task Doc)
-- **Related Prior Task:** `docs/tasks/TASK-146-cross-app-local-e2e-bridge.md` (already committed on `master` as `b1950b8`)
+- **Companion Task Doc:** [TASK-146-cross-app-local-e2e-bridge.md](./TASK-146-cross-app-local-e2e-bridge.md) — primary TASK-146 implementation doc (already committed on `master` as `b1950b8`); this file is the companion independent live-bridge verification record.
 
 ---
 
