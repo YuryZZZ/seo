@@ -1,7 +1,9 @@
 from datetime import datetime, timezone
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from pathlib import Path
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 import logging
 import sys
 import os
@@ -54,14 +56,27 @@ def include_routes():
 
 include_routes()
 
+_DASHBOARD_PATH = Path(__file__).resolve().parents[2] / "dashboard.html"
+
+
 @app.get("/", tags=["root"])
 async def root():
     return {
         "name": settings.api_title,
         "version": settings.api_version,
         "docs": "/docs",
-        "openapi": "/openapi.json"
+        "openapi": "/openapi.json",
+        "dashboard": "/dashboard",
     }
+
+
+@app.get("/dashboard", tags=["ui"], include_in_schema=True)
+@app.get("/dashboard.html", tags=["ui"], include_in_schema=False)
+async def dashboard():
+    """Serve local SEO/GEO API Dashboard UI when bundled."""
+    if not _DASHBOARD_PATH.is_file():
+        raise HTTPException(status_code=404, detail="Dashboard UI file not found")
+    return FileResponse(_DASHBOARD_PATH, media_type="text/html")
 
 
 @app.get("/health", tags=["health"])

@@ -4,14 +4,19 @@ FastAPI server with all agent endpoints
 """
 import os
 import logging
+from datetime import datetime, timezone
+from pathlib import Path
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 import uvicorn
 
+from src.api.exceptions import register_exception_handlers
 from src.api.routes import include_routers
 from src.middleware_security import SecurityHeadersMiddleware, RateLimitingMiddleware
+
+_DASHBOARD_PATH = Path(__file__).resolve().parents[1] / "dashboard.html"
 
 # Configure logging
 logging.basicConfig(
@@ -26,27 +31,30 @@ async def lifespan(app: FastAPI):
     """Application lifespan handler for startup/shutdown events."""
     # Startup
     logger.info("🚀 Starting SEO/GEO Framework API...")
-    
-    # Initialize database pool (if configured)
-    try:
-        from src.database import init_db_pool
-        await init_db_pool()
-        logger.info("✅ Database pool initialized")
-    except Exception as e:
-        logger.warning(f"Database pool not initialized: {e}")
-    
+
+    # Initialize database pool only when an external database URL is configured
+    if os.getenv("DATABASE_URL"):
+        try:
+            from src.database import init_db_pool
+            await init_db_pool()
+            logger.info("✅ Database pool initialized")
+        except Exception as e:
+            logger.warning(f"Database pool not initialized: {e}")
+    else:
+        logger.info("Running in local mode without external DATABASE_URL; using local storage fallback")
+
     yield
-    
+
     # Shutdown
     logger.info("🛑 Shutting down SEO/GEO Framework API...")
-    
-    # Close database pool
-    try:
-        from src.database import close_db_pool
-        await close_db_pool()
-        logger.info("✅ Database pool closed")
-    except Exception as e:
-        logger.warning(f"Error closing database pool: {e}")
+
+    if os.getenv("DATABASE_URL"):
+        try:
+            from src.database import close_db_pool
+            await close_db_pool()
+            logger.info("✅ Database pool closed")
+        except Exception as e:
+            logger.warning(f"Error closing database pool: {e}")
 
 
 app = FastAPI(
@@ -95,17 +103,22 @@ app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(RateLimitingMiddleware, max_requests=100, window_seconds=60)
 
 
-# Exception handler
+# Exception handlers
+register_exception_handlers(app)
+
+
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     """Global exception handler for consistent error responses."""
     logger.error(f"Unhandled exception: {exc}", exc_info=True)
+    request_time = getattr(request.state, "request_time", None)
+    timestamp = str(request_time) if request_time else datetime.now(timezone.utc).isoformat()
     return JSONResponse(
         status_code=500,
         content={
             "error": "Internal server error",
             "detail": str(exc),
-            "timestamp": str(request.state.get("request_time", ""))
+            "timestamp": timestamp
         }
     )
 
@@ -122,11 +135,21 @@ async def root():
         "version": "1.0.0",
         "status": "operational",
         "docs": "/docs",
+        "dashboard": "/dashboard",
         "agents": 10,
         "validation_gates": 12,
         "core_columns": 80,
         "extended_columns": 80
     }
+
+
+@app.get("/dashboard")
+@app.get("/dashboard.html", include_in_schema=False)
+async def dashboard():
+    """Serve local SEO/GEO API Dashboard UI when bundled."""
+    if not _DASHBOARD_PATH.is_file():
+        raise HTTPException(status_code=404, detail="Dashboard UI file not found")
+    return FileResponse(_DASHBOARD_PATH, media_type="text/html")
 
 
 @app.get("/health")
@@ -138,35 +161,37 @@ async def health_check():
     }
 
 
-@app.get("/api/v1/profile")
-async def profile_endpoint():
-    """Performance profiling endpoint."""
-    import psutil
-    process = psutil.Process()
-    memory_info = process.memory_info()
-    return {
-        "cpu_percent": psutil.cpu_percent(),
-        "memory_rss_mb": memory_info.rss / (1024 * 1024),
-        "memory_vms_mb": memory_info.vms / (1024 * 1024),
-        "threads": process.num_threads()
-    }
-
-
 @app.get("/ready")
 async def readiness_check():
-    """Readiness check endpoint."""
-    # Check database connectivity
-    db_ready = True
-    try:
-        from src.database import check_db_connection
-        db_ready = await check_db_connection()
-    except Exception:
+    """Readiness check endpoint with local fallback when DATABASE_URL is unset."""
+    if os.getenv("DATABASE_URL"):
         db_ready = False
-    
+        try:
+            from src.database import check_db_connection
+            db_ready = bool(await check_db_connection())
+        except Exception:
+            db_ready = False
+        return {
+            "ready": db_ready,
+            "mode": "database",
+            "checks": {
+                "database": "ok" if db_ready else "error"
+            }
+        }
+
+    job_store_ok = False
+    try:
+        from src.api.job_store import get_job_store
+        job_store_ok = get_job_store() is not None
+    except Exception:
+        job_store_ok = False
+
     return {
-        "ready": db_ready,
+        "ready": job_store_ok,
+        "mode": "local",
         "checks": {
-            "database": "ok" if db_ready else "error"
+            "database": "local_fallback",
+            "job_store": "ok" if job_store_ok else "error",
         }
     }
 

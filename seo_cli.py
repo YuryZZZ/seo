@@ -19,6 +19,7 @@ def parse_args():
     # Sitemap command
     sitemap_parser = subparsers.add_parser("sitemap", help="Generate sitemap")
     sitemap_parser.add_argument("url", help="Base URL")
+    sitemap_parser.add_argument("--output", "-o", help="Optional output file path for generated XML")
     
     # Serve command
     serve_parser = subparsers.add_parser("serve", help="Run the API server locally")
@@ -49,6 +50,29 @@ def run_audit(url: str, max_pages: int):
     except ImportError:
         print("Error: Could not import auditor. Make sure you are in the project root.")
         sys.exit(1)
+
+def run_sitemap(url: str, output: str = None):
+    from datetime import datetime, timezone
+    from src.sitemap_generator import SitemapGenerator
+
+    xml_output = SitemapGenerator.generate([
+        {
+            "loc": url,
+            "lastmod": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+            "changefreq": "weekly",
+            "priority": "1.0",
+        }
+    ])
+    if output:
+        out_dir = os.path.dirname(os.path.abspath(output))
+        if out_dir:
+            os.makedirs(out_dir, exist_ok=True)
+        with open(output, "w", encoding="utf-8") as f:
+            f.write(xml_output)
+        print(f"Sitemap written to {output}")
+    else:
+        print(xml_output)
+
 
 def run_serve(port: int):
     print(f"Starting server on port {port}...")
@@ -95,6 +119,7 @@ def run_pseo(data_path: str, title_tmpl: str, meta_tmpl: str, h1_tmpl: str, body
             
         file_path = os.path.join(out_dir, filename)
         
+        body_html = rendered['body'].replace('\n', '<br>')
         html_content = f"""<!DOCTYPE html>
 <html>
 <head>
@@ -104,7 +129,7 @@ def run_pseo(data_path: str, title_tmpl: str, meta_tmpl: str, h1_tmpl: str, body
 <body>
     <h1>{rendered['h1']}</h1>
     <div>
-        {rendered['body'].replace('\n', '<br>')}
+        {body_html}
     </div>
 </body>
 </html>"""
@@ -119,6 +144,8 @@ def main():
     
     if args.command == "audit":
         run_audit(args.url, args.max_pages)
+    elif args.command == "sitemap":
+        run_sitemap(args.url, getattr(args, "output", None))
     elif args.command == "serve":
         run_serve(args.port)
     elif args.command == "pseo":

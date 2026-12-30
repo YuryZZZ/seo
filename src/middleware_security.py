@@ -8,20 +8,30 @@ from starlette.types import ASGIApp
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     """Adds security headers to responses."""
-    
+
+    _RELAXED_CSP_PATHS = {"/docs", "/redoc", "/dashboard", "/dashboard.html"}
+
     def __init__(self, app: ASGIApp):
         super().__init__(app)
-        
+
     async def dispatch(self, request: Request, call_next) -> Response:
         response = await call_next(request)
-        
+
         # Security headers
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-XSS-Protection"] = "1; mode=block"
-        response.headers["Content-Security-Policy"] = "default-src 'self'"
-        
+        if request.url.path in self._RELAXED_CSP_PATHS:
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; "
+                "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                "img-src 'self' data: https://fastapi.tiangolo.com"
+            )
+        else:
+            response.headers["Content-Security-Policy"] = "default-src 'self'"
+
         return response
 
 

@@ -685,7 +685,11 @@ async def stream_job_events(
 
 
 @router.get("/jobs")
-async def list_jobs(limit: int = 10, offset: int = 0, status: Optional[str] = None):
+async def list_jobs(
+    limit: int = Query(10, ge=1, le=200, description="Maximum number of jobs to return"),
+    offset: int = Query(0, ge=0, description="Number of jobs to skip"),
+    status: Optional[str] = None,
+):
     async with _jobs_lock:
         total = job_store.count(status=status)
         paginated_jobs = job_store.list(limit=limit, offset=offset, status=status)
