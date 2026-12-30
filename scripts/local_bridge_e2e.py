@@ -828,7 +828,7 @@ def verify_waterfall_local_http_endpoints(
                     ]
                 },
             }
-            probe_file.write_text(json.dumps(probe_event) + "\n", encoding="utf-8")
+            probe_file.write_text(json.dumps(probe_event, allow_nan=False) + "\n", encoding="utf-8")
             os.environ["WATERFALL_LOCAL_TRACES_FILE"] = str(probe_file)
             try:
                 r_status, r_hdrs, r_raw = _loopback_http_get(port, "/v2/local-traces?limit=10")
@@ -997,7 +997,7 @@ def verify_waterfall_local_http_endpoints(
                 }
             ],
         }
-        sd_payload_bytes = json.dumps(sd_payload).encode("utf-8")
+        sd_payload_bytes = json.dumps(sd_payload, allow_nan=False).encode("utf-8")
         sd_status, sd_hdrs, sd_raw = _loopback_http_request(
             port,
             "POST",
@@ -1045,7 +1045,7 @@ def verify_waterfall_local_http_endpoints(
         sd_bad_cases: list[tuple[str, bytes]] = [
             ("empty_object", b"{}"),
             ("malformed_json", b"{not-valid-json"),
-            ("invalid_url", json.dumps({"url": "http://[::1"}).encode("utf-8")),
+            ("invalid_url", json.dumps({"url": "http://[::1"}, allow_nan=False).encode("utf-8")),
         ]
         sd_bad_results: list[dict[str, Any]] = []
         for case_name, raw_payload in sd_bad_cases:
@@ -1891,7 +1891,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     report = run_local_bridge_e2e(runtime_dir=args.runtime_dir)
     if args.json_output:
-        print(json.dumps(report, indent=2))
+        print(json.dumps(report, indent=2, allow_nan=False))
     else:
         print(format_bridge_table(report))
     return 0 if report["ok"] else 1

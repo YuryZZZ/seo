@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 from contextlib import redirect_stdout
 import hashlib
 import io
@@ -412,3 +413,63 @@ class TestRunLocalStackCrossServiceUrlsAndBridgeCheck:
         table = launcher.format_report_table(report)
         assert "3-App Local E2E Bridge" in table
         assert "ALL 3 SERVICES PASSED" in table
+
+
+class TestFiveCoreLocalOperatorClisStrictJsonGate:
+    CORE_OPERATOR_CLIS = (
+        "scripts/local_doctor.py",
+        "scripts/run_local_test_suite.py",
+        "scripts/validate_costs_contracts_outputs.py",
+        "scripts/local_bridge_e2e.py",
+        "scripts/run_local_stack.py",
+    )
+
+    def test_all_five_core_local_operator_clis_enforce_allow_nan_false(self) -> None:
+        """AST gate: every json.dumps(...) across all 5 core local operator CLIs must pass allow_nan=False."""
+        violations: list[str] = []
+        counts: dict[str, int] = {}
+
+        for rel_path in self.CORE_OPERATOR_CLIS:
+            file_path = REPO_ROOT / rel_path
+            assert file_path.is_file(), f"Missing core local operator CLI: {rel_path}"
+            tree = ast.parse(file_path.read_text(encoding="utf-8"), filename=rel_path)
+            dumps_calls = 0
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                is_json_dumps = (
+                    isinstance(node.func, ast.Attribute)
+                    and node.func.attr == "dumps"
+                    and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id == "json"
+                )
+                if not is_json_dumps:
+                    continue
+                dumps_calls += 1
+                allow_nan_kw = next(
+                    (kw for kw in node.keywords if kw.arg == "allow_nan"),
+                    None,
+                )
+                if (
+                    allow_nan_kw is None
+                    or not isinstance(allow_nan_kw.value, ast.Constant)
+                    or allow_nan_kw.value.value is not False
+                ):
+                    violations.append(f"{rel_path}:{node.lineno}")
+            counts[rel_path] = dumps_calls
+            assert dumps_calls >= 1, f"Expected >= 1 json.dumps call in {rel_path}"
+
+        assert violations == [], (
+            f"Found json.dumps() calls missing strict allow_nan=False in core local operator CLIs: {violations}"
+        )
+        assert counts["scripts/local_bridge_e2e.py"] >= 4
+
+    def test_local_bridge_e2e_cli_rejects_non_finite_json_output(self) -> None:
+        """Runtime proof: local_bridge_e2e.main(['--json']) rejects NaN/Inf via strict RFC-8259 JSON."""
+        with patch.object(
+            bridge,
+            "run_local_bridge_e2e",
+            return_value={"ok": True, "elapsed_ms": float("nan")},
+        ):
+            with pytest.raises(ValueError):
+                bridge.main(["--json"])
