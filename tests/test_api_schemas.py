@@ -1,5 +1,5 @@
 import pytest
-from datetime import datetime
+from datetime import datetime, timezone
 from uuid import UUID
 import sys
 import os
@@ -12,12 +12,12 @@ from src.api.schemas import (
 
 class TestHealthResponse:
     def test_health_response_creation(self):
-        resp = HealthResponse(status="healthy", version="1.0.0", timestamp=datetime.utcnow())
+        resp = HealthResponse(status="healthy", version="1.0.0", timestamp=datetime.now(timezone.utc))
         assert resp.status == "healthy"
 
     def test_health_response_forbids_extra(self):
         with pytest.raises(Exception):
-            HealthResponse(status="healthy", version="1.0.0", timestamp=datetime.utcnow(), extra="field")
+            HealthResponse(status="healthy", version="1.0.0", timestamp=datetime.now(timezone.utc), extra="field")
 
 class TestJobSubmitRequest:
     def test_valid_job_request(self):
@@ -47,7 +47,7 @@ class TestJobResponse:
         job = JobResponse(
             job_id=UUID("12345678-1234-5678-1234-567812345678"),
             status="pending",
-            created_at=datetime.utcnow()
+            created_at=datetime.now(timezone.utc)
         )
         assert job.status == "pending"
         assert job.result is None

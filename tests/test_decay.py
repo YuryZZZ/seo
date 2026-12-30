@@ -1,7 +1,7 @@
 import pytest
 import os
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
@@ -19,11 +19,11 @@ class TestDecayAutoRefresh:
         analyzer = ContentDecayAnalyzer(time_decay_half_life_days=100.0)
         
         # Test case: 0 days elapsed -> 0 decay score
-        now_iso = datetime.utcnow().isoformat()
+        now_iso = datetime.now(timezone.utc).isoformat()
         assert analyzer.calculate_time_decay(now_iso) == 0.0
         
         # Test case: 100 days elapsed (one half life) -> decay score should be around 0.5 (1.0 - exp(-ln(2)*1))
-        half_life_ago = (datetime.utcnow() - timedelta(days=100)).isoformat()
+        half_life_ago = (datetime.now(timezone.utc) - timedelta(days=100)).isoformat()
         assert 0.49 <= analyzer.calculate_time_decay(half_life_ago) <= 0.51
 
     def test_calculate_traffic_drop(self):
@@ -41,7 +41,7 @@ class TestDecayAutoRefresh:
         analyzer = ContentDecayAnalyzer(time_decay_half_life_days=100.0)
         
         # 100 days ago (time decay = 0.5)
-        last_modified = (datetime.utcnow() - timedelta(days=100)).isoformat()
+        last_modified = (datetime.now(timezone.utc) - timedelta(days=100)).isoformat()
         # Current 150 clicks vs 900 baseline clicks (traffic drop = 0.5)
         # Score = 0.5 * 0.7 + 0.5 * 0.3 = 0.5
         score = analyzer.calculate_decay_score(
