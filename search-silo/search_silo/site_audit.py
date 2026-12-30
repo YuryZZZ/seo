@@ -5,6 +5,8 @@ site-level issues are summarised from those measurements. Nothing is guessed: a 
 or page that cannot be read is recorded in `errors`."""
 from __future__ import annotations
 
+import ipaddress
+import math
 import re
 import statistics
 import time
@@ -34,13 +36,99 @@ ISSUE_NAMES = [
 # Statuses that get their own issue key instead of being counted under non_200.
 _BLOCKED_ISSUES = {"blocked_by_robots": "blocked_by_robots", "blocked_unsafe_url": "blocked_unsafe_url"}
 _XML_DECL = re.compile(r"^\ufeff?\s*<\?xml[^>]*\?>")
+_NON_HTTP_SCHEME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+-]*:(?!\d+(?:[/?#]|$))")
+_HOST_LABEL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+_NUMERIC_LABEL_RE = re.compile(r"^(?:0[xX][0-9a-fA-F]+|[0-9]+)$")
+_DISALLOWED_HOST_SUFFIXES = (".localhost", ".local", ".internal")
+
+
+def _is_public_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        if not _is_public_ip(ip.ipv4_mapped):
+            return False
+    return bool(
+        ip.is_global
+        and not (
+            ip.is_private
+            or ip.is_loopback
+            or ip.is_link_local
+            or ip.is_reserved
+            or ip.is_multicast
+            or ip.is_unspecified
+        )
+    )
+
+
+def _is_valid_public_host(host: str | None) -> bool:
+    if not isinstance(host, str):
+        return False
+    h = host.strip().lower().rstrip(".")
+    if not h or len(h) > 253 or "%" in h:
+        return False
+    if h == "localhost" or h.endswith(_DISALLOWED_HOST_SUFFIXES):
+        return False
+    try:
+        ip = ipaddress.ip_address(h)
+    except ValueError:
+        ip = None
+    if ip is not None:
+        return _is_public_ip(ip)
+    if "." not in h:
+        return False
+    labels = h.split(".")
+    if all(_NUMERIC_LABEL_RE.match(lbl) for lbl in labels):
+        return False
+    if _NUMERIC_LABEL_RE.match(labels[-1]):
+        return False
+    return all(_HOST_LABEL_RE.match(lbl) is not None for lbl in labels)
+
+
+def _parse_valid_http_url(url: Any) -> urllib.parse.ParseResult | None:
+    if not isinstance(url, str):
+        return None
+    u = url.strip()
+    if not u or any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in u):
+        return None
+    try:
+        parts = urllib.parse.urlparse(u)
+        scheme = parts.scheme.lower()
+        if scheme not in ("http", "https"):
+            return None
+        if not parts.netloc or parts.username is not None or parts.password is not None:
+            return None
+        port = parts.port
+        host = parts.hostname
+    except ValueError:
+        return None
+    if port is not None and not (1 <= port <= 65535):
+        return None
+    if not _is_valid_public_host(host):
+        return None
+    return parts
+
+
+def _finite_num(v: Any) -> int | float | None:
+    if v is None or isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    try:
+        f = float(v)
+    except (ValueError, OverflowError):
+        return None
+    return v if math.isfinite(f) else None
 
 
 def _root(site: str) -> str:
-    if "//" not in site:
-        site = "https://" + site
-    p = urllib.parse.urlparse(site)
-    return f"{p.scheme}://{p.netloc}"
+    if not isinstance(site, str):
+        raise ValueError("invalid or unsafe site URL")
+    s = site.strip()
+    if not s:
+        raise ValueError("empty site URL")
+    if "://" not in s and not _NON_HTTP_SCHEME_RE.match(s):
+        s = "https://" + s
+    p = _parse_valid_http_url(s)
+    if p is None:
+        raise ValueError(f"invalid or unsafe site URL: {s[:120]}")
+    return f"{p.scheme.lower()}://{p.netloc}"
 
 
 def _fetch(url: str, errors: list[str]) -> str | None:
@@ -57,6 +145,8 @@ def _fetch(url: str, errors: list[str]) -> str | None:
 
 def _robots_sitemaps(text: str) -> list[str]:
     out: list[str] = []
+    if not isinstance(text, str):
+        return out
     for line in text.splitlines():
         key, sep, value = line.partition(":")
         if not sep or key.strip().lower() != "sitemap":
@@ -67,14 +157,23 @@ def _robots_sitemaps(text: str) -> list[str]:
     return out
 
 
-def _local(tag: str) -> str:
+def _local(tag: Any) -> str:
+    if not isinstance(tag, str):
+        return ""
     return tag.rsplit("}", 1)[-1].lower()
 
 
 def _parse_sitemap(text: str) -> tuple[str, list[str]]:
     """Return ('sitemapindex', child sitemap locs) or ('urlset', page locs).
     Namespace-agnostic. Raises ET.ParseError or ValueError for anything else."""
-    root = ET.fromstring(_XML_DECL.sub("", text.lstrip("\ufeff"), count=1))
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("empty sitemap")
+    cleaned = _XML_DECL.sub("", text.lstrip("\ufeff"), count=1).strip()
+    if not cleaned:
+        raise ValueError("empty sitemap")
+    if "<!entity" in cleaned.lower():
+        raise ValueError("XML entities are not allowed in sitemaps")
+    root = ET.fromstring(cleaned)
     kind = _local(root.tag)
     if kind not in ("sitemapindex", "urlset"):
         raise ValueError(f"root element <{kind}> is not a sitemap")
@@ -84,14 +183,19 @@ def _parse_sitemap(text: str) -> tuple[str, list[str]]:
         if _local(entry.tag) != entry_tag:
             continue
         for node in entry:
-            if _local(node.tag) == "loc" and (node.text or "").strip():
+            if _local(node.tag) == "loc" and isinstance(node.text, str) and node.text.strip():
                 locs.append(node.text.strip())
                 break
     return kind, locs
 
 
 def _same_site(url: str, domain: str) -> bool:
-    return urllib.parse.urlparse(url).scheme in ("http", "https") and domain_of(url) == domain
+    if not domain or _parse_valid_http_url(url) is None:
+        return False
+    try:
+        return domain_of(url.strip()) == domain
+    except (ValueError, TypeError):
+        return False
 
 
 def discover_urls(site: str, limit: int = 500) -> dict[str, Any]:
@@ -100,7 +204,15 @@ def discover_urls(site: str, limit: int = 500) -> dict[str, Any]:
     Returns {"site", "sitemaps" (sitemaps read successfully), "urls" (unique, same domain,
     at most `limit`), "truncated" (True when URLs or child sitemaps were left out),
     "errors" (everything that could not be read or was skipped)}."""
-    root = _root(site)
+    try:
+        root = _root(site)
+    except ValueError as exc:
+        return {"site": site.strip() if isinstance(site, str) else "", "sitemaps": [], "urls": [],
+                "truncated": False, "errors": [str(exc)]}
+    try:
+        limit = max(0, int(limit))
+    except (TypeError, ValueError):
+        limit = 500
     domain = domain_of(root)
     errors: list[str] = []
     robots = _fetch(root + "/robots.txt", errors)
@@ -119,13 +231,20 @@ def discover_urls(site: str, limit: int = 500) -> dict[str, Any]:
     truncated = False
     while queue and not truncated:
         sm_url, is_child = queue.pop(0)
-        if sm_url in seen:
+        if not isinstance(sm_url, str):
+            continue
+        sm_url = sm_url.strip()
+        if not sm_url or sm_url in seen:
             continue
         seen.add(sm_url)
+        sm_parts = _parse_valid_http_url(sm_url)
+        if sm_parts is None:
+            errors.append(f"{sm_url}: invalid or unsafe sitemap URL skipped")
+            continue
         if not _same_site(sm_url, domain):
             errors.append(f"{sm_url}: sitemap on another host skipped")
             continue
-        if urllib.parse.urlparse(sm_url).path.lower().endswith(".gz"):
+        if sm_parts.path.lower().endswith(".gz"):
             errors.append(f"{sm_url}: gzip sitemap skipped (compressed sitemaps are not read)")
             continue
         if is_child:
@@ -139,7 +258,7 @@ def discover_urls(site: str, limit: int = 500) -> dict[str, Any]:
             continue
         try:
             kind, locs = _parse_sitemap(text)
-        except (ET.ParseError, ValueError) as exc:
+        except (ET.ParseError, ValueError, TypeError) as exc:
             errors.append(f"{sm_url}: not a valid sitemap ({str(exc)[:120]})")
             continue
         sitemaps.append(sm_url)
@@ -147,6 +266,9 @@ def discover_urls(site: str, limit: int = 500) -> dict[str, Any]:
             queue.extend((loc, True) for loc in locs)
             continue
         for loc in locs:
+            if _parse_valid_http_url(loc) is None:
+                errors.append(f"{loc}: invalid or unsafe URL skipped")
+                continue
             if loc in url_seen or not _same_site(loc, domain):
                 continue
             url_seen.add(loc)
@@ -160,22 +282,29 @@ def discover_urls(site: str, limit: int = 500) -> dict[str, Any]:
 
 def _page_issues(a: dict[str, Any]) -> list[str]:
     found: list[str] = []
-    title = (a.get("title") or "").strip()
+    title = a.get("title").strip() if isinstance(a.get("title"), str) else ""
+    title_len = _finite_num(a.get("title_length"))
+    if title_len is None:
+        title_len = len(title)
     if not title:
         found.append("missing_title")
-    elif a.get("title_length", len(title)) > TITLE_MAX:
+    elif title_len > TITLE_MAX:
         found.append("title_too_long")
-    desc = (a.get("meta_description") or "").strip()
+    desc = a.get("meta_description").strip() if isinstance(a.get("meta_description"), str) else ""
+    desc_len = _finite_num(a.get("meta_description_length"))
+    if desc_len is None:
+        desc_len = len(desc)
     if not desc:
         found.append("missing_meta_description")
-    elif a.get("meta_description_length", len(desc)) > META_MAX:
+    elif desc_len > META_MAX:
         found.append("meta_description_too_long")
-    h1 = a.get("h1_count")
+    h1 = _finite_num(a.get("h1_count"))
     if h1 == 0:
         found.append("missing_h1")
     elif h1 is not None and h1 > 1:
         found.append("multiple_h1")
-    if a.get("word_count") is not None and a["word_count"] < THIN_WORDS:
+    wc = _finite_num(a.get("word_count"))
+    if wc is not None and wc < THIN_WORDS:
         found.append("thin_content")
     if not a.get("schema_types"):
         found.append("no_structured_data")
@@ -183,20 +312,26 @@ def _page_issues(a: dict[str, Any]) -> list[str]:
         found.append("no_author")
     if not (a.get("date_published") or a.get("date_modified")):
         found.append("no_dates")
-    if (a.get("images_missing_alt") or 0) > 0:
+    missing_alt = _finite_num(a.get("images_missing_alt"))
+    if missing_alt is not None and missing_alt > 0:
         found.append("images_missing_alt")
     if not a.get("has_open_graph"):
         found.append("no_open_graph")
-    robots = (a.get("robots_meta") or "").lower()
+    robots = a.get("robots_meta").lower() if isinstance(a.get("robots_meta"), str) else ""
     if "noindex" in robots:
         found.append("noindex")
     if "nosnippet" in robots:
         found.append("nosnippet")
-    canonical = a.get("canonical") or ""
+    canonical = a.get("canonical").strip() if isinstance(a.get("canonical"), str) else ""
     if canonical:
-        served = urllib.parse.urlparse(a.get("final_url") or a.get("url", "")).netloc.lower()
-        canon_host = urllib.parse.urlparse(urllib.parse.urljoin(a.get("final_url") or a.get("url", ""),
-                                                                canonical)).netloc.lower()
+        base_url = a.get("final_url") if isinstance(a.get("final_url"), str) and a.get("final_url") else (
+            a.get("url") if isinstance(a.get("url"), str) else ""
+        )
+        try:
+            served = urllib.parse.urlparse(base_url).netloc.lower()
+            canon_host = urllib.parse.urlparse(urllib.parse.urljoin(base_url, canonical)).netloc.lower()
+        except ValueError:
+            served, canon_host = "", ""
         # www vs non-www counts as a mismatch on purpose: they are different hosts to a crawler
         if canon_host and canon_host != served:
             found.append("canonical_points_elsewhere")
@@ -207,17 +342,18 @@ def _duplicates(ok: list[dict[str, Any]], key: str) -> list[dict[str, Any]]:
     groups: dict[str, list[str]] = {}
     shown: dict[str, str] = {}
     for a in ok:
-        raw = " ".join((a.get(key) or "").split())
+        val = a.get(key)
+        raw = " ".join(val.split()) if isinstance(val, str) else ""
         if not raw:
             continue
         norm = raw.lower()          # case and spacing differences still count as the same copy
-        groups.setdefault(norm, []).append(a["url"])
+        groups.setdefault(norm, []).append(a.get("url", ""))
         shown.setdefault(norm, raw)
     return [{"value": shown[n], "urls": urls} for n, urls in groups.items() if len(urls) > 1]
 
 
 def _median(ok: list[dict[str, Any]], key: str) -> float | None:
-    vals = [a[key] for a in ok if isinstance(a.get(key), (int, float))]
+    vals = [v for a in ok if (v := _finite_num(a.get(key))) is not None]
     return statistics.median(vals) if vals else None
 
 
@@ -225,19 +361,22 @@ def summarise(results: list[dict[str, Any]]) -> dict[str, Any]:
     """Pure function over audit dicts. Content checks use pages with status 'ok' only.
     Robots and unsafe-URL blocks have their own keys; every other non-ok status is counted
     under non_200."""
-    ok = [a for a in results if a.get("status") == "ok"]
+    valid = [a for a in results if isinstance(a, dict)]
+    ok = [a for a in valid if a.get("status") == "ok"]
     found: dict[str, list[str]] = {name: [] for name in ISSUE_NAMES}
     for a in ok:
+        url = a.get("url", "")
         for name in _page_issues(a):
-            found[name].append(a["url"])
-    for a in results:
+            found[name].append(url)
+    for a in valid:
         status = a.get("status")
         if status == "ok":
             continue
-        found[_BLOCKED_ISSUES.get(status, "non_200")].append(a["url"])
+        key = _BLOCKED_ISSUES.get(status, "non_200") if isinstance(status, str) else "non_200"
+        found[key].append(a.get("url", ""))
     return {
-        "pages": len(results),
-        "by_status": dict(Counter(a.get("status", "unknown") for a in results)),
+        "pages": len(valid),
+        "by_status": dict(Counter(a.get("status") if isinstance(a.get("status"), str) else "unknown" for a in valid)),
         "issues": {name: {"count": len(urls), "examples": urls[:EXAMPLES]} for name, urls in found.items()},
         "duplicates": {"titles": _duplicates(ok, "title"),
                        "meta_descriptions": _duplicates(ok, "meta_description")},
