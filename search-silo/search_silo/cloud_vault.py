@@ -353,7 +353,7 @@ def validate_trusted_destination_url(key_name: str, url: str) -> str:
 
 
 def encrypt_value(data: Any) -> str:
-    raw = json.dumps(data, separators=(",", ":")).encode("utf-8")
+    raw = json.dumps(data, separators=(",", ":"), allow_nan=False).encode("utf-8")
     key_bytes = _raw_secret()
     try:
         from cryptography.fernet import Fernet  # type: ignore
@@ -508,7 +508,7 @@ def save_oauth_client(store: Store, family: str, client_id: str, client_secret: 
 
 
 def _sign_state(payload: dict[str, Any]) -> str:
-    body = base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode("utf-8")).decode("ascii")
+    body = base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":"), allow_nan=False).encode("utf-8")).decode("ascii")
     sig = hmac.new(_signing_secret(), body.encode("ascii"), hashlib.sha256).hexdigest()
     return f"{body}.{sig}"
 
@@ -538,7 +538,7 @@ def _broker_signing_key() -> bytes:
 def _sign_broker_state(payload: dict[str, Any]) -> str:
     body = dict(payload)
     body["exp"] = int(time.time()) + 900
-    raw = base64.urlsafe_b64encode(json.dumps(body).encode("utf-8")).decode("utf-8")
+    raw = base64.urlsafe_b64encode(json.dumps(body, allow_nan=False).encode("utf-8")).decode("utf-8")
     sig = hmac.new(_broker_signing_key(), raw.encode("utf-8"), hashlib.sha256).hexdigest()
     return f"{raw}.{sig}"
 

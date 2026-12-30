@@ -1,12 +1,12 @@
-"""AST master gate & runtime hardening tests for Search Silo URL parsing and strict JSON (TASK-231).
+"""AST master gate & runtime hardening tests for Search Silo URL parsing and strict JSON (TASK-231 / TASK-234).
 
 Verifies:
 1. Strictly ZERO unguarded `urlparse()` / `urlsplit()` calls across ALL `search-silo/search_silo/**/*.py` files.
-2. 100% of `json.dumps()` and `json.dump()` calls across the 7 core Search Silo modules
-   (`app.py`, `api.py`, `store.py`, `export_brief.py`, `cli.py`, `jobs.py`, `selfcheck.py`)
-   explicitly enforce `allow_nan=False`.
+2. 100% of `json.dumps()` and `json.dump()` calls across ALL 47 `search-silo/search_silo/**/*.py` modules
+   (zero exclusions) explicitly enforce `allow_nan=False`.
 3. Runtime behavior of `app.py` `do_GET()` on malformed paths (HTTP 400), plus strict
-   non-finite float rejection in `api.py`, `export_brief.py`, `store.py`, and `selfcheck.py`.
+   non-finite float rejection in core & secondary modules (`api.py`, `export_brief.py`,
+   `store.py`, `selfcheck.py`, `cloud_vault.py`, `web_auth.py`).
 
 Strictly offline/local (zero GCP, zero external network, zero paid APIs).
 """
@@ -23,21 +23,13 @@ import pytest
 
 from search_silo import api as silo_api
 from search_silo import app as silo_app
+from search_silo import cloud_vault
 from search_silo import export_brief
 from search_silo import selfcheck
+from search_silo import web_auth
 from search_silo.store import Store
 
 SEARCH_SILO_PKG_DIR = Path(__file__).resolve().parents[1] / "search_silo"
-
-CORE_STRICT_JSON_FILES: tuple[str, ...] = (
-    "app.py",
-    "api.py",
-    "store.py",
-    "export_brief.py",
-    "cli.py",
-    "jobs.py",
-    "selfcheck.py",
-)
 
 
 def _catches_value_error(handler: ast.ExceptHandler) -> bool:
@@ -112,14 +104,16 @@ def test_zero_unguarded_urlparse_or_urlsplit_across_all_search_silo_modules() ->
     assert violations == [], "Unguarded urlparse/urlsplit calls found:\n" + "\n".join(violations)
 
 
-def test_core_search_silo_modules_enforce_allow_nan_false_on_all_json_dumps() -> None:
+def test_all_search_silo_modules_enforce_allow_nan_false_on_all_json_dumps() -> None:
+    py_files = sorted(SEARCH_SILO_PKG_DIR.rglob("*.py"))
+    assert len(py_files) >= 47, f"Expected >=47 search_silo modules, found {len(py_files)}"
+
     total_calls = 0
     violations: list[str] = []
 
-    for rel in CORE_STRICT_JSON_FILES:
-        py_file = SEARCH_SILO_PKG_DIR / rel
-        assert py_file.is_file(), f"Missing {py_file}"
-        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+    for py_file in py_files:
+        rel = py_file.relative_to(SEARCH_SILO_PKG_DIR).as_posix()
+        tree = ast.parse(py_file.read_text(encoding="utf-8-sig"), filename=str(py_file))
         for node in ast.walk(tree):
             if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
                 continue
@@ -136,7 +130,7 @@ def test_core_search_silo_modules_enforce_allow_nan_false_on_all_json_dumps() ->
             ):
                 violations.append(f"{rel}:{node.lineno} json.{node.func.attr}() missing allow_nan=False")
 
-    assert total_calls >= 28, f"Expected >=28 json.dump(s) calls across core modules, found {total_calls}"
+    assert total_calls >= 42, f"Expected >=42 json.dump(s) calls across all search_silo modules, found {total_calls}"
     assert violations == [], "json.dump(s) calls missing allow_nan=False:\n" + "\n".join(violations)
 
 
@@ -201,3 +195,13 @@ def test_strict_allow_nan_false_runtime_rejects_non_finite_floats(tmp_path: Path
     # selfcheck._sample catches ValueError and falls back safely to str(value)
     sample = selfcheck._sample({"metric": float("nan")}, [])
     assert isinstance(sample, str) and "metric" in sample
+
+    # Secondary modules (cloud_vault, web_auth) also reject non-finite floats strictly
+    with pytest.raises(ValueError):
+        cloud_vault.encrypt_value({"bad": float("nan")})
+
+    with pytest.raises(ValueError):
+        cloud_vault._sign_state({"exp": float("inf")})
+
+    with pytest.raises(ValueError):
+        web_auth._sign({"exp": float("nan")})

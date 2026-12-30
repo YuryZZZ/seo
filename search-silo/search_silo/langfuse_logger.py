@@ -78,7 +78,7 @@ def _post(path: str, payload: dict[str, Any], timeout: float = 6.0) -> bool:
     tok = base64.b64encode(f"{pk}:{sk}".encode("utf-8")).decode("ascii")
     req = urllib.request.Request(
         f"{validated_host}{path}",
-        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        data=json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8"),
         method="POST",
         headers={
             "Authorization": f"Basic {tok}",

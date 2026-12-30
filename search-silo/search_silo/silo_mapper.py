@@ -636,7 +636,7 @@ def trigger_langflow(flow_id: str, input_value: str,
     body: dict[str, Any] = {"input_value": input_value, "output_type": "chat", "input_type": "chat"}
     if model and model.strip():
         body["tweaks"] = {"LanguageModelComponent-FLeYF": {"model_name": model.strip()}}
-    payload = json.dumps(body).encode("utf-8")
+    payload = json.dumps(body, allow_nan=False).encode("utf-8")
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
     if key:
         headers["x-api-key"] = key

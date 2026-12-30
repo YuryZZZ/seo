@@ -319,7 +319,7 @@ def chat_completion(
     key = _api_key()
     req = urllib.request.Request(
         f"{base}/chat/completions",
-        data=json.dumps(payload).encode("utf-8"),
+        data=json.dumps(payload, allow_nan=False).encode("utf-8"),
         headers={
             "Authorization": f"Bearer {key}",
             "X-API-Key": key,

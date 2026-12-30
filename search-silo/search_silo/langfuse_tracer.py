@@ -164,7 +164,7 @@ def _post_batch(host: str, pub: str, sec: str, batch: list[dict[str, Any]], time
     if not _is_trusted_host(clean_host):
         return False
     auth = base64.b64encode(f"{pub}:{sec}".encode("utf-8")).decode("ascii")
-    payload = json.dumps({"batch": batch}, default=str).encode("utf-8")
+    payload = json.dumps({"batch": batch}, default=str, allow_nan=False).encode("utf-8")
     req = urllib.request.Request(
         f"{clean_host}/api/public/ingestion",
         data=payload,

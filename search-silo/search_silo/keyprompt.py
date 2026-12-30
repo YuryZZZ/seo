@@ -50,9 +50,9 @@ def main() -> int:
     try:
         values = _window(title, fields)
     except Exception as exc:       # no display or no tkinter
-        print(json.dumps({"error": type(exc).__name__}))
+        print(json.dumps({"error": type(exc).__name__}, allow_nan=False))
         return 1
-    print(json.dumps({"values": values}))
+    print(json.dumps({"values": values}, allow_nan=False))
     return 0
 
 

@@ -164,10 +164,21 @@ class TestCloudVaultMalformedInputHardening(unittest.TestCase):
                 cloud_vault.validate_trusted_destination_url("LANGFUSE_HOST", bad)  # type: ignore[arg-type]
 
     def test_verify_state_guards_bad_exp_and_non_json_payload(self) -> None:
-        for bad_exp in ("not-a-number", None, True, float("nan")):
+        for bad_exp in ("not-a-number", None, True):
             st = cloud_vault._sign_state({"service": "gsc", "exp": bad_exp})
             with self.assertRaises(ValueError):
                 cloud_vault._verify_state(st)
+
+        # _sign_state() rejects non-finite floats (allow_nan=False), and
+        # _verify_state() also rejects hand-crafted HMAC-signed NaN state payloads.
+        with self.assertRaises(ValueError):
+            cloud_vault._sign_state({"service": "gsc", "exp": float("nan")})
+        nan_body = base64.urlsafe_b64encode(b'{"service":"gsc","exp":NaN}').decode("ascii")
+        nan_sig = cloud_vault.hmac.new(
+            cloud_vault._signing_secret(), nan_body.encode("ascii"), cloud_vault.hashlib.sha256
+        ).hexdigest()
+        with self.assertRaises(ValueError):
+            cloud_vault._verify_state(f"{nan_body}.{nan_sig}")
 
         # Valid HMAC over non-JSON bytes raises clean ValueError (not JSONDecodeError/binascii)
         bad_body = base64.urlsafe_b64encode(b"\xff\xfe").decode("ascii")

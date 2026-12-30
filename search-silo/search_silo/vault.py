@@ -79,7 +79,7 @@ class Vault:
 
     def _write(self, data: dict[str, Any]) -> None:
         os.makedirs(self.folder, mode=0o700, exist_ok=True)
-        raw = json.dumps(data).encode("utf-8")
+        raw = json.dumps(data, allow_nan=False).encode("utf-8")
         if self.encrypted:
             raw = _dpapi(raw, True)
         tmp = self.path + ".tmp"

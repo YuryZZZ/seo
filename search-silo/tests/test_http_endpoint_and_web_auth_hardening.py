@@ -138,9 +138,6 @@ class TestWebAuthHardening(unittest.TestCase):
             {"exp": "soon"},
             {"exp": True},
             {"exp": False},
-            {"exp": float("nan")},
-            {"exp": float("inf")},
-            {"exp": float("-inf")},
             {"exp": None},
             {},
             {"exp": int(time.time()) - 10},
@@ -154,6 +151,20 @@ class TestWebAuthHardening(unittest.TestCase):
                         self.assertIsNone(web_auth._verify(tok))
                 else:
                     self.assertIsNone(web_auth._verify(tok))
+
+        # _sign() itself must reject non-finite floats (allow_nan=False), and
+        # _verify() must still reject hand-crafted HMAC-signed NaN/Inf tokens.
+        for bad_float, raw_token in (
+            (float("nan"), b'{"exp":NaN}'),
+            (float("inf"), b'{"exp":Infinity}'),
+            (float("-inf"), b'{"exp":-Infinity}'),
+        ):
+            with self.subTest(bad_float=bad_float):
+                with self.assertRaises(ValueError):
+                    web_auth._sign({"exp": bad_float})
+                body = web_auth.base64.urlsafe_b64encode(raw_token).decode("ascii")
+                sig = web_auth.hmac.new(web_auth._secret(), body.encode("ascii"), web_auth.hashlib.sha256).hexdigest()
+                self.assertIsNone(web_auth._verify(f"{body}.{sig}"))
 
     def test_verify_accepts_valid_finite_future_exp(self) -> None:
         for exp in (int(time.time()) + 300, time.time() + 300.5):

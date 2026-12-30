@@ -228,7 +228,7 @@ def request_json(
     hdrs.update(headers or {})
     body = raw_body
     if json_body is not None:
-        body = json.dumps(json_body).encode("utf-8")
+        body = json.dumps(json_body, allow_nan=False).encode("utf-8")
         hdrs["Content-Type"] = "application/json"
     last: tuple[int | None, str] = (None, "no attempt")
     for attempt in range(retries + 1):
