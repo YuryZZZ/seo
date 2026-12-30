@@ -290,9 +290,23 @@ class DomRenderingEngine:
                         vendor_name = name
                         break
                 if not is_third_party:
-                    parsed_src = urlparse(src)
-                    parsed_page = urlparse(url)
-                    if parsed_src.netloc and parsed_page.netloc and parsed_src.netloc != parsed_page.netloc:
+                    try:
+                        parsed_src = urlparse(src) if isinstance(src, str) else None
+                        parsed_page = urlparse(url) if isinstance(url, str) else None
+                        if parsed_src is not None:
+                            _ = parsed_src.port
+                        if parsed_page is not None:
+                            _ = parsed_page.port
+                    except ValueError:
+                        parsed_src = None
+                        parsed_page = None
+                    if (
+                        parsed_src is not None
+                        and parsed_page is not None
+                        and parsed_src.netloc
+                        and parsed_page.netloc
+                        and parsed_src.netloc != parsed_page.netloc
+                    ):
                         is_third_party = True
                         vendor_name = parsed_src.netloc
 

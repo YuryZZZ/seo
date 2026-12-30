@@ -105,9 +105,16 @@ class BacklinkToxicityEngine:
     @classmethod
     def extract_root_domain(cls, url: str) -> str:
         """Extract root domain without protocol, path, port, or leading 'www.'."""
-        if not url:
+        if not isinstance(url, str):
             return ""
-        parsed = urlparse(url if "://" in url else f"http://{url}")
+        cleaned = url.strip()
+        if not cleaned or any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+            return ""
+        try:
+            parsed = urlparse(cleaned if "://" in cleaned else f"http://{cleaned}")
+            _ = parsed.port
+        except ValueError:
+            return ""
         host = (parsed.netloc or parsed.path).lower().strip()
         # Strip port
         if ":" in host:

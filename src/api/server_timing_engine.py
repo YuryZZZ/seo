@@ -412,8 +412,21 @@ class ServerTimingEngine:
                     anti_patterns.append("FONT_PRELOAD_MISSING_CROSSORIGIN")
 
             # 3. Track preconnect & dns-prefetch domains
-            parsed = urlparse(hint.url)
-            origin = f"{parsed.scheme}://{parsed.netloc}" if parsed.netloc else hint.url.rstrip("/")
+            raw_hint_url = hint.url if isinstance(hint.url, str) else ""
+            parsed = None
+            if raw_hint_url and not any(ord(ch) < 32 or ord(ch) == 127 for ch in raw_hint_url):
+                try:
+                    parsed = urlparse(raw_hint_url)
+                    _ = parsed.port
+                except ValueError:
+                    parsed = None
+            if parsed is None:
+                h_issues.append(f"Resource hint URL '{raw_hint_url[:120]}' is malformed or contains invalid characters.")
+                if "INVALID_RESOURCE_HINT_URL" not in anti_patterns:
+                    anti_patterns.append("INVALID_RESOURCE_HINT_URL")
+                origin = raw_hint_url.strip().rstrip("/")
+            else:
+                origin = f"{parsed.scheme}://{parsed.netloc}" if parsed.netloc else raw_hint_url.rstrip("/")
 
             if hint.hint_type == ResourceHintType.PRECONNECT:
                 preconnect_origins.add(origin)

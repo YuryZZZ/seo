@@ -215,9 +215,17 @@ class EdgePrerenderEngine:
     @classmethod
     def evaluate_route(cls, request: PrerenderDecisionRequest) -> PrerenderDecisionResponse:
         """Determine edge routing action, loop prevention, and caching policy."""
+        if not isinstance(request.url, str) or not request.url.strip():
+            raise ValueError("Target URL must be a non-empty string.")
         target_url = request.url.strip()
+        if any(ord(ch) < 32 or ord(ch) == 127 for ch in target_url):
+            raise ValueError("Target URL must not contain control characters.")
         reasons: List[str] = []
-        parsed = urlparse(target_url)
+        try:
+            parsed = urlparse(target_url)
+            _ = parsed.port
+        except ValueError as exc:
+            raise ValueError(f"Malformed target URL: {target_url[:120]}") from exc
         path = parsed.path.lower()
 
         # 1. Loop Prevention Check

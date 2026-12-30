@@ -765,9 +765,16 @@ class EnterpriseAnalyticsEngine:
 
     @classmethod
     def _classify_referrer(cls, ref_url: str) -> GeoEngineSource:
-        if not ref_url:
+        if not isinstance(ref_url, str) or not ref_url.strip():
             return GeoEngineSource.OTHER_AI
-        parsed = urlparse(ref_url.lower())
+        cleaned = ref_url.strip()
+        if any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+            return GeoEngineSource.OTHER_AI
+        try:
+            parsed = urlparse(cleaned.lower())
+            _ = parsed.port
+        except ValueError:
+            return GeoEngineSource.OTHER_AI
         domain = parsed.netloc or parsed.path
 
         for sig_domain, source in cls.GEO_ENGINE_SIGNATURES.items():
