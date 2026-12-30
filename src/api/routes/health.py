@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Query
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
+import logging
 import sys
 import os
 import threading
@@ -8,6 +9,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 
 from src.api.schemas import HealthResponse
 
+logger = logging.getLogger("SEO_GEO_Framework.Routes.Health")
 router = APIRouter(prefix="/api/v1", tags=["health"])
 
 
@@ -85,6 +87,7 @@ async def metrics(
             gap_analysis = engine.analyze_semantic_gaps(reference, [target])
             base_metrics["semantic_similarity"] = gap_analysis
         except Exception as e:
-            base_metrics["semantic_similarity_error"] = str(e)
+            logger.warning("Semantic similarity metrics failed: %s", e)
+            base_metrics["semantic_similarity_error"] = "Semantic similarity analysis unavailable."
             
     return base_metrics

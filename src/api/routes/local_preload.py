@@ -131,12 +131,13 @@ def _humanize_identifier(identifier: str) -> str:
 
 def _normalize_domain(own_domain: Optional[str]) -> str:
     raw = (own_domain or "").strip()
-    if not raw:
+    if not raw or any(ord(ch) < 32 or ord(ch) == 127 for ch in raw):
         return DEFAULT_COSTS_CONTRACTS_DOMAIN
     candidate = raw
     if "://" in candidate:
         try:
             parsed = urlparse(candidate)
+            _ = parsed.port
         except ValueError:
             return DEFAULT_COSTS_CONTRACTS_DOMAIN
         candidate = (parsed.netloc or "").strip()
@@ -145,6 +146,13 @@ def _normalize_domain(own_domain: Optional[str]) -> str:
     candidate = candidate.lower().rstrip(".")
     if not candidate or not _DOMAIN_PATTERN.fullmatch(candidate):
         return DEFAULT_COSTS_CONTRACTS_DOMAIN
+    if ":" in candidate:
+        try:
+            port_val = int(candidate.rsplit(":", 1)[1])
+        except ValueError:
+            return DEFAULT_COSTS_CONTRACTS_DOMAIN
+        if not (1 <= port_val <= 65535):
+            return DEFAULT_COSTS_CONTRACTS_DOMAIN
     return candidate
 
 

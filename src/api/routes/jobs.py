@@ -1,6 +1,7 @@
 import asyncio
 from datetime import datetime, timezone
 import json
+from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, HTTPException, BackgroundTasks, Response, Header, Query
@@ -279,8 +280,30 @@ async def run_orchestrator_job(job_id: UUID, request: JobSubmitRequest):
             )
 
 
+def _validate_optional_webhook_url(webhook: Optional[WebhookConfig]) -> None:
+    if webhook is None:
+        return
+    raw = (webhook.url or "").strip()
+    if not raw or any(ord(ch) < 32 or ord(ch) == 127 or ch.isspace() for ch in raw):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid webhook URL: must be a valid http(s) URL without control characters.",
+        )
+    try:
+        parsed = urlsplit(raw)
+        _ = parsed.port
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid webhook URL: {exc}") from exc
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.hostname:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid webhook URL: must use http or https scheme with a valid hostname.",
+        )
+
+
 @router.post("/jobs", response_model=JobResponse, status_code=201)
 async def create_job(request: JobSubmitRequest, background_tasks: BackgroundTasks) -> JobResponse:
+    _validate_optional_webhook_url(request.webhook)
     from src.api.worker_pool import get_worker_pool
     pool = get_worker_pool()
     if pool.is_running:
@@ -359,6 +382,9 @@ async def create_jobs_batch(
     Applies batch defaults for priority, webhook, and target domain where not explicitly specified.
     Enqueues jobs into the prioritized worker pool.
     """
+    _validate_optional_webhook_url(batch_request.default_webhook)
+    for item in batch_request.jobs:
+        _validate_optional_webhook_url(item.webhook)
     from src.api.worker_pool import get_worker_pool
     pool = get_worker_pool()
     if pool.is_running:
