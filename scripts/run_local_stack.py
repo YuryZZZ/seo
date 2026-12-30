@@ -104,6 +104,8 @@ BLOCKED_CLOUD_AND_PAID_ENV_VARS: tuple[str, ...] = (
     "BING_CLIENT_SECRET",
     "OAUTH_BROKER_URL",
     "OAUTH_BROKER_BASE_URL",
+    "GCS_BRIEF_BUCKET",
+    "GCS_BRIEF_UPLOAD",
 )
 
 # Secret env keys whose values must never be printed or returned in reports.
@@ -127,6 +129,7 @@ class StackConfig:
     runtime_dir: Path
     timeout: float
     json_output: bool
+    bridge_check: bool = False
 
 
 @dataclass(frozen=True)
@@ -209,6 +212,12 @@ def build_parser(env: Mapping[str, str] | None = None) -> argparse.ArgumentParse
         action="store_true",
         help="Emit machine-readable JSON output (for --check and --status).",
     )
+    parser.add_argument(
+        "--bridge-check",
+        dest="bridge_check",
+        action="store_true",
+        help="Also execute the 3-app local E2E bridge (Search Silo -> Waterfall v2 -> Root SEO/GEO API) during --check.",
+    )
     parser.add_argument("--host", default=default_host, help=f"Bind/probe host (default: {default_host}).")
     parser.add_argument(
         "--root-port",
@@ -279,6 +288,7 @@ def parse_args(argv: list[str] | None = None, *, env: Mapping[str, str] | None =
         runtime_dir=Path(ns.runtime_dir).expanduser().resolve(),
         timeout=float(ns.timeout),
         json_output=bool(ns.json_output),
+        bridge_check=bool(ns.bridge_check),
     )
 
 
@@ -289,6 +299,10 @@ def build_local_env(
     base_env: Mapping[str, str] | None = None,
     ephemeral_secrets: bool = False,
     log_level: str = "INFO",
+    host: str = DEFAULT_HOST,
+    root_port: int = DEFAULT_ROOT_PORT,
+    search_silo_port: int = DEFAULT_SEARCH_SILO_PORT,
+    waterfall_port: int = DEFAULT_WATERFALL_PORT,
 ) -> dict[str, str]:
     """Build a zero-GCP, zero-paid-API environment dictionary for a local service."""
     env = dict(base_env if base_env is not None else os.environ)
@@ -298,6 +312,9 @@ def build_local_env(
     env["LOCAL_STACK_MODE"] = "1"
     env["PYTHONUTF8"] = "1"
     env["PYTHONUNBUFFERED"] = "1"
+    env["ROOT_SEO_LOCAL_URL"] = f"http://{host}:{root_port}"
+    env["SEARCH_SILO_LOCAL_URL"] = f"http://{host}:{search_silo_port}"
+    env["WATERFALL_LOCAL_URL"] = f"http://{host}:{waterfall_port}"
 
     if service_key == "root_seo_api":
         root_data = runtime_dir / "root_api"
@@ -324,6 +341,7 @@ def build_local_env(
         wf_data = runtime_dir / "waterfall_state"
         env["WATERFALL_LOCAL_STATE_DIR"] = str(wf_data)
         env["WATERFALL_OFFLINE_LOCAL"] = "1"
+        env["WATERFALL_BRIEF_BASE_DIR"] = str(runtime_dir / "search_silo" / "briefs")
         env["PYTHONPATH"] = _prepend_pythonpath(env.get("PYTHONPATH"), [WATERFALL_SCRIPTS_DIR, WATERFALL_APP_DIR])
     else:
         raise ValueError(f"Unknown service_key: {service_key!r}")
@@ -356,9 +374,33 @@ def build_service_specs(
     host = config.host
     rt = config.runtime_dir
 
-    root_env = build_local_env("root_seo_api", runtime_dir=rt, base_env=base_env)
-    silo_env = build_local_env("search_silo_studio", runtime_dir=rt, base_env=base_env)
-    wf_env = build_local_env("waterfall_v2_runner", runtime_dir=rt, base_env=base_env)
+    root_env = build_local_env(
+        "root_seo_api",
+        runtime_dir=rt,
+        base_env=base_env,
+        host=host,
+        root_port=config.root_port,
+        search_silo_port=config.search_silo_port,
+        waterfall_port=config.waterfall_port,
+    )
+    silo_env = build_local_env(
+        "search_silo_studio",
+        runtime_dir=rt,
+        base_env=base_env,
+        host=host,
+        root_port=config.root_port,
+        search_silo_port=config.search_silo_port,
+        waterfall_port=config.waterfall_port,
+    )
+    wf_env = build_local_env(
+        "waterfall_v2_runner",
+        runtime_dir=rt,
+        base_env=base_env,
+        host=host,
+        root_port=config.root_port,
+        search_silo_port=config.search_silo_port,
+        waterfall_port=config.waterfall_port,
+    )
 
     return [
         ServiceSpec(
@@ -827,8 +869,9 @@ def check_waterfall_v2(runtime_dir: Path) -> dict[str, Any]:
 
 
 def run_checks(config: StackConfig) -> dict[str, Any]:
-    """Run all 3 in-process smoke checks using an isolated temporary directory."""
+    """Run all 3 in-process smoke checks using an isolated temporary directory (plus optional E2E bridge)."""
     started = time.perf_counter()
+    bridge_report: dict[str, Any] | None = None
     with tempfile.TemporaryDirectory(prefix="seo_local_stack_check_") as tmp_dir:
         tmp_path = Path(tmp_dir)
         results = [
@@ -836,16 +879,29 @@ def run_checks(config: StackConfig) -> dict[str, Any]:
             check_search_silo(tmp_path),
             check_waterfall_v2(tmp_path),
         ]
-    all_ok = all(r["ok"] for r in results)
-    return {
+        if config.bridge_check:
+            bridge_mod = _load_module_from_path(
+                "local_stack_bridge_e2e",
+                REPO_ROOT / "scripts" / "local_bridge_e2e.py",
+            )
+            bridge_report = bridge_mod.run_local_bridge_e2e(runtime_dir=tmp_path / "bridge_e2e")
+            bridge_report["runtime_dir"] = None
+            bridge_report["temp_runtime_cleaned"] = True
+    services_ok = all(r["ok"] for r in results)
+    all_ok = services_ok and (True if bridge_report is None else bool(bridge_report.get("ok")))
+    report: dict[str, Any] = {
         "mode": "check",
         "status": "ok" if all_ok else "error",
         "all_ok": all_ok,
         "zero_gcp": True,
+        "bridge_check": bool(config.bridge_check),
         "timestamp_utc": _utc_now_iso(),
         "elapsed_ms": round((time.perf_counter() - started) * 1000.0, 2),
         "services": {r["service"]: r for r in results},
     }
+    if bridge_report is not None:
+        report["bridge_e2e"] = bridge_report
+    return report
 
 
 def probe_service_health(spec: ServiceSpec, timeout: float = DEFAULT_STATUS_TIMEOUT) -> dict[str, Any]:
@@ -1059,6 +1115,19 @@ def format_report_table(report: Mapping[str, Any]) -> str:
         else:
             summary = "; ".join(str(e) for e in (item.get("errors") or ["failed"]))
         lines.append(f"{name:<35} | {status:<6} | {elapsed:<8} | {summary}")
+    bridge = report.get("bridge_e2e")
+    if isinstance(bridge, Mapping):
+        b_status = "PASS" if bridge.get("ok") else "FAIL"
+        b_elapsed = f"{float(bridge.get('elapsed_ms') or 0.0):.1f}ms"
+        if bridge.get("ok"):
+            b_stages = bridge.get("stages") or {}
+            s3_eps = (b_stages.get("step3_root_seo_validation") or {}).get("endpoints") or {}
+            v_score = (s3_eps.get("validation_audit") or {}).get("seo_quality_score")
+            g_score = (s3_eps.get("geo_optimizer_audit") or {}).get("composite_geo_score")
+            b_summary = f"3-app E2E bridge ok (validation={v_score}, geo={g_score}, synthetic_demo={bridge.get('synthetic_demo')})"
+        else:
+            b_summary = "3-app E2E bridge failed"
+        lines.append(f"{'3-App Local E2E Bridge':<35} | {b_status:<6} | {b_elapsed:<8} | {b_summary}")
     lines.append("-" * 96)
     lines.append(
         f"OVERALL: {'ALL 3 SERVICES PASSED' if report.get('all_ok') else 'CHECK FAILED'} "

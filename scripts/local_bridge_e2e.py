@@ -1,0 +1,1282 @@
+#!/usr/bin/env python3
+"""3-App Local End-to-End Bridge Verifier (zero GCP / zero paid APIs).
+
+Executes and verifies the complete local SEO/GEO dataflow across all 3 apps:
+  Step 1: Search Silo Studio -> Export schema-valid Research Brief JSON + SHA-256
+          (isolated SQLite Store, deterministic synthetic demo Costs & Contracts
+          rows seeded ONLY when empty and explicitly labeled synthetic_demo=True).
+  Step 2: Research Brief -> Waterfall Content OS v2 Local Generation
+          (`run_local_waterfall_server.dispatch_local_request("POST", "/v2/generate-masterpiece", ...)`
+          with `dry_run=True`, isolated `LocalStateStore`, `research_brief_path`,
+          and `research_brief_sha256`).
+  Step 3: Generated SSR HTML -> Root SEO/GEO Framework Validation
+          (`src.api.main:app` via FastAPI `TestClient` against `/api/v1/validation/audit`,
+          `/api/v1/geo-optimizer/audit`, and `/api/v1/audit/content`).
+
+Zero new dependencies (stdlib + existing repo modules only), zero GCP, zero paid APIs.
+"""
+
+from __future__ import annotations
+
+import argparse
+from contextlib import contextmanager
+from datetime import datetime, timezone
+import hashlib
+from html.parser import HTMLParser
+import importlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import time
+from typing import Any, Iterator, Mapping
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS_DIR = REPO_ROOT / "scripts"
+SEARCH_SILO_DIR = REPO_ROOT / "search-silo"
+BRIEF_SCHEMA_PATH = SEARCH_SILO_DIR / "docs" / "brief.schema.json"
+WATERFALL_APP_DIR = REPO_ROOT / "waterfall-content-os" / "waterfall-content-os"
+WATERFALL_SCRIPTS_DIR = WATERFALL_APP_DIR / "scripts"
+WATERFALL_LOCAL_SERVER_SCRIPT = WATERFALL_SCRIPTS_DIR / "run_local_waterfall_server.py"
+
+COSTS_CONTRACTS_DOMAIN = "costs-and-contracts-30591337479.europe-west2.run.app"
+DEFAULT_DEMO_KEYWORD = "construction contract adjudication uk"
+DEFAULT_DEMO_COUNTRY = "gb"
+DEFAULT_CONTENT_TYPE = "main_service_page"
+
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+import run_local_stack as _local_stack  # noqa: E402
+
+BRIDGE_BLOCKED_ENV_VARS: tuple[str, ...] = tuple(
+    dict.fromkeys(
+        (
+            *_local_stack.BLOCKED_CLOUD_AND_PAID_ENV_VARS,
+            "GCS_BRIEF_BUCKET",
+            "GCS_BRIEF_UPLOAD",
+            "GCS_ASSETS_BUCKET",
+            "SEO_WATERFALL_STATE_GCS_BUCKET",
+            "GCS_ACCESS_TOKEN",
+            "GOOGLE_OAUTH_ACCESS_TOKEN",
+            "SEARCH_SILO_ENV_FILE",
+        )
+    )
+)
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _ensure_sys_path(path: Path) -> None:
+    resolved = str(path.resolve())
+    if resolved not in sys.path:
+        sys.path.insert(0, resolved)
+
+
+def _load_module_from_path(module_name: str, file_path: Path) -> Any:
+    spec = importlib.util.spec_from_file_location(module_name, str(file_path))
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Unable to load module spec from {file_path}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@contextmanager
+def _scoped_environ(target_env: Mapping[str, str], blocked_keys: tuple[str, ...]) -> Iterator[None]:
+    """Temporarily apply env overrides and strip blocked keys, restoring os.environ cleanly."""
+    keys_to_track = set(target_env.keys()) | set(blocked_keys)
+    saved: dict[str, str | None] = {k: os.environ.get(k) for k in keys_to_track}
+    try:
+        for key in blocked_keys:
+            os.environ.pop(key, None)
+        for key, value in target_env.items():
+            os.environ[key] = value
+        yield
+    finally:
+        for key, original in saved.items():
+            if original is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = original
+
+
+def _synthetic_audit_record(
+    url: str,
+    domain: str,
+    *,
+    word_count: int,
+    h2_count: int,
+    schema_types: list[str],
+    has_author: bool,
+    date_modified: str | None,
+    date_published: str | None = "2026-02-10",
+) -> dict[str, Any]:
+    return {
+        "url": url,
+        "domain": domain,
+        "status": "ok",
+        "status_code": 200,
+        "word_count": word_count,
+        "title_length": 58,
+        "meta_description_length": 148,
+        "h2_count": h2_count,
+        "h3_count": 4,
+        "images": 3,
+        "images_missing_alt": 0,
+        "internal_links": 12,
+        "external_links": 4,
+        "tables": 2,
+        "lists": 3,
+        "videos": 0,
+        "has_author": has_author,
+        "has_open_graph": True,
+        "schema_types": schema_types,
+        "date_published": date_published,
+        "date_modified": date_modified,
+        "synthetic_demo": True,
+        "demo_note": "Deterministic local E2E bridge fixture (not live crawl data).",
+    }
+
+
+def seed_synthetic_demo_store(
+    store: Any,
+    *,
+    own_domain: str = COSTS_CONTRACTS_DOMAIN,
+    keyword: str = DEFAULT_DEMO_KEYWORD,
+    country: str = DEFAULT_DEMO_COUNTRY,
+) -> dict[str, Any]:
+    """Seed deterministic synthetic demo Costs & Contracts SERP/keyword rows ONLY when empty."""
+    from search_silo.models import MetricRow, SerpItem, SerpResponse
+
+    kw_norm = keyword.strip().lower()
+    ctry = country.strip().lower()
+    existing = store.query(
+        "SELECT COUNT(*) AS cnt FROM serp_snapshots WHERE site_domain=?",
+        (own_domain,),
+    )
+    existing_count = int(existing[0]["cnt"]) if existing else 0
+    if existing_count > 0:
+        return {
+            "synthetic_demo": True,
+            "seeded": False,
+            "already_populated": True,
+            "existing_snapshots": existing_count,
+            "own_domain": own_domain,
+            "keyword": kw_norm,
+            "country": ctry,
+        }
+
+    own_url = f"https://{own_domain}/services/construction-contract-adjudication"
+    rival1_url = "https://uk-construction-law.demo.invalid/guides/statutory-adjudication-uk"
+    rival2_url = "https://jct-nec-advisory.demo.invalid/construction-adjudication-process"
+
+    store.add_keywords([kw_norm], ctry, "synthetic_demo", site_domain=own_domain)
+
+    store.save_serp(
+        SerpResponse(
+            engine="google",
+            provider="synthetic_demo",
+            query=kw_norm,
+            status="ok",
+            detail="synthetic_demo=True; deterministic local E2E bridge fixture",
+            items=[
+                SerpItem(
+                    1,
+                    "UK Statutory Construction Adjudication Guide (HGCRA 1996)",
+                    rival1_url,
+                    "Step-by-step 28-day adjudication timeline, payment notices, and enforcement.",
+                ),
+                SerpItem(
+                    2,
+                    "JCT & NEC Construction Adjudication Process Explained",
+                    rival2_url,
+                    "How to prepare a referral notice, responding party defence, and fee allocation.",
+                ),
+                SerpItem(
+                    5,
+                    "Construction Contract Adjudication UK | Costs & Contracts",
+                    own_url,
+                    "Specialist UK quantity surveying and statutory adjudication support.",
+                ),
+            ],
+            extras={
+                "synthetic_demo": True,
+                "people_also_ask": [
+                    "How long does a UK construction adjudication take under HGCRA 1996?",
+                    "What is a smash and grab adjudication in UK construction?",
+                    "How much does construction contract adjudication cost in the UK?",
+                ],
+                "related_searches": [
+                    "construction adjudication 28 day timetable uk",
+                    "pay less notice adjudication jct nec",
+                ],
+            },
+        ),
+        ctry,
+        site_domain=own_domain,
+    )
+
+    store.save_serp(
+        SerpResponse(
+            engine="bing",
+            provider="synthetic_demo",
+            query=kw_norm,
+            status="ok",
+            detail="synthetic_demo=True; deterministic local E2E bridge fixture",
+            items=[
+                SerpItem(
+                    1,
+                    "UK Statutory Construction Adjudication Guide (HGCRA 1996)",
+                    rival1_url,
+                    "Statutory adjudication rules under the Construction Act 1996.",
+                ),
+                SerpItem(
+                    3,
+                    "Construction Contract Adjudication UK | Costs & Contracts",
+                    own_url,
+                    "Costs & Contracts advisory for JCT and NEC contract disputes.",
+                ),
+            ],
+            extras={
+                "synthetic_demo": True,
+                "people_also_ask": [
+                    "How long does a UK construction adjudication take under HGCRA 1996?",
+                    "Can an adjudicator decision be enforced in the TCC?",
+                ],
+                "related_searches": [
+                    "construction adjudication 28 day timetable uk",
+                    "tcc adjudication enforcement uk",
+                ],
+            },
+        ),
+        ctry,
+        site_domain=own_domain,
+    )
+
+    store.save_audit(
+        _synthetic_audit_record(
+            rival1_url,
+            "uk-construction-law.demo.invalid",
+            word_count=1850,
+            h2_count=8,
+            schema_types=["Article", "Organization"],
+            has_author=True,
+            date_modified="2026-11-15",
+        )
+    )
+    store.save_audit(
+        _synthetic_audit_record(
+            rival2_url,
+            "jct-nec-advisory.demo.invalid",
+            word_count=1450,
+            h2_count=6,
+            schema_types=["Article"],
+            has_author=True,
+            date_modified="2026-10-20",
+        )
+    )
+    store.save_audit(
+        _synthetic_audit_record(
+            own_url,
+            own_domain,
+            word_count=920,
+            h2_count=4,
+            schema_types=["WebPage"],
+            has_author=False,
+            date_modified="2026-09-01",
+        )
+    )
+
+    store.save_owned(
+        f"sc-domain:{own_domain}",
+        "gsc",
+        [
+            MetricRow(
+                keys={"query": kw_norm, "page": own_url},
+                clicks=42.0,
+                impressions=1280.0,
+                ctr=0.0328,
+                position=5.4,
+            )
+        ],
+        start="2026-11-01",
+        end="2026-11-28",
+        site_domain=own_domain,
+    )
+    store.save_owned(
+        f"https://{own_domain}/",
+        "gsc_ai",
+        [
+            MetricRow(
+                keys={"query": kw_norm, "page": own_url},
+                clicks=6.0,
+                impressions=190.0,
+                ctr=0.0316,
+                position=3.8,
+            )
+        ],
+        start="2026-11-01",
+        end="2026-11-28",
+        site_domain=own_domain,
+    )
+
+    store.save_ai_answer(
+        kw_norm,
+        "perplexity",
+        "synthetic_demo",
+        "ok",
+        "Synthetic demo AI answer: statutory adjudication under HGCRA 1996 completes within 28 days.",
+        [rival1_url, own_url],
+        own_domain,
+        site_domain=own_domain,
+    )
+    store.save_ai_answer(
+        kw_norm,
+        "gemini_ai_overview",
+        "synthetic_demo",
+        "ok",
+        "Synthetic demo AI overview: UK construction disputes under JCT/NEC contracts use statutory adjudication.",
+        [rival1_url, rival2_url],
+        own_domain,
+        site_domain=own_domain,
+    )
+
+    return {
+        "synthetic_demo": True,
+        "seeded": True,
+        "already_populated": False,
+        "own_domain": own_domain,
+        "keyword": kw_norm,
+        "country": ctry,
+        "engines_seeded": ["bing", "google"],
+        "competitor_pages_seeded": 2,
+    }
+
+
+def validate_brief_against_schema(
+    brief: Mapping[str, Any],
+    schema_path: Path = BRIEF_SCHEMA_PATH,
+) -> dict[str, Any]:
+    """Validate an exported research brief against search-silo/docs/brief.schema.json (stdlib only)."""
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    errors: list[str] = []
+
+    top_required = list(schema.get("required") or [])
+    top_allowed = set((schema.get("properties") or {}).keys())
+    missing_keys = [k for k in top_required if k not in brief]
+    extra_keys = sorted(k for k in brief.keys() if k not in top_allowed) if schema.get("additionalProperties") is False else []
+
+    if missing_keys:
+        errors.append(f"Missing required top-level keys: {missing_keys}")
+    if extra_keys:
+        errors.append(f"Unexpected extra top-level keys: {extra_keys}")
+
+    # data_completeness
+    dc_schema = (schema.get("properties") or {}).get("data_completeness") or {}
+    dc_req = list(dc_schema.get("required") or [])
+    dc_val = brief.get("data_completeness")
+    if not isinstance(dc_val, dict):
+        errors.append("data_completeness must be an object")
+    else:
+        for req_k in dc_req:
+            if req_k not in dc_val:
+                errors.append(f"data_completeness missing required key: {req_k}")
+            elif not isinstance(dc_val[req_k], bool):
+                errors.append(f"data_completeness.{req_k} must be boolean")
+
+    # serp
+    serp_schema = (schema.get("properties") or {}).get("serp") or {}
+    serp_req = list(serp_schema.get("required") or [])
+    serp_item_req = list((((schema.get("$defs") or {}).get("serpItem") or {}).get("required") or []))
+    serp_val = brief.get("serp")
+    if not isinstance(serp_val, dict):
+        errors.append("serp must be an object")
+    else:
+        for req_k in serp_req:
+            if req_k not in serp_val:
+                errors.append(f"serp missing required key: {req_k}")
+        engines = serp_val.get("engines")
+        if isinstance(engines, dict):
+            for eng, items in engines.items():
+                if not isinstance(items, list):
+                    errors.append(f"serp.engines.{eng} must be a list")
+                    continue
+                for idx, item in enumerate(items):
+                    if not isinstance(item, dict):
+                        errors.append(f"serp.engines.{eng}[{idx}] must be an object")
+                        continue
+                    for r_k in serp_item_req:
+                        if r_k not in item:
+                            errors.append(f"serp.engines.{eng}[{idx}] missing {r_k}")
+
+    # own
+    own_schema = (schema.get("properties") or {}).get("own") or {}
+    own_req = list(own_schema.get("required") or [])
+    sc_req = list((((schema.get("$defs") or {}).get("searchConsole") or {}).get("required") or []))
+    own_val = brief.get("own")
+    if not isinstance(own_val, dict):
+        errors.append("own must be an object")
+    else:
+        for req_k in own_req:
+            if req_k not in own_val:
+                errors.append(f"own missing required key: {req_k}")
+        sc_val = own_val.get("search_console")
+        if isinstance(sc_val, dict):
+            for req_k in sc_req:
+                if req_k not in sc_val:
+                    errors.append(f"own.search_console missing required key: {req_k}")
+
+    # competitors
+    comp_req = list((((schema.get("$defs") or {}).get("competitor") or {}).get("required") or []))
+    comps = brief.get("competitors")
+    if not isinstance(comps, list):
+        errors.append("competitors must be an array")
+    else:
+        for idx, comp in enumerate(comps):
+            if not isinstance(comp, dict):
+                errors.append(f"competitors[{idx}] must be an object")
+                continue
+            for req_k in comp_req:
+                if req_k not in comp:
+                    errors.append(f"competitors[{idx}] missing required key: {req_k}")
+
+    # benchmark
+    bench_def = (schema.get("$defs") or {}).get("benchmark") or {}
+    bench_any = bench_def.get("anyOf") or []
+    bench_req = list(bench_any[1].get("required") or []) if len(bench_any) > 1 else []
+    bench = brief.get("benchmark")
+    if not isinstance(bench, dict):
+        errors.append("benchmark must be an object")
+    elif bench:
+        for req_k in bench_req:
+            if req_k not in bench:
+                errors.append(f"benchmark missing required key: {req_k}")
+
+    # ai_citations
+    ai_cit_req = list((((schema.get("$defs") or {}).get("aiCitation") or {}).get("required") or []))
+    ai_cits = brief.get("ai_citations")
+    if not isinstance(ai_cits, dict):
+        errors.append("ai_citations must be an object")
+    else:
+        for eng, cit in ai_cits.items():
+            if not isinstance(cit, dict):
+                errors.append(f"ai_citations.{eng} must be an object")
+                continue
+            for req_k in ai_cit_req:
+                if req_k not in cit:
+                    errors.append(f"ai_citations.{eng} missing required key: {req_k}")
+
+    if not isinstance(brief.get("missing_data"), list):
+        errors.append("missing_data must be an array")
+    if not isinstance(brief.get("missing_data_map"), dict):
+        errors.append("missing_data_map must be an object")
+
+    return {
+        "ok": len(errors) == 0,
+        "schema_path": str(schema_path.relative_to(REPO_ROOT)).replace("\\", "/"),
+        "required_keys_checked": top_required,
+        "missing_keys": missing_keys,
+        "extra_keys": extra_keys,
+        "errors": errors,
+    }
+
+
+def run_step1_search_silo_brief(
+    runtime_dir: Path,
+    *,
+    own_domain: str = COSTS_CONTRACTS_DOMAIN,
+    keyword: str = DEFAULT_DEMO_KEYWORD,
+    country: str = DEFAULT_DEMO_COUNTRY,
+) -> dict[str, Any]:
+    """Step 1: Isolated SQLite Search Silo Store -> seed synthetic demo if empty -> export brief + SHA-256."""
+    started = time.perf_counter()
+    silo_dir = runtime_dir / "search_silo"
+    briefs_dir = silo_dir / "briefs"
+    db_path = silo_dir / "search_silo.db"
+    silo_dir.mkdir(parents=True, exist_ok=True)
+    briefs_dir.mkdir(parents=True, exist_ok=True)
+
+    env = _local_stack.build_local_env(
+        "search_silo_studio",
+        runtime_dir=runtime_dir,
+        ephemeral_secrets=True,
+    )
+    env["SEARCH_SILO_ENV_FILE"] = os.devnull
+    _ensure_sys_path(SEARCH_SILO_DIR)
+
+    errors: list[str] = []
+    seed_info: dict[str, Any] = {"synthetic_demo": True, "seeded": False}
+    export_summary: dict[str, Any] = {}
+    schema_validation: dict[str, Any] = {"ok": False, "errors": []}
+    brief_path_str = ""
+    brief_sha256 = ""
+    sha256_verified = False
+    data_completeness: dict[str, bool] = {}
+
+    with _scoped_environ(env, BRIDGE_BLOCKED_ENV_VARS):
+        store = None
+        try:
+            export_brief_mod = importlib.import_module("search_silo.export_brief")
+            store_mod = importlib.import_module("search_silo.store")
+            store = store_mod.Store(str(db_path), site_domain=own_domain)
+
+            seed_info = seed_synthetic_demo_store(
+                store,
+                own_domain=own_domain,
+                keyword=keyword,
+                country=country,
+            )
+
+            export_summary = export_brief_mod.export_briefs(
+                store,
+                own_domain,
+                str(briefs_dir),
+                top_n=10,
+                country=country,
+                site_domain=own_domain,
+            )
+
+            index_path = briefs_dir / "index.json"
+            if not index_path.is_file():
+                errors.append("export_briefs did not produce index.json")
+            else:
+                index_entries = json.loads(index_path.read_text(encoding="utf-8"))
+                kw_norm = keyword.strip().lower()
+                matched = [e for e in index_entries if str(e.get("keyword") or "").lower() == kw_norm]
+                if not matched:
+                    errors.append(f"Exported index.json missing target keyword {kw_norm!r}")
+                else:
+                    entry = matched[0]
+                    brief_file = Path(str(entry["research_brief_path"])).resolve()
+                    if not brief_file.is_file():
+                        errors.append(f"Exported brief file not found: {brief_file}")
+                    else:
+                        raw_bytes = brief_file.read_bytes()
+                        brief_obj = json.loads(raw_bytes.decode("utf-8"))
+                        canonical_sha = export_brief_mod.canonical_sha256(brief_obj)
+                        file_sha = hashlib.sha256(raw_bytes).hexdigest()
+                        index_sha = str(entry.get("research_brief_sha256") or "")
+
+                        brief_path_str = str(brief_file)
+                        brief_sha256 = canonical_sha
+                        sha256_verified = bool(
+                            len(canonical_sha) == 64
+                            and canonical_sha == file_sha
+                            and canonical_sha == index_sha
+                        )
+                        if not sha256_verified:
+                            errors.append(
+                                f"SHA-256 mismatch: canonical={canonical_sha}, file={file_sha}, index={index_sha}"
+                            )
+
+                        schema_validation = validate_brief_against_schema(brief_obj)
+                        if not schema_validation["ok"]:
+                            errors.extend(schema_validation["errors"])
+
+                        data_completeness = dict(brief_obj.get("data_completeness") or {})
+                        if not all(bool(v) for v in data_completeness.values()):
+                            errors.append(f"Incomplete brief data_completeness: {data_completeness}")
+        except Exception as exc:
+            errors.append(f"{type(exc).__name__}: {exc}")
+        finally:
+            if store is not None:
+                try:
+                    store.close()
+                except Exception:
+                    pass
+
+    elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
+    ok = not errors and sha256_verified and bool(schema_validation.get("ok"))
+    return {
+        "stage": "step1_search_silo_brief",
+        "ok": ok,
+        "elapsed_ms": elapsed_ms,
+        "synthetic_demo": True,
+        "seed": seed_info,
+        "own_domain": own_domain,
+        "keyword": keyword.strip().lower(),
+        "country": country.strip().lower(),
+        "db_path": str(db_path),
+        "briefs_dir": str(briefs_dir),
+        "research_brief_path": brief_path_str,
+        "research_brief_sha256": brief_sha256,
+        "sha256_verified": sha256_verified,
+        "data_completeness": data_completeness,
+        "export_summary": export_summary,
+        "schema_validation": schema_validation,
+        "errors": errors,
+    }
+
+
+def run_step2_waterfall_generate(
+    runtime_dir: Path,
+    *,
+    brief_path: Path,
+    brief_sha256: str,
+    own_domain: str = COSTS_CONTRACTS_DOMAIN,
+    keyword: str = DEFAULT_DEMO_KEYWORD,
+    country: str = DEFAULT_DEMO_COUNTRY,
+    job_id: str = "bridge-e2e-costs-contracts",
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """Step 2: Feed exported brief into Waterfall v2 local /v2/generate-masterpiece (dry_run=True)."""
+    started = time.perf_counter()
+    wf_state_dir = runtime_dir / "waterfall_state"
+    wf_state_dir.mkdir(parents=True, exist_ok=True)
+
+    env = _local_stack.build_local_env(
+        "waterfall_v2_runner",
+        runtime_dir=runtime_dir,
+        ephemeral_secrets=True,
+    )
+    env["WATERFALL_BRIEF_BASE_DIR"] = str(brief_path.parent.resolve())
+    _ensure_sys_path(WATERFALL_SCRIPTS_DIR)
+
+    errors: list[str] = []
+    http_status = 0
+    pipeline_status = ""
+    deliverable_keys: list[str] = []
+    ssr_html = ""
+    markdown_text = ""
+    local_output_info: dict[str, Any] = {}
+    persisted_files_verified: list[str] = []
+    published_artifact_count = 0
+    brief_loaded_verified = False
+    brief_freshness_summary: dict[str, Any] = {}
+    masterpiece_score_summary: dict[str, Any] = {}
+
+    with _scoped_environ(env, BRIDGE_BLOCKED_ENV_VARS):
+        try:
+            wf_local = _load_module_from_path("local_bridge_wf_runner", WATERFALL_LOCAL_SERVER_SCRIPT)
+            state_store = wf_local.LocalStateStore(wf_state_dir)
+            server_mod = wf_local.load_local_server_module(state_store, instance_tag="local_bridge_e2e")
+
+            payload = {
+                "job_id": job_id,
+                "content_type": DEFAULT_CONTENT_TYPE,
+                "keyword": keyword.strip().lower(),
+                "location": "United Kingdom",
+                "topic": f"UK Construction Contract Adjudication & Cost Recovery ({keyword.strip().lower()})",
+                "desired_outcome": (
+                    "Provide an authoritative UK statutory adjudication guide covering HGCRA 1996, "
+                    "JCT/NEC payment notices, 28-day timetables, and TCC enforcement."
+                ),
+                "site_description": (
+                    f"Costs & Contracts ({own_domain}) delivers UK construction contract administration, "
+                    "quantity surveying, JCT/NEC commercial advisory, and statutory adjudication representation."
+                ),
+                "site_base_url": f"https://{own_domain}",
+                "dry_run": True,
+                "defer_media": True,
+                "save_local": True,
+                "upload_gcs": False,
+                "use_adaptive_routing": False,
+                "use_council_deliberation": False,
+                "include_pipeline_result": True,
+                "initial_inputs": {
+                    "research_brief_path": str(brief_path.resolve()),
+                    "research_brief_sha256": brief_sha256,
+                    "site_url": f"https://{own_domain}",
+                    "country": country.strip().lower(),
+                    "synthetic_demo": True,
+                },
+            }
+
+            http_status, resp = wf_local.dispatch_local_request(
+                server_mod,
+                state_store,
+                "POST",
+                "/v2/generate-masterpiece",
+                body=payload,
+            )
+
+            if http_status != 200 or not isinstance(resp, dict):
+                errors.append(f"POST /v2/generate-masterpiece failed (HTTP {http_status})")
+            else:
+                pipeline_status = str(resp.get("pipeline_status") or "")
+                deliverables = resp.get("deliverables")
+                if not isinstance(deliverables, dict):
+                    errors.append("Response missing deliverables object")
+                else:
+                    deliverable_keys = sorted(deliverables.keys())
+                    ssr_html = str(deliverables.get("masterpiece_page_ssr_html") or "")
+                    markdown_text = str(deliverables.get("masterpiece_page_md") or "")
+                    if not ssr_html.strip() or "<html" not in ssr_html.lower():
+                        errors.append("masterpiece_page_ssr_html missing or not an HTML document")
+                    if not markdown_text.strip():
+                        errors.append("masterpiece_page_md missing or empty")
+
+                ms = resp.get("masterpiece_score")
+                if isinstance(ms, dict):
+                    masterpiece_score_summary = {
+                        "composite_score": ms.get("composite_score"),
+                        "tier": ms.get("tier"),
+                        "scoring_mode": ms.get("scoring_mode"),
+                    }
+
+                pr = resp.get("pipeline_result")
+                if isinstance(pr, dict):
+                    freshness = pr.get("research_brief_freshness")
+                    if isinstance(freshness, dict):
+                        brief_freshness_summary = {
+                            "status": freshness.get("status"),
+                            "generated_at": freshness.get("generated_at"),
+                            "age_days": freshness.get("age_days"),
+                            "stale": freshness.get("stale"),
+                        }
+                        if str(freshness.get("status") or "").upper() in ("FRESH", "FUTURE") and bool(
+                            freshness.get("generated_at")
+                        ):
+                            brief_loaded_verified = True
+                    if not brief_loaded_verified and pr.get("research_brief_sha256") == brief_sha256:
+                        brief_loaded_verified = True
+                    if not brief_loaded_verified:
+                        st_init = pr.get("initial_inputs") if isinstance(pr.get("initial_inputs"), dict) else {}
+                        brief_loaded_verified = (
+                            str(st_init.get("research_brief_sha256") or "").lower() == brief_sha256.lower()
+                            and str(st_init.get("research_brief_path") or "") != ""
+                        )
+                if not brief_loaded_verified:
+                    errors.append("Waterfall pipeline_result did not confirm research_brief was loaded")
+
+                local_out = resp.get("local_output")
+                if not isinstance(local_out, dict):
+                    errors.append("Response missing local_output from LocalStateStore")
+                else:
+                    local_output_info = {
+                        "job_id": local_out.get("job_id"),
+                        "output_dir": local_out.get("output_dir"),
+                        "file_count": len(local_out.get("files") or []),
+                    }
+                    out_dir_raw = local_out.get("output_dir")
+                    if out_dir_raw:
+                        out_dir = Path(str(out_dir_raw))
+                        for expected_name in ("masterpiece_page.html", "masterpiece_page.md", "deliverable_manifest.json"):
+                            candidate = out_dir / expected_name
+                            if candidate.is_file() and candidate.stat().st_size > 0:
+                                persisted_files_verified.append(expected_name)
+                            else:
+                                errors.append(f"Expected LocalStateStore artifact missing or empty: {expected_name}")
+                    else:
+                        errors.append("local_output missing output_dir")
+
+                art_code, art_resp = wf_local.dispatch_local_request(
+                    server_mod,
+                    state_store,
+                    "GET",
+                    "/v2/published-artifacts",
+                )
+                if art_code != 200 or not isinstance(art_resp, dict):
+                    errors.append(f"GET /v2/published-artifacts failed (HTTP {art_code})")
+                else:
+                    out_items = art_resp.get("output_files") or art_resp.get("artifacts") or []
+                    published_artifact_count = int(
+                        art_resp.get("total_count")
+                        or art_resp.get("output_file_count")
+                        or len(out_items)
+                    )
+                    if published_artifact_count <= 0:
+                        errors.append("LocalStateStore /v2/published-artifacts returned 0 artifacts")
+        except Exception as exc:
+            errors.append(f"{type(exc).__name__}: {exc}")
+
+    elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
+    ok = (
+        not errors
+        and http_status == 200
+        and brief_loaded_verified
+        and bool(ssr_html.strip())
+        and bool(markdown_text.strip())
+        and len(persisted_files_verified) == 3
+    )
+    report = {
+        "stage": "step2_waterfall_generate",
+        "ok": ok,
+        "elapsed_ms": elapsed_ms,
+        "http_status": http_status,
+        "dry_run": True,
+        "defer_media": True,
+        "job_id": job_id,
+        "content_type": DEFAULT_CONTENT_TYPE,
+        "pipeline_status": pipeline_status,
+        "research_brief_path": str(brief_path.resolve()),
+        "research_brief_sha256": brief_sha256,
+        "research_brief_loaded": brief_loaded_verified,
+        "research_brief_freshness": brief_freshness_summary,
+        "deliverable_keys": deliverable_keys,
+        "ssr_html_bytes": len(ssr_html.encode("utf-8")),
+        "markdown_bytes": len(markdown_text.encode("utf-8")),
+        "masterpiece_score": masterpiece_score_summary,
+        "local_state_store": {
+            "state_dir": str(wf_state_dir),
+            "local_output": local_output_info,
+            "persisted_files_verified": persisted_files_verified,
+            "published_artifact_count": published_artifact_count,
+        },
+        "errors": errors,
+    }
+    artifacts = {
+        "masterpiece_page_ssr_html": ssr_html,
+        "masterpiece_page_md": markdown_text,
+    }
+    return report, artifacts
+
+
+class _SsrHtmlSignalExtractor(HTMLParser):
+    """Extract SEO metadata, headings, JSON-LD, images, and visible text from SSR HTML."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self._in_title = False
+        self._in_h2 = False
+        self._in_script = False
+        self._in_style = False
+        self._in_json_ld = False
+        self._title_buf: list[str] = []
+        self._h2_buf: list[str] = []
+        self._json_ld_buf: list[str] = []
+        self._text_buf: list[str] = []
+        self.meta_description: str = ""
+        self.canonical_url: str = ""
+        self.h2_headings: list[str] = []
+        self.json_ld_blocks: list[dict[str, Any]] = []
+        self.images: list[dict[str, str]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        t = tag.lower()
+        ad = {k.lower(): (v or "").strip() for k, v in attrs}
+        if t == "title":
+            self._in_title = True
+        elif t == "h2":
+            self._in_h2 = True
+            self._h2_buf = []
+        elif t == "style":
+            self._in_style = True
+        elif t == "script":
+            self._in_script = True
+            if ad.get("type", "").lower() == "application/ld+json":
+                self._in_json_ld = True
+                self._json_ld_buf = []
+        elif t == "meta":
+            if ad.get("name", "").lower() == "description" and ad.get("content"):
+                self.meta_description = ad["content"]
+        elif t == "link":
+            if ad.get("rel", "").lower() == "canonical" and ad.get("href"):
+                self.canonical_url = ad["href"]
+        elif t == "img":
+            self.images.append({"src": ad.get("src", ""), "alt": ad.get("alt", "")})
+
+    def handle_endtag(self, tag: str) -> None:
+        t = tag.lower()
+        if t == "title":
+            self._in_title = False
+        elif t == "h2":
+            self._in_h2 = False
+            heading = " ".join(" ".join(self._h2_buf).split())
+            if heading:
+                self.h2_headings.append(heading)
+        elif t == "style":
+            self._in_style = False
+        elif t == "script":
+            if self._in_json_ld:
+                raw = "".join(self._json_ld_buf).strip()
+                if raw:
+                    try:
+                        parsed = json.loads(raw)
+                        if isinstance(parsed, dict):
+                            self.json_ld_blocks.append(parsed)
+                    except json.JSONDecodeError:
+                        pass
+            self._in_script = False
+            self._in_json_ld = False
+
+    def handle_data(self, data: str) -> None:
+        if self._in_title:
+            self._title_buf.append(data)
+        if self._in_h2:
+            self._h2_buf.append(data)
+        if self._in_json_ld:
+            self._json_ld_buf.append(data)
+        if not self._in_script and not self._in_style:
+            cleaned = data.strip()
+            if cleaned:
+                self._text_buf.append(cleaned)
+
+    @property
+    def title(self) -> str:
+        return " ".join(" ".join(self._title_buf).split())
+
+    @property
+    def visible_text(self) -> str:
+        return "\n\n".join(self._text_buf)
+
+
+def extract_ssr_html_signals(ssr_html: str) -> dict[str, Any]:
+    parser = _SsrHtmlSignalExtractor()
+    parser.feed(str(ssr_html or ""))
+    parser.close()
+    return {
+        "title": parser.title,
+        "meta_description": parser.meta_description,
+        "canonical_url": parser.canonical_url,
+        "h2_headings": parser.h2_headings,
+        "schema_markup": parser.json_ld_blocks[0] if parser.json_ld_blocks else None,
+        "images": parser.images,
+        "visible_text": parser.visible_text,
+    }
+
+
+def run_step3_root_seo_validation(
+    runtime_dir: Path,
+    *,
+    ssr_html: str,
+    markdown_text: str,
+    own_domain: str = COSTS_CONTRACTS_DOMAIN,
+    keyword: str = DEFAULT_DEMO_KEYWORD,
+) -> dict[str, Any]:
+    """Step 3: Validate Waterfall-generated SSR HTML via Root SEO/GEO Framework FastAPI TestClient."""
+    started = time.perf_counter()
+    root_data = runtime_dir / "root_api"
+    root_data.mkdir(parents=True, exist_ok=True)
+
+    env = _local_stack.build_local_env(
+        "root_seo_api",
+        runtime_dir=runtime_dir,
+        ephemeral_secrets=True,
+        log_level="WARNING",
+    )
+    _ensure_sys_path(REPO_ROOT)
+
+    signals = extract_ssr_html_signals(ssr_html)
+    target_url = signals["canonical_url"] or f"https://{own_domain}/services/construction-contract-adjudication"
+    errors: list[str] = []
+    endpoints: dict[str, Any] = {}
+
+    with _scoped_environ(env, BRIDGE_BLOCKED_ENV_VARS):
+        job_store_mod = None
+        prev_store = None
+        try:
+            from fastapi.testclient import TestClient
+            from src.api import job_store as job_store_mod_imported
+            from src.api.main import app as root_app
+
+            job_store_mod = job_store_mod_imported
+            prev_store = getattr(job_store_mod, "_current_store", None)
+            sqlite_store = job_store_mod.SQLiteJobStore(db_path=env["JOB_DB_PATH"])
+            job_store_mod.set_job_store(sqlite_store)
+
+            with TestClient(root_app) as client:
+                # 3.0 Health check (/health)
+                r_health = client.get("/health")
+                health_body = r_health.json() if r_health.status_code == 200 else {}
+                health_ok = (
+                    r_health.status_code == 200
+                    and health_body.get("status") == "healthy"
+                    and health_body.get("service") == "seo-geo-framework"
+                )
+                endpoints["health"] = {
+                    "ok": health_ok,
+                    "endpoint": "/health",
+                    "http_status": r_health.status_code,
+                    "status": health_body.get("status"),
+                    "service": health_body.get("service"),
+                }
+                if not health_ok:
+                    errors.append(f"GET /health failed (HTTP {r_health.status_code})")
+
+                # 3a. 12-Gate Validation Engine (/api/v1/validation/audit)
+                val_payload: dict[str, Any] = {
+                    "content": ssr_html,
+                    "target_url": target_url,
+                    "focus_keyword": keyword.strip().lower(),
+                    "title": signals["title"] or None,
+                    "meta_description": signals["meta_description"] or None,
+                    "canonical_url": target_url,
+                    "h2_headings": signals["h2_headings"] or None,
+                    "schema_markup": signals["schema_markup"],
+                }
+                if signals["images"]:
+                    val_payload["images"] = signals["images"]
+
+                r_val = client.post("/api/v1/validation/audit", json=val_payload)
+                val_body = r_val.json() if r_val.status_code == 200 else {}
+                val_ok = (
+                    r_val.status_code == 200
+                    and isinstance(val_body.get("seo_quality_score"), (int, float))
+                    and int(val_body.get("total_gates_evaluated") or 0) > 0
+                )
+                endpoints["validation_audit"] = {
+                    "ok": val_ok,
+                    "endpoint": "/api/v1/validation/audit",
+                    "http_status": r_val.status_code,
+                    "seo_quality_score": val_body.get("seo_quality_score"),
+                    "publish_readiness": val_body.get("publish_readiness"),
+                    "total_gates_evaluated": val_body.get("total_gates_evaluated"),
+                    "gates_passed": val_body.get("gates_passed"),
+                    "gates_warning": val_body.get("gates_warning"),
+                    "gates_failed": val_body.get("gates_failed"),
+                }
+                if not val_ok:
+                    errors.append(f"POST /api/v1/validation/audit failed (HTTP {r_val.status_code})")
+
+                # 3b. GEO Citation Propensity Optimizer (/api/v1/geo-optimizer/audit)
+                geo_content = signals["visible_text"] or markdown_text or ssr_html
+                geo_payload = {
+                    "content": geo_content,
+                    "target_query": keyword.strip().lower(),
+                    "url": target_url,
+                }
+                r_geo = client.post("/api/v1/geo-optimizer/audit", json=geo_payload)
+                geo_body = r_geo.json() if r_geo.status_code == 200 else {}
+                geo_ok = (
+                    r_geo.status_code == 200
+                    and isinstance(geo_body.get("composite_geo_score"), (int, float))
+                    and int(geo_body.get("total_word_count") or 0) > 0
+                )
+                endpoints["geo_optimizer_audit"] = {
+                    "ok": geo_ok,
+                    "endpoint": "/api/v1/geo-optimizer/audit",
+                    "http_status": r_geo.status_code,
+                    "composite_geo_score": geo_body.get("composite_geo_score"),
+                    "bluf_score": geo_body.get("bluf_score"),
+                    "structural_extractability_score": geo_body.get("structural_extractability_score"),
+                    "information_gain_grade": geo_body.get("information_gain_grade"),
+                    "total_word_count": geo_body.get("total_word_count"),
+                }
+                if not geo_ok:
+                    errors.append(f"POST /api/v1/geo-optimizer/audit failed (HTTP {r_geo.status_code})")
+
+                # 3c. Multi-dimensional Content Audit (/api/v1/audit/content)
+                audit_payload: dict[str, Any] = {
+                    "topic": keyword.strip().lower(),
+                    "content": ssr_html,
+                    "seo_title": signals["title"] or None,
+                    "meta_description": signals["meta_description"] or None,
+                    "focus_keyword": keyword.strip().lower(),
+                    "canonical_url": target_url,
+                    "schema_markup": signals["schema_markup"],
+                }
+                r_audit = client.post("/api/v1/audit/content", json=audit_payload)
+                audit_body = r_audit.json() if r_audit.status_code == 200 else {}
+                scores_obj = audit_body.get("scores") if isinstance(audit_body.get("scores"), dict) else {}
+                audit_ok = (
+                    r_audit.status_code == 200
+                    and isinstance(scores_obj.get("overall_score"), (int, float))
+                    and int(audit_body.get("word_count") or 0) > 0
+                )
+                endpoints["content_audit"] = {
+                    "ok": audit_ok,
+                    "endpoint": "/api/v1/audit/content",
+                    "http_status": r_audit.status_code,
+                    "word_count": audit_body.get("word_count"),
+                    "flesch_reading_ease": audit_body.get("flesch_reading_ease"),
+                    "overall_score": scores_obj.get("overall_score"),
+                    "grade": scores_obj.get("letter_grade") or scores_obj.get("grade"),
+                    "on_page_seo": scores_obj.get("on_page_seo"),
+                    "geo_readiness": scores_obj.get("geo_readiness"),
+                    "technical_schema": scores_obj.get("technical_schema"),
+                }
+                if not audit_ok:
+                    errors.append(f"POST /api/v1/audit/content failed (HTTP {r_audit.status_code})")
+        except Exception as exc:
+            errors.append(f"{type(exc).__name__}: {exc}")
+        finally:
+            if job_store_mod is not None:
+                cur = getattr(job_store_mod, "_current_store", None)
+                if cur is not None and cur is not prev_store:
+                    close_fn = getattr(cur, "close", None)
+                    if callable(close_fn):
+                        try:
+                            close_fn()
+                        except Exception:
+                            pass
+                job_store_mod._current_store = prev_store
+
+    elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
+    ok = not errors and bool(endpoints) and all(bool(ep.get("ok")) for ep in endpoints.values())
+    return {
+        "stage": "step3_root_seo_validation",
+        "ok": ok,
+        "elapsed_ms": elapsed_ms,
+        "extracted_html_signals": {
+            "has_title": bool(signals["title"]),
+            "has_meta_description": bool(signals["meta_description"]),
+            "has_canonical_url": bool(signals["canonical_url"]),
+            "h2_count": len(signals["h2_headings"]),
+            "has_json_ld": signals["schema_markup"] is not None,
+            "image_count": len(signals["images"]),
+        },
+        "endpoints": endpoints,
+        "errors": errors,
+    }
+
+
+def run_local_bridge_e2e(
+    *,
+    runtime_dir: str | os.PathLike[str] | None = None,
+    work_dir: str | os.PathLike[str] | None = None,
+    own_domain: str = COSTS_CONTRACTS_DOMAIN,
+    keyword: str = DEFAULT_DEMO_KEYWORD,
+    country: str = DEFAULT_DEMO_COUNTRY,
+) -> dict[str, Any]:
+    """Execute the full 3-app local E2E bridge: Search Silo -> Waterfall v2 -> Root SEO/GEO Framework."""
+    started = time.perf_counter()
+    if runtime_dir is None and work_dir is not None:
+        runtime_dir = work_dir
+
+    def _execute(base_dir: Path, *, temp_cleaned: bool) -> dict[str, Any]:
+        step1 = run_step1_search_silo_brief(
+            base_dir,
+            own_domain=own_domain,
+            keyword=keyword,
+            country=country,
+        )
+
+        if step1["ok"]:
+            step2, artifacts = run_step2_waterfall_generate(
+                base_dir,
+                brief_path=Path(step1["research_brief_path"]),
+                brief_sha256=step1["research_brief_sha256"],
+                own_domain=own_domain,
+                keyword=keyword,
+                country=country,
+            )
+        else:
+            step2 = {
+                "stage": "step2_waterfall_generate",
+                "ok": False,
+                "elapsed_ms": 0.0,
+                "skipped": True,
+                "errors": ["Skipped because Step 1 (Search Silo brief export) failed."],
+            }
+            artifacts = {"masterpiece_page_ssr_html": "", "masterpiece_page_md": ""}
+
+        if step2["ok"]:
+            step3 = run_step3_root_seo_validation(
+                base_dir,
+                ssr_html=artifacts["masterpiece_page_ssr_html"],
+                markdown_text=artifacts["masterpiece_page_md"],
+                own_domain=own_domain,
+                keyword=keyword,
+            )
+        else:
+            step3 = {
+                "stage": "step3_root_seo_validation",
+                "ok": False,
+                "elapsed_ms": 0.0,
+                "skipped": True,
+                "errors": ["Skipped because Step 2 (Waterfall v2 generation) failed."],
+            }
+
+        all_ok = bool(step1["ok"] and step2["ok"] and step3["ok"])
+        return {
+            "bridge": "local_3app_e2e",
+            "status": "ok" if all_ok else "error",
+            "ok": all_ok,
+            "all_ok": all_ok,
+            "zero_gcp": True,
+            "zero_paid_apis": True,
+            "synthetic_demo": True,
+            "runtime_dir": None if temp_cleaned else str(base_dir),
+            "temp_runtime_cleaned": temp_cleaned,
+            "timestamp_utc": _utc_now_iso(),
+            "elapsed_ms": round((time.perf_counter() - started) * 1000.0, 2),
+            "stages": {
+                "step1_search_silo_brief": step1,
+                "step2_waterfall_generate": step2,
+                "step3_root_seo_validation": step3,
+            },
+        }
+
+    if runtime_dir is not None and str(runtime_dir).strip():
+        target = Path(runtime_dir).expanduser().resolve()
+        target.mkdir(parents=True, exist_ok=True)
+        return _execute(target, temp_cleaned=False)
+
+    with tempfile.TemporaryDirectory(prefix="seo_local_bridge_e2e_") as tmp_dir:
+        return _execute(Path(tmp_dir).resolve(), temp_cleaned=True)
+
+
+# Canonical alias matching TASK-146 contract (`local_bridge_e2e.run_bridge_e2e()`).
+run_bridge_e2e = run_local_bridge_e2e
+
+
+def format_bridge_table(report: Mapping[str, Any]) -> str:
+    """Format the 3-app local E2E bridge report as a compact ASCII summary."""
+    stages = report.get("stages") or {}
+    lines = [
+        "3-APP LOCAL E2E BRIDGE (Zero GCP / Zero Paid APIs / Synthetic Demo)",
+        "-" * 92,
+    ]
+    labels = (
+        ("step1_search_silo_brief", "Step 1: Search Silo -> Brief + SHA256"),
+        ("step2_waterfall_generate", "Step 2: Brief -> Waterfall v2 Local"),
+        ("step3_root_seo_validation", "Step 3: SSR HTML -> Root SEO/GEO API"),
+    )
+    for key, label in labels:
+        st = stages.get(key) or {}
+        status = "PASS" if st.get("ok") else "FAIL"
+        elapsed = f"{float(st.get('elapsed_ms') or 0.0):.1f}ms"
+        if st.get("ok"):
+            if key == "step1_search_silo_brief":
+                sha_short = str(st.get("research_brief_sha256") or "")[:12]
+                detail = f"sha256={sha_short}..., schema_ok=True, synthetic_demo={st.get('synthetic_demo')}"
+            elif key == "step2_waterfall_generate":
+                detail = (
+                    f"HTTP {st.get('http_status')}, html={st.get('ssr_html_bytes')}B, "
+                    f"md={st.get('markdown_bytes')}B, artifacts={len((st.get('local_state_store') or {}).get('persisted_files_verified') or [])}"
+                )
+            else:
+                eps = st.get("endpoints") or {}
+                v_score = (eps.get("validation_audit") or {}).get("seo_quality_score")
+                g_score = (eps.get("geo_optimizer_audit") or {}).get("composite_geo_score")
+                a_score = (eps.get("content_audit") or {}).get("overall_score")
+                detail = f"validation={v_score}, geo={g_score}, content_audit={a_score}"
+        else:
+            detail = "; ".join(str(e) for e in (st.get("errors") or ["failed"]))
+        lines.append(f"{label:<38} | {status:<4} | {elapsed:<8} | {detail}")
+    lines.append("-" * 92)
+    lines.append(
+        f"OVERALL: {'ALL 3 BRIDGE STAGES PASSED' if report.get('ok') else 'BRIDGE FAILED'} "
+        f"(total={float(report.get('elapsed_ms') or 0.0):.1f}ms)"
+    )
+    return "\n".join(lines)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="local_bridge_e2e.py",
+        description="Run the 3-app local E2E bridge (Search Silo -> Waterfall v2 -> Root SEO/GEO API) with zero GCP / zero paid APIs.",
+    )
+    parser.add_argument(
+        "--json",
+        dest="json_output",
+        action="store_true",
+        help="Emit machine-readable JSON output.",
+    )
+    parser.add_argument(
+        "--runtime-dir",
+        "--work-dir",
+        dest="runtime_dir",
+        default=None,
+        help="Optional runtime/work directory to keep SQLite/brief/Waterfall artifacts (defaults to an auto-cleaned temp dir).",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    report = run_local_bridge_e2e(runtime_dir=args.runtime_dir)
+    if args.json_output:
+        print(json.dumps(report, indent=2))
+    else:
+        print(format_bridge_table(report))
+    return 0 if report["ok"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
