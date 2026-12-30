@@ -135,7 +135,10 @@ def _normalize_domain(own_domain: Optional[str]) -> str:
         return DEFAULT_COSTS_CONTRACTS_DOMAIN
     candidate = raw
     if "://" in candidate:
-        parsed = urlparse(candidate)
+        try:
+            parsed = urlparse(candidate)
+        except ValueError:
+            return DEFAULT_COSTS_CONTRACTS_DOMAIN
         candidate = (parsed.netloc or "").strip()
     else:
         candidate = candidate.split("/", 1)[0].strip()
