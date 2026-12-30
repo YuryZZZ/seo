@@ -36,6 +36,7 @@ RUN pip install --no-cache-dir --no-index --find-links=/wheels /wheels/* && rm -
 # Copy project source and configuration
 COPY src/ /app/src/
 COPY main.py /app/main.py
+COPY dashboard.html /app/dashboard.html
 
 # Create non-root system user for enterprise security compliance
 RUN groupadd -g 10001 appgroup && \

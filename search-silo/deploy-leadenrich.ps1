@@ -366,7 +366,8 @@ function Sync-SchedulerHttpJob {
         "--oauth-service-account-email=$sa"
     )
     if ($MessageBody) {
-        $cmdArgs += "--headers=Content-Type=application/json"
+        $headerFlag = if ($action -eq "update") { "--update-headers=Content-Type=application/json" } else { "--headers=Content-Type=application/json" }
+        $cmdArgs += $headerFlag
         $cmdArgs += "--message-body=$MessageBody"
     }
     $cmdArgs += "--quiet"
