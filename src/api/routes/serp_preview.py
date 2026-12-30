@@ -54,16 +54,18 @@ async def generate_serp_preview_endpoint(
 
         return engine.generate_preview(request)
     except ValueError as e:
-        logger.warning(f"Validation error in SERP preview: {e}")
+        logger.warning("Validation error in SERP preview: %s", e)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Error generating SERP preview: {e}", exc_info=True)
+        logger.error("Error generating SERP preview: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate SERP preview: {str(e)}",
+            detail="Failed to generate SERP preview.",
         )
 
 
@@ -87,16 +89,18 @@ async def optimize_title_endpoint(
 
         return engine.optimize_title(request)
     except ValueError as e:
-        logger.warning(f"Validation error in title optimization: {e}")
+        logger.warning("Validation error in title optimization: %s", e)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Error optimizing title: {e}", exc_info=True)
+        logger.error("Error optimizing title: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to optimize title: {str(e)}",
+            detail="Failed to optimize title.",
         )
 
 
@@ -130,16 +134,18 @@ async def calculate_pixel_width_endpoint(
             average_pixels_per_char=avg_px,
         )
     except ValueError as e:
-        logger.warning(f"Validation error in pixel measurement: {e}")
+        logger.warning("Validation error in pixel measurement: %s", e)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Error measuring pixel width: {e}", exc_info=True)
+        logger.error("Error measuring pixel width: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to measure pixel width: {str(e)}",
+            detail="Failed to measure pixel width.",
         )
 
 
@@ -157,9 +163,11 @@ async def get_serp_standards_endpoint() -> SerpStandardsCatalogResponse:
     """Return SERP standards and benchmarks catalog."""
     try:
         return engine.get_standards_catalog()
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Error retrieving SERP standards: {e}", exc_info=True)
+        logger.error("Error retrieving SERP standards: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve SERP standards: {str(e)}",
+            detail="Failed to retrieve SERP standards.",
         )

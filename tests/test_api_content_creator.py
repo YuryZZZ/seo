@@ -389,26 +389,30 @@ def test_api_validation_error_empty_keyword():
 
 
 def test_api_500_error_handling():
-    """API endpoints convert unexpected internal exceptions to HTTP 500."""
+    """API endpoints convert unexpected internal exceptions to sanitized HTTP 500 responses."""
     with patch.object(ContentCreatorEngine, "synthesize_draft", side_effect=RuntimeError("Synthesis crashed")):
         payload = {"primary_keyword": "test keyword"}
         response = client.post("/api/v1/content-creator/synthesize", json=payload)
         assert response.status_code == 500
-        assert "Content synthesis error: Synthesis crashed" in response.json()["detail"]
+        assert response.json()["detail"] == "Content synthesis error."
+        assert "Synthesis crashed" not in response.text
 
     with patch.object(ContentCreatorEngine, "audit_readability", side_effect=RuntimeError("Audit crashed")):
         payload = {"content": "Sample content"}
         response = client.post("/api/v1/content-creator/audit-readability", json=payload)
         assert response.status_code == 500
-        assert "Readability audit error: Audit crashed" in response.json()["detail"]
+        assert response.json()["detail"] == "Readability audit error."
+        assert "Audit crashed" not in response.text
 
     with patch.object(ContentCreatorEngine, "generate_metadata", side_effect=RuntimeError("Meta crashed")):
         payload = {"primary_keyword": "test keyword"}
         response = client.post("/api/v1/content-creator/generate-metadata", json=payload)
         assert response.status_code == 500
-        assert "Metadata generation error: Meta crashed" in response.json()["detail"]
+        assert response.json()["detail"] == "Metadata generation error."
+        assert "Meta crashed" not in response.text
 
     with patch.object(ContentCreatorEngine, "get_standards", side_effect=RuntimeError("Standards crashed")):
         response = client.get("/api/v1/content-creator/standards")
         assert response.status_code == 500
-        assert "Standards retrieval error: Standards crashed" in response.json()["detail"]
+        assert response.json()["detail"] == "Standards retrieval error."
+        assert "Standards crashed" not in response.text

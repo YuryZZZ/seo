@@ -37,13 +37,15 @@ def audit_backlink_profile(request: BacklinkAuditRequest) -> BacklinkAuditRespon
     try:
         return BacklinkToxicityEngine.audit_backlinks(request)
     except ValueError as e:
-        logger.warning(f"Validation error during backlink audit: {e}")
+        logger.warning("Validation error during backlink audit: %s", e)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Unexpected error during backlink audit: {e}", exc_info=True)
+        logger.error("Unexpected error during backlink audit: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to audit backlink profile: {str(e)}",
+            detail="Failed to audit backlink profile.",
         )
 
 
@@ -70,13 +72,15 @@ def generate_disavow_file(request: DisavowGenerateRequest) -> DisavowGenerateRes
     try:
         return BacklinkToxicityEngine.generate_disavow_file(request)
     except ValueError as e:
-        logger.warning(f"Validation error during disavow generation: {e}")
+        logger.warning("Validation error during disavow generation: %s", e)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Unexpected error generating disavow file: {e}", exc_info=True)
+        logger.error("Unexpected error generating disavow file: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate disavow file: {str(e)}",
+            detail="Failed to generate disavow file.",
         )
 
 
@@ -90,9 +94,11 @@ def get_toxic_patterns_catalog() -> BacklinkPatternCatalogResponse:
     """Retrieve catalog of spam TLDs, negative SEO keyword patterns, and anchor diversity benchmarks."""
     try:
         return BacklinkToxicityEngine.get_catalog()
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Unexpected error retrieving backlink patterns catalog: {e}", exc_info=True)
+        logger.error("Unexpected error retrieving backlink patterns catalog: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to fetch backlink pattern catalog: {str(e)}",
+            detail="Failed to fetch backlink pattern catalog.",
         )

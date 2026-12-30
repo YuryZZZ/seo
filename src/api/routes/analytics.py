@@ -5,6 +5,7 @@ detection, Generative Engine Optimization (GEO) referral attribution, and author
 industry benchmarks. Preserves backward compatibility with legacy reporting.
 """
 
+import logging
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, HTTPException, Query, status
 
@@ -20,6 +21,8 @@ from src.api.schemas import (
 )
 
 from src.analytics.reporter import AnalyticsReporter, ReportConfig
+
+logger = logging.getLogger("SEO_GEO_Framework.Routes.Analytics")
 
 router = APIRouter(prefix="/api/v1", tags=["analytics"])
 
@@ -72,10 +75,13 @@ async def get_combined_analytics(
             "anomalies": anomalies,
             "alert_triggered": alert_triggered,
         }
+    except HTTPException:
+        raise
     except Exception as e:
+        logger.error("Analytics retrieval and analysis failed: %s", e, exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail=f"Analytics retrieval and analysis failed: {str(e)}",
+            detail="Analytics retrieval and analysis failed.",
         )
 
 
@@ -106,10 +112,13 @@ async def audit_analytics_performance(request: AnalyticsAuditRequest) -> Analyti
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(ve),
         )
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Failed to execute analytics audit: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to execute analytics audit: {str(exc)}",
+            detail="Failed to execute analytics audit.",
         )
 
 
@@ -136,10 +145,13 @@ async def detect_analytics_anomalies(request: AnalyticsAnomalyRequest) -> Analyt
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(ve),
         )
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Failed to detect analytics anomalies: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to detect analytics anomalies: {str(exc)}",
+            detail="Failed to detect analytics anomalies.",
         )
 
 
@@ -166,10 +178,13 @@ async def attribute_geo_analytics(request: GeoAttributionRequest) -> GeoAttribut
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(ve),
         )
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Failed to attribute GEO analytics: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to attribute GEO analytics: {str(exc)}",
+            detail="Failed to attribute GEO analytics.",
         )
 
 
@@ -184,8 +199,11 @@ async def get_analytics_standards() -> AnalyticsStandardsResponse:
     """Retrieves authoritative analytics benchmarks and anomaly rules."""
     try:
         return EnterpriseAnalyticsEngine.get_analytics_standards()
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Failed to retrieve analytics standards: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve analytics standards: {str(exc)}",
+            detail="Failed to retrieve analytics standards.",
         )

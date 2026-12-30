@@ -40,11 +40,13 @@ def classify_intent(request: SearchIntentClassifyRequest) -> Any:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.exception("Unexpected error during search intent classification")
+        logger.error("Unexpected error during search intent classification: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Search intent classification failed: {str(e)}",
+            detail="Search intent classification failed.",
         )
 
 
@@ -64,11 +66,13 @@ def cluster_questions(request: PaaClusterRequest) -> Any:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.exception("Unexpected error during PAA question clustering")
+        logger.error("Unexpected error during PAA question clustering: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"PAA question clustering failed: {str(e)}",
+            detail="PAA question clustering failed.",
         )
 
 
@@ -88,11 +92,13 @@ def generate_faq_schema(request: FaqSchemaGenerateRequest) -> Any:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.exception("Unexpected error during FAQ schema generation")
+        logger.error("Unexpected error during FAQ schema generation: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"FAQ schema generation failed: {str(e)}",
+            detail="FAQ schema generation failed.",
         )
 
 
@@ -107,9 +113,11 @@ def get_standards() -> Any:
     """Retrieve authoritative Google search intent and PAA standards."""
     try:
         return engine.get_standards()
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.exception("Unexpected error retrieving PAA standards")
+        logger.error("Unexpected error retrieving PAA standards: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve PAA standards: {str(e)}",
+            detail="Failed to retrieve PAA standards.",
         )

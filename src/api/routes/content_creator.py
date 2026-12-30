@@ -5,6 +5,7 @@ Satisfies docs/PROJECT_SPEC.md Section 5 Phase 8 (CONTENT CREATION).
 
 from __future__ import annotations
 
+import logging
 from fastapi import APIRouter, HTTPException, status
 
 from src.api.content_creator_engine import ContentCreatorEngine
@@ -17,6 +18,8 @@ from src.api.schemas import (
     ReadabilityAuditRequest,
     ReadabilityAuditResponse,
 )
+
+logger = logging.getLogger("SEO_GEO_Framework.Routes.ContentCreator")
 
 content_creator_router = APIRouter(
     prefix="/api/v1/content-creator",
@@ -33,10 +36,18 @@ def synthesize_draft(request: ArticleBriefRequest) -> ArticleDraftResponse:
     """Synthesize a complete programmatic Markdown article draft from an editorial brief."""
     try:
         return ContentCreatorEngine.synthesize_draft(request)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Content synthesis error: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Content synthesis error: {str(exc)}",
+            detail="Content synthesis error.",
         ) from exc
 
 
@@ -49,10 +60,18 @@ def audit_readability(request: ReadabilityAuditRequest) -> ReadabilityAuditRespo
     """Audit content readability (Flesch Ease, Grade Level, sentence length, passive voice)."""
     try:
         return ContentCreatorEngine.audit_readability(request)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Readability audit error: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Readability audit error: {str(exc)}",
+            detail="Readability audit error.",
         ) from exc
 
 
@@ -65,10 +84,18 @@ def generate_metadata(request: MetadataGenerationRequest) -> MetadataGenerationR
     """Generate SEO title tags and meta descriptions with pixel width and CTR metrics."""
     try:
         return ContentCreatorEngine.generate_metadata(request)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Metadata generation error: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Metadata generation error: {str(exc)}",
+            detail="Metadata generation error.",
         ) from exc
 
 
@@ -81,8 +108,11 @@ def get_standards() -> ContentCreatorStandardsResponse:
     """Return authoritative guidelines on readability, heading structure, and SEO metadata."""
     try:
         return ContentCreatorEngine.get_standards()
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Standards retrieval error: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Standards retrieval error: {str(exc)}",
+            detail="Standards retrieval error.",
         ) from exc
