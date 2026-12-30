@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+import importlib.util
 import json
 import os
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -35,13 +36,13 @@ from urllib.parse import urlparse
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS_DIR = Path(__file__).resolve().parent
 SEARCH_SILO_DIR = REPO_ROOT / "search-silo"
-WATERFALL_GENERATE_CLI = (
+WATERFALL_SCRIPTS_DIR = (
     REPO_ROOT
     / "waterfall-content-os"
     / "waterfall-content-os"
     / "scripts"
-    / "local_generate_article.py"
 )
+WATERFALL_GENERATE_CLI = WATERFALL_SCRIPTS_DIR / "local_generate_article.py"
 
 SCHEMA_VERSION = "local_offline_pipeline_v1"
 REPORT_FILENAME = "pipeline_report.json"
@@ -93,10 +94,15 @@ def _has_traversal_segment(raw_path: str) -> bool:
     return any(part == ".." for part in posix_parts) or any(part == ".." for part in win_parts)
 
 
+def _reject_non_finite_constant(token: str) -> Any:
+    raise ValueError(f"Non-finite JSON constant not allowed: {token!r}")
+
+
 def _validate_path_arg(
     raw: str | Path,
     label: str,
     *,
+    must_exist: bool = False,
     must_exist_file: bool = False,
 ) -> Path:
     if isinstance(raw, Path):
@@ -118,12 +124,30 @@ def _validate_path_arg(
     except (OSError, ValueError) as exc:
         raise PipelineInputError(f"Invalid {label}: {exc}") from exc
 
-    if must_exist_file:
+    if must_exist or must_exist_file:
         if not resolved.exists():
             raise PipelineInputError(f"{label} does not exist: {resolved.name}")
-        if not resolved.is_file():
-            raise PipelineInputError(f"{label} must be a regular file: {resolved.name}")
+    if must_exist_file and not resolved.is_file():
+        raise PipelineInputError(f"{label} must be a regular file: {resolved.name}")
     return resolved
+
+
+_WF_MOD_CACHE: dict[str, Any] = {}
+
+
+def _load_waterfall_module(module_name: str, filename: str) -> Any:
+    if module_name in _WF_MOD_CACHE:
+        return _WF_MOD_CACHE[module_name]
+    mod_path = WATERFALL_SCRIPTS_DIR / filename
+    if not mod_path.is_file():
+        raise RuntimeError(f"Required Waterfall script not found: {mod_path}")
+    spec = importlib.util.spec_from_file_location(module_name, str(mod_path))
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Unable to load module spec for {mod_path}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    _WF_MOD_CACHE[module_name] = mod
+    return mod
 
 
 def _validate_url_arg(raw_url: str) -> tuple[str, str]:
@@ -280,33 +304,41 @@ def _run_stage2_waterfall_article(
     location: str,
     archetype: str,
     stage_dir: Path,
+    site_url: str | None = None,
+    evidence_file: Path | None = None,
 ) -> dict[str, Any]:
     started = time.perf_counter()
     if not WATERFALL_GENERATE_CLI.is_file():
         raise RuntimeError(f"Waterfall local generator not found: {WATERFALL_GENERATE_CLI}")
 
+    cmd = [
+        sys.executable,
+        str(WATERFALL_GENERATE_CLI),
+        "--keyword",
+        keyword,
+        "--location",
+        location,
+        "--site-base-url",
+        f"https://{own_domain}",
+        "--site-description",
+        f"Offline local SEO/GEO pipeline site for {own_domain}.",
+        "--topics-outcome",
+        f"{keyword} implementation guide | Outcome: Actionable technical checklist",
+        "--archetype",
+        archetype,
+        "--cms-target",
+        "nextjs",
+        "--output-dir",
+        str(stage_dir),
+        "--dry-run",
+    ]
+    if site_url:
+        cmd.extend(["--site-url", site_url])
+    if evidence_file is not None:
+        cmd.extend(["--evidence-file", str(evidence_file)])
+
     proc = subprocess.run(
-        [
-            sys.executable,
-            str(WATERFALL_GENERATE_CLI),
-            "--keyword",
-            keyword,
-            "--location",
-            location,
-            "--site-base-url",
-            f"https://{own_domain}",
-            "--site-description",
-            f"Offline local SEO/GEO pipeline site for {own_domain}.",
-            "--topics-outcome",
-            f"{keyword} implementation guide | Outcome: Actionable technical checklist",
-            "--archetype",
-            archetype,
-            "--cms-target",
-            "nextjs",
-            "--output-dir",
-            str(stage_dir),
-            "--dry-run",
-        ],
+        cmd,
         cwd=str(REPO_ROOT),
         env=_offline_env(),
         capture_output=True,
@@ -326,7 +358,10 @@ def _run_stage2_waterfall_article(
     if not article_md.is_file() or not article_html.is_file() or not summary_json.is_file():
         raise RuntimeError("Waterfall dry-run did not produce expected article.md, article.html, and summary.json.")
 
-    summary_data = json.loads(summary_json.read_text(encoding="utf-8"))
+    summary_data = json.loads(
+        summary_json.read_text(encoding="utf-8"),
+        parse_constant=_reject_non_finite_constant,
+    )
     metrics = summary_data.get("metrics") if isinstance(summary_data.get("metrics"), dict) else {}
     return {
         "stage": "waterfall_article",
@@ -339,7 +374,119 @@ def _run_stage2_waterfall_article(
         "summary_json_path": str(summary_json),
         "markdown_words": int(metrics.get("markdown_words", 0) or 0),
         "fields_generated": int(metrics.get("fields_generated", 0) or 0),
+        "l4_904_status": summary_data.get("l4_904_status"),
+        "evidence_items_used": int(summary_data.get("evidence_items_used", 0) or 0),
+        "l6_502_publish_gate": summary_data.get("l6_502_publish_gate"),
     }
+
+
+def _resolve_evidence_inputs(
+    *,
+    evidence_file: Path | None,
+    evidence_raw_payload: Any,
+    site_files: Sequence[Path],
+    site_url: str,
+    stage_dir: Path,
+) -> dict[str, Any]:
+    """Extract/normalize first-party evidence from `--evidence-file` and/or `--site-files`."""
+    sd = _load_waterfall_module("wf_pipe_site_discovery", "site_discovery.py")
+
+    resolved_site_type = "general"
+    pages_ingested = 0
+    extracted_items: list[dict[str, Any]] = []
+    if site_files:
+        crawler = _load_waterfall_module("wf_pipe_site_evidence_crawler", "site_evidence_crawler.py")
+        interview = _load_waterfall_module("wf_pipe_evidence_interview_engine", "evidence_interview_engine.py")
+        ingested = crawler.ingest_local_site_files([str(p) for p in site_files], site_url=site_url)
+        pages = list(ingested.get("pages") or [])
+        pages_ingested = len(pages)
+        extracted = interview.extract_evidence_from_site_content(pages, site_url=site_url)
+        site_profile = extracted.get("site_profile") or {}
+        if isinstance(site_profile, dict) and site_profile.get("site_type"):
+            resolved_site_type = str(site_profile["site_type"])
+        extracted_items = list(extracted.get("extracted_evidence") or [])
+
+    combined_items: list[dict[str, Any]] = []
+    if evidence_file is not None and evidence_raw_payload is not None:
+        norm = sd.normalize_first_party_evidence(evidence_raw_payload)
+        for item in norm.get("canonical_items") or []:
+            if isinstance(item, dict) and (item.get("statement") or "").strip():
+                combined_items.append(
+                    {
+                        "type": str(item.get("type") or "other"),
+                        "statement": str(item.get("statement") or "").strip(),
+                        "source": str(item.get("source") or "").strip(),
+                        "verified": True,
+                    }
+                )
+
+    seen_statements = {it["statement"].lower() for it in combined_items}
+    for item in extracted_items:
+        if not isinstance(item, dict):
+            continue
+        stmt = str(item.get("statement") or "").strip()
+        src = str(item.get("source") or "").strip()
+        if not stmt or not src or stmt.lower() in seen_statements:
+            continue
+        seen_statements.add(stmt.lower())
+        combined_items.append(
+            {
+                "type": str(item.get("type") or "other"),
+                "statement": stmt,
+                "source": src,
+                "verified": True,
+            }
+        )
+
+    resolved_evidence_path: Path | None = None
+    if combined_items:
+        stage_dir.mkdir(parents=True, exist_ok=True)
+        resolved_evidence_path = stage_dir / "resolved_first_party_evidence.json"
+        resolved_evidence_path.write_text(
+            json.dumps(
+                {
+                    "site_url": site_url,
+                    "site_type": resolved_site_type,
+                    "first_party_evidence": combined_items,
+                },
+                indent=2,
+                ensure_ascii=False,
+                allow_nan=False,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+
+    return {
+        "site_type": resolved_site_type,
+        "pages_ingested": pages_ingested,
+        "extracted_count": len(extracted_items),
+        "resolved_count": len(combined_items),
+        "resolved_items": combined_items,
+        "resolved_evidence_path": resolved_evidence_path,
+    }
+
+
+def _extract_rendered_proof_section(article_md: str) -> str:
+    """Extract the rendered First-Party Proof block from compiled `article.md` for L4-904 gating."""
+    marker = "Verified First-Party Proof, Case Evidence & Data"
+    idx = article_md.find(marker)
+    if idx < 0:
+        return article_md
+    # Rewind to the start of the line containing the marker
+    line_start = article_md.rfind("\n", 0, idx)
+    tail = article_md[line_start + 1 :] if line_start >= 0 else article_md
+    lines: list[str] = []
+    saw_bullet = False
+    for line in tail.splitlines():
+        if lines and line.lstrip().startswith("#"):
+            break
+        if saw_bullet and line.strip() and not line.lstrip().startswith(("-", "*")):
+            break
+        if line.lstrip().startswith(("-", "*")):
+            saw_bullet = True
+        lines.append(line)
+    return "\n".join(lines).strip() or article_md
 
 
 def run_offline_pipeline(
@@ -354,6 +501,8 @@ def run_offline_pipeline(
     archetype: str = "informational_blog",
     include_doctor: bool = True,
     strict_gate: bool = False,
+    evidence_file: str | Path | None = None,
+    site_files: Sequence[str | Path] = (),
 ) -> dict[str, Any]:
     """Execute all 4 offline local pipeline stages inside `output_dir` and return a strict report."""
     started_total = time.perf_counter()
@@ -369,6 +518,25 @@ def run_offline_pipeline(
         _validate_path_arg(raw_f, f"--html-file[{idx}]", must_exist_file=True)
         for idx, raw_f in enumerate(html_files)
     ]
+
+    validated_site_files = [
+        _validate_path_arg(raw_f, f"--site-files[{idx}]", must_exist=True)
+        for idx, raw_f in enumerate(site_files)
+    ]
+
+    validated_evidence_file: Path | None = None
+    evidence_raw_payload: Any = None
+    if evidence_file is not None:
+        validated_evidence_file = _validate_path_arg(evidence_file, "--evidence-file", must_exist_file=True)
+        try:
+            evidence_raw_payload = json.loads(
+                validated_evidence_file.read_text(encoding="utf-8"),
+                parse_constant=_reject_non_finite_constant,
+            )
+        except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
+            raise PipelineInputError(f"Invalid or non-finite JSON in --evidence-file: {exc}") from exc
+        if not isinstance(evidence_raw_payload, (dict, list)):
+            raise PipelineInputError("--evidence-file must contain a JSON object or array.")
 
     clean_url: str | None = None
     url_host: str | None = None
@@ -390,16 +558,28 @@ def run_offline_pipeline(
         stage_dir=out_dir / "stage1_search_silo",
     )
 
-    # Stage 2: Waterfall offline article generation (--dry-run)
+    # Stage 1b: Resolve first-party evidence from --evidence-file and/or --site-files
+    site_url_for_evidence = clean_url or f"https://{resolved_domain}"
+    evidence_resolution = _resolve_evidence_inputs(
+        evidence_file=validated_evidence_file,
+        evidence_raw_payload=evidence_raw_payload,
+        site_files=validated_site_files,
+        site_url=site_url_for_evidence,
+        stage_dir=out_dir / "stage2_waterfall",
+    )
+
+    # Stage 2: Waterfall offline article generation (--dry-run + optional evidence injection)
     stage2 = _run_stage2_waterfall_article(
         keyword=clean_keyword,
         own_domain=resolved_domain,
         location=location,
         archetype=archetype,
         stage_dir=out_dir / "stage2_waterfall",
+        site_url=site_url_for_evidence,
+        evidence_file=evidence_resolution["resolved_evidence_path"],
     )
 
-    # Stage 3: Article quality gate + optional offline site audit
+    # Stage 3: Article quality gate + L4-904/L6-501/L6-502 evidence gate + optional offline site audit
     stage3_started = time.perf_counter()
     stage3_dir = out_dir / "stage3_quality_and_audit"
     stage3_dir.mkdir(parents=True, exist_ok=True)
@@ -407,6 +587,20 @@ def run_offline_pipeline(
     gate_report = article_gate_mod.evaluate_article_file(stage2["article_md_path"])
     gate_json_path = stage3_dir / "article_gate.json"
     article_gate_mod.write_report_json(gate_report, gate_json_path)
+
+    evidence_gate_mod = _load_waterfall_module("wf_pipe_l4_904_evidence_gate", "l4_904_evidence_gate.py")
+    article_md_text = Path(stage2["article_md_path"]).read_text(encoding="utf-8")
+    proof_draft_text = _extract_rendered_proof_section(article_md_text)
+    evidence_gate_result = evidence_gate_mod.evaluate_evidence_readiness(
+        evidence_resolution["resolved_items"],
+        site_type=evidence_resolution["site_type"],
+        draft_text=proof_draft_text,
+    )
+    evidence_gate_json_path = stage3_dir / "l4_904_evidence_gate.json"
+    evidence_gate_json_path.write_text(
+        json.dumps(evidence_gate_result, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
 
     site_audit_info: dict[str, Any] | None = None
     site_audit_json_path: Path | None = None
@@ -441,6 +635,16 @@ def run_offline_pipeline(
             "total_gates": gate_report.get("total_gates"),
             "report_path": str(gate_json_path),
         },
+        "evidence_gate": {
+            "l4_904_status": evidence_gate_result["l4_904_status"],
+            "l6_501_status": evidence_gate_result["l6_501_status"],
+            "l6_501_score": evidence_gate_result["l6_501_score"],
+            "l6_502_status": evidence_gate_result["l6_502_status"],
+            "site_type": evidence_resolution["site_type"],
+            "pages_ingested": evidence_resolution["pages_ingested"],
+            "evidence_items_used": evidence_resolution["resolved_count"],
+            "report_path": str(evidence_gate_json_path),
+        },
         "site_audit": site_audit_info,
     }
 
@@ -448,7 +652,7 @@ def run_offline_pipeline(
     stage4_started = time.perf_counter()
     bundle_dir = out_dir / "handoff_bundle"
     primary_audit_path = site_audit_json_path if site_audit_json_path is not None else gate_json_path
-    extra_artifacts: list[Path] = [Path(stage2["article_html_path"])]
+    extra_artifacts: list[Path] = [Path(stage2["article_html_path"]), evidence_gate_json_path]
     if site_audit_json_path is not None:
         extra_artifacts.append(gate_json_path)
 
@@ -487,6 +691,9 @@ def run_offline_pipeline(
         "zero_paid_apis": True,
         "keyword": clean_keyword,
         "own_domain": resolved_domain,
+        "l4_904_status": evidence_gate_result["l4_904_status"],
+        "l6_501_score": evidence_gate_result["l6_501_score"],
+        "l6_502_status": evidence_gate_result["l6_502_status"],
         "completed_at_utc": _utc_now_iso(),
         "elapsed_ms": round((time.perf_counter() - started_total) * 1000.0, 2),
         "output_dir": str(out_dir),
@@ -519,6 +726,17 @@ def build_arg_parser() -> argparse.ArgumentParser:
         action="append",
         default=[],
         help="Optional local HTML file(s) to audit with local_site_audit_cli.py (repeatable).",
+    )
+    parser.add_argument(
+        "--evidence-file",
+        default=None,
+        help="Optional strict RFC-8259 JSON file of first-party evidence items injected into L1-000/L4-904.",
+    )
+    parser.add_argument(
+        "--site-files",
+        action="append",
+        default=[],
+        help="Optional local site HTML/MD/TXT/JSON file(s) or directory(ies) for offline evidence extraction (repeatable).",
     )
     parser.add_argument(
         "--url",
@@ -569,6 +787,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             archetype=args.archetype,
             include_doctor=not bool(args.no_doctor),
             strict_gate=bool(args.strict_gate),
+            evidence_file=args.evidence_file,
+            site_files=args.site_files,
         )
     except PipelineInputError as exc:
         err = {

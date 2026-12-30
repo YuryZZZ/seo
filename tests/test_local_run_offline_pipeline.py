@@ -121,9 +121,12 @@ def test_full_four_stage_pipeline_with_html_and_url_via_cli_json(tmp_path: Path)
     s4 = stages["stage4_handoff_bundle"]
     assert s4["ok"] is True
     assert s4["verify_ok"] is True
-    assert s4["artifact_count"] == 6  # brief, article.md, site_audit.json, doctor, article.html, article_gate.json
-    assert s4["verified_count"] == 6
+    assert s4["artifact_count"] == 7  # brief, article.md, site_audit.json, doctor, article.html, l4_904_evidence_gate.json, article_gate.json
+    assert s4["verified_count"] == 7
     assert s4["failed_count"] == 0
+    assert report["l4_904_status"] == "INSUFFICIENT_EVIDENCE"
+    assert report["l6_502_status"] == "BLOCKED"
+    assert Path(s3["evidence_gate"]["report_path"]).is_file()
     assert Path(s4["manifest_path"]).is_file()
     assert Path(s4["summary_path"]).is_file()
     assert "file:///" not in Path(s4["summary_path"]).read_text(encoding="utf-8").lower()
@@ -146,8 +149,8 @@ def test_keyword_only_pipeline_without_site_audit_succeeds(tmp_path: Path) -> No
     assert report["stages"]["stage3_quality_and_audit"]["site_audit"]["ran"] is False
     s4 = report["stages"]["stage4_handoff_bundle"]
     assert s4["verify_ok"] is True
-    assert s4["artifact_count"] == 4  # brief, article.md, article_gate.json, article.html
-    assert s4["verified_count"] == 4
+    assert s4["artifact_count"] == 5  # brief, article.md, article_gate.json, article.html, l4_904_evidence_gate.json
+    assert s4["verified_count"] == 5
 
 
 @pytest.mark.parametrize(
@@ -245,3 +248,156 @@ def test_script_ast_hygiene_zero_utcnow_guarded_urlparse_and_strict_json() -> No
             )
             assert has_strict, f"json.{node.func.attr} at line {node.lineno} missing allow_nan=False"
     assert dumps_count >= 4
+
+
+def test_pipeline_with_evidence_file_passes_l4_904_and_bundles_gate(tmp_path: Path) -> None:
+    ev_path = tmp_path / "verified_evidence.json"
+    ev_payload = {
+        "first_party_evidence": [
+            {
+                "type": "credential",
+                "statement": "RICS chartered quantity surveyors with 22 years of JCT and NEC4 contract dispute experience.",
+                "source": "https://acme-qs.co.uk/about",
+            },
+            {
+                "type": "measurement",
+                "statement": "Achieved 91.4% variation valuation agreement without formal adjudication across 148 UK projects in 2025.",
+                "source": "https://acme-qs.co.uk/2025-outcomes",
+            },
+            {
+                "type": "case_study",
+                "statement": "Resolved a £1.25M NEC4 compensation event claim for a Midlands hospital contractor within 14 days.",
+                "source": "https://acme-qs.co.uk/case-studies/midlands-nec4",
+            },
+            {
+                "type": "pricing",
+                "statement": "Fixed-fee variation audit packages start at £1,950 + VAT with 72-hour written valuation delivery.",
+                "source": "https://acme-qs.co.uk/pricing",
+            },
+        ]
+    }
+    ev_path.write_text(json.dumps(ev_payload, indent=2, allow_nan=False), encoding="utf-8")
+    out_dir = tmp_path / "pipeline_with_evidence"
+
+    proc = _run_cli(
+        "--keyword",
+        "NEC4 construction contract variations UK",
+        "--url",
+        "https://acme-qs.co.uk/nec4-variations",
+        "--evidence-file",
+        str(ev_path),
+        "--output-dir",
+        str(out_dir),
+        "--no-doctor",
+        "--json",
+    )
+    assert proc.returncode == 0, f"CLI failed:\nSTDOUT: {proc.stdout}\nSTDERR: {proc.stderr}"
+
+    report = _strict_loads(proc.stdout)
+    assert report["ok"] is True
+    assert report["l4_904_status"] == "PASS"
+    assert report["l6_501_score"] >= 80.0
+    assert report["l6_502_status"] == "READY_FOR_HUMAN_REVIEW"
+
+    s2 = report["stages"]["stage2_waterfall_article"]
+    article_md = Path(s2["article_md_path"]).read_text(encoding="utf-8")
+    article_html = Path(s2["article_html_path"]).read_text(encoding="utf-8")
+    for item in ev_payload["first_party_evidence"]:
+        assert item["statement"] in article_md
+        assert item["statement"] in article_html
+
+    s3 = report["stages"]["stage3_quality_and_audit"]
+    assert s3["evidence_gate"]["l4_904_status"] == "PASS"
+    assert s3["evidence_gate"]["l6_502_status"] == "READY_FOR_HUMAN_REVIEW"
+    assert s3["evidence_gate"]["evidence_items_used"] == 4
+
+    s4 = report["stages"]["stage4_handoff_bundle"]
+    assert s4["verify_ok"] is True
+    manifest = _strict_loads(Path(s4["manifest_path"]).read_text(encoding="utf-8"))
+    bundled_names = [a["relative_path"] for a in manifest["artifacts"]]
+    assert any("l4_904_evidence_gate.json" in name for name in bundled_names)
+
+
+def test_pipeline_with_repeatable_site_files_extracts_and_gates_evidence(tmp_path: Path) -> None:
+    about_md = tmp_path / "about.md"
+    about_md.write_text(
+        "# About Acme Cloud FinOps\n\n"
+        "Acme Cloud FinOps is ISO 27001 certified and audited 410 enterprise AWS accounts in 2025, "
+        "delivering an average 34.5% cloud spend reduction within 60 days.\n",
+        encoding="utf-8",
+    )
+    pricing_html = tmp_path / "pricing.html"
+    pricing_html.write_text(
+        "<!doctype html><html><head><title>Pricing | Acme Cloud FinOps</title></head><body>"
+        "<h1>FinOps Platform Pricing</h1>"
+        "<p>Enterprise SaaS plans start at $2,400 per month with 99.95% SLA uptime guarantee and 14-day onboarding.</p>"
+        "</body></html>",
+        encoding="utf-8",
+    )
+    out_dir = tmp_path / "pipeline_site_files"
+
+    proc = _run_cli(
+        "--keyword",
+        "enterprise cloud finops platform",
+        "--url",
+        "https://acme-finops.example.invalid/platform",
+        "--site-files",
+        str(about_md),
+        "--site-files",
+        str(pricing_html),
+        "--output-dir",
+        str(out_dir),
+        "--no-doctor",
+        "--json",
+    )
+    assert proc.returncode == 0, f"CLI failed:\nSTDOUT: {proc.stdout}\nSTDERR: {proc.stderr}"
+    report = _strict_loads(proc.stdout)
+    assert report["ok"] is True
+    ev_gate = report["stages"]["stage3_quality_and_audit"]["evidence_gate"]
+    assert ev_gate["pages_ingested"] == 2
+    assert ev_gate["evidence_items_used"] >= 1
+    assert report["stages"]["stage4_handoff_bundle"]["verify_ok"] is True
+
+
+def test_pipeline_rejects_non_finite_evidence_file_and_traversal(tmp_path: Path) -> None:
+    bad_ev = tmp_path / "nan_ev.json"
+    bad_ev.write_text('{"first_party_evidence": [{"statement": "X", "score": NaN}]}', encoding="utf-8")
+
+    for extra in (
+        ["--evidence-file", str(bad_ev)],
+        ["--evidence-file", "../escape_ev.json"],
+        ["--site-files", "../escape_dir"],
+        ["--site-files", str(tmp_path / "missing_site_drop")],
+    ):
+        out_dir = tmp_path / f"reject_{abs(hash(tuple(extra)))}"
+        proc = _run_cli("--keyword", "seo", "--output-dir", str(out_dir), *extra, "--json")
+        assert proc.returncode == 2
+        assert _strict_loads(proc.stdout)["ok"] is False
+        assert not out_dir.exists()
+
+
+def test_assemble_masterpiece_deliverable_empty_site_base_url_no_nameerror() -> None:
+    import importlib.util
+
+    asm_path = (
+        REPO_ROOT
+        / "waterfall-content-os"
+        / "waterfall-content-os"
+        / "scripts"
+        / "assemble_masterpiece_deliverable.py"
+    )
+    spec = importlib.util.spec_from_file_location("wf_asm_nameerror_regression", str(asm_path))
+    assert spec is not None and spec.loader is not None
+    asm = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(asm)
+
+    state = {
+        "keyword": "empty base url test",
+        "content_type": "informational_blog",
+        "fields": {"L4-301": "Empty Base URL Test Title", "L4-302": "Meta description for empty base test."},
+    }
+    compiled = asm.compile_deliverables(state, site_base_url=None)
+    # Previously crashed with NameError: name '_validated_site_base_url' is not defined at L2531
+    cms_pack = asm.compile_multi_cms_import_pack(state, assembled=compiled, targets=("nextjs",))
+    assert isinstance(cms_pack, dict)
+    assert "nextjs_app_router" in cms_pack or "targets" in cms_pack or len(cms_pack) > 0

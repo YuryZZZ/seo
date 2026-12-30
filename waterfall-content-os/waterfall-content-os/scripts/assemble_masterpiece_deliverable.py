@@ -1267,6 +1267,43 @@ def scrub_retired_schema(node: Any) -> tuple[Any, list[str]]:
     return walk(node), removed
 
 
+_PLACEHOLDER_URL_RE = re.compile(
+    r"^https?://(?:www\.)?(?:example\.com|example\.org|example\.net)(?P<path>/[^#]*)?(?P<frag>#.*)?$",
+    re.IGNORECASE,
+)
+
+
+def _rewrite_placeholder_json_ld_urls(node: Any, canonical: str) -> Any:
+    """Replace RFC 2606 placeholder origins (example.com/org/net) inside JSON-LD with the real canonical/origin."""
+    if not canonical:
+        return node
+    parsed_can = urllib.parse.urlsplit(canonical)
+    if not parsed_can.scheme or not parsed_can.netloc:
+        return node
+    origin = f"{parsed_can.scheme}://{parsed_can.netloc}"
+
+    def _walk(val: Any) -> Any:
+        if isinstance(val, str):
+            m = _PLACEHOLDER_URL_RE.match(val.strip())
+            if not m:
+                return val
+            path = m.group("path") or ""
+            frag = m.group("frag") or ""
+            frag_l = frag.lower()
+            if path in ("", "/") and (not frag or frag_l in ("#organization", "#website", "#org", "#publisher")):
+                return f"{origin}/{frag.lstrip('#') if False else ''}".rstrip("/") + frag
+            if path in ("", "/") and frag:
+                return f"{canonical}{frag}"
+            return f"{canonical}{frag}"
+        if isinstance(val, list):
+            return [_walk(item) for item in val]
+        if isinstance(val, dict):
+            return {k: _walk(v) for k, v in val.items()}
+        return val
+
+    return _walk(node)
+
+
 def build_json_ld(
     fields: dict[str, Any], title: str, description: str, canonical: str
 ) -> tuple[dict[str, Any], list[str], str]:
@@ -1294,6 +1331,8 @@ def build_json_ld(
         candidate.setdefault("@context", "https://schema.org")
         graph = candidate.get("@graph")
         if isinstance(graph, list) and graph:
+            if canonical:
+                candidate = _rewrite_placeholder_json_ld_urls(candidate, canonical)
             return candidate, removed, source
     webpage: dict[str, Any] = {
         "@type": "WebPage",
@@ -2457,9 +2496,14 @@ def compile_multi_cms_import_pack(
     row_context: dict[str, Any],
     assembled: dict[str, Any] | None = None,
     targets: list[str] | tuple[str, ...] | None = None,
+    site_base_url: str | None = None,
 ) -> dict[str, Any]:
     """Compile draft-safe, subject-independent CMS import payloads for WordPress, Webflow, Shopify OS 2.0, and Next.js App Router."""
-    compiled = assembled if isinstance(assembled, dict) and "masterpiece_page_ssr_html" in assembled else compile_deliverables(row_context)
+    compiled = (
+        assembled
+        if isinstance(assembled, dict) and "masterpiece_page_ssr_html" in assembled
+        else compile_deliverables(row_context, site_base_url=site_base_url)
+    )
     summary = compiled.get("summary") or {}
     md_text = str(compiled.get("masterpiece_page_md") or "")
     html_full = str(compiled.get("masterpiece_page_ssr_html") or "")
@@ -2475,7 +2519,18 @@ def compile_multi_cms_import_pack(
         dm = re.search(r'<meta name="description" content="([^"]*)"', html_full, flags=re.IGNORECASE)
         description = html_lib.unescape(dm.group(1)) if dm else ""
     slug = str(summary.get("slug") or _file_slug(title))
-    canonical = str(summary.get("canonical_url") or "")
+    canonical = str(summary.get("canonical_url") or "").strip()
+    if not canonical:
+        cm = re.search(r'<link\s+rel="canonical"\s+href="([^"]+)"', html_full, flags=re.IGNORECASE)
+        if cm:
+            cand_can, prob = _validated_canonical_url(html_lib.unescape(cm.group(1)))
+            if cand_can and not prob:
+                canonical = cand_can
+    if not canonical:
+        raw_base = site_base_url or state.get("site_base_url") or ""
+        valid_base, base_prob = _validated_public_origin(raw_base)
+        if valid_base and not base_prob and slug:
+            canonical = f"{valid_base}/{slug}"
     json_ld_graph, _, _ = build_json_ld(fields, title, description, canonical)
     ld_script = f'<script type="application/ld+json">{json.dumps(json_ld_graph, ensure_ascii=False)}</script>'
     fm_match = re.match(r"\A(---\n.*?\n---)\n?", md_text, flags=re.DOTALL)
