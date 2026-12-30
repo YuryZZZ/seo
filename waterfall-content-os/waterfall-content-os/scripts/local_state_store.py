@@ -15,12 +15,14 @@ import json
 import mimetypes
 import os
 import re
+import sqlite3
 import tempfile
 import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 APP_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_STATE_DIR = APP_ROOT / "data" / "local_state"
@@ -63,6 +65,106 @@ class GenerationConflictError(LocalStateError):
 
 def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _reject_non_finite_constant(token: str) -> Any:
+    raise ValueError(f"Non-finite JSON constant not allowed: {token!r}")
+
+
+def _has_control_or_null(text: str) -> bool:
+    return any(ord(ch) < 32 or ord(ch) == 127 for ch in text)
+
+
+def _normalize_site_url_and_domain(site_url: str) -> tuple[str, str]:
+    """Normalize a site URL or bare domain into `(canonical_site_url, domain)` offline."""
+    if not isinstance(site_url, str):
+        raise ValueError("site_url must be a string.")
+    raw = site_url.strip()
+    if not raw:
+        raise ValueError("site_url must not be empty.")
+    if "\x00" in raw or _has_control_or_null(raw):
+        raise ValueError("site_url contains forbidden null or control characters.")
+
+    has_scheme = "://" in raw
+    candidate = raw if has_scheme else f"https://{raw}"
+    try:
+        parsed = urlparse(candidate)
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError(f"Malformed site_url {raw!r}: {exc}") from exc
+
+    scheme = (parsed.scheme or "").lower()
+    if scheme not in ("http", "https"):
+        raise ValueError(f"Unsupported site_url scheme {scheme!r}; expected 'http' or 'https'.")
+    hostname = (parsed.hostname or "").strip().lower().rstrip(".")
+    if not hostname or any(ch.isspace() for ch in hostname):
+        raise ValueError(f"site_url is missing a valid hostname: {raw!r}")
+
+    domain = hostname[4:] if hostname.startswith("www.") and len(hostname) > 4 else hostname
+    netloc = f"[{hostname}]" if ":" in hostname else hostname
+    if port is not None:
+        default_port = 443 if scheme == "https" else 80
+        if port != default_port:
+            netloc = f"{netloc}:{port}"
+    path = parsed.path or ""
+    if path == "/":
+        path = ""
+    canonical_url = f"{scheme}://{netloc}{path}"
+    return canonical_url, domain
+
+
+def _compute_evidence_fingerprint(item_type: str, statement: str, source: str) -> str:
+    payload = json.dumps(
+        [item_type, statement, source],
+        ensure_ascii=False,
+        separators=(",", ":"),
+        allow_nan=False,
+    ).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()[:16]
+
+
+def _normalize_evidence_item(raw_item: Any) -> dict[str, Any] | None:
+    """Normalize an evidence item dict/string into a canonical vault record."""
+    if isinstance(raw_item, str):
+        stmt = raw_item.strip()
+        if not stmt:
+            return None
+        if "\x00" in stmt:
+            raise ValueError("Evidence statement must not contain null bytes.")
+        item_type = "other"
+        source = ""
+        verified = False
+        origin = "manual"
+    elif isinstance(raw_item, dict):
+        raw_stmt = raw_item.get("statement")
+        if raw_stmt is None:
+            raw_stmt = raw_item.get("claim")
+        if raw_stmt is None:
+            raw_stmt = raw_item.get("fact")
+        if raw_stmt is None:
+            raw_stmt = raw_item.get("text")
+        stmt = str(raw_stmt or "").strip()
+        if not stmt:
+            return None
+        item_type = str(raw_item.get("type") or raw_item.get("category") or "other").strip().lower() or "other"
+        source = str(raw_item.get("source") or raw_item.get("url") or raw_item.get("citation") or "").strip()
+        verified = bool(raw_item.get("verified", False))
+        origin = str(raw_item.get("origin") or "manual").strip().lower() or "manual"
+        for field_name, val in (("type", item_type), ("statement", stmt), ("source", source), ("origin", origin)):
+            if "\x00" in val:
+                raise ValueError(f"Evidence field {field_name!r} must not contain null bytes.")
+    else:
+        raise ValueError(f"Evidence item must be a dict or string, got {type(raw_item).__name__}.")
+
+    fingerprint = _compute_evidence_fingerprint(item_type, stmt, source)
+    return {
+        "fingerprint": fingerprint,
+        "type": item_type,
+        "statement": stmt,
+        "source": source,
+        "verified": verified,
+        "origin": origin,
+    }
 
 
 def _sanitize_segment(raw: str, fallback: str = "default") -> str:
@@ -265,6 +367,8 @@ class LocalStateStore:
         self.objects_dir: Path = self.root_dir / "objects"
         self.meta_dir: Path = self.root_dir / "meta"
         self.output_dir: Path = self.root_dir / "output"
+        self.evidence_db_path: Path = self.root_dir / "evidence_vault.sqlite3"
+        self._evidence_db_initialized: bool = False
         self._lock = threading.RLock()
         self.root_dir.mkdir(parents=True, exist_ok=True)
         self.objects_dir.mkdir(parents=True, exist_ok=True)
@@ -815,3 +919,484 @@ class LocalStateStore:
         if raise_if_missing:
             raise FileNotFoundError(f"Artifact not found: {name!r}")
         return None
+
+    # ------------------------------------------------------------------
+    # Persistent Per-Site Evidence Vault & Interview Sessions (SQLite)
+    # ------------------------------------------------------------------
+    def _connect_evidence_db_unlocked(self) -> sqlite3.Connection:
+        self.root_dir.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(str(self.evidence_db_path), timeout=30.0)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=NORMAL")
+        if not self._evidence_db_initialized:
+            conn.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS site_evidence_vault (
+                    domain TEXT NOT NULL,
+                    fingerprint TEXT NOT NULL,
+                    site_url TEXT NOT NULL,
+                    type TEXT NOT NULL,
+                    statement TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    verified INTEGER NOT NULL DEFAULT 0,
+                    origin TEXT NOT NULL DEFAULT 'manual',
+                    updated_at_utc TEXT NOT NULL,
+                    PRIMARY KEY (domain, fingerprint)
+                );
+                CREATE INDEX IF NOT EXISTS idx_site_evidence_vault_domain_updated
+                    ON site_evidence_vault (domain, updated_at_utc DESC);
+                CREATE TABLE IF NOT EXISTS site_interview_sessions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    domain TEXT NOT NULL,
+                    site_url TEXT NOT NULL,
+                    keyword TEXT NOT NULL,
+                    keyword_norm TEXT NOT NULL,
+                    questions_json TEXT NOT NULL,
+                    answers_json TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'in_progress',
+                    updated_at_utc TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_site_interview_sessions_domain_kw
+                    ON site_interview_sessions (domain, keyword_norm, id DESC);
+                """
+            )
+            conn.commit()
+            self._evidence_db_initialized = True
+        return conn
+
+    def _row_to_evidence_record(self, row: sqlite3.Row) -> dict[str, Any]:
+        return {
+            "domain": str(row["domain"]),
+            "site_url": str(row["site_url"]),
+            "fingerprint": str(row["fingerprint"]),
+            "type": str(row["type"]),
+            "statement": str(row["statement"]),
+            "source": str(row["source"]),
+            "verified": bool(row["verified"]),
+            "origin": str(row["origin"]),
+            "updated_at_utc": str(row["updated_at_utc"]),
+        }
+
+    def save_site_evidence(
+        self,
+        site_url: str,
+        items: list[Any] | tuple[Any, ...],
+        replace: bool = False,
+    ) -> dict[str, Any]:
+        """Persist deduplicated first-party evidence items for `site_url` into SQLite."""
+        norm_url, domain = _normalize_site_url_and_domain(site_url)
+        if not isinstance(items, (list, tuple)):
+            raise ValueError("items must be a list or tuple of evidence records.")
+
+        deduped_batch: dict[str, dict[str, Any]] = {}
+        skipped_empty = 0
+        deduped_in_batch = 0
+        for raw_item in items:
+            norm = _normalize_evidence_item(raw_item)
+            if norm is None:
+                skipped_empty += 1
+                continue
+            fp = norm["fingerprint"]
+            if fp in deduped_batch:
+                deduped_in_batch += 1
+                if deduped_batch[fp]["verified"] and not norm["verified"]:
+                    norm["verified"] = True
+            deduped_batch[fp] = norm
+
+        now_iso = _utc_now_iso()
+        inserted_count = 0
+        updated_count = 0
+
+        with self._lock:
+            conn = self._connect_evidence_db_unlocked()
+            try:
+                with conn:
+                    existing_fps: set[str] = set()
+                    if replace:
+                        conn.execute(
+                            "DELETE FROM site_evidence_vault WHERE domain = ?",
+                            (domain,),
+                        )
+                    else:
+                        rows = conn.execute(
+                            "SELECT fingerprint FROM site_evidence_vault WHERE domain = ?",
+                            (domain,),
+                        ).fetchall()
+                        existing_fps = {str(r["fingerprint"]) for r in rows}
+
+                    for fp, rec in deduped_batch.items():
+                        if fp in existing_fps:
+                            updated_count += 1
+                        else:
+                            inserted_count += 1
+                        conn.execute(
+                            """
+                            INSERT INTO site_evidence_vault (
+                                domain, fingerprint, site_url, type, statement, source,
+                                verified, origin, updated_at_utc
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            ON CONFLICT(domain, fingerprint) DO UPDATE SET
+                                site_url = excluded.site_url,
+                                type = excluded.type,
+                                statement = excluded.statement,
+                                source = excluded.source,
+                                verified = excluded.verified,
+                                origin = excluded.origin,
+                                updated_at_utc = excluded.updated_at_utc
+                            """,
+                            (
+                                domain,
+                                fp,
+                                norm_url,
+                                rec["type"],
+                                rec["statement"],
+                                rec["source"],
+                                1 if rec["verified"] else 0,
+                                rec["origin"],
+                                now_iso,
+                            ),
+                        )
+
+                    all_rows = conn.execute(
+                        """
+                        SELECT domain, fingerprint, site_url, type, statement, source,
+                               verified, origin, updated_at_utc
+                        FROM site_evidence_vault
+                        WHERE domain = ?
+                        ORDER BY verified DESC, updated_at_utc DESC, fingerprint ASC
+                        """,
+                        (domain,),
+                    ).fetchall()
+            finally:
+                conn.close()
+
+        stored_items = [self._row_to_evidence_record(r) for r in all_rows]
+        canonical_evidence = [
+            {
+                "type": it["type"],
+                "statement": it["statement"],
+                "source": it["source"],
+            }
+            for it in stored_items
+        ]
+        categories = sorted({it["type"] for it in stored_items})
+        verified_count = sum(1 for it in stored_items if it["verified"])
+        return {
+            "status": "ok",
+            "domain": domain,
+            "site_url": norm_url,
+            "replace": bool(replace),
+            "inserted_count": inserted_count,
+            "updated_count": updated_count,
+            "deduped_in_batch": deduped_in_batch,
+            "skipped_empty": skipped_empty,
+            "total_count": len(stored_items),
+            "verified_count": verified_count,
+            "categories": categories,
+            "updated_at_utc": now_iso,
+            "items": stored_items,
+            "first_party_evidence": canonical_evidence,
+        }
+
+    def get_site_evidence(
+        self,
+        site_url: str,
+        verified_only: bool = False,
+    ) -> dict[str, Any]:
+        """Return canonical `first_party_evidence` items + rich vault records, counts, and categories."""
+        norm_url, domain = _normalize_site_url_and_domain(site_url)
+        with self._lock:
+            conn = self._connect_evidence_db_unlocked()
+            try:
+                all_rows = conn.execute(
+                    """
+                    SELECT domain, fingerprint, site_url, type, statement, source,
+                           verified, origin, updated_at_utc
+                    FROM site_evidence_vault
+                    WHERE domain = ?
+                    ORDER BY verified DESC, updated_at_utc DESC, fingerprint ASC
+                    """,
+                    (domain,),
+                ).fetchall()
+            finally:
+                conn.close()
+
+        all_items = [self._row_to_evidence_record(r) for r in all_rows]
+        total_in_vault = len(all_items)
+        total_verified = sum(1 for it in all_items if it["verified"])
+        selected = [it for it in all_items if it["verified"]] if verified_only else all_items
+
+        category_counts: dict[str, int] = {}
+        for it in selected:
+            category_counts[it["type"]] = category_counts.get(it["type"], 0) + 1
+
+        canonical_evidence = [
+            {
+                "type": it["type"],
+                "statement": it["statement"],
+                "source": it["source"],
+            }
+            for it in selected
+        ]
+        return {
+            "status": "ok",
+            "domain": domain,
+            "site_url": selected[0]["site_url"] if selected else norm_url,
+            "verified_only": bool(verified_only),
+            "first_party_evidence": canonical_evidence,
+            "items": selected,
+            "count": len(selected),
+            "total_count": total_in_vault,
+            "verified_count": total_verified,
+            "unverified_count": total_in_vault - total_verified,
+            "categories": sorted(category_counts.keys()),
+            "category_counts": dict(sorted(category_counts.items())),
+        }
+
+    def delete_site_evidence_item(self, site_url: str, fingerprint: str) -> dict[str, Any]:
+        """Delete a single evidence item by `(domain, fingerprint)`."""
+        norm_url, domain = _normalize_site_url_and_domain(site_url)
+        if not isinstance(fingerprint, str) or not fingerprint.strip():
+            raise ValueError("fingerprint must be a non-empty string.")
+        fp = fingerprint.strip()
+        if "\x00" in fp or _has_control_or_null(fp):
+            raise ValueError("fingerprint contains forbidden null or control characters.")
+
+        with self._lock:
+            conn = self._connect_evidence_db_unlocked()
+            try:
+                with conn:
+                    cur = conn.execute(
+                        "DELETE FROM site_evidence_vault WHERE domain = ? AND fingerprint = ?",
+                        (domain, fp),
+                    )
+                    deleted = cur.rowcount > 0
+                    rem_row = conn.execute(
+                        "SELECT COUNT(*) AS cnt FROM site_evidence_vault WHERE domain = ?",
+                        (domain,),
+                    ).fetchone()
+                    remaining = int(rem_row["cnt"]) if rem_row is not None else 0
+            finally:
+                conn.close()
+
+        return {
+            "status": "ok",
+            "domain": domain,
+            "site_url": norm_url,
+            "fingerprint": fp,
+            "deleted": deleted,
+            "remaining_count": remaining,
+        }
+
+    def list_evidence_sites(self) -> list[dict[str, Any]]:
+        """List all sites stored in the evidence vault and/or interview sessions."""
+        with self._lock:
+            conn = self._connect_evidence_db_unlocked()
+            try:
+                ev_rows = conn.execute(
+                    """
+                    SELECT domain, site_url, type, verified, updated_at_utc
+                    FROM site_evidence_vault
+                    ORDER BY domain ASC, updated_at_utc DESC
+                    """
+                ).fetchall()
+                sess_rows = conn.execute(
+                    """
+                    SELECT domain, site_url, COUNT(*) AS session_count,
+                           MAX(updated_at_utc) AS latest_session_at
+                    FROM site_interview_sessions
+                    GROUP BY domain
+                    """
+                ).fetchall()
+            finally:
+                conn.close()
+
+        by_domain: dict[str, dict[str, Any]] = {}
+        for row in ev_rows:
+            dom = str(row["domain"])
+            entry = by_domain.setdefault(
+                dom,
+                {
+                    "domain": dom,
+                    "site_url": str(row["site_url"]),
+                    "evidence_count": 0,
+                    "verified_count": 0,
+                    "categories": set(),
+                    "interview_session_count": 0,
+                    "latest_updated_at_utc": str(row["updated_at_utc"]),
+                },
+            )
+            entry["evidence_count"] += 1
+            if bool(row["verified"]):
+                entry["verified_count"] += 1
+            entry["categories"].add(str(row["type"]))
+            ts = str(row["updated_at_utc"])
+            if ts > entry["latest_updated_at_utc"]:
+                entry["latest_updated_at_utc"] = ts
+                entry["site_url"] = str(row["site_url"])
+
+        for row in sess_rows:
+            dom = str(row["domain"])
+            ts = str(row["latest_session_at"] or "")
+            entry = by_domain.setdefault(
+                dom,
+                {
+                    "domain": dom,
+                    "site_url": str(row["site_url"]),
+                    "evidence_count": 0,
+                    "verified_count": 0,
+                    "categories": set(),
+                    "interview_session_count": 0,
+                    "latest_updated_at_utc": ts,
+                },
+            )
+            entry["interview_session_count"] = int(row["session_count"])
+            if ts > entry["latest_updated_at_utc"]:
+                entry["latest_updated_at_utc"] = ts
+
+        results: list[dict[str, Any]] = []
+        for entry in by_domain.values():
+            results.append(
+                {
+                    "domain": entry["domain"],
+                    "site_url": entry["site_url"],
+                    "evidence_count": entry["evidence_count"],
+                    "verified_count": entry["verified_count"],
+                    "categories": sorted(entry["categories"]),
+                    "interview_session_count": entry["interview_session_count"],
+                    "latest_updated_at_utc": entry["latest_updated_at_utc"],
+                }
+            )
+        results.sort(key=lambda r: (r["latest_updated_at_utc"], r["domain"]), reverse=True)
+        return results
+
+    def save_interview_session(
+        self,
+        site_url: str,
+        keyword: str,
+        questions: list[Any],
+        answers: list[Any] | dict[str, Any],
+        status: str = "in_progress",
+    ) -> dict[str, Any]:
+        """Persist an interactive evidence interview session for `(site_url, keyword)`."""
+        norm_url, domain = _normalize_site_url_and_domain(site_url)
+        if not isinstance(keyword, str) or not keyword.strip():
+            raise ValueError("keyword must be a non-empty string.")
+        clean_kw = keyword.strip()
+        if "\x00" in clean_kw or _has_control_or_null(clean_kw):
+            raise ValueError("keyword contains forbidden null or control characters.")
+        if not isinstance(questions, list):
+            raise ValueError("questions must be a list.")
+        if not isinstance(answers, (list, dict)):
+            raise ValueError("answers must be a list or dict.")
+        if not isinstance(status, str) or not status.strip():
+            raise ValueError("status must be a non-empty string.")
+        clean_status = status.strip().lower()
+        if "\x00" in clean_status or _has_control_or_null(clean_status):
+            raise ValueError("status contains forbidden null or control characters.")
+
+        questions_json = json.dumps(questions, ensure_ascii=False, allow_nan=False)
+        answers_json = json.dumps(answers, ensure_ascii=False, allow_nan=False)
+        now_iso = _utc_now_iso()
+        kw_norm = clean_kw.lower()
+
+        with self._lock:
+            conn = self._connect_evidence_db_unlocked()
+            try:
+                with conn:
+                    cur = conn.execute(
+                        """
+                        INSERT INTO site_interview_sessions (
+                            domain, site_url, keyword, keyword_norm,
+                            questions_json, answers_json, status, updated_at_utc
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            domain,
+                            norm_url,
+                            clean_kw,
+                            kw_norm,
+                            questions_json,
+                            answers_json,
+                            clean_status,
+                            now_iso,
+                        ),
+                    )
+                    session_id = int(cur.lastrowid or 0)
+            finally:
+                conn.close()
+
+        return {
+            "session_id": session_id,
+            "domain": domain,
+            "site_url": norm_url,
+            "keyword": clean_kw,
+            "questions": questions,
+            "answers": answers,
+            "status": clean_status,
+            "updated_at_utc": now_iso,
+        }
+
+    def get_latest_interview_session(
+        self,
+        site_url: str,
+        keyword: str | None = None,
+    ) -> dict[str, Any] | None:
+        """Retrieve the most recent interview session for `site_url` (optionally filtered by `keyword`)."""
+        _norm_url, domain = _normalize_site_url_and_domain(site_url)
+        kw_norm: str | None = None
+        if keyword is not None:
+            if not isinstance(keyword, str):
+                raise ValueError("keyword must be a string or None.")
+            stripped = keyword.strip()
+            if "\x00" in stripped or _has_control_or_null(stripped):
+                raise ValueError("keyword contains forbidden null or control characters.")
+            if stripped:
+                kw_norm = stripped.lower()
+
+        with self._lock:
+            conn = self._connect_evidence_db_unlocked()
+            try:
+                if kw_norm is not None:
+                    row = conn.execute(
+                        """
+                        SELECT id, domain, site_url, keyword, questions_json, answers_json,
+                               status, updated_at_utc
+                        FROM site_interview_sessions
+                        WHERE domain = ? AND keyword_norm = ?
+                        ORDER BY id DESC
+                        LIMIT 1
+                        """,
+                        (domain, kw_norm),
+                    ).fetchone()
+                else:
+                    row = conn.execute(
+                        """
+                        SELECT id, domain, site_url, keyword, questions_json, answers_json,
+                               status, updated_at_utc
+                        FROM site_interview_sessions
+                        WHERE domain = ?
+                        ORDER BY id DESC
+                        LIMIT 1
+                        """,
+                        (domain,),
+                    ).fetchone()
+            finally:
+                conn.close()
+
+        if row is None:
+            return None
+
+        questions = json.loads(str(row["questions_json"]), parse_constant=_reject_non_finite_constant)
+        answers = json.loads(str(row["answers_json"]), parse_constant=_reject_non_finite_constant)
+        return {
+            "session_id": int(row["id"]),
+            "domain": str(row["domain"]),
+            "site_url": str(row["site_url"]),
+            "keyword": str(row["keyword"]),
+            "questions": questions,
+            "answers": answers,
+            "status": str(row["status"]),
+            "updated_at_utc": str(row["updated_at_utc"]),
+        }
