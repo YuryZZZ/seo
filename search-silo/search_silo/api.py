@@ -436,6 +436,15 @@ def _clean_kw(value: Optional[str]) -> str:
     return (value or "").strip().lower()
 
 
+def _clean_keywords(raw: list[str]) -> list[str]:
+    out: list[str] = []
+    for item in raw or []:
+        kw = " ".join((item or "").split()).lower()
+        if kw and kw not in out:
+            out.append(kw)
+    return out
+
+
 def checked_domain(own_domain: Optional[str]) -> str:
     """A plain host name only: letters, digits, dots, hyphens; no '..', no leading dot or hyphen,
     at most 253 characters. Returns the normalised domain. Anything else is a 422."""
@@ -591,6 +600,9 @@ def serp(q: str = Query(..., min_length=1, max_length=MAX_ITEM_CHARS),
 
 @api.get("/audit")
 def audit(url: str = Query(..., max_length=2048)):
+    url = (url or "").strip()
+    if not url:
+        raise HTTPException(422, "url is required")
     return audit_url(url)
 
 
@@ -598,16 +610,19 @@ def audit(url: str = Query(..., max_length=2048)):
 def research(req: ResearchRequest):
     dom = checked_domain(req.own_domain)
     country = _norm_country(req.country)
+    keywords = _clean_keywords(req.keywords)
+    if not keywords:
+        raise HTTPException(422, "keywords are required")
     store = store_for(dom)
     try:
         engines = [e for e in _norm_engines(req.engines) if e in ENGINES]          # the CLI drops unknown engines
-        res = competitors.research(store, reg, req.keywords, dom, engines, country,
+        res = competitors.research(store, reg, keywords, dom, engines, country,
                                    top_n=req.top_n, audit=req.audit, page_speed=req.page_speed)
         try:
             from . import langfuse_logger
             langfuse_logger.log_trace_and_score(
                 "search_silo.research",
-                {"own_domain": dom, "keywords": req.keywords, "engines": engines, "country": country, "result": res},
+                {"own_domain": dom, "keywords": keywords, "engines": engines, "country": country, "result": res},
                 score_name="urls_found",
                 score_value=float(res.get("urls_found") or 0),
                 tags=["search_silo", "research", f"domain:{dom}"],
@@ -683,6 +698,9 @@ def site_audit_route(site: str = Query(..., min_length=1, max_length=MAX_SITE_CH
                      limit: int = Query(200, ge=1, le=MAX_LIMIT),
                      save: bool = False,
                      own_domain: Optional[str] = Query(None, max_length=MAX_DOMAIN_CHARS)):
+    site = (site or "").strip()
+    if not site:
+        raise HTTPException(422, "site is required")
     store = store_for(_require_own_domain(own_domain)) if save else None
     try:
         res = site_audit.audit_site(site, limit=limit, store=store)
@@ -740,9 +758,15 @@ def volumes(req: VolumesRequest):
 def serp_features(req: SerpFeaturesRequest):
     dom = checked_domain(req.own_domain)
     country = _norm_country(req.country)
+    kws: Optional[list[str]] = None
+    if req.keywords:
+        kws = _clean_keywords(req.keywords)
+        if not kws:
+            raise HTTPException(422, "keywords are required")
     store = store_for(dom)
     try:
-        kws = list(dict.fromkeys(req.keywords)) if req.keywords else store.all_keywords(country)
+        if kws is None:
+            kws = store.all_keywords(country)
         return competitors.fetch_serp_features(store, reg, kws, dom, country)
     finally:
         store.close()
@@ -759,28 +783,37 @@ def backlinks(req: BacklinksRequest):
 
 
 @api.get("/ai/access")
-def ai_access(site: str):
+def ai_access(site: str = Query(..., min_length=1, max_length=MAX_SITE_CHARS)):
+    site = (site or "").strip()
+    if not site:
+        raise HTTPException(422, "site is required")
     return ai_visibility.ai_crawler_access(site)
 
 
 @api.get("/ai/ready")
-def ai_ready(url: str):
+def ai_ready(url: str = Query(..., min_length=1, max_length=2048)):
+    url = (url or "").strip()
+    if not url:
+        raise HTTPException(422, "url is required")
     return ai_visibility.ai_readiness(url)
 
 
 @api.post("/ai/citations")
 def ai_citations(req: CitationRequest):
     dom = checked_domain(req.own_domain)
+    queries = _clean_keywords(req.queries)
+    if not queries:
+        raise HTTPException(422, "queries are required")
     store = store_for(dom)
     try:
-        res = ai_visibility.citation_check(store, reg, req.queries, dom)
+        res = ai_visibility.citation_check(store, reg, queries, dom)
         try:
             from . import langfuse_logger
             eng = res.get("engines") or {}
             ans = sum(int((v or {}).get("queries_answered") or 0) for v in eng.values()) if isinstance(eng, dict) else 0
             langfuse_logger.log_trace_and_score(
                 "search_silo.ai_citations",
-                {"own_domain": dom, "queries": req.queries, "result": res},
+                {"own_domain": dom, "queries": queries, "result": res},
                 score_name="queries_answered",
                 score_value=float(ans),
                 tags=["search_silo", "ai_citations", f"domain:{dom}"],
@@ -1587,9 +1620,13 @@ def silo_save_provider_keys(req: ProviderKeysRequest):
 
 @api.post("/silo/providers/oauth-client")
 def silo_save_oauth_client(req: OAuthClientRequest):
+    client_id = (req.client_id or "").strip()
+    client_secret = (req.client_secret or "").strip()
+    if len(client_id) < 3 or len(client_secret) < 3:
+        raise HTTPException(422, "client_id and client_secret are required (min 3 chars)")
     store = _vault_store()
     try:
-        cloud_vault.save_oauth_client(store, req.family, req.client_id, req.client_secret)
+        cloud_vault.save_oauth_client(store, req.family, client_id, client_secret)
         return {"family": req.family, "configured": True, "source": "cloud_sql"}
     finally:
         store.close()
@@ -1597,16 +1634,17 @@ def silo_save_oauth_client(req: OAuthClientRequest):
 
 @api.post("/silo/providers/oauth-popup")
 def silo_start_oauth_popup(req: OAuthPopupRequest, request: Request, response: Response):
-    if req.service not in cloud_vault.POPUP_SERVICES:
+    service = (req.service or "").strip().lower()
+    if not service or service not in cloud_vault.POPUP_SERVICES:
         raise HTTPException(422, f"Unsupported popup OAuth service: {req.service}")
-    family = cloud_vault.POPUP_SERVICES[req.service]["family"]
+    family = cloud_vault.POPUP_SERVICES[service]["family"]
     cb = _oauth_callback_url(request, family)
     store = _vault_store()
     try:
-        url = cloud_vault.start_popup_oauth(store, req.service, cb, public_base_url=_public_base_url(request))
+        url = cloud_vault.start_popup_oauth(store, service, cb, public_base_url=_public_base_url(request))
         actor = _authenticated_actor(request) or ""
-        _set_oauth_cookies(response, request, req.service, family, authed=bool(actor), admin_actor=actor)
-        return {"service": req.service, "family": family, "url": url, "callback_url": cb}
+        _set_oauth_cookies(response, request, service, family, authed=bool(actor), admin_actor=actor)
+        return {"service": service, "family": family, "url": url, "callback_url": cb}
     except HTTPException:
         raise
     except ValueError as exc:

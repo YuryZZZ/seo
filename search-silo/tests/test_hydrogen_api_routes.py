@@ -925,6 +925,10 @@ class TestInputNormalizationAndHardening(ApiRoutesTestBase):
         self.assertEqual(api_module._norm_lang(" EN "), "en")
         self.assertEqual(api_module._norm_engines([" DDG ", "brave", "ddg", "  "]), ["ddg", "brave"])
         self.assertEqual(api_module._clean_kw("  Roofing Cost "), "roofing cost")
+        self.assertEqual(
+            api_module._clean_keywords(["  Roofing   Cost ", "roofing cost", "   "]),
+            ["roofing cost"],
+        )
         for bad in ("../evil", "   ", "-bad.example", "a..b.example", "https://acme.example"):
             with self.assertRaises(api_module.HTTPException) as ctx:
                 api_module.checked_domain(bad)
@@ -1399,6 +1403,222 @@ class TestInputNormalizationAndHardening(ApiRoutesTestBase):
             ).status_code,
             422,
         )
+
+    def test_audit_site_audit_and_ai_routes_normalization_and_bounds(self):
+        for path, params in (
+            ("/audit", {"url": "   "}),
+            ("/ai/access", {"site": "   "}),
+            ("/ai/ready", {"url": "   "}),
+            ("/site-audit", {"site": "   ", "save": "true", "own_domain": "acme.example"}),
+            ("/ai/access", {"site": "a" * 301}),
+            ("/ai/ready", {"url": "https://acme.example/" + "a" * 2040}),
+        ):
+            self.assertEqual(
+                self.client.get(path, headers=AUTH, params=params).status_code,
+                422,
+                (path, params),
+            )
+
+        audit_urls: list[str] = []
+        with patch.object(
+            api_module,
+            "audit_url",
+            side_effect=lambda u: (audit_urls.append(u), {"status": "ok"})[1],
+        ):
+            r_audit = self.client.get(
+                "/audit",
+                headers=AUTH,
+                params={"url": "  https://acme.example/p  "},
+            )
+        self.assertEqual(r_audit.status_code, 200, r_audit.text)
+        self.assertEqual(audit_urls, ["https://acme.example/p"])
+
+        access_sites: list[str] = []
+        with patch.object(
+            api_module.ai_visibility,
+            "ai_crawler_access",
+            side_effect=lambda s: (access_sites.append(s), {"ok": True})[1],
+        ):
+            r_access = self.client.get(
+                "/ai/access",
+                headers=AUTH,
+                params={"site": "  https://acme.example  "},
+            )
+        self.assertEqual(r_access.status_code, 200, r_access.text)
+        self.assertEqual(access_sites, ["https://acme.example"])
+
+        ready_urls: list[str] = []
+        with patch.object(
+            api_module.ai_visibility,
+            "ai_readiness",
+            side_effect=lambda u: (ready_urls.append(u), {"ok": True})[1],
+        ):
+            r_ready = self.client.get(
+                "/ai/ready",
+                headers=AUTH,
+                params={"url": "  https://acme.example/p  "},
+            )
+        self.assertEqual(r_ready.status_code, 200, r_ready.text)
+        self.assertEqual(ready_urls, ["https://acme.example/p"])
+
+        site_calls: list[tuple[str, int]] = []
+
+        def fake_audit_site(site, limit=200, store=None):
+            site_calls.append((site, limit))
+            return {"site": site, "results": ["x"]}
+
+        with patch.object(api_module.site_audit, "audit_site", side_effect=fake_audit_site):
+            r_site = self.client.get(
+                "/site-audit",
+                headers=AUTH,
+                params={"site": "  https://acme.example  "},
+            )
+        self.assertEqual(r_site.status_code, 200, r_site.text)
+        self.assertEqual(r_site.json(), {"site": "https://acme.example"})
+        self.assertEqual(site_calls, [("https://acme.example", 200)])
+
+    def test_research_serp_features_and_citations_keyword_normalization(self):
+        research_calls: list[list[str]] = []
+
+        def fake_research(store, reg, kws, dom, engines, country, **kwargs):
+            research_calls.append(list(kws))
+            return {"urls_found": 0}
+
+        with patch("search_silo.competitors.research", side_effect=fake_research):
+            r_res = self.client.post(
+                "/research",
+                headers=AUTH,
+                json={
+                    "own_domain": "  Acme.Example  ",
+                    "keywords": ["  Roofing   Cost ", "roofing cost", "   "],
+                },
+            )
+            self.assertEqual(r_res.status_code, 200, r_res.text)
+            self.assertEqual(
+                self.client.post(
+                    "/research",
+                    headers=AUTH,
+                    json={"own_domain": "  Acme.Example  ", "keywords": ["   "]},
+                ).status_code,
+                422,
+            )
+        self.assertEqual(research_calls, [["roofing cost"]])
+
+        sf_calls: list[list[str]] = []
+
+        def fake_sf(store, reg, kws, dom, country):
+            sf_calls.append(list(kws))
+            return {"ok": True}
+
+        with patch("search_silo.competitors.fetch_serp_features", side_effect=fake_sf):
+            r_sf = self.client.post(
+                "/serp-features",
+                headers=AUTH,
+                json={
+                    "own_domain": "  Acme.Example  ",
+                    "keywords": ["  Roofing   Cost ", "roofing cost"],
+                },
+            )
+            self.assertEqual(r_sf.status_code, 200, r_sf.text)
+            self.assertEqual(
+                self.client.post(
+                    "/serp-features",
+                    headers=AUTH,
+                    json={"own_domain": "  Acme.Example  ", "keywords": ["   "]},
+                ).status_code,
+                422,
+            )
+            with patch.object(api_module.Store, "all_keywords", return_value=["fallback kw"]):
+                r_sf_fallback = self.client.post(
+                    "/serp-features",
+                    headers=AUTH,
+                    json={"own_domain": "  Acme.Example  ", "keywords": []},
+                )
+            self.assertEqual(r_sf_fallback.status_code, 200, r_sf_fallback.text)
+        self.assertEqual(sf_calls, [["roofing cost"], ["fallback kw"]])
+
+        cit_calls: list[list[str]] = []
+
+        def fake_cit(store, reg, queries, dom):
+            cit_calls.append(list(queries))
+            return {"engines": {}}
+
+        with patch("search_silo.ai_visibility.citation_check", side_effect=fake_cit):
+            r_cit = self.client.post(
+                "/ai/citations",
+                headers=AUTH,
+                json={
+                    "own_domain": "  Acme.Example  ",
+                    "queries": ["  Roofing   Cost ", "roofing cost"],
+                },
+            )
+            self.assertEqual(r_cit.status_code, 200, r_cit.text)
+            self.assertEqual(
+                self.client.post(
+                    "/ai/citations",
+                    headers=AUTH,
+                    json={"own_domain": "  Acme.Example  ", "queries": ["   "]},
+                ).status_code,
+                422,
+            )
+        self.assertEqual(cit_calls, [["roofing cost"]])
+
+    def test_oauth_client_and_popup_whitespace_and_case_normalization(self):
+        with patch("search_silo.cloud_vault.save_oauth_client") as mock_save:
+            self.assertEqual(
+                self.client.post(
+                    "/silo/providers/oauth-client",
+                    headers=AUTH,
+                    json={"family": "bing", "client_id": "   ", "client_secret": "   "},
+                ).status_code,
+                422,
+            )
+            self.assertEqual(
+                self.client.post(
+                    "/silo/providers/oauth-client",
+                    headers=AUTH,
+                    json={"family": "bing", "client_id": "  a  ", "client_secret": "  b  "},
+                ).status_code,
+                422,
+            )
+            mock_save.assert_not_called()
+            r_client = self.client.post(
+                "/silo/providers/oauth-client",
+                headers=AUTH,
+                json={
+                    "family": "bing",
+                    "client_id": "  bing-cid-123  ",
+                    "client_secret": "  bing-sec-456  ",
+                },
+            )
+            self.assertEqual(r_client.status_code, 200, r_client.text)
+            self.assertEqual(
+                mock_save.call_args.args[1:],
+                ("bing", "bing-cid-123", "bing-sec-456"),
+            )
+
+        self.assertEqual(
+            self.client.post(
+                "/silo/providers/oauth-popup",
+                headers=AUTH,
+                json={"service": "   "},
+            ).status_code,
+            422,
+        )
+        with patch(
+            "search_silo.cloud_vault.start_popup_oauth",
+            return_value="https://example.test/oauth",
+        ) as mock_start:
+            r_popup = self.client.post(
+                "/silo/providers/oauth-popup",
+                headers=AUTH,
+                json={"service": "  BING  "},
+            )
+        self.assertEqual(r_popup.status_code, 200, r_popup.text)
+        self.assertEqual(r_popup.json()["service"], "bing")
+        self.assertEqual(r_popup.json()["family"], "bing")
+        self.assertEqual(r_popup.json()["url"], "https://example.test/oauth")
+        self.assertEqual(mock_start.call_args.args[1], "bing")
 
 
 if __name__ == "__main__":
