@@ -62,6 +62,7 @@ _TRACE_SECRET_FIELD_EXACT = frozenset(
         "auth_token",
         "bearer_token",
         "id_token",
+        "token",
         "password",
         "passwd",
         "authorization",
