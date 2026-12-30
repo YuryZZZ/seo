@@ -128,6 +128,7 @@ def test_dry_run_json_cli_does_not_execute_and_strips_secrets_safely(profile: st
     assert "waterfall_studio_loopback_e2e" in step_ids
     assert "local_doctor_tests" in step_ids
     assert "offline_product_clis_and_e2e" in step_ids
+    assert "evidence_interview_and_l4_904" in step_ids
     ast_gate_step = next(s for s in payload["steps"] if s["id"] == "repo_master_ast_gates")
     for gate_file in (
         "tests/test_src_zero_unguarded_urlparse_gate.py",
@@ -145,10 +146,21 @@ def test_dry_run_json_cli_does_not_execute_and_strips_secrets_safely(profile: st
         "tests/test_local_offline_full_pipeline_e2e.py",
     ):
         assert cli_test_file in cli_e2e_step["command"]
+    ev_step = next(s for s in payload["steps"] if s["id"] == "evidence_interview_and_l4_904")
+    for ev_test_file in (
+        "waterfall-content-os/waterfall-content-os/tests/test_evidence_interview_engine.py",
+        "waterfall-content-os/waterfall-content-os/tests/test_local_state_store_evidence_vault.py",
+        "waterfall-content-os/waterfall-content-os/tests/test_local_generate_article_with_evidence.py",
+        "waterfall-content-os/waterfall-content-os/tests/test_site_evidence_crawler.py",
+        "waterfall-content-os/waterfall-content-os/tests/test_l4_904_evidence_gate.py",
+        "waterfall-content-os/waterfall-content-os/tests/test_local_evidence_interview_api.py",
+        "tests/test_evidence_to_publishable_article_e2e.py",
+    ):
+        assert ev_test_file in ev_step["command"]
     assert all(s["status"] == "planned" and s["exit_code"] is None for s in payload["steps"])
 
     if profile == "full":
-        assert payload["total_steps"] == 12
+        assert payload["total_steps"] == 13
         assert "local_bridge_e2e" in step_ids
         assert "local_stack_launcher" in step_ids
         assert "search_silo_full" in step_ids
@@ -157,7 +169,7 @@ def test_dry_run_json_cli_does_not_execute_and_strips_secrets_safely(profile: st
         silo_step = next(s for s in payload["steps"] if s["id"] == "search_silo_full")
         assert silo_step["unset_pythonpath"] is True
     else:
-        assert payload["total_steps"] == 8
+        assert payload["total_steps"] == 9
         assert "search_silo_full" not in step_ids
 
 
