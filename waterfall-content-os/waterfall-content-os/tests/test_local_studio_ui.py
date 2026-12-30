@@ -451,6 +451,53 @@ class TestLocalStudioUI(unittest.TestCase):
         self.assertTrue(resp["plan"]["discovery_questions"])
         self.assertIn("Site Type: b2b_saas", resp["prompt_block"])
 
+    def test_local_graphs_status_panel_and_endpoint_wiring(self) -> None:
+        for el_id in (
+            "local_graphs_panel",
+            "local_graphs_status_badge",
+            "btn_refresh_local_graphs",
+            "local_graphs_summary_grid",
+            "local_graphs_cards_list",
+        ):
+            self.assertIn(el_id, self.dom.ids, f"Missing Local Graphs Status Panel element id={el_id!r}")
+
+        self.assertIn("/v2/local-graphs", self.html)
+        self.assertIn("refreshLocalGraphsPanel", self.html)
+
+        # Verify all Local Graphs status panel JS helpers avoid innerHTML (XSS-safe DOM APIs only)
+        for fn_name in (
+            "function buildLocalGraphStatusCard",
+            "function renderLocalGraphsPanel",
+            "async function refreshLocalGraphsPanel",
+        ):
+            start = self.html.find(fn_name)
+            self.assertNotEqual(start, -1, f"Missing Local Graphs JS function: {fn_name}")
+            next_async = self.html.find("\n  async function ", start + len(fn_name))
+            next_sync = self.html.find("\n  function ", start + len(fn_name))
+            next_bind = self.html.find('\n  $("brief_form")', start + len(fn_name))
+            bounds = [i for i in (next_async, next_sync, next_bind) if i != -1]
+            end = min(bounds) if bounds else len(self.html)
+            body = self.html[start:end]
+            self.assertNotIn("innerHTML", body, f"{fn_name} must never use innerHTML")
+
+        # Verify live compatibility with local_graph_endpoints GET /v2/local-graphs
+        graphs_script = REPO_ROOT / "scripts" / "local_graph_endpoints.py"
+        spec = importlib.util.spec_from_file_location("wf_local_graphs_studio_check", str(graphs_script))
+        assert spec and spec.loader
+        graphs_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(graphs_mod)
+
+        code, resp = graphs_mod.dispatch_local_graph_request("GET", "/v2/local-graphs", None)
+        self.assertEqual(code, 200)
+        self.assertEqual(resp["status"], "ok")
+        self.assertTrue(resp["all_ready"])
+        self.assertGreaterEqual(resp["graph_count"], 2)
+        for graph in resp["graphs"]:
+            self.assertTrue(graph.get("graph_id") or graph.get("id"))
+            self.assertEqual(graph.get("status"), "ready")
+            self.assertGreater(int(graph.get("node_count") or 0), 0)
+            self.assertTrue(graph.get("name") or graph.get("summary"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1230,6 +1230,23 @@ __CONTENT_TYPE_OPTIONS__
         <pre id="discovery_result_json" class="code-box" style="margin-top:8px;">Run Site Discovery to inspect the deterministic site_discovery_v1 response.</pre>
       </details>
     </section>
+
+    <section id="local_graphs_panel" class="card" aria-label="Local Graphs Status Panel" style="margin-top:4px;">
+      <div class="preview-toolbar" style="margin-bottom:10px;">
+        <div>
+          <span class="section-title" style="margin:0;">Local Graphs Inventory (GET /v2/local-graphs)</span>
+          <h3 style="margin:2px 0 0;">Offline Graph Readiness &amp; Node Summary</h3>
+        </div>
+        <div class="download-group">
+          <span id="local_graphs_status_badge" class="pill">Local Graphs: idle</span>
+          <button type="button" class="btn primary sm" id="btn_refresh_local_graphs" aria-label="Refresh Local Graphs Status">Refresh Local Graphs</button>
+        </div>
+      </div>
+
+      <div id="local_graphs_summary_grid" class="metrics-grid" style="margin-bottom:10px;"></div>
+
+      <div id="local_graphs_cards_list" class="status-msg">Click <strong>Refresh Local Graphs</strong> to inspect local graph readiness, node counts, and run endpoints.</div>
+    </section>
   </main>
 </div>
 
@@ -2819,6 +2836,123 @@ __CONTENT_TYPE_OPTIONS__
     }
   }
 
+  function buildLocalGraphStatusCard(graph) {
+    const g = graph && typeof graph === "object" ? graph : {};
+    const graphId = String(g.graph_id || g.id || "unknown");
+    const isReady = g.ready === true || String(g.status || "").toLowerCase() === "ready";
+    const nodeCount = typeof g.node_count === "number" ? g.node_count : (Array.isArray(g.nodes) ? g.nodes.length : 0);
+    const edgeCount = typeof g.edge_count === "number" ? g.edge_count : 0;
+    const summaryText = String(g.summary || g.name || g.flow_id || "Local offline graph");
+    const runEndpoint = String(g.run_endpoint || "");
+
+    const card = document.createElement("div");
+    card.className = "card";
+    card.style.marginBottom = "8px";
+
+    const header = document.createElement("div");
+    header.className = "preview-toolbar";
+    header.style.marginBottom = "6px";
+
+    const titleEl = document.createElement("strong");
+    titleEl.textContent = graphId;
+    header.appendChild(titleEl);
+
+    const badge = document.createElement("span");
+    badge.className = isReady ? "pill ok" : "pill err";
+    badge.textContent = isReady ? "ready" : String(g.status || "not_ready");
+    header.appendChild(badge);
+    card.appendChild(header);
+
+    const descEl = document.createElement("div");
+    descEl.className = "muted";
+    descEl.style.fontSize = "12px";
+    descEl.style.marginBottom = "6px";
+    descEl.textContent = summaryText;
+    card.appendChild(descEl);
+
+    const metaEl = document.createElement("div");
+    metaEl.style.fontSize = "12px";
+    metaEl.textContent =
+      "Nodes: " + String(nodeCount) +
+      " | Edges: " + String(edgeCount) +
+      (runEndpoint ? " | Endpoint: " + runEndpoint : "");
+    card.appendChild(metaEl);
+
+    if (Array.isArray(g.nodes) && g.nodes.length > 0) {
+      const nodesEl = document.createElement("div");
+      nodesEl.className = "muted";
+      nodesEl.style.fontSize = "11px";
+      nodesEl.style.marginTop = "4px";
+      nodesEl.textContent = "Pipeline: " + g.nodes.map((n) => String(n)).join(" -> ");
+      card.appendChild(nodesEl);
+    }
+    return card;
+  }
+
+  function renderLocalGraphsPanel(data) {
+    const d = data && typeof data === "object" ? data : {};
+    const graphs = Array.isArray(d.graphs) ? d.graphs : [];
+    const graphCount = typeof d.graph_count === "number" ? d.graph_count : graphs.length;
+    const readyCount = graphs.filter(
+      (g) => g && (g.ready === true || String(g.status || "").toLowerCase() === "ready")
+    ).length;
+    const allReady = d.all_ready === true && graphCount > 0;
+
+    const badge = $("local_graphs_status_badge");
+    badge.className = allReady ? "pill ok" : (graphCount > 0 ? "pill warn" : "pill err");
+    badge.textContent = "Local Graphs: " + String(readyCount) + "/" + String(graphCount) + " ready";
+
+    const summaryGrid = $("local_graphs_summary_grid");
+    summaryGrid.replaceChildren(
+      buildDiscoveryMetricCard("Graphs Registered", String(graphCount)),
+      buildDiscoveryMetricCard("All Ready", allReady ? "yes" : "no"),
+      buildDiscoveryMetricCard("Total Nodes", String(graphs.reduce((acc, g) => acc + (g && typeof g.node_count === "number" ? g.node_count : 0), 0))),
+      buildDiscoveryMetricCard("Access Mode", d.read_only === false ? "read-write" : "read-only / offline")
+    );
+
+    const listEl = $("local_graphs_cards_list");
+    if (graphs.length === 0) {
+      const emptyEl = document.createElement("div");
+      emptyEl.className = "status-msg";
+      emptyEl.textContent = "No local graphs reported by GET /v2/local-graphs.";
+      listEl.replaceChildren(emptyEl);
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    graphs.forEach((g) => {
+      frag.appendChild(buildLocalGraphStatusCard(g));
+    });
+    listEl.replaceChildren(frag);
+  }
+
+  async function refreshLocalGraphsPanel(silent) {
+    const btn = $("btn_refresh_local_graphs");
+    const badge = $("local_graphs_status_badge");
+    if (btn) btn.disabled = true;
+    badge.className = "pill warn";
+    badge.textContent = "Local Graphs: loading...";
+    try {
+      const data = await apiFetch("/v2/local-graphs");
+      state.lastLocalGraphsPanel = data;
+      renderLocalGraphsPanel(data);
+      if (!silent) {
+        setStatus("Refreshed <strong>GET /v2/local-graphs</strong> (" + escHtml(String(data.graph_count || 0)) + " graphs).");
+      }
+    } catch (err) {
+      badge.className = "pill err";
+      badge.textContent = "Local Graphs: error";
+      const errEl = document.createElement("div");
+      errEl.className = "status-msg";
+      errEl.textContent = "Failed to load GET /v2/local-graphs: " + String(err && err.message ? err.message : err);
+      $("local_graphs_cards_list").replaceChildren(errEl);
+      if (!silent) {
+        setStatus("Local Graphs refresh failed: <strong>" + escHtml(err && err.message ? err.message : err) + "</strong>");
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
   $("brief_form").addEventListener("submit", runGenerateMasterpiece);
   $("brief_form").addEventListener("keydown", (ev) => {
     if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") {
@@ -2842,12 +2976,14 @@ __CONTENT_TYPE_OPTIONS__
   $("btn_run_council_graph").addEventListener("click", runCouncilGraph);
   $("btn_run_site_discovery").addEventListener("click", runSiteDiscovery);
   $("btn_clear_site_discovery").addEventListener("click", clearSiteDiscovery);
+  $("btn_refresh_local_graphs").addEventListener("click", () => refreshLocalGraphsPanel(false));
 
   // Auto-populate Live Provider Status Bar, Local Config, Council Field Selector & 60-Column Spec Explorer
   populateCouncilFieldOptions();
   renderWaterfallTab();
   refreshProviderStatusBar(true);
   runLocalConfig(true);
+  refreshLocalGraphsPanel(true);
 })();
 </script>
 </body>
