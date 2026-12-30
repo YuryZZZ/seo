@@ -23,7 +23,7 @@ from typing import Any
 from . import auth
 from .http import no_redirect_urlopen, validate_credential_endpoint_url
 from .providers import bing as bing_mod
-from .store import Store
+from .store import Store, is_postgres_dsn
 
 logger = logging.getLogger(__name__)
 
@@ -411,7 +411,10 @@ def save_api_keys(store: Store, keys: dict[str, str]) -> list[str]:
             os.environ[name] = val
             saved.append(name)
         else:
+            had_vault_entry = store.get_cloud_credential("keys", name) is not None
             store.delete_cloud_credential("keys", name)
+            if had_vault_entry:
+                os.environ.pop(name, None)
     return sorted(saved)
 
 
@@ -699,8 +702,8 @@ def _refresh_oauth_record(store: Store, service: str) -> str | None:
 
 
 def _open_existing_vault_store() -> Store | None:
-    target = (os.getenv("SEARCH_SILO_DB") or "").strip()
-    if target.startswith(("postgres://", "postgresql://")):
+    target = (os.getenv("SEARCH_SILO_DB") or "").strip() or (os.getenv("DATABASE_URL") or "").strip()
+    if is_postgres_dsn(target):
         return Store(target)
     if target and os.path.exists(target):
         return Store(target)

@@ -462,7 +462,7 @@ def store_for(own_domain: str) -> Store:
 
 
 def _vault_store() -> Store:
-    return Store(os.getenv("SEARCH_SILO_DB") or "search_silo.db")
+    return Store()
 
 
 def _sync_vault_if_present() -> None:

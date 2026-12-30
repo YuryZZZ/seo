@@ -31,7 +31,7 @@ from .errors import NotConfigured
 from .models import utcnow
 from .page_audit import domain_of
 from .registry import ENGINES, Registry
-from .store import Store
+from .store import Store, resolve_db_target
 
 STEP_ORDER = ["import_gsc", "import_bing", "site_audit", "research", "volumes", "serp_features", "backlinks",
               "ai_access", "ai_citations", "export_briefs"]
@@ -393,7 +393,7 @@ def db_path_for(db: str | None, domain: str) -> str:
     """One database file per site, so one site's keywords and results never mix with another's.
     "data/silo.db" becomes "data/silo.example.com.db"; a "{domain}" placeholder is also honoured.
     PostgreSQL DSNs (postgresql:// / postgres://) are returned unchanged unless "{domain}" is present."""
-    base = (db or "").strip() or (os.getenv("SEARCH_SILO_DB") or "").strip() or "search_silo.db"
+    base = resolve_db_target(db)
     if base == ":memory:":
         return base
     if base.lower().startswith(("postgres://", "postgresql://")):

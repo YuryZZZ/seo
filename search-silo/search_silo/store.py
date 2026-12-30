@@ -87,6 +87,16 @@ def is_postgres_dsn(path: str | None) -> bool:
     return bool(path and path.strip().lower().startswith(_PG_SCHEMES))
 
 
+def resolve_db_target(path: str | None = None) -> str:
+    """Resolve an explicit path/DSN, else $SEARCH_SILO_DB, else $DATABASE_URL, else search_silo.db."""
+    return (
+        (path or "").strip()
+        or (os.getenv("SEARCH_SILO_DB") or "").strip()
+        or (os.getenv("DATABASE_URL") or "").strip()
+        or "search_silo.db"
+    )
+
+
 def _qmark_to_pyformat(sql: str) -> str:
     """Replace SQLite ``?`` placeholders with ``%s``, skipping single-quoted literals."""
     out: list[str] = []
@@ -260,12 +270,7 @@ SCHEMA_POSTGRES = re.sub(
 
 class Store:
     def __init__(self, path: str | None = None, site_domain: str = ""):
-        self.path = (
-            (path or "").strip()
-            or (os.getenv("SEARCH_SILO_DB") or "").strip()
-            or (os.getenv("DATABASE_URL") or "").strip()
-            or "search_silo.db"
-        )
+        self.path = resolve_db_target(path)
         self.site_domain = domain_of(site_domain) if site_domain else ""
         self.is_postgres = is_postgres_dsn(self.path)
         self._pg_driver = ""
