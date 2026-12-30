@@ -127,18 +127,28 @@ def test_dry_run_json_cli_does_not_execute_and_strips_secrets_safely(profile: st
     assert "waterfall_contracts_tests" in step_ids
     assert "waterfall_studio_loopback_e2e" in step_ids
     assert "local_doctor_tests" in step_ids
+    assert "offline_product_clis_and_e2e" in step_ids
     ast_gate_step = next(s for s in payload["steps"] if s["id"] == "repo_master_ast_gates")
     for gate_file in (
         "tests/test_src_zero_unguarded_urlparse_gate.py",
         "tests/test_zero_deprecation_antipatterns_gate.py",
         "tests/test_local_scripts_zero_utcnow_gate.py",
         "tests/test_waterfall_local_strict_json_gate.py",
+        "tests/test_all_55_api_routes_fuzz_coverage_gate.py",
     ):
         assert gate_file in ast_gate_step["command"]
+    cli_e2e_step = next(s for s in payload["steps"] if s["id"] == "offline_product_clis_and_e2e")
+    for cli_test_file in (
+        "tests/test_local_export_bundle.py",
+        "tests/test_local_site_audit_cli.py",
+        "tests/test_local_article_gate_cli.py",
+        "tests/test_local_offline_full_pipeline_e2e.py",
+    ):
+        assert cli_test_file in cli_e2e_step["command"]
     assert all(s["status"] == "planned" and s["exit_code"] is None for s in payload["steps"])
 
     if profile == "full":
-        assert payload["total_steps"] == 11
+        assert payload["total_steps"] == 12
         assert "local_bridge_e2e" in step_ids
         assert "local_stack_launcher" in step_ids
         assert "search_silo_full" in step_ids
@@ -147,7 +157,7 @@ def test_dry_run_json_cli_does_not_execute_and_strips_secrets_safely(profile: st
         silo_step = next(s for s in payload["steps"] if s["id"] == "search_silo_full")
         assert silo_step["unset_pythonpath"] is True
     else:
-        assert payload["total_steps"] == 7
+        assert payload["total_steps"] == 8
         assert "search_silo_full" not in step_ids
 
 
