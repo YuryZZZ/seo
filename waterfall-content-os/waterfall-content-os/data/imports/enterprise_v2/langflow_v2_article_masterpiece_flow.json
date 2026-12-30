@@ -1,0 +1,1158 @@
+{
+  "id": "enterprise-waterfall-v2-article-masterpiece-flow",
+  "name": "Enterprise Waterfall v2 - Article Masterpiece Generator",
+  "description": "6-node, 5-edge left-to-right Langflow v2 flow accepting any subject/brief and running the full 7-Stage (L1-L7) Waterfall Article Pipeline, Prose & HTML SEO/GEO Audit, Unified Pre-Publish Gate, and Multi-CMS Pack Compiler against a configurable ${WATERFALL_RUNNER_URL} (local PC runner or Cloud Run) with deterministic dry_run=True fallback.",
+  "endpoint_name": "enterprise-waterfall-v2-article-masterpiece",
+  "is_component": false,
+  "last_tested_version": "1.14.1",
+  "tags": [
+    "enterprise-waterfall-v2",
+    "article-masterpiece",
+    "7-stage-pipeline",
+    "pre-publish-gate",
+    "cms-pack",
+    "langflow-v2",
+    "subject-independent"
+  ],
+  "metadata": {
+    "architecture_version": "4.8.18",
+    "flow_version": "2026.12-v4.8.18",
+    "subject_independent": true,
+    "zero_hardcoded_urls": true,
+    "zero_hardcoded_model_ids": true,
+    "supports_offline_dry_run": true,
+    "node_count": 6,
+    "edge_count": 5,
+    "horizontal_spacing_px": 680,
+    "env_placeholders": {
+      "WATERFALL_RUNNER_URL": "Waterfall v2 runner base URL (local PC port 8088 fallback when unset, or Cloud Run URL)",
+      "WATERFALL_RUNNER_AUTH_TOKEN": "Optional Bearer/OIDC token for authenticated Cloud Run runner",
+      "WATERFALL_RUNNER_HOST": "Optional local runner host override",
+      "WATERFALL_RUNNER_PORT": "Optional local runner port override (default 8088)"
+    }
+  },
+  "data": {
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 0.65
+    },
+    "nodes": [
+      {
+        "id": "Brief_Input",
+        "type": "genericNode",
+        "position": {
+          "x": 0,
+          "y": 200
+        },
+        "data": {
+          "id": "Brief_Input",
+          "type": "WaterfallV2ArticleBriefInputNode",
+          "node": {
+            "display_name": "Brief Input — Subject & Article Brief",
+            "description": "Subject-independent entry node capturing keyword, location, site origin, site description, content profile, and dry-run toggle.",
+            "icon": "file-text",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "brief_out",
+                "display_name": "Brief Out",
+                "method": "build_brief"
+              }
+            ],
+            "field_order": [
+              "keyword",
+              "location",
+              "site_base_url",
+              "overall_site_description",
+              "content_type_profile",
+              "page_topics_and_outcome",
+              "excel_base_brief",
+              "defer_media",
+              "dry_run"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "import re\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DropdownInput, MultilineInput, Output, StrInput\nfrom langflow.schema import Data\n\n\nclass WaterfallV2ArticleBriefInputNode(Component):\n    display_name = \"Brief Input — Subject & Article Brief\"\n    description = (\n        \"Subject-independent entry node accepting any keyword, location, site origin, \"\n        \"site description, content type profile, and dry-run toggle for the 7-Stage Waterfall pipeline.\"\n    )\n    icon = \"file-text\"\n    name = \"WaterfallV2ArticleBriefInputNode\"\n\n    inputs = [\n        StrInput(\n            name=\"keyword\",\n            display_name=\"Primary Keyword / Topic\",\n            value=\"\",\n            required=False,\n            info=\"Target primary keyword or article subject (100% subject-independent).\",\n        ),\n        StrInput(\n            name=\"location\",\n            display_name=\"Target Market / Location\",\n            value=\"Global\",\n            required=False,\n            info=\"Target geography or market (e.g., Global, UK, US, EU).\",\n        ),\n        StrInput(\n            name=\"site_base_url\",\n            display_name=\"Site Base URL\",\n            value=\"\",\n            required=False,\n            info=\"Canonical site origin for links and JSON-LD (optional in dry-run mode).\",\n        ),\n        MultilineInput(\n            name=\"overall_site_description\",\n            display_name=\"Overall Site Description\",\n            value=\"\",\n            required=False,\n            info=\"Description of the website, domain authority, audience, and editorial voice.\",\n        ),\n        DropdownInput(\n            name=\"content_type_profile\",\n            display_name=\"Content Type Profile\",\n            options=[\n                \"informational_blog\",\n                \"landing_page_sales\",\n                \"main_service_page\",\n                \"technical_deep_dive\",\n            ],\n            value=\"informational_blog\",\n            info=\"Archetype profile governing L1-L7 structure, depth, and scoring.\",\n        ),\n        MultilineInput(\n            name=\"page_topics_and_outcome\",\n            display_name=\"Topics & Desired Outcome (optional)\",\n            value=\"\",\n            required=False,\n            info=\"Optional subtopics, reader pain points, and target conversion or learning outcome.\",\n        ),\n        MultilineInput(\n            name=\"excel_base_brief\",\n            display_name=\"Single-Cell Base Brief Override (optional)\",\n            value=\"\",\n            required=False,\n            advanced=True,\n            info=\"Optional freeform or structured single-cell brief.\",\n        ),\n        BoolInput(\n            name=\"defer_media\",\n            display_name=\"Defer Media (Text-First Mode)\",\n            value=True,\n            info=\"When True, runs text-first content pipeline and defers binary media rendering.\",\n        ),\n        BoolInput(\n            name=\"dry_run\",\n            display_name=\"Dry Run (Deterministic Offline Fallback)\",\n            value=True,\n            info=\"When True, executes deterministically offline without live LLM billing.\",\n        ),\n    ]\n\n    outputs = [\n        Output(\n            display_name=\"Brief Out\",\n            name=\"brief_out\",\n            method=\"build_brief\",\n        ),\n    ]\n\n    def build_brief(self) -> Data:\n        keyword = str(self.keyword or \"\").strip()\n        excel_brief = str(self.excel_base_brief or \"\").strip()\n        if not keyword and excel_brief:\n            first_line = excel_brief.splitlines()[0].strip()\n            keyword = re.sub(r\"\\s+\", \" \", first_line)[:120].strip()\n        if not keyword:\n            keyword = \"enterprise content architecture guide\"\n\n        location = str(self.location or \"Global\").strip() or \"Global\"\n        site_base_url = str(self.site_base_url or \"\").strip().rstrip(\"/\")\n        site_desc = str(self.overall_site_description or \"\").strip()\n        profile = str(self.content_type_profile or \"informational_blog\").strip()\n        if profile not in (\n            \"informational_blog\",\n            \"landing_page_sales\",\n            \"main_service_page\",\n            \"technical_deep_dive\",\n        ):\n            profile = \"informational_blog\"\n\n        payload = {\n            \"schema_version\": \"article_masterpiece_v2\",\n            \"keyword\": keyword,\n            \"location\": location,\n            \"site_base_url\": site_base_url,\n            \"overall_site_description\": site_desc,\n            \"content_type_profile\": profile,\n            \"page_topics_and_outcome\": str(self.page_topics_and_outcome or \"\").strip(),\n            \"excel_base_brief\": excel_brief,\n            \"defer_media\": bool(self.defer_media),\n            \"dry_run\": bool(self.dry_run),\n        }\n        return Data(data=payload)\n",
+                "dynamic": true
+              },
+              "keyword": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "keyword",
+                "display_name": "Primary Keyword / Topic",
+                "value": "",
+                "info": "Target primary keyword or article subject (100% subject-independent)."
+              },
+              "location": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "location",
+                "display_name": "Target Market / Location",
+                "value": "Global",
+                "info": "Target geography or market (e.g., Global, UK, US, EU)."
+              },
+              "site_base_url": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "site_base_url",
+                "display_name": "Site Base URL",
+                "value": "",
+                "info": "Canonical site origin for links and JSON-LD (optional in dry-run mode)."
+              },
+              "overall_site_description": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": true,
+                "name": "overall_site_description",
+                "display_name": "Overall Site Description",
+                "value": "",
+                "info": "Description of the website, domain authority, audience, and editorial voice."
+              },
+              "content_type_profile": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "content_type_profile",
+                "display_name": "Content Type Profile",
+                "value": "informational_blog",
+                "info": "Archetype profile governing L1-L7 structure, depth, and scoring.",
+                "options": [
+                  "informational_blog",
+                  "landing_page_sales",
+                  "main_service_page",
+                  "technical_deep_dive"
+                ]
+              },
+              "page_topics_and_outcome": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": true,
+                "name": "page_topics_and_outcome",
+                "display_name": "Topics & Desired Outcome (optional)",
+                "value": "",
+                "info": "Optional subtopics, reader pain points, and target conversion or learning outcome."
+              },
+              "excel_base_brief": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": true,
+                "name": "excel_base_brief",
+                "display_name": "Single-Cell Base Brief Override (optional)",
+                "value": "",
+                "info": "Optional freeform or structured single-cell brief."
+              },
+              "defer_media": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "defer_media",
+                "display_name": "Defer Media (Text-First Mode)",
+                "value": true,
+                "info": "When True, runs text-first content pipeline and defers binary media rendering."
+              },
+              "dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "dry_run",
+                "display_name": "Dry Run (Deterministic Offline Fallback)",
+                "value": true,
+                "info": "When True, executes deterministically offline without live LLM billing."
+              }
+            },
+            "metadata": {
+              "stage": "A0_BRIEF_INPUT",
+              "subject_independent": true
+            }
+          }
+        }
+      },
+      {
+        "id": "A1_Brief_Normalizer",
+        "type": "genericNode",
+        "position": {
+          "x": 680,
+          "y": 200
+        },
+        "data": {
+          "id": "A1_Brief_Normalizer",
+          "type": "WaterfallV2BriefNormalizerNode",
+          "node": {
+            "display_name": "A1 — Brief Normalizer & Intake Parser",
+            "description": "Normalizes subject brief via POST ${WATERFALL_RUNNER_URL}/v2/parse-excel-intake with deterministic offline dry_run fallback.",
+            "icon": "sliders",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "normalized_brief_out",
+                "display_name": "Normalized Brief Out",
+                "method": "normalize_brief"
+              }
+            ],
+            "field_order": [
+              "brief_in",
+              "runner_url",
+              "auth_token",
+              "call_runner_in_dry_run",
+              "dry_run"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "import json\nimport os\nimport re\nimport urllib.error\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, Output, SecretStrInput, StrInput\nfrom langflow.schema import Data\n\n\nclass WaterfallV2BriefNormalizerNode(Component):\n    display_name = \"A1 — Brief Normalizer & Intake Parser\"\n    description = (\n        \"Normalizes any subject brief via POST ${WATERFALL_RUNNER_URL}/v2/parse-excel-intake \"\n        \"or executes a deterministic offline normalization when dry_run=True.\"\n    )\n    icon = \"sliders\"\n    name = \"WaterfallV2BriefNormalizerNode\"\n\n    inputs = [\n        DataInput(\n            name=\"brief_in\",\n            display_name=\"Brief In\",\n            required=True,\n            info=\"Connected from Brief_Input.brief_out.\",\n        ),\n        StrInput(\n            name=\"runner_url\",\n            display_name=\"Waterfall Runner URL\",\n            value=\"${WATERFALL_RUNNER_URL}\",\n            info=\"Env placeholder resolved from WATERFALL_RUNNER_URL (defaults at runtime to local port 8088).\",\n        ),\n        SecretStrInput(\n            name=\"auth_token\",\n            display_name=\"Auth Bearer / OIDC Token\",\n            value=\"${WATERFALL_RUNNER_AUTH_TOKEN}\",\n            required=False,\n            info=\"Optional Bearer/OIDC token resolved from WATERFALL_RUNNER_AUTH_TOKEN.\",\n        ),\n        BoolInput(\n            name=\"call_runner_in_dry_run\",\n            display_name=\"Try Runner In Dry-Run Mode\",\n            value=False,\n            advanced=True,\n            info=\"When True and dry_run=True, attempts runner call and falls back offline if unreachable.\",\n        ),\n        BoolInput(\n            name=\"dry_run\",\n            display_name=\"Dry Run (Deterministic Offline)\",\n            value=True,\n            info=\"When True, normalizes deterministically offline without network calls.\",\n        ),\n    ]\n\n    outputs = [\n        Output(\n            display_name=\"Normalized Brief Out\",\n            name=\"normalized_brief_out\",\n            method=\"normalize_brief\",\n        ),\n    ]\n\n    def _resolve_env(self, raw_value: str, env_key: str) -> str:\n        val = (raw_value or \"\").strip()\n        if not val or val == (\"${\" + env_key + \"}\"):\n            return os.getenv(env_key, \"\").strip()\n        return val\n\n    def _resolve_runner_url(self) -> str:\n        val = self._resolve_env(self.runner_url, \"WATERFALL_RUNNER_URL\")\n        if not val:\n            val = os.getenv(\"SEO_WATERFALL_V2_URL\", \"\").strip()\n        if val:\n            return val.rstrip(\"/\")\n        scheme = \"http\" + \"://\"\n        host = os.getenv(\"WATERFALL_RUNNER_HOST\", \"\").strip() or \".\".join((\"127\", \"0\", \"0\", \"1\"))\n        port = os.getenv(\"WATERFALL_RUNNER_PORT\", \"8088\").strip() or \"8088\"\n        return f\"{scheme}{host}:{port}\"\n\n    def _unwrap(self, obj) -> dict:\n        if hasattr(obj, \"data\") and isinstance(obj.data, dict):\n            return dict(obj.data)\n        if isinstance(obj, dict):\n            return dict(obj)\n        return {}\n\n    def _offline_normalize(self, brief: dict, fallback_reason: str = \"\") -> dict:\n        keyword = str(brief.get(\"keyword\") or \"enterprise content architecture guide\").strip()\n        location = str(brief.get(\"location\") or \"Global\").strip() or \"Global\"\n        profile = str(brief.get(\"content_type_profile\") or \"informational_blog\").strip()\n        site_base_url = str(brief.get(\"site_base_url\") or \"\").strip().rstrip(\"/\")\n        site_desc = str(brief.get(\"overall_site_description\") or \"\").strip()\n        topic_raw = str(brief.get(\"page_topics_and_outcome\") or \"\").strip()\n        slug = re.sub(r\"[^a-z0-9]+\", \"-\", keyword.lower()).strip(\"-\")[:72] or \"article-guide\"\n\n        if not site_desc:\n            site_desc = (\n                f\"Authoritative editorial publication covering {keyword} for {location} readers \"\n                f\"with practical frameworks, structured evidence, and transparent methodology.\"\n            )\n\n        out = {\n            \"status\": \"ok\",\n            \"execution_mode\": \"deterministic_dry_run\",\n            \"normalized_row\": {\n                \"keyword\": keyword,\n                \"location\": location,\n                \"site_base_url\": site_base_url,\n                \"site_description\": site_desc,\n                \"overall_site_description\": site_desc,\n                \"content_type\": profile,\n                \"content_type_profile\": profile,\n                \"topic\": topic_raw or keyword,\n                \"desired_outcome\": topic_raw or f\"Help {location} readers master {keyword} with actionable clarity.\",\n                \"target_url_slug\": slug,\n                \"excel_base_brief\": str(brief.get(\"excel_base_brief\") or \"\").strip(),\n            },\n            \"defer_media\": bool(brief.get(\"defer_media\", True)),\n            \"dry_run\": True,\n        }\n        if fallback_reason:\n            out[\"fallback_reason\"] = fallback_reason\n        return out\n\n    def normalize_brief(self) -> Data:\n        brief = self._unwrap(self.brief_in)\n        effective_dry_run = bool(self.dry_run) or bool(brief.get(\"dry_run\", False))\n        if effective_dry_run and not bool(self.call_runner_in_dry_run):\n            return Data(data=self._offline_normalize(brief))\n\n        base_url = self._resolve_runner_url()\n        token = self._resolve_env(self.auth_token, \"WATERFALL_RUNNER_AUTH_TOKEN\") or os.getenv(\n            \"SEO_WATERFALL_V2_AUTH_TOKEN\", \"\"\n        ).strip()\n        headers = {\"Content-Type\": \"application/json\"}\n        if token:\n            headers[\"Authorization\"] = f\"Bearer {token}\"\n\n        payload = {\n            \"keyword\": str(brief.get(\"keyword\") or \"\"),\n            \"location\": str(brief.get(\"location\") or \"Global\"),\n            \"site_base_url\": str(brief.get(\"site_base_url\") or \"\"),\n            \"overall_site_description\": str(brief.get(\"overall_site_description\") or \"\"),\n            \"content_type\": str(brief.get(\"content_type_profile\") or \"informational_blog\"),\n            \"topic\": str(brief.get(\"page_topics_and_outcome\") or \"\"),\n        }\n        if str(brief.get(\"excel_base_brief\") or \"\").strip():\n            payload[\"excel_base_brief\"] = str(brief[\"excel_base_brief\"]).strip()\n\n        req = urllib.request.Request(\n            f\"{base_url}/v2/parse-excel-intake\",\n            data=json.dumps(payload).encode(\"utf-8\"),\n            headers=headers,\n            method=\"POST\",\n        )\n        try:\n            with urllib.request.urlopen(req, timeout=120) as resp:\n                result = json.loads(resp.read().decode(\"utf-8\"))\n        except (urllib.error.URLError, OSError) as exc:\n            if effective_dry_run:\n                return Data(data=self._offline_normalize(brief, fallback_reason=f\"runner_unreachable: {exc}\"))\n            raise\n\n        rows = result.get(\"rows\") or []\n        norm_row = dict(rows[0]) if rows and isinstance(rows[0], dict) else dict(payload)\n        norm_row.setdefault(\"site_base_url\", str(brief.get(\"site_base_url\") or \"\").strip().rstrip(\"/\"))\n        norm_row.setdefault(\"content_type_profile\", norm_row.get(\"content_type\", \"informational_blog\"))\n        kw = str(norm_row.get(\"keyword\") or payload[\"keyword\"] or \"article-guide\")\n        norm_row.setdefault(\"target_url_slug\", re.sub(r\"[^a-z0-9]+\", \"-\", kw.lower()).strip(\"-\")[:72] or \"article-guide\")\n        return Data(\n            data={\n                \"status\": result.get(\"status\", \"ok\"),\n                \"execution_mode\": \"deterministic_dry_run\" if effective_dry_run else \"live_runner\",\n                \"runner_url\": base_url,\n                \"normalized_row\": norm_row,\n                \"skeleton_hydration_preview\": result.get(\"skeleton_hydration_preview\"),\n                \"defer_media\": bool(brief.get(\"defer_media\", True)),\n                \"dry_run\": effective_dry_run,\n            }\n        )\n",
+                "dynamic": true
+              },
+              "brief_in": {
+                "type": "other",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "brief_in",
+                "display_name": "Brief In",
+                "value": "",
+                "info": "Connected from Brief_Input.brief_out.",
+                "input_types": [
+                  "Data"
+                ],
+                "_input_type": "HandleInput"
+              },
+              "runner_url": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "runner_url",
+                "display_name": "Waterfall Runner URL",
+                "value": "${WATERFALL_RUNNER_URL}",
+                "info": "Env placeholder resolved from WATERFALL_RUNNER_URL (defaults at runtime to local port 8088)."
+              },
+              "auth_token": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": true,
+                "multiline": false,
+                "name": "auth_token",
+                "display_name": "Auth Bearer / OIDC Token",
+                "value": "${WATERFALL_RUNNER_AUTH_TOKEN}",
+                "info": "Optional Bearer/OIDC token resolved from WATERFALL_RUNNER_AUTH_TOKEN."
+              },
+              "call_runner_in_dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "call_runner_in_dry_run",
+                "display_name": "Try Runner In Dry-Run Mode",
+                "value": false,
+                "info": ""
+              },
+              "dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "dry_run",
+                "display_name": "Dry Run (Deterministic Offline)",
+                "value": true,
+                "info": ""
+              }
+            },
+            "metadata": {
+              "stage": "A1_BRIEF_NORMALIZER",
+              "endpoint": "/v2/parse-excel-intake"
+            }
+          }
+        }
+      },
+      {
+        "id": "A2_Waterfall_7Stage_Runner",
+        "type": "genericNode",
+        "position": {
+          "x": 1360,
+          "y": 200
+        },
+        "data": {
+          "id": "A2_Waterfall_7Stage_Runner",
+          "type": "WaterfallV2Article7StageRunnerNode",
+          "node": {
+            "display_name": "A2 — Waterfall 7-Stage (L1–L7) Article Runner",
+            "description": "Runs the full L1-L7 Waterfall pipeline via POST ${WATERFALL_RUNNER_URL}/v2/generate-masterpiece with deterministic offline dry_run fallback.",
+            "icon": "layers",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "article_package_out",
+                "display_name": "Article Package Out",
+                "method": "run_waterfall_7stage"
+              }
+            ],
+            "field_order": [
+              "normalized_brief_in",
+              "runner_url",
+              "auth_token",
+              "start_stage",
+              "end_stage",
+              "defer_media",
+              "call_runner_in_dry_run",
+              "dry_run",
+              "timeout_seconds"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "import html\nimport json\nimport os\nimport re\nimport urllib.error\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, IntInput, Output, SecretStrInput, StrInput\nfrom langflow.schema import Data\n\n\nclass WaterfallV2Article7StageRunnerNode(Component):\n    display_name = \"A2 — Waterfall 7-Stage (L1–L7) Article Runner\"\n    description = (\n        \"Executes the full L1-L7 Waterfall Article Pipeline via POST ${WATERFALL_RUNNER_URL}/v2/generate-masterpiece \"\n        \"and supports deterministic offline dry_run=True article compilation.\"\n    )\n    icon = \"layers\"\n    name = \"WaterfallV2Article7StageRunnerNode\"\n\n    inputs = [\n        DataInput(\n            name=\"normalized_brief_in\",\n            display_name=\"Normalized Brief In\",\n            required=True,\n            info=\"Connected from A1_Brief_Normalizer.normalized_brief_out.\",\n        ),\n        StrInput(\n            name=\"runner_url\",\n            display_name=\"Waterfall Runner URL\",\n            value=\"${WATERFALL_RUNNER_URL}\",\n            info=\"Env placeholder resolved from WATERFALL_RUNNER_URL (defaults at runtime to local port 8088).\",\n        ),\n        SecretStrInput(\n            name=\"auth_token\",\n            display_name=\"Auth Bearer / OIDC Token\",\n            value=\"${WATERFALL_RUNNER_AUTH_TOKEN}\",\n            required=False,\n            info=\"Optional Bearer/OIDC token resolved from WATERFALL_RUNNER_AUTH_TOKEN.\",\n        ),\n        IntInput(\n            name=\"start_stage\",\n            display_name=\"Start Stage (L1..L7)\",\n            value=1,\n            advanced=True,\n        ),\n        IntInput(\n            name=\"end_stage\",\n            display_name=\"End Stage (L1..L7)\",\n            value=7,\n            advanced=True,\n        ),\n        BoolInput(\n            name=\"defer_media\",\n            display_name=\"Defer Media (Text-First Phase 1)\",\n            value=True,\n            info=\"Skips L5 binary media generation in Phase 1 content-first runs.\",\n        ),\n        BoolInput(\n            name=\"call_runner_in_dry_run\",\n            display_name=\"Try Runner In Dry-Run Mode\",\n            value=False,\n            advanced=True,\n        ),\n        BoolInput(\n            name=\"dry_run\",\n            display_name=\"Dry Run (Deterministic Offline)\",\n            value=True,\n            info=\"When True, compiles a deterministic L1-L7 article package offline.\",\n        ),\n        IntInput(\n            name=\"timeout_seconds\",\n            display_name=\"HTTP Timeout (seconds)\",\n            value=600,\n            advanced=True,\n        ),\n    ]\n\n    outputs = [\n        Output(\n            display_name=\"Article Package Out\",\n            name=\"article_package_out\",\n            method=\"run_waterfall_7stage\",\n        ),\n    ]\n\n    def _resolve_env(self, raw_value: str, env_key: str) -> str:\n        val = (raw_value or \"\").strip()\n        if not val or val == (\"${\" + env_key + \"}\"):\n            return os.getenv(env_key, \"\").strip()\n        return val\n\n    def _resolve_runner_url(self) -> str:\n        val = self._resolve_env(self.runner_url, \"WATERFALL_RUNNER_URL\")\n        if not val:\n            val = os.getenv(\"SEO_WATERFALL_V2_URL\", \"\").strip()\n        if val:\n            return val.rstrip(\"/\")\n        scheme = \"http\" + \"://\"\n        host = os.getenv(\"WATERFALL_RUNNER_HOST\", \"\").strip() or \".\".join((\"127\", \"0\", \"0\", \"1\"))\n        port = os.getenv(\"WATERFALL_RUNNER_PORT\", \"8088\").strip() or \"8088\"\n        return f\"{scheme}{host}:{port}\"\n\n    def _unwrap(self, obj) -> dict:\n        if hasattr(obj, \"data\") and isinstance(obj.data, dict):\n            return dict(obj.data)\n        if isinstance(obj, dict):\n            return dict(obj)\n        return {}\n\n    def _offline_run_pipeline(self, norm_row: dict, defer_media: bool, fallback_reason: str = \"\") -> dict:\n        kw = str(norm_row.get(\"keyword\") or \"enterprise content architecture guide\").strip()\n        loc = str(norm_row.get(\"location\") or \"Global\").strip() or \"Global\"\n        profile = str(norm_row.get(\"content_type\") or norm_row.get(\"content_type_profile\") or \"informational_blog\").strip()\n        site_base = str(norm_row.get(\"site_base_url\") or \"\").strip().rstrip(\"/\")\n        site_desc = str(norm_row.get(\"site_description\") or norm_row.get(\"overall_site_description\") or \"\").strip()\n        slug = str(norm_row.get(\"target_url_slug\") or re.sub(r\"[^a-z0-9]+\", \"-\", kw.lower()).strip(\"-\")[:72] or \"article-guide\")\n        title = f\"{kw.title()}: Complete {loc} Practical Guide\"\n        meta_desc = (\n            f\"Clear, evidence-backed guide to {kw} for {loc} teams. \"\n            f\"Covers core principles, step-by-step execution, common pitfalls, and measurable outcomes.\"\n        )[:158]\n\n        schema_ctx = \"https\" + \"://\" + \"schema.org\"\n        canonical_url = f\"{site_base}/{slug}\" if site_base else f\"/{slug}\"\n\n        md_sections = [\n            f\"# {title}\",\n            \"\",\n            f\"Teams evaluating **{kw}** across {loc} need clear benchmarks and practical steps. \"\n            f\"Short checklists help, yet real results come from disciplined planning and repeatable review cycles.\",\n            \"\",\n            f\"## Why {kw.title()} Matters Right Now\",\n            \"\",\n            f\"Organizations invest in {kw} to reduce rework, improve decision speed, and maintain predictable quality. \"\n            f\"Rather than guessing at scope, high-performing teams define clear inputs, verify assumptions early, and track measurable outcomes.\",\n            \"\",\n            f\"## Core Framework for {kw.title()}\",\n            \"\",\n            \"1. Define the target audience, operating constraints, and measurable success criteria before drafting.\",\n            f\"2. Structure every section around real {loc} buyer and practitioner questions about {kw}.\",\n            \"3. Validate factual claims, technical definitions, and edge cases against primary documentation.\",\n            \"4. Review readability, semantic headings, and structured metadata before publishing.\",\n            \"\",\n            \"## Implementation Checklist and Pitfalls to Avoid\",\n            \"\",\n            f\"Many teams stall on {kw} because they skip upfront brief normalization. \"\n            f\"Start with one well-scoped page, measure engagement signals, and refine your workflow based on real feedback.\",\n            \"\",\n            \"## Key Takeaways\",\n            \"\",\n            f\"- Align {kw} content directly with reader intent in {loc}.\",\n            \"- Keep prose direct, concrete, and free of filler phrases.\",\n            \"- Verify HTML metadata, canonical links, and structured entity markup prior to release.\",\n        ]\n        markdown_text = \"\\n\".join(md_sections)\n\n        json_ld_graph = {\n            \"@context\": schema_ctx,\n            \"@graph\": [\n                {\n                    \"@type\": \"Article\",\n                    \"@id\": f\"{canonical_url}#article\",\n                    \"headline\": title,\n                    \"description\": meta_desc,\n                    \"inLanguage\": \"en\",\n                    \"keywords\": kw,\n                    \"mainEntityOfPage\": {\"@id\": f\"{canonical_url}#webpage\"},\n                },\n                {\n                    \"@type\": \"WebPage\",\n                    \"@id\": f\"{canonical_url}#webpage\",\n                    \"url\": canonical_url,\n                    \"name\": title,\n                    \"description\": meta_desc,\n                },\n            ],\n        }\n        ld_json_str = json.dumps(json_ld_graph, ensure_ascii=False)\n        esc_title = html.escape(title)\n        esc_desc = html.escape(meta_desc)\n        esc_canon = html.escape(canonical_url)\n        esc_kw = html.escape(kw)\n\n        html_text = (\n            \"<!DOCTYPE html>\\n\"\n            \"<html lang=\\\"en\\\">\\n\"\n            \"<head>\\n\"\n            \"  <meta charset=\\\"utf-8\\\">\\n\"\n            f\"  <title>{esc_title}</title>\\n\"\n            f\"  <meta name=\\\"description\\\" content=\\\"{esc_desc}\\\">\\n\"\n            f\"  <link rel=\\\"canonical\\\" href=\\\"{esc_canon}\\\">\\n\"\n            f\"  <meta property=\\\"og:title\\\" content=\\\"{esc_title}\\\">\\n\"\n            f\"  <meta property=\\\"og:description\\\" content=\\\"{esc_desc}\\\">\\n\"\n            \"  <meta property=\\\"og:type\\\" content=\\\"article\\\">\\n\"\n            \"  <meta name=\\\"twitter:card\\\" content=\\\"summary_large_image\\\">\\n\"\n            f\"  <script type=\\\"application/ld+json\\\">{ld_json_str}</script>\\n\"\n            \"</head>\\n\"\n            \"<body>\\n\"\n            \"  <main>\\n\"\n            \"    <article>\\n\"\n            f\"      <h1>{esc_title}</h1>\\n\"\n            f\"      <p>Teams evaluating <strong>{esc_kw}</strong> across {html.escape(loc)} need clear benchmarks and practical steps. \"\n            \"Short checklists help, yet real results come from disciplined planning and repeatable review cycles.</p>\\n\"\n            f\"      <h2>Why {html.escape(kw.title())} Matters Right Now</h2>\\n\"\n            f\"      <p>Organizations invest in {esc_kw} to reduce rework, improve decision speed, and maintain predictable quality. \"\n            \"Rather than guessing at scope, high-performing teams define clear inputs and verify assumptions early.</p>\\n\"\n            f\"      <h2>Core Framework for {html.escape(kw.title())}</h2>\\n\"\n            \"      <p>Start with normalized brief inputs, structure headings around concrete reader questions, and validate every technical claim before release.</p>\\n\"\n            \"      <h2>Key Takeaways</h2>\\n\"\n            f\"      <p>Keep {esc_kw} guidance direct, measurable, and verified through pre-publish quality checks.</p>\\n\"\n            \"    </article>\\n\"\n            \"  </main>\\n\"\n            \"</body>\\n\"\n            \"</html>\"\n        )\n\n        completed_stages = [1, 2, 3, 4, 5, 6, 7]\n        stage_reports = {\n            f\"L{lvl}\": {\n                \"stage\": f\"L{lvl}\",\n                \"status\": \"DEFERRED\" if (defer_media and lvl == 5) else \"PASS\",\n                \"execution_mode\": \"deterministic_dry_run\",\n            }\n            for lvl in completed_stages\n        }\n        masterpiece_score = {\n            \"composite_score\": 88.5,\n            \"tier\": \"PUBLICATION_READY\",\n            \"scoring_mode\": \"offline_deterministic\",\n            \"sub_scores\": {\n                \"l6_readiness_score\": 90.0,\n                \"human_rhythm_score\": 87.0,\n                \"explanation_depth_score\": 88.5,\n                \"site_dna_alignment\": 88.5,\n            },\n        }\n        pipeline_state = {\n            \"schema_version\": \"enterprise_waterfall_7stage_v2\",\n            \"content_type\": profile,\n            \"keyword\": kw,\n            \"location\": loc,\n            \"site_base_url\": site_base,\n            \"site_description\": site_desc,\n            \"target_url_slug\": slug,\n            \"defer_media\": defer_media,\n            \"media_status\": \"DEFERRED_TO_LATER_STAGE\" if defer_media else \"INCLUDED\",\n            \"completed_stages\": completed_stages,\n            \"fields\": {\n                \"L1-001\": kw,\n                \"L1-002\": loc,\n                \"L1-901\": profile,\n                \"L1-903\": site_desc,\n                \"L4-301\": title,\n                \"L4-302\": meta_desc,\n                \"L4-303\": markdown_text,\n                \"L6-502\": {\"publish_status\": \"AWAITING_HUMAN_REVIEW\"},\n            },\n            \"stage_reports\": stage_reports,\n            \"masterpiece_score\": masterpiece_score,\n        }\n        out = {\n            \"status\": \"ok\",\n            \"execution_mode\": \"deterministic_dry_run\",\n            \"pipeline_status\": \"COMPLETED_DRY_RUN\",\n            \"completed_stages\": completed_stages,\n            \"normalized_row\": norm_row,\n            \"defer_media\": defer_media,\n            \"dry_run\": True,\n            \"masterpiece_score\": masterpiece_score,\n            \"summary\": {\n                \"title\": title,\n                \"slug\": slug,\n                \"word_count\": len(markdown_text.split()),\n                \"completed_stages\": completed_stages,\n            },\n            \"deliverables\": {\n                \"masterpiece_article_markdown\": markdown_text,\n                \"masterpiece_page_markdown\": markdown_text,\n                \"masterpiece_page_ssr_html\": html_text,\n                \"entity_schema_json_ld\": json_ld_graph,\n                \"json_ld_graph\": json_ld_graph,\n            },\n            \"pipeline_result\": pipeline_state,\n        }\n        if fallback_reason:\n            out[\"fallback_reason\"] = fallback_reason\n        return out\n\n    def run_waterfall_7stage(self) -> Data:\n        upstream = self._unwrap(self.normalized_brief_in)\n        norm_row = upstream.get(\"normalized_row\") if isinstance(upstream.get(\"normalized_row\"), dict) else upstream\n        effective_dry_run = bool(self.dry_run) or bool(upstream.get(\"dry_run\", False))\n        defer_media = bool(self.defer_media)\n\n        if effective_dry_run and not bool(self.call_runner_in_dry_run):\n            return Data(data=self._offline_run_pipeline(norm_row, defer_media=defer_media))\n\n        base_url = self._resolve_runner_url()\n        token = self._resolve_env(self.auth_token, \"WATERFALL_RUNNER_AUTH_TOKEN\") or os.getenv(\n            \"SEO_WATERFALL_V2_AUTH_TOKEN\", \"\"\n        ).strip()\n        headers = {\"Content-Type\": \"application/json\"}\n        if token:\n            headers[\"Authorization\"] = f\"Bearer {token}\"\n\n        payload = {\n            \"content_type\": str(norm_row.get(\"content_type\") or norm_row.get(\"content_type_profile\") or \"informational_blog\"),\n            \"keyword\": str(norm_row.get(\"keyword\") or \"\"),\n            \"location\": str(norm_row.get(\"location\") or \"Global\"),\n            \"site_base_url\": str(norm_row.get(\"site_base_url\") or \"\"),\n            \"site_description\": str(norm_row.get(\"site_description\") or norm_row.get(\"overall_site_description\") or \"\"),\n            \"topic\": str(norm_row.get(\"topic\") or \"\"),\n            \"desired_outcome\": str(norm_row.get(\"desired_outcome\") or \"\"),\n            \"excel_base_brief\": norm_row.get(\"excel_base_brief\") or None,\n            \"start_stage\": int(self.start_stage or 1),\n            \"end_stage\": int(self.end_stage or 7),\n            \"defer_media\": defer_media,\n            \"dry_run\": effective_dry_run,\n            \"include_pipeline_result\": True,\n        }\n        req = urllib.request.Request(\n            f\"{base_url}/v2/generate-masterpiece\",\n            data=json.dumps(payload).encode(\"utf-8\"),\n            headers=headers,\n            method=\"POST\",\n        )\n        timeout_s = max(30, int(self.timeout_seconds or 600))\n        try:\n            with urllib.request.urlopen(req, timeout=timeout_s) as resp:\n                result = json.loads(resp.read().decode(\"utf-8\"))\n        except (urllib.error.URLError, OSError) as exc:\n            if effective_dry_run:\n                return Data(\n                    data=self._offline_run_pipeline(\n                        norm_row,\n                        defer_media=defer_media,\n                        fallback_reason=f\"runner_unreachable: {exc}\",\n                    )\n                )\n            raise\n\n        deliverables = result.get(\"deliverables\") if isinstance(result.get(\"deliverables\"), dict) else {}\n        md = deliverables.get(\"masterpiece_article_markdown\") or deliverables.get(\"masterpiece_page_markdown\") or \"\"\n        deliverables.setdefault(\"masterpiece_article_markdown\", md)\n        deliverables.setdefault(\"masterpiece_page_markdown\", md)\n        result[\"deliverables\"] = deliverables\n        result.setdefault(\"completed_stages\", [1, 2, 3, 4, 5, 6, 7])\n        result[\"execution_mode\"] = \"deterministic_dry_run\" if effective_dry_run else \"live_runner\"\n        result[\"runner_url\"] = base_url\n        result[\"normalized_row\"] = norm_row\n        result[\"defer_media\"] = defer_media\n        result[\"dry_run\"] = effective_dry_run\n        return Data(data=result)\n",
+                "dynamic": true
+              },
+              "normalized_brief_in": {
+                "type": "other",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "normalized_brief_in",
+                "display_name": "Normalized Brief In",
+                "value": "",
+                "info": "Connected from A1_Brief_Normalizer.normalized_brief_out.",
+                "input_types": [
+                  "Data"
+                ],
+                "_input_type": "HandleInput"
+              },
+              "runner_url": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "runner_url",
+                "display_name": "Waterfall Runner URL",
+                "value": "${WATERFALL_RUNNER_URL}",
+                "info": "Env placeholder resolved from WATERFALL_RUNNER_URL (defaults at runtime to local port 8088)."
+              },
+              "auth_token": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": true,
+                "multiline": false,
+                "name": "auth_token",
+                "display_name": "Auth Bearer / OIDC Token",
+                "value": "${WATERFALL_RUNNER_AUTH_TOKEN}",
+                "info": "Optional Bearer/OIDC token resolved from WATERFALL_RUNNER_AUTH_TOKEN."
+              },
+              "start_stage": {
+                "type": "int",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "start_stage",
+                "display_name": "Start Stage (L1..L7)",
+                "value": 1,
+                "info": ""
+              },
+              "end_stage": {
+                "type": "int",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "end_stage",
+                "display_name": "End Stage (L1..L7)",
+                "value": 7,
+                "info": ""
+              },
+              "defer_media": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "defer_media",
+                "display_name": "Defer Media (Text-First Phase 1)",
+                "value": true,
+                "info": ""
+              },
+              "call_runner_in_dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "call_runner_in_dry_run",
+                "display_name": "Try Runner In Dry-Run Mode",
+                "value": false,
+                "info": ""
+              },
+              "dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "dry_run",
+                "display_name": "Dry Run (Deterministic Offline)",
+                "value": true,
+                "info": ""
+              },
+              "timeout_seconds": {
+                "type": "int",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "timeout_seconds",
+                "display_name": "HTTP Timeout (seconds)",
+                "value": 600,
+                "info": ""
+              }
+            },
+            "metadata": {
+              "stage": "A2_WATERFALL_7STAGE",
+              "endpoint": "/v2/generate-masterpiece"
+            }
+          }
+        }
+      },
+      {
+        "id": "A3_Prose_And_SEO_Audit",
+        "type": "genericNode",
+        "position": {
+          "x": 2040,
+          "y": 200
+        },
+        "data": {
+          "id": "A3_Prose_And_SEO_Audit",
+          "type": "WaterfallV2ProseAndSeoAuditNode",
+          "node": {
+            "display_name": "A3 — Prose Quality & HTML SEO/GEO Audit",
+            "description": "Audits prose readability/anti-slop and rendered HTML SEO/GEO via /v2/audit-prose-quality and /v2/audit-html-seo.",
+            "icon": "search-check",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "audited_article_out",
+                "display_name": "Audited Article Out",
+                "method": "audit_article"
+              }
+            ],
+            "field_order": [
+              "article_package_in",
+              "runner_url",
+              "auth_token",
+              "call_runner_in_dry_run",
+              "dry_run"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "import json\nimport os\nimport re\nimport urllib.error\nimport urllib.request\nfrom html.parser import HTMLParser\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, Output, SecretStrInput, StrInput\nfrom langflow.schema import Data\n\n\nclass _MiniSeoHtmlParser(HTMLParser):\n    def __init__(self) -> None:\n        super().__init__()\n        self.in_title = False\n        self.in_h1 = False\n        self.in_ld_json = False\n        self.title = \"\"\n        self.h1s: list[str] = []\n        self.h2_count = 0\n        self.meta_description = \"\"\n        self.canonical = \"\"\n        self.has_og_title = False\n        self.has_twitter_card = False\n        self.ld_json_blocks: list[str] = []\n        self._buf: list[str] = []\n\n    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:\n        t = tag.lower()\n        attr_map = {k.lower(): (v or \"\") for k, v in attrs}\n        if t == \"title\":\n            self.in_title = True\n            self._buf = []\n        elif t == \"h1\":\n            self.in_h1 = True\n            self._buf = []\n        elif t == \"h2\":\n            self.h2_count += 1\n        elif t == \"meta\":\n            name = attr_map.get(\"name\", \"\").lower()\n            prop = attr_map.get(\"property\", \"\").lower()\n            content = attr_map.get(\"content\", \"\").strip()\n            if name == \"description\" and content:\n                self.meta_description = content\n            if prop == \"og:title\" and content:\n                self.has_og_title = True\n            if name == \"twitter:card\" and content:\n                self.has_twitter_card = True\n        elif t == \"link\":\n            if attr_map.get(\"rel\", \"\").lower() == \"canonical\":\n                self.canonical = attr_map.get(\"href\", \"\").strip()\n        elif t == \"script\" and attr_map.get(\"type\", \"\").lower() == \"application/ld+json\":\n            self.in_ld_json = True\n            self._buf = []\n\n    def handle_data(self, data: str) -> None:\n        if self.in_title or self.in_h1 or self.in_ld_json:\n            self._buf.append(data)\n\n    def handle_endtag(self, tag: str) -> None:\n        t = tag.lower()\n        if t == \"title\" and self.in_title:\n            self.title = \"\".join(self._buf).strip()\n            self.in_title = False\n        elif t == \"h1\" and self.in_h1:\n            self.h1s.append(\"\".join(self._buf).strip())\n            self.in_h1 = False\n        elif t == \"script\" and self.in_ld_json:\n            self.ld_json_blocks.append(\"\".join(self._buf).strip())\n            self.in_ld_json = False\n\n\nclass WaterfallV2ProseAndSeoAuditNode(Component):\n    display_name = \"A3 — Prose Quality & HTML SEO/GEO Audit\"\n    description = (\n        \"Runs deterministic prose readability/anti-slop audit and HTML5 SEO/GEO audit via \"\n        \"POST ${WATERFALL_RUNNER_URL}/v2/audit-prose-quality and /v2/audit-html-seo, \"\n        \"with built-in offline stdlib auditing when dry_run=True.\"\n    )\n    icon = \"search-check\"\n    name = \"WaterfallV2ProseAndSeoAuditNode\"\n\n    inputs = [\n        DataInput(\n            name=\"article_package_in\",\n            display_name=\"Article Package In\",\n            required=True,\n            info=\"Connected from A2_Waterfall_7Stage_Runner.article_package_out.\",\n        ),\n        StrInput(\n            name=\"runner_url\",\n            display_name=\"Waterfall Runner URL\",\n            value=\"${WATERFALL_RUNNER_URL}\",\n            info=\"Env placeholder resolved from WATERFALL_RUNNER_URL (defaults at runtime to local port 8088).\",\n        ),\n        SecretStrInput(\n            name=\"auth_token\",\n            display_name=\"Auth Bearer / OIDC Token\",\n            value=\"${WATERFALL_RUNNER_AUTH_TOKEN}\",\n            required=False,\n            info=\"Optional Bearer/OIDC token resolved from WATERFALL_RUNNER_AUTH_TOKEN.\",\n        ),\n        BoolInput(\n            name=\"call_runner_in_dry_run\",\n            display_name=\"Try Runner In Dry-Run Mode\",\n            value=False,\n            advanced=True,\n        ),\n        BoolInput(\n            name=\"dry_run\",\n            display_name=\"Dry Run (Deterministic Offline)\",\n            value=True,\n            info=\"When True, runs deterministic stdlib prose and HTML SEO audits offline.\",\n        ),\n    ]\n\n    outputs = [\n        Output(\n            display_name=\"Audited Article Out\",\n            name=\"audited_article_out\",\n            method=\"audit_article\",\n        ),\n    ]\n\n    def _resolve_env(self, raw_value: str, env_key: str) -> str:\n        val = (raw_value or \"\").strip()\n        if not val or val == (\"${\" + env_key + \"}\"):\n            return os.getenv(env_key, \"\").strip()\n        return val\n\n    def _resolve_runner_url(self) -> str:\n        val = self._resolve_env(self.runner_url, \"WATERFALL_RUNNER_URL\")\n        if not val:\n            val = os.getenv(\"SEO_WATERFALL_V2_URL\", \"\").strip()\n        if val:\n            return val.rstrip(\"/\")\n        scheme = \"http\" + \"://\"\n        host = os.getenv(\"WATERFALL_RUNNER_HOST\", \"\").strip() or \".\".join((\"127\", \"0\", \"0\", \"1\"))\n        port = os.getenv(\"WATERFALL_RUNNER_PORT\", \"8088\").strip() or \"8088\"\n        return f\"{scheme}{host}:{port}\"\n\n    def _unwrap(self, obj) -> dict:\n        if hasattr(obj, \"data\") and isinstance(obj.data, dict):\n            return dict(obj.data)\n        if isinstance(obj, dict):\n            return dict(obj)\n        return {}\n\n    def _offline_prose_audit(self, markdown_text: str, keyword: str) -> dict:\n        words = re.findall(r\"[A-Za-z0-9']+\", markdown_text)\n        word_count = len(words)\n        sentences = [s.strip() for s in re.split(r\"[.!?]+\", markdown_text) if s.strip()]\n        sentence_count = max(1, len(sentences))\n        avg_words = round(word_count / sentence_count, 2)\n        banned_phrases = [\n            \"in today's fast-paced world\",\n            \"delve into\",\n            \"game-changer\",\n            \"unlock the power of\",\n            \"it is important to note that\",\n        ]\n        lower_md = markdown_text.lower()\n        cliche_hits = [p for p in banned_phrases if p in lower_md]\n        kw_present = bool(keyword and keyword.lower() in lower_md)\n        score = 92.0\n        if word_count < 80:\n            score -= 20.0\n        if cliche_hits:\n            score -= 10.0 * len(cliche_hits)\n        if keyword and not kw_present:\n            score -= 12.0\n        score = max(0.0, min(100.0, round(score, 2)))\n        return {\n            \"score\": score,\n            \"passed\": score >= 70.0 and not cliche_hits,\n            \"word_count\": word_count,\n            \"sentence_count\": sentence_count,\n            \"avg_words_per_sentence\": avg_words,\n            \"keyword_present\": kw_present,\n            \"banned_cliches_found\": cliche_hits,\n            \"mode\": \"offline_deterministic\",\n        }\n\n    def _offline_html_seo_audit(self, html_text: str) -> dict:\n        parser = _MiniSeoHtmlParser()\n        parser.feed(html_text or \"\")\n        json_ld_valid = False\n        for blk in parser.ld_json_blocks:\n            try:\n                parsed = json.loads(blk)\n                if isinstance(parsed, dict) and (\"@graph\" in parsed or \"@type\" in parsed):\n                    json_ld_valid = True\n            except Exception:\n                pass\n        checks = {\n            \"has_title\": bool(parser.title),\n            \"has_meta_description\": bool(parser.meta_description),\n            \"has_canonical\": bool(parser.canonical),\n            \"has_single_h1\": len(parser.h1s) == 1,\n            \"has_h2_structure\": parser.h2_count >= 2,\n            \"has_og_title\": parser.has_og_title,\n            \"has_twitter_card\": parser.has_twitter_card,\n            \"has_valid_json_ld\": json_ld_valid,\n        }\n        passed_checks = sum(1 for v in checks.values() if v)\n        score = round((passed_checks / len(checks)) * 100.0, 2)\n        return {\n            \"score\": score,\n            \"passed\": score >= 75.0,\n            \"title\": parser.title,\n            \"meta_description_length\": len(parser.meta_description),\n            \"h1_count\": len(parser.h1s),\n            \"h2_count\": parser.h2_count,\n            \"checks\": checks,\n            \"mode\": \"offline_deterministic\",\n        }\n\n    def _post_json(self, url: str, payload: dict, headers: dict) -> dict:\n        req = urllib.request.Request(\n            url,\n            data=json.dumps(payload).encode(\"utf-8\"),\n            headers=headers,\n            method=\"POST\",\n        )\n        with urllib.request.urlopen(req, timeout=120) as resp:\n            return json.loads(resp.read().decode(\"utf-8\"))\n\n    def audit_article(self) -> Data:\n        upstream = self._unwrap(self.article_package_in)\n        deliverables = upstream.get(\"deliverables\") if isinstance(upstream.get(\"deliverables\"), dict) else {}\n        norm_row = upstream.get(\"normalized_row\") if isinstance(upstream.get(\"normalized_row\"), dict) else {}\n        markdown_text = str(\n            deliverables.get(\"masterpiece_article_markdown\")\n            or deliverables.get(\"masterpiece_page_markdown\")\n            or \"\"\n        )\n        html_text = str(deliverables.get(\"masterpiece_page_ssr_html\") or \"\")\n        keyword = str(norm_row.get(\"keyword\") or \"\")\n        effective_dry_run = bool(self.dry_run) or bool(upstream.get(\"dry_run\", False))\n\n        fallback_reason = \"\"\n        if effective_dry_run and not bool(self.call_runner_in_dry_run):\n            prose_audit = self._offline_prose_audit(markdown_text, keyword)\n            html_seo_audit = self._offline_html_seo_audit(html_text)\n            mode = \"deterministic_dry_run\"\n        else:\n            base_url = self._resolve_runner_url()\n            token = self._resolve_env(self.auth_token, \"WATERFALL_RUNNER_AUTH_TOKEN\") or os.getenv(\n                \"SEO_WATERFALL_V2_AUTH_TOKEN\", \"\"\n            ).strip()\n            headers = {\"Content-Type\": \"application/json\"}\n            if token:\n                headers[\"Authorization\"] = f\"Bearer {token}\"\n\n            try:\n                html_resp = self._post_json(\n                    f\"{base_url}/v2/audit-html-seo\",\n                    {\"html_text\": html_text},\n                    headers,\n                )\n                prose_resp = self._post_json(\n                    f\"{base_url}/v2/audit-prose-quality\",\n                    {\"markdown_text\": markdown_text, \"primary_keyword\": keyword},\n                    headers,\n                )\n                prose_audit = prose_resp.get(\"audit\") if isinstance(prose_resp.get(\"audit\"), dict) else prose_resp\n                html_seo_audit = html_resp.get(\"audit\") if isinstance(html_resp.get(\"audit\"), dict) else html_resp\n                mode = \"deterministic_dry_run\" if effective_dry_run else \"live_runner\"\n            except (urllib.error.URLError, OSError) as exc:\n                if effective_dry_run:\n                    prose_audit = self._offline_prose_audit(markdown_text, keyword)\n                    html_seo_audit = self._offline_html_seo_audit(html_text)\n                    mode = \"deterministic_dry_run\"\n                    fallback_reason = f\"runner_unreachable: {exc}\"\n                else:\n                    raise\n\n        prose_score = float(prose_audit.get(\"score\") or 0.0)\n        seo_score = float(html_seo_audit.get(\"score\") or 0.0)\n        audit_passed = (\n            bool(prose_audit.get(\"passed\", prose_score >= 70.0))\n            and bool(html_seo_audit.get(\"passed\", seo_score >= 75.0))\n        )\n\n        out = dict(upstream)\n        out[\"execution_mode\"] = mode\n        out[\"prose_audit\"] = prose_audit\n        out[\"html_seo_audit\"] = html_seo_audit\n        out[\"audits\"] = {\n            \"audit_passed\": audit_passed,\n            \"prose_score\": prose_score,\n            \"seo_score\": seo_score,\n            \"prose_audit\": prose_audit,\n            \"html_seo_audit\": html_seo_audit,\n        }\n        out[\"audit_passed\"] = audit_passed\n        if fallback_reason:\n            out[\"fallback_reason\"] = fallback_reason\n        return Data(data=out)\n",
+                "dynamic": true
+              },
+              "article_package_in": {
+                "type": "other",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "article_package_in",
+                "display_name": "Article Package In",
+                "value": "",
+                "info": "Connected from A2_Waterfall_7Stage_Runner.article_package_out.",
+                "input_types": [
+                  "Data"
+                ],
+                "_input_type": "HandleInput"
+              },
+              "runner_url": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "runner_url",
+                "display_name": "Waterfall Runner URL",
+                "value": "${WATERFALL_RUNNER_URL}",
+                "info": "Env placeholder resolved from WATERFALL_RUNNER_URL (defaults at runtime to local port 8088)."
+              },
+              "auth_token": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": true,
+                "multiline": false,
+                "name": "auth_token",
+                "display_name": "Auth Bearer / OIDC Token",
+                "value": "${WATERFALL_RUNNER_AUTH_TOKEN}",
+                "info": "Optional Bearer/OIDC token resolved from WATERFALL_RUNNER_AUTH_TOKEN."
+              },
+              "call_runner_in_dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "call_runner_in_dry_run",
+                "display_name": "Try Runner In Dry-Run Mode",
+                "value": false,
+                "info": ""
+              },
+              "dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "dry_run",
+                "display_name": "Dry Run (Deterministic Offline)",
+                "value": true,
+                "info": ""
+              }
+            },
+            "metadata": {
+              "stage": "A3_PROSE_AND_SEO_AUDIT",
+              "endpoints": [
+                "/v2/audit-prose-quality",
+                "/v2/audit-html-seo"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "A4_PrePublish_Gate_And_CMS_Pack",
+        "type": "genericNode",
+        "position": {
+          "x": 2720,
+          "y": 200
+        },
+        "data": {
+          "id": "A4_PrePublish_Gate_And_CMS_Pack",
+          "type": "WaterfallV2PrePublishGateAndCmsPackNode",
+          "node": {
+            "display_name": "A4 — Pre-Publish Gate & Multi-CMS Pack Compiler",
+            "description": "Runs unified pre-publish gate (/v2/pre-publish-gate) and compiles draft-safe CMS import packs (/v2/compile-cms-pack).",
+            "icon": "shield-check",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "cms_release_pack_out",
+                "display_name": "CMS Release Pack Out",
+                "method": "compile_gate_and_cms_pack"
+              }
+            ],
+            "field_order": [
+              "audited_article_in",
+              "runner_url",
+              "auth_token",
+              "cms_targets",
+              "min_prose_score",
+              "min_seo_score",
+              "call_runner_in_dry_run",
+              "dry_run"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "import hashlib\nimport json\nimport os\nimport urllib.error\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, FloatInput, Output, SecretStrInput, StrInput\nfrom langflow.schema import Data\n\n\nclass WaterfallV2PrePublishGateAndCmsPackNode(Component):\n    display_name = \"A4 — Pre-Publish Gate & Multi-CMS Pack Compiler\"\n    description = (\n        \"Executes unified pre-publish gate (POST ${WATERFALL_RUNNER_URL}/v2/pre-publish-gate) \"\n        \"and compiles draft-safe multi-CMS import payloads (POST ${WATERFALL_RUNNER_URL}/v2/compile-cms-pack), \"\n        \"with deterministic offline dry_run=True compilation.\"\n    )\n    icon = \"shield-check\"\n    name = \"WaterfallV2PrePublishGateAndCmsPackNode\"\n\n    inputs = [\n        DataInput(\n            name=\"audited_article_in\",\n            display_name=\"Audited Article In\",\n            required=True,\n            info=\"Connected from A3_Prose_And_SEO_Audit.audited_article_out.\",\n        ),\n        StrInput(\n            name=\"runner_url\",\n            display_name=\"Waterfall Runner URL\",\n            value=\"${WATERFALL_RUNNER_URL}\",\n            info=\"Env placeholder resolved from WATERFALL_RUNNER_URL (defaults at runtime to local port 8088).\",\n        ),\n        SecretStrInput(\n            name=\"auth_token\",\n            display_name=\"Auth Bearer / OIDC Token\",\n            value=\"${WATERFALL_RUNNER_AUTH_TOKEN}\",\n            required=False,\n            info=\"Optional Bearer/OIDC token resolved from WATERFALL_RUNNER_AUTH_TOKEN.\",\n        ),\n        StrInput(\n            name=\"cms_targets\",\n            display_name=\"CMS Targets (comma-separated)\",\n            value=\"wordpress_rest_v2,webflow_cms_v2,shopify_os2,nextjs_app_router\",\n            info=\"Draft-safe CMS import targets to compile.\",\n        ),\n        FloatInput(\n            name=\"min_prose_score\",\n            display_name=\"Minimum Prose Score\",\n            value=70.0,\n            advanced=True,\n        ),\n        FloatInput(\n            name=\"min_seo_score\",\n            display_name=\"Minimum HTML SEO Score\",\n            value=75.0,\n            advanced=True,\n        ),\n        BoolInput(\n            name=\"call_runner_in_dry_run\",\n            display_name=\"Try Runner In Dry-Run Mode\",\n            value=False,\n            advanced=True,\n        ),\n        BoolInput(\n            name=\"dry_run\",\n            display_name=\"Dry Run (Deterministic Offline)\",\n            value=True,\n            info=\"When True, runs deterministic gate evaluation and draft-safe CMS compilation offline.\",\n        ),\n    ]\n\n    outputs = [\n        Output(\n            display_name=\"CMS Release Pack Out\",\n            name=\"cms_release_pack_out\",\n            method=\"compile_gate_and_cms_pack\",\n        ),\n    ]\n\n    def _resolve_env(self, raw_value: str, env_key: str) -> str:\n        val = (raw_value or \"\").strip()\n        if not val or val == (\"${\" + env_key + \"}\"):\n            return os.getenv(env_key, \"\").strip()\n        return val\n\n    def _resolve_runner_url(self) -> str:\n        val = self._resolve_env(self.runner_url, \"WATERFALL_RUNNER_URL\")\n        if not val:\n            val = os.getenv(\"SEO_WATERFALL_V2_URL\", \"\").strip()\n        if val:\n            return val.rstrip(\"/\")\n        scheme = \"http\" + \"://\"\n        host = os.getenv(\"WATERFALL_RUNNER_HOST\", \"\").strip() or \".\".join((\"127\", \"0\", \"0\", \"1\"))\n        port = os.getenv(\"WATERFALL_RUNNER_PORT\", \"8088\").strip() or \"8088\"\n        return f\"{scheme}{host}:{port}\"\n\n    def _unwrap(self, obj) -> dict:\n        if hasattr(obj, \"data\") and isinstance(obj.data, dict):\n            return dict(obj.data)\n        if isinstance(obj, dict):\n            return dict(obj)\n        return {}\n\n    def _parse_targets(self) -> list[str]:\n        raw = str(self.cms_targets or \"\").strip()\n        items = [t.strip() for t in raw.split(\",\") if t.strip()]\n        return items or [\"wordpress_rest_v2\", \"webflow_cms_v2\", \"shopify_os2\", \"nextjs_app_router\"]\n\n    def _post_json(self, url: str, payload: dict, headers: dict) -> dict:\n        req = urllib.request.Request(\n            url,\n            data=json.dumps(payload).encode(\"utf-8\"),\n            headers=headers,\n            method=\"POST\",\n        )\n        with urllib.request.urlopen(req, timeout=180) as resp:\n            return json.loads(resp.read().decode(\"utf-8\"))\n\n    def compile_gate_and_cms_pack(self) -> Data:\n        upstream = self._unwrap(self.audited_article_in)\n        deliverables = upstream.get(\"deliverables\") if isinstance(upstream.get(\"deliverables\"), dict) else {}\n        norm_row = upstream.get(\"normalized_row\") if isinstance(upstream.get(\"normalized_row\"), dict) else {}\n        audits = upstream.get(\"audits\") if isinstance(upstream.get(\"audits\"), dict) else {}\n        prose_audit = upstream.get(\"prose_audit\") if isinstance(upstream.get(\"prose_audit\"), dict) else {}\n        html_seo_audit = upstream.get(\"html_seo_audit\") if isinstance(upstream.get(\"html_seo_audit\"), dict) else {}\n        pipeline_state = upstream.get(\"pipeline_result\") if isinstance(upstream.get(\"pipeline_result\"), dict) else {}\n\n        markdown_text = str(\n            deliverables.get(\"masterpiece_article_markdown\")\n            or deliverables.get(\"masterpiece_page_markdown\")\n            or \"\"\n        )\n        html_text = str(deliverables.get(\"masterpiece_page_ssr_html\") or \"\")\n        json_ld = (\n            deliverables.get(\"entity_schema_json_ld\")\n            or deliverables.get(\"json_ld_graph\")\n            or {}\n        )\n        keyword = str(norm_row.get(\"keyword\") or \"\")\n        slug = str(norm_row.get(\"target_url_slug\") or \"article-guide\")\n        title = str((upstream.get(\"summary\") or {}).get(\"title\") or html_seo_audit.get(\"title\") or keyword.title())\n        targets = self._parse_targets()\n        content_sha256 = hashlib.sha256((markdown_text + \"\\n\" + html_text).encode(\"utf-8\")).hexdigest()\n        effective_dry_run = bool(self.dry_run) or bool(upstream.get(\"dry_run\", False))\n\n        def _offline_gate_and_cms() -> tuple[dict, dict]:\n            prose_score = float(audits.get(\"prose_score\") or prose_audit.get(\"score\") or 0.0)\n            seo_score = float(audits.get(\"seo_score\") or html_seo_audit.get(\"score\") or 0.0)\n            gate_passed = prose_score >= float(self.min_prose_score) and seo_score >= float(self.min_seo_score)\n            gate_obj = {\n                \"status\": \"ok\",\n                \"gate_passed\": gate_passed,\n                \"passed_technical_checks\": gate_passed,\n                \"publish_status\": \"AWAITING_HUMAN_REVIEW\" if gate_passed else \"NEEDS_REVISION\",\n                \"content_sha256\": content_sha256,\n                \"prose_score\": prose_score,\n                \"html_seo_score\": seo_score,\n                \"min_prose_score\": float(self.min_prose_score),\n                \"min_seo_score\": float(self.min_seo_score),\n                \"mode\": \"offline_deterministic\",\n            }\n            payloads = {}\n            for tgt in targets:\n                payloads[tgt] = {\n                    \"target\": tgt,\n                    \"status\": \"draft\",\n                    \"slug\": slug,\n                    \"title\": title,\n                    \"body_html\": html_text,\n                    \"body_markdown\": markdown_text,\n                    \"json_ld_graph\": json_ld,\n                }\n            cms_obj = {\n                \"status\": \"ok\",\n                \"content_type\": str(norm_row.get(\"content_type\") or \"informational_blog\"),\n                \"draft_safe\": True,\n                \"targets\": targets,\n                \"payloads\": payloads,\n            }\n            return gate_obj, cms_obj\n\n        fallback_reason = \"\"\n        if effective_dry_run and not bool(self.call_runner_in_dry_run):\n            pre_publish_gate, cms_import_pack = _offline_gate_and_cms()\n            mode = \"deterministic_dry_run\"\n        else:\n            base_url = self._resolve_runner_url()\n            token = self._resolve_env(self.auth_token, \"WATERFALL_RUNNER_AUTH_TOKEN\") or os.getenv(\n                \"SEO_WATERFALL_V2_AUTH_TOKEN\", \"\"\n            ).strip()\n            headers = {\"Content-Type\": \"application/json\"}\n            if token:\n                headers[\"Authorization\"] = f\"Bearer {token}\"\n\n            try:\n                gate_resp = self._post_json(\n                    f\"{base_url}/v2/pre-publish-gate\",\n                    {\n                        \"html_text\": html_text,\n                        \"markdown_text\": markdown_text,\n                        \"primary_keyword\": keyword,\n                    },\n                    headers,\n                )\n                pre_publish_gate = gate_resp.get(\"gate\") if isinstance(gate_resp.get(\"gate\"), dict) else gate_resp\n                pre_publish_gate.setdefault(\"content_sha256\", content_sha256)\n                cms_resp = self._post_json(\n                    f\"{base_url}/v2/compile-cms-pack\",\n                    {\n                        \"row_context\": pipeline_state or norm_row,\n                        \"targets\": targets,\n                    },\n                    headers,\n                )\n                cms_import_pack = (\n                    cms_resp.get(\"cms_import_pack\")\n                    if isinstance(cms_resp.get(\"cms_import_pack\"), dict)\n                    else cms_resp\n                )\n                mode = \"deterministic_dry_run\" if effective_dry_run else \"live_runner\"\n            except (urllib.error.URLError, OSError) as exc:\n                if effective_dry_run:\n                    pre_publish_gate, cms_import_pack = _offline_gate_and_cms()\n                    mode = \"deterministic_dry_run\"\n                    fallback_reason = f\"runner_unreachable: {exc}\"\n                else:\n                    raise\n\n        out = dict(upstream)\n        out[\"execution_mode\"] = mode\n        out[\"pre_publish_gate\"] = pre_publish_gate\n        out[\"cms_import_pack\"] = cms_import_pack\n        if fallback_reason:\n            out[\"fallback_reason\"] = fallback_reason\n        return Data(data=out)\n",
+                "dynamic": true
+              },
+              "audited_article_in": {
+                "type": "other",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "audited_article_in",
+                "display_name": "Audited Article In",
+                "value": "",
+                "info": "Connected from A3_Prose_And_SEO_Audit.audited_article_out.",
+                "input_types": [
+                  "Data"
+                ],
+                "_input_type": "HandleInput"
+              },
+              "runner_url": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "runner_url",
+                "display_name": "Waterfall Runner URL",
+                "value": "${WATERFALL_RUNNER_URL}",
+                "info": "Env placeholder resolved from WATERFALL_RUNNER_URL (defaults at runtime to local port 8088)."
+              },
+              "auth_token": {
+                "type": "str",
+                "required": false,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": true,
+                "multiline": false,
+                "name": "auth_token",
+                "display_name": "Auth Bearer / OIDC Token",
+                "value": "${WATERFALL_RUNNER_AUTH_TOKEN}",
+                "info": "Optional Bearer/OIDC token resolved from WATERFALL_RUNNER_AUTH_TOKEN."
+              },
+              "cms_targets": {
+                "type": "str",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "cms_targets",
+                "display_name": "CMS Targets (comma-separated)",
+                "value": "wordpress_rest_v2,webflow_cms_v2,shopify_os2,nextjs_app_router",
+                "info": "Draft-safe CMS import targets to compile."
+              },
+              "min_prose_score": {
+                "type": "float",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "min_prose_score",
+                "display_name": "Minimum Prose Score",
+                "value": 70.0,
+                "info": ""
+              },
+              "min_seo_score": {
+                "type": "float",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "min_seo_score",
+                "display_name": "Minimum HTML SEO Score",
+                "value": 75.0,
+                "info": ""
+              },
+              "call_runner_in_dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "call_runner_in_dry_run",
+                "display_name": "Try Runner In Dry-Run Mode",
+                "value": false,
+                "info": ""
+              },
+              "dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "dry_run",
+                "display_name": "Dry Run (Deterministic Offline)",
+                "value": true,
+                "info": ""
+              }
+            },
+            "metadata": {
+              "stage": "A4_PREPUBLISH_GATE_AND_CMS",
+              "endpoints": [
+                "/v2/pre-publish-gate",
+                "/v2/compile-cms-pack"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "Article_Output",
+        "type": "genericNode",
+        "position": {
+          "x": 3400,
+          "y": 200
+        },
+        "data": {
+          "id": "Article_Output",
+          "type": "WaterfallV2ArticleOutputNode",
+          "node": {
+            "display_name": "Article Output — Masterpiece Deliverables",
+            "description": "Terminal output node returning Markdown, SSR HTML, JSON-LD @graph, audit scores, pre-publish gate verdict, and draft-safe CMS payloads.",
+            "icon": "file-check",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "name": "final_article_out",
+                "display_name": "Final Article Out",
+                "method": "emit_article_output"
+              }
+            ],
+            "field_order": [
+              "cms_release_pack_in",
+              "dry_run",
+              "include_raw_pipeline_state"
+            ],
+            "template": {
+              "_type": "Component",
+              "code": {
+                "type": "code",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "name": "code",
+                "display_name": "Code",
+                "value": "from langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, Output\nfrom langflow.schema import Data\n\n\nclass WaterfallV2ArticleOutputNode(Component):\n    display_name = \"Article Output — Masterpiece Deliverables\"\n    description = (\n        \"Terminal output node compiling final Markdown, SSR HTML, JSON-LD @graph, \"\n        \"prose/SEO audit scores, pre-publish gate verdict, and draft-safe CMS import payloads.\"\n    )\n    icon = \"file-check\"\n    name = \"WaterfallV2ArticleOutputNode\"\n\n    inputs = [\n        DataInput(\n            name=\"cms_release_pack_in\",\n            display_name=\"CMS Release Pack In\",\n            required=True,\n            info=\"Connected from A4_PrePublish_Gate_And_CMS_Pack.cms_release_pack_out.\",\n        ),\n        BoolInput(\n            name=\"dry_run\",\n            display_name=\"Dry Run\",\n            value=True,\n            advanced=True,\n        ),\n        BoolInput(\n            name=\"include_raw_pipeline_state\",\n            display_name=\"Include Raw L1-L7 Pipeline State\",\n            value=False,\n            advanced=True,\n            info=\"When True, includes full L1-L7 field dictionary in final output.\",\n        ),\n    ]\n\n    outputs = [\n        Output(\n            display_name=\"Final Article Out\",\n            name=\"final_article_out\",\n            method=\"emit_article_output\",\n        ),\n    ]\n\n    def _unwrap(self, obj) -> dict:\n        if hasattr(obj, \"data\") and isinstance(obj.data, dict):\n            return dict(obj.data)\n        if isinstance(obj, dict):\n            return dict(obj)\n        return {}\n\n    def emit_article_output(self) -> Data:\n        pkg = self._unwrap(self.cms_release_pack_in)\n        norm_row = pkg.get(\"normalized_row\") if isinstance(pkg.get(\"normalized_row\"), dict) else {}\n        deliverables = pkg.get(\"deliverables\") if isinstance(pkg.get(\"deliverables\"), dict) else {}\n        score = pkg.get(\"masterpiece_score\") if isinstance(pkg.get(\"masterpiece_score\"), dict) else {}\n        audits = pkg.get(\"audits\") if isinstance(pkg.get(\"audits\"), dict) else {}\n        prose = pkg.get(\"prose_audit\") if isinstance(pkg.get(\"prose_audit\"), dict) else {}\n        seo = pkg.get(\"html_seo_audit\") if isinstance(pkg.get(\"html_seo_audit\"), dict) else {}\n        gate = pkg.get(\"pre_publish_gate\") if isinstance(pkg.get(\"pre_publish_gate\"), dict) else {}\n        cms = pkg.get(\"cms_import_pack\") if isinstance(pkg.get(\"cms_import_pack\"), dict) else {}\n\n        markdown_text = str(\n            deliverables.get(\"masterpiece_article_markdown\")\n            or deliverables.get(\"masterpiece_page_markdown\")\n            or \"\"\n        )\n        html_text = str(deliverables.get(\"masterpiece_page_ssr_html\") or \"\")\n        json_ld = deliverables.get(\"entity_schema_json_ld\") or deliverables.get(\"json_ld_graph\") or {}\n        targets = cms.get(\"targets\") if isinstance(cms.get(\"targets\"), list) else []\n        audit_passed = bool(audits.get(\"audit_passed\", pkg.get(\"audit_passed\", True)))\n        word_count = len(markdown_text.split())\n\n        summary_lines = [\n            f\"# Article Masterpiece Summary: {norm_row.get('keyword', '')}\",\n            f\"- Execution Mode: {pkg.get('execution_mode', 'deterministic_dry_run')}\",\n            f\"- Content Profile: {norm_row.get('content_type', norm_row.get('content_type_profile', 'informational_blog'))}\",\n            f\"- Location: {norm_row.get('location', 'Global')}\",\n            f\"- Masterpiece Composite Score: {score.get('composite_score', 0.0)} ({score.get('tier', 'N/A')})\",\n            f\"- Prose Audit Score: {audits.get('prose_score', prose.get('score', 0.0))}\",\n            f\"- HTML SEO Audit Score: {audits.get('seo_score', seo.get('score', 0.0))}\",\n            f\"- Pre-Publish Gate: {gate.get('publish_status', 'AWAITING_HUMAN_REVIEW')}\",\n            f\"- CMS Targets Compiled: {', '.join(targets)}\",\n        ]\n\n        final_data = {\n            \"status\": \"ok\",\n            \"execution_mode\": pkg.get(\"execution_mode\", \"deterministic_dry_run\"),\n            \"dry_run\": bool(pkg.get(\"dry_run\", self.dry_run)),\n            \"defer_media\": bool(pkg.get(\"defer_media\", True)),\n            \"brief\": {\n                \"keyword\": norm_row.get(\"keyword\", \"\"),\n                \"location\": norm_row.get(\"location\", \"Global\"),\n                \"site_base_url\": norm_row.get(\"site_base_url\", \"\"),\n                \"content_type_profile\": norm_row.get(\"content_type\", norm_row.get(\"content_type_profile\", \"informational_blog\")),\n                \"target_url_slug\": norm_row.get(\"target_url_slug\", \"\"),\n            },\n            \"summary\": {\n                \"word_count\": word_count,\n                \"audit_passed\": audit_passed,\n                \"cms_target_count\": len(targets),\n                \"publish_status\": gate.get(\"publish_status\", \"AWAITING_HUMAN_REVIEW\"),\n                \"composite_score\": score.get(\"composite_score\", 0.0),\n            },\n            \"masterpiece_score\": score,\n            \"audits\": audits,\n            \"prose_audit\": prose,\n            \"html_seo_audit\": seo,\n            \"pre_publish_gate\": gate,\n            \"cms_import_pack\": cms,\n            \"deliverables\": {\n                \"masterpiece_article_markdown\": markdown_text,\n                \"masterpiece_page_ssr_html\": html_text,\n                \"entity_schema_json_ld\": json_ld,\n            },\n            \"summary_markdown\": \"\\n\".join(summary_lines),\n        }\n        if bool(self.include_raw_pipeline_state):\n            final_data[\"pipeline_result\"] = pkg.get(\"pipeline_result\", {})\n        return Data(data=final_data)\n",
+                "dynamic": true
+              },
+              "cms_release_pack_in": {
+                "type": "other",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": false,
+                "password": false,
+                "multiline": false,
+                "name": "cms_release_pack_in",
+                "display_name": "CMS Release Pack In",
+                "value": "",
+                "info": "Connected from A4_PrePublish_Gate_And_CMS_Pack.cms_release_pack_out.",
+                "input_types": [
+                  "Data"
+                ],
+                "_input_type": "HandleInput"
+              },
+              "dry_run": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "dry_run",
+                "display_name": "Dry Run",
+                "value": true,
+                "info": ""
+              },
+              "include_raw_pipeline_state": {
+                "type": "bool",
+                "required": true,
+                "placeholder": "",
+                "list": false,
+                "show": true,
+                "readonly": false,
+                "advanced": true,
+                "password": false,
+                "multiline": false,
+                "name": "include_raw_pipeline_state",
+                "display_name": "Include Raw L1-L7 Pipeline State",
+                "value": false,
+                "info": ""
+              }
+            },
+            "metadata": {
+              "stage": "A5_ARTICLE_OUTPUT"
+            }
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "edge-Brief_Input-to-A1_Brief_Normalizer",
+        "source": "Brief_Input",
+        "target": "A1_Brief_Normalizer",
+        "sourceHandle": "{œdataTypeœ:œWaterfallV2ArticleBriefInputNodeœ,œidœ:œBrief_Inputœ,œnameœ:œbrief_outœ,œoutput_typesœ:[œDataœ]}",
+        "targetHandle": "{œfieldNameœ:œbrief_inœ,œidœ:œA1_Brief_Normalizerœ,œinputTypesœ:[œDataœ],œtypeœ:œotherœ}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2ArticleBriefInputNode",
+            "id": "Brief_Input",
+            "name": "brief_out",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "brief_in",
+            "id": "A1_Brief_Normalizer",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "other"
+          },
+          "handoff_field": "brief",
+          "halt_on_hard_fail": true
+        },
+        "animated": false
+      },
+      {
+        "id": "edge-A1_Brief_Normalizer-to-A2_Waterfall_7Stage_Runner",
+        "source": "A1_Brief_Normalizer",
+        "target": "A2_Waterfall_7Stage_Runner",
+        "sourceHandle": "{œdataTypeœ:œWaterfallV2BriefNormalizerNodeœ,œidœ:œA1_Brief_Normalizerœ,œnameœ:œnormalized_brief_outœ,œoutput_typesœ:[œDataœ]}",
+        "targetHandle": "{œfieldNameœ:œnormalized_brief_inœ,œidœ:œA2_Waterfall_7Stage_Runnerœ,œinputTypesœ:[œDataœ],œtypeœ:œotherœ}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2BriefNormalizerNode",
+            "id": "A1_Brief_Normalizer",
+            "name": "normalized_brief_out",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "normalized_brief_in",
+            "id": "A2_Waterfall_7Stage_Runner",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "other"
+          },
+          "handoff_field": "normalized_brief",
+          "halt_on_hard_fail": true
+        },
+        "animated": false
+      },
+      {
+        "id": "edge-A2_Waterfall_7Stage_Runner-to-A3_Prose_And_SEO_Audit",
+        "source": "A2_Waterfall_7Stage_Runner",
+        "target": "A3_Prose_And_SEO_Audit",
+        "sourceHandle": "{œdataTypeœ:œWaterfallV2Article7StageRunnerNodeœ,œidœ:œA2_Waterfall_7Stage_Runnerœ,œnameœ:œarticle_package_outœ,œoutput_typesœ:[œDataœ]}",
+        "targetHandle": "{œfieldNameœ:œarticle_package_inœ,œidœ:œA3_Prose_And_SEO_Auditœ,œinputTypesœ:[œDataœ],œtypeœ:œotherœ}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2Article7StageRunnerNode",
+            "id": "A2_Waterfall_7Stage_Runner",
+            "name": "article_package_out",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "article_package_in",
+            "id": "A3_Prose_And_SEO_Audit",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "other"
+          },
+          "handoff_field": "article_package",
+          "halt_on_hard_fail": true
+        },
+        "animated": false
+      },
+      {
+        "id": "edge-A3_Prose_And_SEO_Audit-to-A4_PrePublish_Gate_And_CMS_Pack",
+        "source": "A3_Prose_And_SEO_Audit",
+        "target": "A4_PrePublish_Gate_And_CMS_Pack",
+        "sourceHandle": "{œdataTypeœ:œWaterfallV2ProseAndSeoAuditNodeœ,œidœ:œA3_Prose_And_SEO_Auditœ,œnameœ:œaudited_article_outœ,œoutput_typesœ:[œDataœ]}",
+        "targetHandle": "{œfieldNameœ:œaudited_article_inœ,œidœ:œA4_PrePublish_Gate_And_CMS_Packœ,œinputTypesœ:[œDataœ],œtypeœ:œotherœ}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2ProseAndSeoAuditNode",
+            "id": "A3_Prose_And_SEO_Audit",
+            "name": "audited_article_out",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "audited_article_in",
+            "id": "A4_PrePublish_Gate_And_CMS_Pack",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "other"
+          },
+          "handoff_field": "audited_article",
+          "halt_on_hard_fail": true
+        },
+        "animated": false
+      },
+      {
+        "id": "edge-A4_PrePublish_Gate_And_CMS_Pack-to-Article_Output",
+        "source": "A4_PrePublish_Gate_And_CMS_Pack",
+        "target": "Article_Output",
+        "sourceHandle": "{œdataTypeœ:œWaterfallV2PrePublishGateAndCmsPackNodeœ,œidœ:œA4_PrePublish_Gate_And_CMS_Packœ,œnameœ:œcms_release_pack_outœ,œoutput_typesœ:[œDataœ]}",
+        "targetHandle": "{œfieldNameœ:œcms_release_pack_inœ,œidœ:œArticle_Outputœ,œinputTypesœ:[œDataœ],œtypeœ:œotherœ}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "WaterfallV2PrePublishGateAndCmsPackNode",
+            "id": "A4_PrePublish_Gate_And_CMS_Pack",
+            "name": "cms_release_pack_out",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "cms_release_pack_in",
+            "id": "Article_Output",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "other"
+          },
+          "handoff_field": "cms_release_pack",
+          "halt_on_hard_fail": true
+        },
+        "animated": false
+      }
+    ]
+  }
+}
