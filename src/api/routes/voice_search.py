@@ -1,3 +1,5 @@
+import logging
+import re
 from fastapi import APIRouter, HTTPException, status
 from typing import List, Dict, Any, Optional
 
@@ -23,10 +25,25 @@ from src.api.schemas import (
     VoiceStandardsResponse,
 )
 
+logger = logging.getLogger("SEO_GEO_Framework.Routes.VoiceSearch")
 router = APIRouter(prefix="/api/v1/voice-search", tags=["voice-search"])
 
 # Optional legacy optimizer reference
 _legacy_optimizer = VoiceSearchOptimizer()
+
+_SENSITIVE_ERROR_RE = re.compile(
+    r"(traceback|file\s+\"|password\s*=|secret|api[_-]?key|token\s*=|bearer\s+|"
+    r"postgres(?:ql)?://|mysql://|mongodb://|sk-[a-z0-9]|aiza[0-9a-z_-]|"
+    r"[a-z]:\\|/etc/|/home/|/users/)",
+    re.IGNORECASE,
+)
+
+
+def _sanitize_error_detail(exc: Exception, fallback: str) -> str:
+    msg = str(exc).strip()
+    if not msg or len(msg) > 240 or "\n" in msg or "\r" in msg or _SENSITIVE_ERROR_RE.search(msg):
+        return fallback
+    return msg
 
 
 @router.post(
@@ -44,8 +61,14 @@ def audit_voice_readiness_endpoint(payload: VoiceAuditRequest) -> VoiceAuditResp
             css_selectors=payload.css_selectors,
             target_platform=payload.target_platform,
         )
+    except HTTPException:
+        raise
     except Exception as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+        logger.error("Voice readiness audit failed: %s", exc, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=_sanitize_error_detail(exc, "Voice readiness audit failed."),
+        )
 
 
 @router.post(
@@ -64,8 +87,14 @@ def optimize_voice_answer_endpoint(payload: VoiceAnswerRequest) -> VoiceAnswerRe
             conversational_rewrite=payload.conversational_rewrite,
             expand_speech_tokens=payload.expand_speech_tokens,
         )
+    except HTTPException:
+        raise
     except Exception as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+        logger.error("Voice answer optimization failed: %s", exc, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=_sanitize_error_detail(exc, "Voice answer optimization failed."),
+        )
 
 
 @router.post(
@@ -85,8 +114,14 @@ def generate_speakable_schema_endpoint(payload: SpeakableSchemaRequest) -> Speak
             xpaths=payload.xpaths,
             selector_type=payload.selector_type,
         )
+    except HTTPException:
+        raise
     except Exception as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+        logger.error("Speakable schema generation failed: %s", exc, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=_sanitize_error_detail(exc, "Speakable schema generation failed."),
+        )
 
 
 @router.post(
@@ -106,8 +141,14 @@ def generate_ssml_endpoint(payload: SsmlGenerateRequest) -> SsmlGenerateResponse
             break_time_ms=payload.break_time_ms,
             emphasize_keywords=payload.emphasize_keywords,
         )
+    except HTTPException:
+        raise
     except Exception as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+        logger.error("SSML generation failed: %s", exc, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=_sanitize_error_detail(exc, "SSML generation failed."),
+        )
 
 
 @router.post(
@@ -125,8 +166,14 @@ def expand_voice_queries_endpoint(payload: VoiceQueryExpandRequest) -> VoiceQuer
             include_local_variations=payload.include_local_variations,
             include_comparison_queries=payload.include_comparison_queries,
         )
+    except HTTPException:
+        raise
     except Exception as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+        logger.error("Voice query expansion failed: %s", exc, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=_sanitize_error_detail(exc, "Voice query expansion failed."),
+        )
 
 
 @router.get(
@@ -137,4 +184,13 @@ def expand_voice_queries_endpoint(payload: VoiceQueryExpandRequest) -> VoiceQuer
 )
 def get_voice_standards_endpoint() -> VoiceStandardsResponse:
     """Returns official voice search guidelines from Google Assistant, Apple Siri, Amazon Alexa, and W3C."""
-    return EnterpriseVoiceSearchEngine.get_standards()
+    try:
+        return EnterpriseVoiceSearchEngine.get_standards()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Voice search standards retrieval failed: %s", exc, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to retrieve voice search standards.",
+        )
