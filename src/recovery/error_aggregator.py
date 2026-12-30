@@ -4,12 +4,20 @@ Aggregates, analyzes, and tracks error patterns over time.
 """
 import json
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from collections import defaultdict, Counter
 from typing import List, Dict, Optional
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
+
+
+def _parse_utc(ts: str) -> datetime:
+    """Parse an ISO-8601 timestamp string and normalize it to UTC-aware."""
+    dt = datetime.fromisoformat(ts.replace('Z', '+00:00'))
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 
 class ErrorAggregator:
@@ -20,7 +28,7 @@ class ErrorAggregator:
         self._errors: List[Dict] = []
         self._error_counts: Dict[str, int] = defaultdict(int)
         self._source_counts: Dict[str, int] = defaultdict(int)
-        self._last_cleanup = datetime.utcnow()
+        self._last_cleanup = datetime.now(timezone.utc)
         self._storage_path = Path("./error_aggregator")
         self._storage_path.mkdir(parents=True, exist_ok=True)
         self._load_history()
@@ -43,19 +51,19 @@ class ErrorAggregator:
         history_file = self._storage_path / "error_history.json"
         try:
             with open(history_file, 'w', encoding='utf-8') as f:
-                json.dump({"errors": self._errors, "last_updated": datetime.utcnow().isoformat()}, 
+                json.dump({"errors": self._errors, "last_updated": datetime.now(timezone.utc).isoformat()}, 
                          f, indent=2, default=str)
         except IOError as e:
             logger.error(f"Failed to save error history: {e}")
     
     def _cleanup_old_entries(self) -> None:
         """Remove entries older than 7 days to prevent memory bloat."""
-        cutoff = datetime.utcnow() - timedelta(days=7)
+        cutoff = datetime.now(timezone.utc) - timedelta(days=7)
         self._errors = [
             e for e in self._errors 
-            if datetime.fromisoformat(e["timestamp"].replace('Z', '+00:00')) > cutoff
+            if _parse_utc(e["timestamp"]) > cutoff
         ]
-        self._last_cleanup = datetime.utcnow()
+        self._last_cleanup = datetime.now(timezone.utc)
     
     def record_error(self, error: Exception, source: str = "unknown") -> None:
         """
@@ -65,7 +73,7 @@ class ErrorAggregator:
             error: The exception that occurred
             source: Identifier for the error source (module/service)
         """
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         
         error_entry = {
             "timestamp": now.isoformat(),
@@ -96,11 +104,11 @@ class ErrorAggregator:
             dict: Error statistics including counts by type and source
         """
         window = time_window_minutes or self.time_window_minutes
-        cutoff = datetime.utcnow() - timedelta(minutes=window)
+        cutoff = datetime.now(timezone.utc) - timedelta(minutes=window)
         
         recent_errors = [
             e for e in self._errors
-            if datetime.fromisoformat(e["timestamp"].replace('Z', '+00:00')) > cutoff
+            if _parse_utc(e["timestamp"]) > cutoff
         ]
         
         type_counts = Counter(e["error_type"] for e in recent_errors)
@@ -109,7 +117,7 @@ class ErrorAggregator:
         
         hourly_distribution = defaultdict(int)
         for e in recent_errors:
-            hour_key = datetime.fromisoformat(e["timestamp"].replace('Z', '+00:00')).strftime("%Y-%m-%d %H:00")
+            hour_key = _parse_utc(e["timestamp"]).strftime("%Y-%m-%d %H:00")
             hourly_distribution[hour_key] += 1
         
         return {
@@ -122,7 +130,7 @@ class ErrorAggregator:
             "by_error_code": dict(code_counts),
             "hourly_distribution": dict(sorted(hourly_distribution.items())),
             "peak_hour_count": max(hourly_distribution.values()) if hourly_distribution else 0,
-            "timestamp": datetime.utcnow().isoformat()
+            "timestamp": datetime.now(timezone.utc).isoformat()
         }
     
     def get_top_errors(self, limit: int = 10) -> List[Dict]:
@@ -135,11 +143,11 @@ class ErrorAggregator:
         Returns:
             List[Dict]: Top errors with count and percentage
         """
-        window_cutoff = datetime.utcnow() - timedelta(minutes=self.time_window_minutes)
+        window_cutoff = datetime.now(timezone.utc) - timedelta(minutes=self.time_window_minutes)
         
         recent_errors = [
             e for e in self._errors
-            if datetime.fromisoformat(e["timestamp"].replace('Z', '+00:00')) > window_cutoff
+            if _parse_utc(e["timestamp"]) > window_cutoff
         ]
         
         if not recent_errors:
@@ -167,20 +175,20 @@ class ErrorAggregator:
     
     def _is_trending_up(self, error_code: str, hours: int = 6) -> bool:
         """Check if error frequency is trending upward."""
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         recent = now - timedelta(hours=hours//2)
         older = now - timedelta(hours=hours)
         
         recent_count = sum(
             1 for e in self._errors 
             if e["error_code"] == error_code and 
-            datetime.fromisoformat(e["timestamp"].replace('Z', '+00:00')) > recent
+            _parse_utc(e["timestamp"]) > recent
         )
         
         older_count = sum(
             1 for e in self._errors 
             if e["error_code"] == error_code and 
-            older < datetime.fromisoformat(e["timestamp"].replace('Z', '+00:00')) <= recent
+            older < _parse_utc(e["timestamp"]) <= recent
         )
         
         return recent_count > older_count * 1.5 if older_count > 0 else recent_count > 5
@@ -196,12 +204,12 @@ class ErrorAggregator:
         Returns:
             List[Dict]: Hourly error counts
         """
-        cutoff = datetime.utcnow() - timedelta(hours=hours)
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
         
         hourly_counts = defaultdict(int)
         for e in self._errors:
             if e["error_code"] == error_code:
-                e_time = datetime.fromisoformat(e["timestamp"].replace('Z', '+00:00'))
+                e_time = _parse_utc(e["timestamp"])
                 if e_time > cutoff:
                     hour_key = e_time.strftime("%Y-%m-%d %H:00")
                     hourly_counts[hour_key] += 1

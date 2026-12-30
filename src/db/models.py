@@ -3,10 +3,15 @@ SQLAlchemy models for SEO/GEO framework database.
 """
 
 from sqlalchemy import Column, Integer, String, DateTime, JSON, Text, ForeignKey, Index
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import relationship
-from datetime import datetime
+from sqlalchemy.orm import declarative_base, relationship
+from datetime import datetime, timezone
 import uuid
+
+
+def _utc_now() -> datetime:
+    """Return a timezone-aware UTC datetime for SQLAlchemy column defaults."""
+    return datetime.now(timezone.utc)
+
 
 Base = declarative_base()
 
@@ -17,8 +22,8 @@ class BatchJob(Base):
     id = Column(Integer, primary_key=True)
     job_id = Column(String(36), unique=True, nullable=False, default=lambda: str(uuid.uuid4()))
     status = Column(String(20), default='pending')  # pending, running, completed, failed
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=_utc_now)
+    updated_at = Column(DateTime, default=_utc_now, onupdate=_utc_now)
     completed_at = Column(DateTime, nullable=True)
     config = Column(JSON, nullable=True)  # Job configuration parameters
     total_rows = Column(Integer, default=0)
@@ -44,8 +49,8 @@ class JobResult(Base):
     status = Column(String(20), default='pending')  # pending, processing, completed, failed
     error = Column(Text, nullable=True)
     processing_time = Column(Integer, nullable=True)  # Milliseconds
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=_utc_now)
+    updated_at = Column(DateTime, default=_utc_now, onupdate=_utc_now)
     
     # Relationships
     batch_job = relationship("BatchJob", back_populates="results")
@@ -73,7 +78,7 @@ class QueueItem(Base):
     error = Column(Text, nullable=True)
     retry_count = Column(Integer, default=0)
     max_retries = Column(Integer, default=3)
-    scheduled_at = Column(DateTime, default=datetime.utcnow)
+    scheduled_at = Column(DateTime, default=_utc_now)
     started_at = Column(DateTime, nullable=True)
     completed_at = Column(DateTime, nullable=True)
     
@@ -103,7 +108,7 @@ class AuditLog(Base):
     severity = Column(String(20), default='info')  # info, warning, error, critical
     ip_address = Column(String(45), nullable=True)  # IPv4 or IPv6
     user_agent = Column(String(500), nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=_utc_now)
     
     # Index for querying
     __table_args__ = (

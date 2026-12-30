@@ -2,7 +2,7 @@
 import re
 import hashlib
 import unicodedata
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional, List, Any
 from pathlib import Path
 
@@ -64,7 +64,7 @@ def clean_html(text: str) -> str:
 def format_timestamp(dt: Optional[datetime] = None) -> str:
     """Format datetime to ISO 8601 string."""
     if dt is None:
-        dt = datetime.utcnow()
+        dt = datetime.now(timezone.utc)
     return dt.strftime('%Y-%m-%dT%H:%M:%SZ')
 
 

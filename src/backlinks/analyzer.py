@@ -4,11 +4,16 @@ Provides backlink data structures and analysis capabilities.
 """
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import List, Dict, Optional
 from enum import Enum
 from urllib.parse import urlparse
 from collections import Counter
+
+
+def _utc_now() -> datetime:
+    """Return a timezone-aware UTC datetime for dataclass defaults."""
+    return datetime.now(timezone.utc)
 
 
 class LinkType(Enum):
@@ -28,8 +33,8 @@ class Backlink:
     link_type: LinkType = LinkType.DOFOLLOW
     domain_authority: Optional[float] = None
     page_authority: Optional[float] = None
-    first_seen: datetime = field(default_factory=datetime.utcnow)
-    last_checked: datetime = field(default_factory=datetime.utcnow)
+    first_seen: datetime = field(default_factory=_utc_now)
+    last_checked: datetime = field(default_factory=_utc_now)
     is_active: bool = True
 
 
@@ -71,11 +76,16 @@ class BacklinkAnalyzer:
         from collections import defaultdict
         velocity = defaultdict(int)
         
-        cutoff = datetime.utcnow() - __import__('datetime').timedelta(days=days)
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
         
         for backlink in self._backlinks:
-            if backlink.first_seen >= cutoff:
-                date_key = backlink.first_seen.strftime("%Y-%m-%d")
+            seen_at = (
+                backlink.first_seen.astimezone(timezone.utc)
+                if backlink.first_seen.tzinfo is not None
+                else backlink.first_seen.replace(tzinfo=timezone.utc)
+            )
+            if seen_at >= cutoff:
+                date_key = seen_at.strftime("%Y-%m-%d")
                 velocity[date_key] += 1
         
         return dict(velocity)

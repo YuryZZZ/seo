@@ -4,7 +4,7 @@ import json
 import time
 from dataclasses import dataclass
 from typing import Optional, Dict, Callable, Literal, Any, Union
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 
 @dataclass
@@ -216,7 +216,7 @@ class WebhookHandler:
         """
         self._idempotency_store[key] = {
             'timestamp': time.time(),
-            'processed_at': datetime.utcnow().isoformat()
+            'processed_at': datetime.now(timezone.utc).isoformat()
         }
     
     def register_handler(self, event_type: str, handler_func: Callable[[Dict, Dict], Any]) -> None:

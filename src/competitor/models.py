@@ -5,10 +5,15 @@ ranking change events, and content gap opportunities.
 """
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional, List, Dict, Any
 from enum import Enum
 import json
+
+
+def _utc_now() -> datetime:
+    """Return a timezone-aware UTC datetime for dataclass defaults."""
+    return datetime.now(timezone.utc)
 
 
 class SERPFeatureType(Enum):
@@ -52,8 +57,8 @@ class CompetitorProfile:
     """
     domain: str
     name: Optional[str] = None
-    first_seen: datetime = field(default_factory=datetime.utcnow)
-    last_updated: datetime = field(default_factory=datetime.utcnow)
+    first_seen: datetime = field(default_factory=_utc_now)
+    last_updated: datetime = field(default_factory=_utc_now)
     industry_tags: List[str] = field(default_factory=list)
     estimated_traffic: Optional[int] = None
     domain_authority: Optional[float] = None
@@ -131,7 +136,7 @@ class KeywordPosition:
     cpc: Optional[float] = None
     difficulty: Optional[float] = None
     serp_features: List[SERPFeatureType] = field(default_factory=list)
-    timestamp: datetime = field(default_factory=datetime.utcnow)
+    timestamp: datetime = field(default_factory=_utc_now)
     previous_position: Optional[int] = None
     click_through_rate: Optional[float] = None
     impressions: Optional[int] = None
@@ -188,7 +193,7 @@ class RankingChangeEvent:
     keyword: str
     old_position: int
     new_position: int
-    change_date: datetime = field(default_factory=datetime.utcnow)
+    change_date: datetime = field(default_factory=_utc_now)
     url: Optional[str] = None
     change_type: str = "changed"
     change_magnitude: int = 0
@@ -269,7 +274,7 @@ class ContentGapOpportunity:
     estimated_effort: str = "medium"
     priority: int = 5
     competitor_content_analysis: Dict[str, Any] = field(default_factory=dict)
-    created_at: datetime = field(default_factory=datetime.utcnow)
+    created_at: datetime = field(default_factory=_utc_now)
     
     def __post_init__(self):
         """Calculate opportunity score if not provided."""
@@ -357,7 +362,7 @@ class BacklinkProfile:
     tld_distribution: Dict[str, int] = field(default_factory=dict)
     new_backlinks_30d: int = 0
     lost_backlinks_30d: int = 0
-    timestamp: datetime = field(default_factory=datetime.utcnow)
+    timestamp: datetime = field(default_factory=_utc_now)
     
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary for serialization."""

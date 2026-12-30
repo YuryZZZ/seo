@@ -10,7 +10,7 @@ import hmac
 import hashlib
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Any
-from datetime import datetime
+from datetime import datetime, timezone
 
 import aiohttp
 
@@ -23,7 +23,7 @@ class WebhookSubscription:
     events: List[str]
     secret: str
     active: bool = True
-    created_at: str = field(default_factory=lambda: datetime.utcnow().isoformat())
+    created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     metadata: Dict[str, Any] = field(default_factory=dict)
 
 
@@ -36,7 +36,7 @@ class DeliveryResult:
     success: bool
     status_code: Optional[int] = None
     error: Optional[str] = None
-    timestamp: str = field(default_factory=lambda: datetime.utcnow().isoformat())
+    timestamp: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
 class WebhookManager:
@@ -136,7 +136,7 @@ class WebhookManager:
         
         full_payload = {
             "event": event_type,
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
             "data": payload
         }
         

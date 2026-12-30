@@ -4,12 +4,19 @@ Manages failed tasks that cannot be processed.
 
 from dataclasses import dataclass, field
 from typing import Any, Optional, List, Dict
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import uuid
 import logging
 import json
 
 logger = logging.getLogger(__name__)
+
+
+def _ensure_utc(dt: datetime) -> datetime:
+    """Normalize naive or offset-aware datetimes to UTC-aware."""
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 
 @dataclass
@@ -107,7 +114,7 @@ class DeadLetterQueue:
             task_id=task_id,
             error=error,
             payload=payload,
-            created_at=datetime.utcnow(),
+            created_at=datetime.now(timezone.utc),
             retry_count=0,
             error_type=error_type,
             metadata=metadata or {}
@@ -172,7 +179,7 @@ class DeadLetterQueue:
             return False
         
         entry.retry_count += 1
-        entry.last_retry_at = datetime.utcnow()
+        entry.last_retry_at = datetime.now(timezone.utc)
         logger.info(f"Marked entry {entry_id} for reprocessing (attempt {entry.retry_count})")
         return True
     
@@ -193,8 +200,8 @@ class DeadLetterQueue:
             logger.info(f"Purged all {count} entries from DLQ")
             return count
         
-        cutoff = datetime.utcnow() - timedelta(days=older_than_days)
-        to_remove = [e for e in self._queue if e.created_at < cutoff]
+        cutoff = datetime.now(timezone.utc) - timedelta(days=older_than_days)
+        to_remove = [e for e in self._queue if _ensure_utc(e.created_at) < cutoff]
         
         for entry in to_remove:
             self._queue.remove(entry)
@@ -253,7 +260,8 @@ class DeadLetterQueue:
         if error_type:
             results = [e for e in results if e.error_type == error_type]
         if since:
-            results = [e for e in results if e.created_at >= since]
+            since_utc = _ensure_utc(since)
+            results = [e for e in results if _ensure_utc(e.created_at) >= since_utc]
         
         return results
     
