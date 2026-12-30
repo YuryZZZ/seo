@@ -1,17 +1,14 @@
-"""Global AST Master Gate: Zero unguarded urlparse()/urlsplit() across tracked src/**/*.py (TASK-224).
+"""Global AST Master Gate: Absolute ZERO unguarded urlparse()/urlsplit() across src/**/*.py (TASK-224 / TASK-229).
 
 Scans every git-tracked Python file under ``src/`` via ``git ls-files src/`` and verifies
-that every ``urlparse(...)`` and ``urlsplit(...)`` call is guarded inside a ``try`` block
-catching ``ValueError`` / ``Exception`` / ``BaseException`` (or bare ``except:``) so
-malformed IPv6 URLs (``http://[::1``) and invalid ports cannot cause unhandled crashes.
+that EVERY ``urlparse(...)`` and ``urlsplit(...)`` call (zero exclusions across all 819+
+files) is guarded inside a ``try`` block catching ``ValueError`` / ``Exception`` /
+``BaseException`` (or bare ``except:``) so malformed IPv6 URLs (``http://[::1``) and
+invalid ports cannot cause unhandled crashes anywhere in ``src/``.
 
-Strict Wave 18 ratchet:
-- 0 unguarded calls across ALL git-tracked non-API ``src/**/*.py`` files
-- 0 unguarded calls across ALL ``src/api/*_engine.py`` and ``src/api/routes/*.py`` files
-- 0 NEW unguarded calls anywhere in all 800+ git-tracked ``src/**/*.py`` files; only 2
-  pre-existing legacy infrastructure sites (``src/api/main.py:_resolve_local_service_url``
-  and ``src/api/webhooks.py:validate_webhook_url``) are temporarily allowlisted for Wave 19
-  cleanup so this gate stays green without editing files outside TASK-224's owned scope.
+Also verifies malformed IPv6/port/control-char handling on the final 2 hardened API
+infrastructure helpers (``src/api/main.py:_resolve_local_service_url`` and
+``src/api/webhooks.py:validate_webhook_url``).
 
 Strictly offline/local (zero GCP, zero external network, zero paid APIs).
 """
@@ -24,16 +21,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Tuple
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+import pytest
 
-# Pre-existing legacy API infrastructure sites queued for Wave 19 cleanup
-# (not editable inside TASK-224's single-file scope). Shrink to empty once fixed!
-LEGACY_API_INFRA_ALLOWLIST: frozenset[Tuple[str, str]] = frozenset(
-    {
-        ("src/api/main.py", "_resolve_local_service_url"),
-        ("src/api/webhooks.py", "validate_webhook_url"),
-    }
-)
+from src.api.main import _resolve_local_service_url
+from src.api.webhooks import WebhookURLError, validate_webhook_url
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 @dataclass(frozen=True)
@@ -164,48 +157,64 @@ class TestSrcZeroUnguardedUrlparseGate:
         assert len(good_sites) == 2
         assert all(s.guarded for s in good_sites)
 
-    def test_all_non_api_src_modules_have_zero_unguarded_urlparse_or_urlsplit(self) -> None:
+    def test_global_tracked_src_has_absolute_zero_unguarded_urlparse_or_urlsplit(self) -> None:
         file_count, sites = _scan_all_tracked_src_files()
         assert file_count >= 500, f"Expected full tracked src/ tree, only scanned {file_count}"
 
-        non_api_unguarded = [
-            f"{s.rel_path}:{s.lineno} ({s.func_name} -> {s.call_name})"
-            for s in sites
-            if not s.rel_path.startswith("src/api/") and not s.guarded
-        ]
-        assert not non_api_unguarded, (
-            f"Found unguarded urlparse/urlsplit in non-API src/ modules: {non_api_unguarded}"
-        )
-
-    def test_all_api_engines_and_routes_have_zero_unguarded_urlparse_or_urlsplit(self) -> None:
-        _file_count, sites = _scan_all_tracked_src_files()
-        api_engine_or_route_unguarded = [
-            f"{s.rel_path}:{s.lineno} ({s.func_name} -> {s.call_name})"
-            for s in sites
-            if (
-                s.rel_path.startswith("src/api/routes/")
-                or (s.rel_path.startswith("src/api/") and s.rel_path.endswith("_engine.py"))
-            )
-            and not s.guarded
-        ]
-        assert not api_engine_or_route_unguarded, (
-            f"Found unguarded urlparse/urlsplit in src/api engines/routes: {api_engine_or_route_unguarded}"
-        )
-
-    def test_global_tracked_src_zero_unguarded_ratchet(self) -> None:
-        file_count, sites = _scan_all_tracked_src_files()
-        assert file_count >= 500
-
         guarded_sites = [s for s in sites if s.guarded]
-        assert len(guarded_sites) >= 45, (
-            f"Expected >= 45 guarded urlparse/urlsplit sites across src/, found {len(guarded_sites)}"
+        assert len(guarded_sites) >= 49, (
+            f"Expected >= 49 guarded urlparse/urlsplit sites across src/, found {len(guarded_sites)}"
         )
 
-        unexpected_unguarded = [
+        unguarded = [
             f"{s.rel_path}:{s.lineno} ({s.func_name} -> {s.call_name})"
             for s in sites
-            if not s.guarded and (s.rel_path, s.func_name) not in LEGACY_API_INFRA_ALLOWLIST
+            if not s.guarded
         ]
-        assert not unexpected_unguarded, (
-            f"Unexpected unguarded urlparse/urlsplit sites in src/: {unexpected_unguarded}"
+        assert not unguarded, (
+            f"Found unguarded urlparse/urlsplit calls across tracked src/ ({len(unguarded)}): {unguarded}"
         )
+
+
+class TestApiInfraMalformedUrlHardening:
+    @pytest.mark.parametrize(
+        "bad_env_url",
+        [
+            "http://[::1",
+            "https://[::1:99999/studio",
+            "http://127.0.0.1:99999",
+            "http://127.0.0.1:notaport",
+            "http://127.0.0.1:8081/\x00bad",
+            "http://127.0.0.1:8081/\r\nX-Injected: 1",
+            "javascript:alert(1)",
+            "   ",
+        ],
+    )
+    def test_resolve_local_service_url_falls_back_safely_on_malformed_urls(
+        self, monkeypatch: pytest.MonkeyPatch, bad_env_url: str
+    ) -> None:
+        monkeypatch.setattr("src.api.main.os.getenv", lambda _k, _d=None: bad_env_url)
+        default = "http://127.0.0.1:8081"
+        assert _resolve_local_service_url("SEARCH_SILO_LOCAL_URL", default) == default
+
+    def test_resolve_local_service_url_accepts_valid_http_url(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("SEARCH_SILO_LOCAL_URL", "http://127.0.0.1:8181")
+        assert _resolve_local_service_url("SEARCH_SILO_LOCAL_URL", "http://127.0.0.1:8081") == "http://127.0.0.1:8181"
+
+    @pytest.mark.parametrize(
+        "bad_webhook_url",
+        [
+            "http://[::1",
+            "https://[::1:99999/hook",
+            "https://hooks.example.com:99999/event",
+            "https://hooks.example.com:abc/event",
+            "https://hooks.example.com/\x00hook",
+        ],
+    )
+    def test_validate_webhook_url_raises_webhook_url_error_never_raw_value_error(
+        self, bad_webhook_url: str
+    ) -> None:
+        with pytest.raises(WebhookURLError):
+            validate_webhook_url(bad_webhook_url, resolve_dns=False)

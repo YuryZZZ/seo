@@ -127,7 +127,10 @@ def validate_webhook_url(
     if any(ord(ch) < 32 or ord(ch) == 127 or ch.isspace() for ch in url):
         raise WebhookURLError("Webhook URL must not contain whitespace or control characters")
 
-    parsed = urlsplit(url)
+    try:
+        parsed = urlsplit(url)
+    except ValueError as exc:
+        raise WebhookURLError(f"Webhook URL could not be parsed: {exc}") from exc
     scheme = (parsed.scheme or "").lower()
     if scheme not in _ALLOWED_WEBHOOK_SCHEMES:
         raise WebhookURLError(

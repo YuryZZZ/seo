@@ -88,9 +88,13 @@ DEFAULT_WATERFALL_LOCAL_URL = "http://127.0.0.1:8082/v2/studio"
 def _resolve_local_service_url(env_var: str, default: str) -> str:
     """Resolve an HTTP(S) local service URL from env, falling back to a safe 127.0.0.1 default."""
     raw = (os.getenv(env_var) or "").strip()
-    if not raw:
+    if not raw or any(ord(ch) < 32 or ord(ch) == 127 for ch in raw):
         return default
-    parsed = urlparse(raw)
+    try:
+        parsed = urlparse(raw)
+        _ = parsed.port
+    except ValueError:
+        return default
     if parsed.scheme not in ("http", "https") or not parsed.netloc:
         return default
     return raw
