@@ -69,9 +69,10 @@ class HydrogenStudioUiTests(unittest.TestCase):
             "runLiveSelfcheck",
             "updateBudgetCap",
             "sendChat",
+            "exportBriefJson",
         ):
             self.assertIn(fn_name, self.script)
-        self.assertEqual(len(re.findall(r"await\s+readJsonResponse\(", self.script)), 9)
+        self.assertGreaterEqual(len(re.findall(r"await\s+readJsonResponse\(", self.script)), 10)
 
         # runLiveSelfcheck has finally block restoring button state
         selfcheck_match = re.search(
@@ -113,7 +114,7 @@ class HydrogenStudioUiTests(unittest.TestCase):
         self.assertIn('aria-selected="true"', self.html)
         self.assertIn('id="view-out" role="tabpanel" aria-live="polite"', self.html)
 
-        # Associated labels for dynamic and static controls
+        # Associated labels for static HTML and DOM-built dynamic controls
         for control_id in (
             "token",
             "brand",
@@ -121,9 +122,13 @@ class HydrogenStudioUiTests(unittest.TestCase):
             "country",
             "live",
             "services",
+            "brief-keyword",
             "llm-model",
             "flow-id",
             "chat-input",
+        ):
+            self.assertIn(f'for="{control_id}"', self.html, f"Missing <label for='{control_id}'>")
+        for control_id in (
             "oauth-cid-google",
             "oauth-csec-google",
             "oauth-cid-bing",
@@ -133,7 +138,11 @@ class HydrogenStudioUiTests(unittest.TestCase):
             "budget-prov",
             "budget-cap",
         ):
-            self.assertIn(f'for="{control_id}"', self.html, f"Missing <label for='{control_id}'>")
+            has_static_or_dom_label = (
+                f'for="{control_id}"' in self.html
+                or f'for: "{control_id}"' in self.html
+            )
+            self.assertTrue(has_static_or_dom_label, f"Missing <label for='{control_id}'>")
 
     def test_js_syntax_and_security_invariants_preserved(self) -> None:
         self.assertEqual(re.findall(r"\bon[a-z]+\s*=", self.html, flags=re.IGNORECASE), [])

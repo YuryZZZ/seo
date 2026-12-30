@@ -65,6 +65,7 @@
     <span class="badge" id="lf-badge">Langflow v1.14.1</span>
     <span class="badge" id="langfuse-badge">Langfuse: Ready</span>
     <span class="badge" id="project-badge">SEO-GEO-2027</span>
+    <a id="waterfall-studio-link" href="http://127.0.0.1:8082/v2/studio" target="_blank" rel="noopener" class="badge ok" style="text-decoration:none">Waterfall Studio (8082) &rarr;</a>
     <a id="logout-link" href="/auth/logout" class="badge" style="display:none;color:#ffd0d6;text-decoration:none">Sign out</a>
   </div>
 </header>
@@ -102,6 +103,14 @@
       <div class="row">
         <button id="btn-build" type="button" style="flex:1">Generate Full 2027 Silo Map</button>
         <button id="btn-download" type="button" class="sec" disabled>Export JSON</button>
+      </div>
+      <label for="brief-keyword">Research Brief Keyword (Local <code>GET /brief</code> Export &amp; Waterfall Handoff)</label>
+      <div class="row" style="margin-top:4px">
+        <input id="brief-keyword" type="text" placeholder="e.g. construction contract adjudication uk" style="flex:1">
+        <button id="btn-export-brief" type="button" class="sec sm">Export Brief JSON</button>
+      </div>
+      <div class="row">
+        <a id="btn-open-waterfall" href="http://127.0.0.1:8082/v2/studio" target="_blank" rel="noopener" class="muted" style="color:#82f2b5;text-decoration:none;font-weight:600">Open Local Waterfall Studio (127.0.0.1:8082) &rarr;</a>
       </div>
       <p class="muted" id="build-status" role="status" aria-live="polite" style="margin-top:8px"></p>
     </div>
@@ -192,6 +201,7 @@ const PRESET_SITE = {
   country: "gb",
   services: "UK Construction Adjudication"
 };
+const WATERFALL_STUDIO_URL = "http://127.0.0.1:8082/v2/studio";
 const SELFCHECK_KEY_ALIASES = [
   ["fastapi_llm", "fastapi_frontier"],
   ["gemini", "gemini_grounded"],
@@ -281,6 +291,90 @@ function escapeHtml(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 }
 
+function safeHttpUrl(raw, fallback) {
+  const s = String(raw || "").trim();
+  return /^https?:\/\/[^\s"'<>]+$/i.test(s) ? s : fallback;
+}
+
+function el(tag, attrs, ...children) {
+  const node = document.createElement(tag);
+  if (attrs) {
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v == null || v === false) continue;
+      if (k === "class") node.className = String(v);
+      else if (k === "dataset" && typeof v === "object") {
+        for (const [dk, dv] of Object.entries(v)) {
+          if (dv != null) node.dataset[dk] = String(dv);
+        }
+      } else if (v === true) node.setAttribute(k, "");
+      else node.setAttribute(k, String(v));
+    }
+  }
+  for (const child of children) {
+    if (child == null || child === false) continue;
+    if (typeof child === "string" || typeof child === "number") {
+      node.appendChild(document.createTextNode(String(child)));
+    } else if (Array.isArray(child)) {
+      for (const item of child) {
+        if (item != null && item !== false) {
+          node.appendChild(typeof item === "string" || typeof item === "number" ? document.createTextNode(String(item)) : item);
+        }
+      }
+    } else {
+      node.appendChild(child);
+    }
+  }
+  return node;
+}
+
+function pill(text, variant, extraAttrs) {
+  const cls = variant ? "pill " + String(variant) : "pill";
+  return el("span", Object.assign({ class: cls }, extraAttrs || {}), String(text));
+}
+
+function makeTable(headersList, bodyRows, styleText) {
+  const thead = el("thead", null, el("tr", null, headersList.map(h => el("th", null, h))));
+  const tbody = el("tbody", null, bodyRows);
+  return el("table", styleText ? { style: styleText } : null, thead, tbody);
+}
+
+function makeMutedMessage(prefix, strongA, mid, strongB, suffix) {
+  return el("p", { class: "muted" },
+    prefix,
+    strongA ? el("strong", null, strongA) : null,
+    mid || null,
+    strongB ? el("strong", null, strongB) : null,
+    suffix || null
+  );
+}
+
+async function exportBriefJson(keywordOverride) {
+  persistToken();
+  const dom = $("domain").value.trim() || (LAST_MAP && LAST_MAP.site && LAST_MAP.site.own_domain) || PRESET_SITE.domain;
+  const firstSvc = ($("services").value || "").split("\n").map(x => x.trim()).filter(Boolean)[0] || "";
+  const kw = String(keywordOverride || ($("brief-keyword") && $("brief-keyword").value.trim()) || firstSvc || PRESET_SITE.services).trim();
+  if (!kw) {
+    $("build-status").textContent = "Enter a Research Brief Keyword first to export via GET /brief.";
+    return;
+  }
+  $("build-status").textContent = `Exporting Research Brief JSON for "${kw}" (${dom}) via GET /brief...`;
+  try {
+    const url = `/brief?own_domain=${encodeURIComponent(dom)}&keyword=${encodeURIComponent(kw)}`;
+    const res = await fetch(url, { headers: headers() });
+    const data = await readJsonResponse(res, "Brief export failed");
+    const slug = kw.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "research-brief";
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `research-brief-${slug}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    $("build-status").textContent = `Exported Research Brief JSON (${slug}) — ready to load into Local Waterfall Studio (${WATERFALL_STUDIO_URL}).`;
+  } catch (e) {
+    $("build-status").textContent = "Brief export error: " + e.message;
+  }
+}
+
 async function readJsonResponse(res, fallbackMsg) {
   if (!res.ok) {
     const raw = await res.text().catch(() => "");
@@ -351,6 +445,9 @@ async function refreshUiConfig() {
     if (cfg.callback_urls && cfg.callback_urls.google && $("inline-cb-uri")) {
       $("inline-cb-uri").textContent = cfg.callback_urls.google;
     }
+    const wfUrl = safeHttpUrl(cfg.waterfall_studio_url || cfg.waterfall_local_url, WATERFALL_STUDIO_URL);
+    if ($("waterfall-studio-link")) $("waterfall-studio-link").href = wfUrl;
+    if ($("btn-open-waterfall")) $("btn-open-waterfall").href = wfUrl;
     if (cfg.authenticated || $("token").value.trim()) {
       await loadFastapiModels();
       await maybeAutoLoadPreset();
@@ -400,22 +497,34 @@ async function loadFastapiModels() {
     const flashList = data.flash_models || [];
     const pinned = new Set([...topList, ...flashList]);
     const extra = (data.models || []).filter(m => !pinned.has(m));
-    const fmt = (m, tier) => {
+    const makeOpt = (m, tier) => {
       const via = m.startsWith("gemini-4-") ? "Keyless Vertex AI + Grounded" : "FastAPI";
-      return `<option value="${escapeHtml(m)}">${escapeHtml(m)} (${via} — ${tier})</option>`;
+      const opt = document.createElement("option");
+      opt.value = String(m);
+      opt.textContent = `${m} (${via} — ${tier})`;
+      return opt;
     };
-    let html = "";
+    const frag = document.createDocumentFragment();
     if (topList.length) {
-      html += `<optgroup label="Top-Level Flagship Models (${topList.length})">` + topList.map(m => fmt(m, "Top Flagship")).join("") + `</optgroup>`;
+      const grp = document.createElement("optgroup");
+      grp.label = `Top-Level Flagship Models (${topList.length})`;
+      topList.forEach(m => grp.appendChild(makeOpt(m, "Top Flagship")));
+      frag.appendChild(grp);
     }
     if (flashList.length) {
-      html += `<optgroup label="Fast / Cheaper Flash & Lite Models (${flashList.length})">` + flashList.map(m => fmt(m, "Flash / Low-Cost")).join("") + `</optgroup>`;
+      const grp = document.createElement("optgroup");
+      grp.label = `Fast / Cheaper Flash & Lite Models (${flashList.length})`;
+      flashList.forEach(m => grp.appendChild(makeOpt(m, "Flash / Low-Cost")));
+      frag.appendChild(grp);
     }
     if (extra.length) {
-      html += `<optgroup label="All Other FastAPI Proxy Models (${extra.length})">` + extra.map(m => fmt(m, "Extended")).join("") + `</optgroup>`;
+      const grp = document.createElement("optgroup");
+      grp.label = `All Other FastAPI Proxy Models (${extra.length})`;
+      extra.forEach(m => grp.appendChild(makeOpt(m, "Extended")));
+      frag.appendChild(grp);
     }
-    if (html) {
-      sel.innerHTML = html;
+    if (frag.childNodes.length) {
+      sel.replaceChildren(frag);
       sel.value = cur;
       if (!sel.value) sel.value = "gemini-4-carbon";
       $("vertex-badge").textContent = `AI Fleet: ${topList.length} Top + ${flashList.length} Flash (${data.count} Total)`;
@@ -619,7 +728,10 @@ function resolveSelfcheckKey(providerName) {
 
 function renderDevelopmentsPanel() {
   if (!DEVELOPMENTS || !DEVELOPMENTS.available) {
-    return `<div class="silo-box"><h3>Completed Research &amp; Developments</h3><p class="muted">No curated development summary is available for this domain yet.</p></div>`;
+    return el("div", { class: "silo-box" },
+      el("h3", null, "Completed Research & Developments"),
+      el("p", { class: "muted" }, "No curated development summary is available for this domain yet.")
+    );
   }
   const site = DEVELOPMENTS.site || {};
   const sm = DEVELOPMENTS.summary || {};
@@ -627,105 +739,149 @@ function renderDevelopmentsPanel() {
   const comp = DEVELOPMENTS.live_research_completeness || {};
   const base = DEVELOPMENTS.documented_baseline || {};
   const roadmap = DEVELOPMENTS.roadmap || [];
-  const servicesList = (siloSum.services || []).map(s => `<span class="pill">${escapeHtml(s)}</span>`).join("");
-  const missingList = (comp.missing_data_items || []).length
-    ? `<ul>${comp.missing_data_items.map(m => `<li>${escapeHtml(m)}</li>`).join("")}</ul>`
-    : `<p class="muted">No missing data recorded.</p>`;
-  const pathList = (title, arr) => (arr && arr.length)
-    ? `<div style="margin-top:6px"><strong>${escapeHtml(title)}</strong><ul>${arr.map(p => `<li><code>${escapeHtml(p)}</code></li>`).join("")}</ul></div>`
-    : "";
-  const roadmapRows = roadmap.map(step =>
-    `<tr><td>${escapeHtml(step.step)}</td><td><code>${escapeHtml(step.name)}</code></td><td>${escapeHtml(step.summary)}</td></tr>`
-  ).join("");
-  return `<div class="silo-box">
-    <h3>Costs &amp; Contracts &mdash; Completed Research &amp; Developments</h3>
-    <div style="margin-bottom:6px">
-      <span class="pill">Domain: ${escapeHtml(site.domain)}</span>
-      <span class="pill">Brand: ${escapeHtml(site.brand)}</span>
-      <span class="pill">Country: ${escapeHtml(site.country)}</span>
-      <span class="pill">Language: ${escapeHtml(site.language)}</span>
-      <span class="pill">Service: ${escapeHtml(site.service)}</span>
-    </div>
-    <div style="margin-bottom:8px">
-      <span class="pill ok">Briefs: ${escapeHtml(fmtVal(sm.briefs_count))}</span>
-      <span class="pill ok">Brief v4.8: ${escapeHtml(fmtVal(sm.briefs_with_v4_8))}</span>
-      <span class="pill ok">GEO 2027: ${escapeHtml(fmtVal(sm.briefs_with_geo_2027))}</span>
-      <span class="pill">Silo Map: ${escapeHtml(sm.has_silo_map ? "Yes" : "No")}</span>
-      <span class="pill">Generated Pages: ${escapeHtml(fmtVal(sm.generated_pages_count))}</span>
-      <span class="pill">Leaderboard Domains: ${escapeHtml(fmtVal(sm.leaderboard_domains_count))}</span>
-      <span class="pill">AI Engines: ${escapeHtml(fmtVal(sm.ai_citation_engines_count))}</span>
-    </div>
-    <div class="two-col">
-      <div class="silo-box" style="margin-bottom:0">
-        <strong>Silo Map Summary</strong>
-        <p class="muted">DB ID: #${escapeHtml(fmtVal(siloSum.db_id))} | Services: ${escapeHtml(fmtVal(siloSum.services_count))} | Pages: ${escapeHtml(fmtVal(siloSum.total_pages))} | Keywords: ${escapeHtml(fmtVal(siloSum.total_keywords_mapped))} | Live research: ${escapeHtml(siloSum.live_research_enabled === true ? "Yes" : siloSum.live_research_enabled === false ? "No" : "-")}</p>
-        <div>${servicesList || `<span class="muted">No mapped services.</span>`}</div>
-      </div>
-      <div class="silo-box" style="margin-bottom:0">
-        <strong>Live Research Source Completeness</strong>
-        <p class="muted">Total briefs: ${escapeHtml(fmtVal(comp.total_briefs))} | SERP: ${escapeHtml(fmtVal(comp.briefs_with_serp))} | Competitor pages: ${escapeHtml(fmtVal(comp.briefs_with_competitor_pages))} | Owned metrics: ${escapeHtml(fmtVal(comp.briefs_with_owned_metrics))} | AI citations: ${escapeHtml(fmtVal(comp.briefs_with_ai_citations))} | Unique missing items: ${escapeHtml(fmtVal(comp.missing_data_unique_count))}</p>
-        ${missingList}
-      </div>
-    </div>
-    <div class="silo-box" style="margin-top:10px">
-      <strong>Documented Baseline &amp; Export Artifacts</strong>
-      <p class="muted">Research log: ${escapeHtml(fmtVal(base.research_log_generated_utc))} | CLI: <code>${escapeHtml(fmtVal(base.cli_command))}</code> | Documented outputs: ${escapeHtml(fmtVal(base.artifact_count))} | GCS prefix: <code>${escapeHtml(fmtVal(base.gcs_content_briefs_prefix))}</code></p>
-      ${pathList("Documentation", base.docs)}
-      ${pathList("Scripts", base.scripts)}
-      ${pathList("Source", base.source)}
-      ${pathList("Documented Outputs", base.documented_outputs)}
-    </div>
-    <div class="silo-box" style="margin-top:10px;margin-bottom:0">
-      <strong>Costs &amp; Contracts Roadmap</strong>
-      <table style="margin-top:6px"><thead><tr><th>Step</th><th>Milestone</th><th>Summary</th></tr></thead><tbody>${roadmapRows}</tbody></table>
-    </div>
-    ${DEVELOPMENTS.sources_note ? `<p class="muted" style="margin-top:8px">${escapeHtml(DEVELOPMENTS.sources_note)}</p>` : ""}
-  </div>`;
+
+  const servicesNodes = (siloSum.services || []).length
+    ? (siloSum.services || []).map(s => pill(s))
+    : [el("span", { class: "muted" }, "No mapped services.")];
+
+  const missingNode = (comp.missing_data_items || []).length
+    ? el("ul", null, comp.missing_data_items.map(m => el("li", null, String(m))))
+    : el("p", { class: "muted" }, "No missing data recorded.");
+
+  const pathListNode = (title, arr) => (arr && arr.length)
+    ? el("div", { style: "margin-top:6px" },
+        el("strong", null, title),
+        el("ul", null, arr.map(p => el("li", null, el("code", null, String(p)))))
+      )
+    : null;
+
+  const roadmapRows = roadmap.map(step => el("tr", null,
+    el("td", null, fmtVal(step.step)),
+    el("td", null, el("code", null, fmtVal(step.name))),
+    el("td", null, fmtVal(step.summary))
+  ));
+
+  return el("div", { class: "silo-box" },
+    el("h3", null, "Costs & Contracts — Completed Research & Developments"),
+    el("div", { style: "margin-bottom:6px" },
+      pill(`Domain: ${fmtVal(site.domain)}`),
+      pill(`Brand: ${fmtVal(site.brand)}`),
+      pill(`Country: ${fmtVal(site.country)}`),
+      pill(`Language: ${fmtVal(site.language)}`),
+      pill(`Service: ${fmtVal(site.service)}`)
+    ),
+    el("div", { style: "margin-bottom:8px" },
+      pill(`Briefs: ${fmtVal(sm.briefs_count)}`, "ok"),
+      pill(`Brief v4.8: ${fmtVal(sm.briefs_with_v4_8)}`, "ok"),
+      pill(`GEO 2027: ${fmtVal(sm.briefs_with_geo_2027)}`, "ok"),
+      pill(`Silo Map: ${sm.has_silo_map ? "Yes" : "No"}`),
+      pill(`Generated Pages: ${fmtVal(sm.generated_pages_count)}`),
+      pill(`Leaderboard Domains: ${fmtVal(sm.leaderboard_domains_count)}`),
+      pill(`AI Engines: ${fmtVal(sm.ai_citation_engines_count)}`)
+    ),
+    el("div", { class: "two-col" },
+      el("div", { class: "silo-box", style: "margin-bottom:0" },
+        el("strong", null, "Silo Map Summary"),
+        el("p", { class: "muted" },
+          `DB ID: #${fmtVal(siloSum.db_id)} | Services: ${fmtVal(siloSum.services_count)} | Pages: ${fmtVal(siloSum.total_pages)} | Keywords: ${fmtVal(siloSum.total_keywords_mapped)} | Live research: ${siloSum.live_research_enabled === true ? "Yes" : siloSum.live_research_enabled === false ? "No" : "-"}`
+        ),
+        el("div", null, servicesNodes)
+      ),
+      el("div", { class: "silo-box", style: "margin-bottom:0" },
+        el("strong", null, "Live Research Source Completeness"),
+        el("p", { class: "muted" },
+          `Total briefs: ${fmtVal(comp.total_briefs)} | SERP: ${fmtVal(comp.briefs_with_serp)} | Competitor pages: ${fmtVal(comp.briefs_with_competitor_pages)} | Owned metrics: ${fmtVal(comp.briefs_with_owned_metrics)} | AI citations: ${fmtVal(comp.briefs_with_ai_citations)} | Unique missing items: ${fmtVal(comp.missing_data_unique_count)}`
+        ),
+        missingNode
+      )
+    ),
+    el("div", { class: "silo-box", style: "margin-top:10px" },
+      el("strong", null, "Documented Baseline & Export Artifacts"),
+      el("p", { class: "muted" },
+        `Research log: ${fmtVal(base.research_log_generated_utc)} | CLI: `,
+        el("code", null, fmtVal(base.cli_command)),
+        ` | Documented outputs: ${fmtVal(base.artifact_count)} | GCS prefix: `,
+        el("code", null, fmtVal(base.gcs_content_briefs_prefix))
+      ),
+      pathListNode("Documentation", base.docs),
+      pathListNode("Scripts", base.scripts),
+      pathListNode("Source", base.source),
+      pathListNode("Documented Outputs", base.documented_outputs)
+    ),
+    el("div", { class: "silo-box", style: "margin-top:10px;margin-bottom:0" },
+      el("strong", null, "Costs & Contracts Roadmap"),
+      makeTable(["Step", "Milestone", "Summary"], roadmapRows, "margin-top:6px")
+    ),
+    DEVELOPMENTS.sources_note ? el("p", { class: "muted", style: "margin-top:8px" }, String(DEVELOPMENTS.sources_note)) : null
+  );
 }
 
 function renderLeaderboardAndCitations() {
-  const lbRows = (LEADERBOARD || []).map(row => `<tr>
-    <td><strong>${escapeHtml(row.domain)}</strong>${row.is_own ? ` <span class="pill ok">Own</span>` : ""}</td>
-    <td>${escapeHtml(fmtVal(row.keywords_ranked))}</td>
-    <td>${escapeHtml(fmtVal(row.appearances))}</td>
-    <td>${escapeHtml(fmtVal(row.top3))}</td>
-    <td>${escapeHtml(fmtVal(row.avg_position))}</td>
-    <td>${escapeHtml(fmtPct(row.visibility))}</td>
-  </tr>`).join("") || `<tr><td colspan="6" class="muted">No competitor leaderboard entries loaded.</td></tr>`;
+  const lbRows = (LEADERBOARD || []).length
+    ? (LEADERBOARD || []).map(row => el("tr", null,
+        el("td", null, el("strong", null, fmtVal(row.domain)), row.is_own ? " " : null, row.is_own ? pill("Own", "ok") : null),
+        el("td", null, fmtVal(row.keywords_ranked)),
+        el("td", null, fmtVal(row.appearances)),
+        el("td", null, fmtVal(row.top3)),
+        el("td", null, fmtVal(row.avg_position)),
+        el("td", null, fmtPct(row.visibility))
+      ))
+    : [el("tr", null, el("td", { colspan: "6", class: "muted" }, "No competitor leaderboard entries loaded."))];
+
   const reportEngines = (AI_CITATION_REPORT && AI_CITATION_REPORT.engines) || {};
-  const engineRows = Object.entries(reportEngines).map(([engine, info]) => {
-    const data = info || {};
-    const topDomains = (data.most_cited_domains || []).map(d =>
-      `<li><strong>${escapeHtml(d.domain)}</strong>${d.is_own ? ` <span class="pill ok">Own</span>` : ""} <span class="muted">(${escapeHtml(fmtVal(d.queries_cited_in))} queries)</span></li>`
-    ).join("") || `<li class="muted">No cited domains recorded.</li>`;
-    return `<tr>
-      <td><strong>${escapeHtml(engine)}</strong></td>
-      <td>${escapeHtml(fmtVal(data.queries))}</td>
-      <td>${escapeHtml(fmtVal(data.own_cited_in))}</td>
-      <td>${escapeHtml(fmtPct(data.own_citation_share))}</td>
-      <td>${escapeHtml(fmtVal(data.queries_without_own_citation))}</td>
-      <td><ul style="margin:0;padding-left:16px">${topDomains}</ul></td>
-    </tr>`;
-  }).join("") || `<tr><td colspan="6" class="muted">No AI citation report loaded.</td></tr>`;
-  return `<div class="two-col">
-    <div class="silo-box">
-      <h3>Competitor Visibility Leaderboard</h3>
-      <table><thead><tr><th>Domain</th><th>Keywords Ranked</th><th>Appearances</th><th>Top 3</th><th>Avg Position</th><th>Visibility</th></tr></thead><tbody>${lbRows}</tbody></table>
-    </div>
-    <div class="silo-box">
-      <h3>AI Citation Report</h3>
-      <table><thead><tr><th>Engine</th><th>Queries</th><th>Own Cited</th><th>Own Share</th><th>Without Own</th><th>Most Cited Domains</th></tr></thead><tbody>${engineRows}</tbody></table>
-      ${AI_CITATION_REPORT && AI_CITATION_REPORT.note ? `<p class="muted" style="margin-top:8px">${escapeHtml(AI_CITATION_REPORT.note)}</p>` : ""}
-    </div>
-  </div>`;
+  const engineEntries = Object.entries(reportEngines);
+  const engineRows = engineEntries.length
+    ? engineEntries.map(([engine, info]) => {
+        const data = info || {};
+        const topDomains = (data.most_cited_domains || []).length
+          ? (data.most_cited_domains || []).map(d => el("li", null,
+              el("strong", null, fmtVal(d.domain)),
+              d.is_own ? " " : null,
+              d.is_own ? pill("Own", "ok") : null,
+              " ",
+              el("span", { class: "muted" }, `(${fmtVal(d.queries_cited_in)} queries)`)
+            ))
+          : [el("li", { class: "muted" }, "No cited domains recorded.")];
+        return el("tr", null,
+          el("td", null, el("strong", null, String(engine))),
+          el("td", null, fmtVal(data.queries)),
+          el("td", null, fmtVal(data.own_cited_in)),
+          el("td", null, fmtPct(data.own_citation_share)),
+          el("td", null, fmtVal(data.queries_without_own_citation)),
+          el("td", null, el("ul", { style: "margin:0;padding-left:16px" }, topDomains))
+        );
+      })
+    : [el("tr", null, el("td", { colspan: "6", class: "muted" }, "No AI citation report loaded."))];
+
+  return el("div", { class: "two-col" },
+    el("div", { class: "silo-box" },
+      el("h3", null, "Competitor Visibility Leaderboard"),
+      makeTable(["Domain", "Keywords Ranked", "Appearances", "Top 3", "Avg Position", "Visibility"], lbRows)
+    ),
+    el("div", { class: "silo-box" },
+      el("h3", null, "AI Citation Report"),
+      makeTable(["Engine", "Queries", "Own Cited", "Own Share", "Without Own", "Most Cited Domains"], engineRows),
+      AI_CITATION_REPORT && AI_CITATION_REPORT.note
+        ? el("p", { class: "muted", style: "margin-top:8px" }, String(AI_CITATION_REPORT.note))
+        : null
+    )
+  );
 }
 
 function renderBriefsSection() {
   if (!CONTENT_BRIEFS.length) {
-    return `<div class="silo-box"><h3>2027 Content Briefs &amp; GEO Readiness</h3><p class="muted">No saved content briefs loaded for this site yet.</p></div>`;
+    return el("div", { class: "silo-box" },
+      el("h3", null, "2027 Content Briefs & GEO Readiness"),
+      el("p", { class: "muted" }, "No saved content briefs loaded for this site yet.")
+    );
   }
   const defaultService = (DEVELOPMENTS && DEVELOPMENTS.site && DEVELOPMENTS.site.service) || PRESET_SITE.services;
-  const blocks = CONTENT_BRIEFS.map(item => {
+  const frag = document.createDocumentFragment();
+  frag.appendChild(el("div", { class: "silo-box" },
+    el("h3", null, `2027 Content Briefs & GEO Readiness (${CONTENT_BRIEFS.length})`),
+    el("p", { class: "muted" }, "Saved v4.8 research briefs, SERP/competitor snapshots, AI citation visibility, and GEO 2027 packets.")
+  ));
+  for (const item of CONTENT_BRIEFS) {
     const b = item.brief || {};
     const g = item.geo_2027 || {};
     const dc = b.data_completeness || {};
@@ -735,72 +891,135 @@ function renderBriefsSection() {
     const engines = Object.keys(serp.engines || {});
     const paa = serp.people_also_ask || [];
     const related = serp.related_searches || [];
-    const dcPill = (label, flag) => `<span class="pill ${flag ? "ok" : "warn"}">${escapeHtml(label)}: ${escapeHtml(flag ? "yes" : "no")}</span>`;
-    const compRows = competitors.map(c => `<tr>
-      <td>${escapeHtml(c.domain)}</td>
-      <td>${escapeHtml(fmtVal(c.best_position))}</td>
-      <td>${escapeHtml(fmtVal(c.word_count))}</td>
-      <td>${escapeHtml(fmtVal(c.h2_count))}</td>
-      <td>${escapeHtml((c.schema_types || []).join(", ") || "-")}</td>
-      <td>${escapeHtml(fmtVal(c.has_author))}</td>
-    </tr>`).join("") || `<tr><td colspan="6" class="muted">No competitor pages recorded.</td></tr>`;
-    const aiCiteRows = Object.entries(aiCites).map(([engine, info]) => {
-      const cite = info || {};
-      return `<li><strong>${escapeHtml(engine)}</strong>: <span class="pill ${cite.own_cited ? "ok" : "warn"}">${cite.own_cited ? "Own cited" : "Not cited"}</span> <span class="muted">Cited domains: ${escapeHtml((cite.cited_domains || []).join(", ") || "-")}</span></li>`;
-    }).join("");
+    const kwText = String(item.keyword || b.keyword || "");
+    const dcPill = (label, flag) => pill(`${label}: ${flag ? "yes" : "no"}`, flag ? "ok" : "warn");
+    const compRows = competitors.length
+      ? competitors.map(c => el("tr", null,
+          el("td", null, fmtVal(c.domain)),
+          el("td", null, fmtVal(c.best_position)),
+          el("td", null, fmtVal(c.word_count)),
+          el("td", null, fmtVal(c.h2_count)),
+          el("td", null, (c.schema_types || []).join(", ") || "-"),
+          el("td", null, fmtVal(c.has_author))
+        ))
+      : [el("tr", null, el("td", { colspan: "6", class: "muted" }, "No competitor pages recorded."))];
+    const aiEntries = Object.entries(aiCites);
+    const aiCiteRows = aiEntries.length
+      ? aiEntries.map(([engine, info]) => {
+          const cite = info || {};
+          return el("li", null,
+            el("strong", null, String(engine)),
+            ": ",
+            pill(cite.own_cited ? "Own cited" : "Not cited", cite.own_cited ? "ok" : "warn"),
+            " ",
+            el("span", { class: "muted" }, `Cited domains: ${(cite.cited_domains || []).join(", ") || "-"}`)
+          );
+        })
+      : [el("li", { class: "muted" }, "No AI citations recorded.")];
     const missing = b.missing_data || [];
-    return `<div class="silo-box">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
-        <div>
-          <h3>${escapeHtml(item.keyword || b.keyword || "")}</h3>
-          <div>
-            <span class="pill">Slug: ${escapeHtml(item.slug || b.slug || "")}</span>
-            <span class="pill">Country: ${escapeHtml(item.country || "")}</span>
-            <span class="pill">Updated: ${escapeHtml(item.updated_at || "")}</span>
-            <span class="pill">Schema: ${escapeHtml(fmtVal(b.schema_version))}</span>
-          </div>
-        </div>
-        <button type="button" class="sec sm" data-action="generate-page" data-service="${escapeHtml(defaultService)}" data-title="${escapeHtml(item.keyword || "")}" data-slug="${escapeHtml(item.slug || "")}" data-keyword="${escapeHtml(item.keyword || "")}">Generate 2027 Page</button>
-      </div>
-      <div style="margin-top:8px">
-        ${dcPill("SERP", dc.serp)}
-        ${dcPill("Competitor pages", dc.competitor_pages)}
-        ${dcPill("Owned metrics", dc.owned_metrics)}
-        ${dcPill("AI citations", dc.ai_citations)}
-      </div>
-      <p class="muted" style="margin-top:8px"><strong>SERP:</strong> Engines: ${escapeHtml(engines.join(", ") || "-")} | People Also Ask: ${escapeHtml(paa.slice(0, 5).join("; ") || "-")} | Related: ${escapeHtml(related.slice(0, 5).join(", ") || "-")}</p>
-      <table style="margin-top:6px"><thead><tr><th>Competitor Domain</th><th>Best Pos</th><th>Words</th><th>H2s</th><th>Schema Types</th><th>Author</th></tr></thead><tbody>${compRows}</tbody></table>
-      <div style="margin-top:8px"><strong>AI Citations by Engine</strong><ul style="margin:6px 0 0 16px">${aiCiteRows || `<li class="muted">No AI citations recorded.</li>`}</ul></div>
-      <div style="margin-top:8px">
-        <strong>GEO 2027 Packet</strong>
-        <div style="margin-top:4px">
-          <span class="pill">Standard: ${escapeHtml(fmtVal(g.standard))}</span>
-          <span class="pill">Query Fan-out Lattice: ${escapeHtml(fmtVal(g.query_fanout_lattice))}</span>
-          <span class="pill">Passage Extractability: ${escapeHtml(fmtVal(g.passage_extractability))}</span>
-          <span class="pill">Information Gain: ${escapeHtml(fmtVal(g.information_gain))}</span>
-          <span class="pill">AI Mention vs Citation: ${escapeHtml(fmtVal(g.ai_mention_vs_citation))}</span>
-          <span class="pill">Core Web Vitals: ${escapeHtml(fmtVal(g.core_web_vitals))}</span>
-        </div>
-      </div>
-      <p class="muted" style="margin-top:8px"><strong>Missing Data:</strong> ${escapeHtml(missing.join("; ") || "none")}</p>
-      <details style="margin-top:8px"><summary class="muted" style="cursor:pointer">Collapsible Brief &amp; GEO 2027 JSON</summary>
-        <pre>${escapeHtml(JSON.stringify({ brief: b, geo_2027: g || null }, null, 2))}</pre>
-      </details>
-    </div>`;
-  }).join("");
-  return `<div class="silo-box"><h3>2027 Content Briefs &amp; GEO Readiness (${escapeHtml(CONTENT_BRIEFS.length)})</h3><p class="muted">Saved v4.8 research briefs, SERP/competitor snapshots, AI citation visibility, and GEO 2027 packets.</p></div>${blocks}`;
+
+    frag.appendChild(el("div", { class: "silo-box" },
+      el("div", { style: "display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap" },
+        el("div", null,
+          el("h3", null, kwText),
+          el("div", null,
+            pill(`Slug: ${item.slug || b.slug || ""}`),
+            pill(`Country: ${item.country || ""}`),
+            pill(`Updated: ${item.updated_at || ""}`),
+            pill(`Schema: ${fmtVal(b.schema_version)}`)
+          )
+        ),
+        el("div", { style: "display:flex;gap:6px;flex-wrap:wrap" },
+          el("button", {
+            type: "button",
+            class: "sec sm",
+            dataset: { action: "export-brief", keyword: kwText }
+          }, "Export Brief JSON"),
+          el("a", {
+            href: WATERFALL_STUDIO_URL,
+            target: "_blank",
+            rel: "noopener",
+            class: "pill ok",
+            style: "text-decoration:none;padding:5px 10px"
+          }, "Waterfall Studio →"),
+          el("button", {
+            type: "button",
+            class: "sec sm",
+            dataset: {
+              action: "generate-page",
+              service: String(defaultService),
+              title: String(item.keyword || ""),
+              slug: String(item.slug || ""),
+              keyword: String(item.keyword || "")
+            }
+          }, "Generate 2027 Page")
+        )
+      ),
+      el("div", { style: "margin-top:8px" },
+        dcPill("SERP", dc.serp),
+        dcPill("Competitor pages", dc.competitor_pages),
+        dcPill("Owned metrics", dc.owned_metrics),
+        dcPill("AI citations", dc.ai_citations)
+      ),
+      el("p", { class: "muted", style: "margin-top:8px" },
+        el("strong", null, "SERP:"),
+        ` Engines: ${engines.join(", ") || "-"} | People Also Ask: ${paa.slice(0, 5).join("; ") || "-"} | Related: ${related.slice(0, 5).join(", ") || "-"}`
+      ),
+      makeTable(["Competitor Domain", "Best Pos", "Words", "H2s", "Schema Types", "Author"], compRows, "margin-top:6px"),
+      el("div", { style: "margin-top:8px" },
+        el("strong", null, "AI Citations by Engine"),
+        el("ul", { style: "margin:6px 0 0 16px" }, aiCiteRows)
+      ),
+      el("div", { style: "margin-top:8px" },
+        el("strong", null, "GEO 2027 Packet"),
+        el("div", { style: "margin-top:4px" },
+          pill(`Standard: ${fmtVal(g.standard)}`),
+          pill(`Query Fan-out Lattice: ${fmtVal(g.query_fanout_lattice)}`),
+          pill(`Passage Extractability: ${fmtVal(g.passage_extractability)}`),
+          pill(`Information Gain: ${fmtVal(g.information_gain)}`),
+          pill(`AI Mention vs Citation: ${fmtVal(g.ai_mention_vs_citation)}`),
+          pill(`Core Web Vitals: ${fmtVal(g.core_web_vitals)}`)
+        )
+      ),
+      el("p", { class: "muted", style: "margin-top:8px" },
+        el("strong", null, "Missing Data: "),
+        missing.join("; ") || "none"
+      ),
+      el("details", { style: "margin-top:8px" },
+        el("summary", { class: "muted", style: "cursor:pointer" }, "Collapsible Brief & GEO 2027 JSON"),
+        el("pre", null, JSON.stringify({ brief: b, geo_2027: g || null }, null, 2))
+      )
+    ));
+  }
+  return frag;
 }
 
 function renderBriefsView() {
   const out = $("view-out");
-  out.innerHTML = renderDevelopmentsPanel() + renderLeaderboardAndCitations() + renderBriefsSection();
+  out.replaceChildren(
+    renderDevelopmentsPanel(),
+    renderLeaderboardAndCitations(),
+    renderBriefsSection()
+  );
 }
 
 function renderConnectionsView() {
   const out = $("view-out");
   if (!PROVIDERS_STATE) {
-    out.innerHTML = `<div class="silo-box"><h3>Sign In Required to Manage Cloud Connections</h3>
-      <p class="muted">Click <strong>Sign in with Google (Choose Any Email)</strong> in the top header, or paste your <code>SEARCH_SILO_API_TOKEN</code> on the left and click <strong>Connect</strong>.</p></div>`;
+    out.replaceChildren(
+      el("div", { class: "silo-box" },
+        el("h3", null, "Sign In Required to Manage Cloud Connections"),
+        el("p", { class: "muted" },
+          "Click ",
+          el("strong", null, "Sign in with Google (Choose Any Email)"),
+          " in the top header, or paste your ",
+          el("code", null, "SEARCH_SILO_API_TOKEN"),
+          " on the left and click ",
+          el("strong", null, "Connect"),
+          "."
+        )
+      )
+    );
     return;
   }
   const st = PROVIDERS_STATE;
@@ -811,122 +1030,189 @@ function renderConnectionsView() {
     const apiKeyConnected = info.connected && info.auth_mode === "api_key";
     const hintText = (!info.connected && info.hint) ? String(info.hint) : "";
     const badge = info.connected
-      ? (apiKeyConnected ? `<span class="pill ok">Connected (API Key)</span>` : `<span class="pill ok">Connected</span>`)
-      : `<span class="pill warn"${hintText ? ` title="${escapeHtml(hintText)}"` : ""}>Needs Popup Sign-In</span>`;
-    const authHint = apiKeyConnected ? "API Key (no OAuth popup needed)" : `OAuth 2.0 (${escapeHtml(info.family)})`;
-    const hintLine = hintText ? `<br><span class="muted" data-role="oauth-hint">${escapeHtml(hintText)}</span>` : "";
-    return `<div class="silo-box" style="margin-bottom:8px">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-        <div><strong>${escapeHtml(info.title)}</strong><br><span class="muted">${escapeHtml(authHint)}</span>${hintLine}</div>
-        <div>${badge} <button type="button" class="sm" data-action="start-service-popup" data-service="${escapeHtml(svc)}">Authenticate via Popup</button></div>
-      </div>
-    </div>`;
-  }).join("");
+      ? pill(apiKeyConnected ? "Connected (API Key)" : "Connected", "ok")
+      : pill("Needs Popup Sign-In", "warn", hintText ? { title: hintText } : {});
+    const authHint = apiKeyConnected ? "API Key (no OAuth popup needed)" : `OAuth 2.0 (${info.family})`;
+    return el("div", { class: "silo-box", style: "margin-bottom:8px" },
+      el("div", { style: "display:flex;justify-content:space-between;align-items:center;gap:8px" },
+        el("div", null,
+          el("strong", null, String(info.title || "")),
+          el("br"),
+          el("span", { class: "muted" }, authHint),
+          hintText ? el("br") : null,
+          hintText ? el("span", { class: "muted", dataset: { role: "oauth-hint" } }, hintText) : null
+        ),
+        el("div", null,
+          badge,
+          " ",
+          el("button", {
+            type: "button",
+            class: "sm",
+            dataset: { action: "start-service-popup", service: String(svc) }
+          }, "Authenticate via Popup")
+        )
+      )
+    );
+  });
 
   const provRows = (st.providers || []).map(p => {
-    const pill = p.configured ? `<span class="pill ok">Configured</span>` : `<span class="pill skipped">Missing: ${escapeHtml((p.missing || []).join(", "))}</span>`;
+    const credPill = p.configured
+      ? pill("Configured", "ok")
+      : pill(`Missing: ${(p.missing || []).join(", ")}`, "skipped");
     const checkKey = resolveSelfcheckKey(p.name);
     const sc = (checkKey && LAST_SELFCHECK && LAST_SELFCHECK.results) ? LAST_SELFCHECK.results[checkKey] : null;
-    const scHtml = sc ? `<span class="pill ${escapeHtml(String(sc.status || "").toLowerCase())}">${escapeHtml(String(sc.status || "").toUpperCase())}</span> <span class="muted">${escapeHtml((sc.problems && sc.problems[0]) || sc.note || "")}</span>` : `<span class="muted">&mdash;</span>`;
-    return `<tr><td><strong>${escapeHtml(p.name)}</strong></td><td>${pill}</td><td>${scHtml}</td><td class="muted">${escapeHtml(p.notes || "")}</td></tr>`;
-  }).join("");
+    const scCell = sc
+      ? el("td", null,
+          pill(String(sc.status || "").toUpperCase(), String(sc.status || "").toLowerCase()),
+          " ",
+          el("span", { class: "muted" }, String((sc.problems && sc.problems[0]) || sc.note || ""))
+        )
+      : el("td", null, el("span", { class: "muted" }, "—"));
+    return el("tr", null,
+      el("td", null, el("strong", null, String(p.name || ""))),
+      el("td", null, credPill),
+      scCell,
+      el("td", { class: "muted" }, String(p.notes || ""))
+    );
+  });
 
   const keyOpts = (st.allowed_key_names || []).map(k => {
     const inVault = (st.vault_saved_keys || []).includes(k) ? " (stored in Cloud SQL)" : "";
-    return `<option value="${escapeHtml(k)}">${escapeHtml(k + inVault)}</option>`;
-  }).join("");
+    return el("option", { value: String(k) }, String(k) + inVault);
+  });
 
-  const budgetRows = (st.budgets_today || []).map(b =>
-    `<tr><td>${escapeHtml(b.site_domain)}</td><td><strong>${escapeHtml(b.provider)}</strong></td><td>${escapeHtml(b.calls_used)} / ${escapeHtml(b.daily_cap)}</td><td class="muted">${escapeHtml(b.day_utc)}</td></tr>`
-  ).join("") || `<tr><td colspan="4" class="muted">No paid API calls consumed yet today (defaults active: Brave 500/day, Serper 500/day, Vertex Gemini 500/day).</td></tr>`;
+  const budgetRows = (st.budgets_today || []).length
+    ? (st.budgets_today || []).map(b => el("tr", null,
+        el("td", null, fmtVal(b.site_domain)),
+        el("td", null, el("strong", null, fmtVal(b.provider))),
+        el("td", null, `${fmtVal(b.calls_used)} / ${fmtVal(b.daily_cap)}`),
+        el("td", { class: "muted" }, fmtVal(b.day_utc))
+      ))
+    : [el("tr", null, el("td", { colspan: "4", class: "muted" }, "No paid API calls consumed yet today (defaults active: Brave 500/day, Serper 500/day, Vertex Gemini 500/day)."))];
 
   const budgetProvOpts = Object.keys(st.default_budget_caps || {}).map(p =>
-    `<option value="${escapeHtml(p)}">${escapeHtml(p)} (default ${escapeHtml(st.default_budget_caps[p])}/day)</option>`
-  ).join("");
+    el("option", { value: String(p) }, `${p} (default ${st.default_budget_caps[p]}/day)`)
+  );
 
-  out.innerHTML = `
-    <div class="silo-box">
-      <h3>1. Keyless Enterprise Vertex AI &amp; Browser Popup OAuth 2.0</h3>
-      <p class="muted">Vertex AI Gemini runs 100% keyless via Cloud Run IAM on project <code>${escapeHtml(st.vertex_ai.vertex_project)}</code> using model <code>${escapeHtml(st.vertex_ai.model)}</code> (zero Gemini API keys). Connect user-owned webmaster &amp; ads accounts below via browser popup:</p>
-      ${oauthCards}
-      <div class="two-col" style="margin-top:10px">
-        <div class="silo-box" style="margin-bottom:0">
-          <strong>Google Web OAuth Client (${st.oauth_clients.google.configured ? "Configured via " + escapeHtml(st.oauth_clients.google.source) : "Not set"})</strong>
-          <p class="muted">Authorized Redirect URI:<br><code>${escapeHtml(cbGoogle)}</code></p>
-          <label for="oauth-cid-google" class="sr-only">Google Web Client ID</label>
-          <input id="oauth-cid-google" type="text" placeholder="Google Web Client ID (.apps.googleusercontent.com)" style="margin-bottom:6px">
-          <label for="oauth-csec-google" class="sr-only">Google Web Client Secret</label>
-          <input id="oauth-csec-google" type="password" placeholder="Google Web Client Secret" style="margin-bottom:6px">
-          <button type="button" class="sec sm" data-action="save-oauth-client" data-family="google">Save Google OAuth Client to Cloud SQL</button>
-        </div>
-        <div class="silo-box" style="margin-bottom:0">
-          <strong>Microsoft / Bing OAuth Client (${st.oauth_clients.bing.configured ? "Configured via " + escapeHtml(st.oauth_clients.bing.source) : "Not set"})</strong>
-          <p class="muted">Authorized Redirect URI:<br><code>${escapeHtml(cbBing)}</code></p>
-          <label for="oauth-cid-bing" class="sr-only">Bing / Azure Client ID</label>
-          <input id="oauth-cid-bing" type="text" placeholder="Bing / Azure Client ID" style="margin-bottom:6px">
-          <label for="oauth-csec-bing" class="sr-only">Bing / Azure Client Secret</label>
-          <input id="oauth-csec-bing" type="password" placeholder="Bing / Azure Client Secret" style="margin-bottom:6px">
-          <button type="button" class="sec sm" data-action="save-oauth-client" data-family="bing">Save Bing OAuth Client to Cloud SQL</button>
-        </div>
-      </div>
-    </div>
+  const googleClientBox = el("div", { class: "silo-box", style: "margin-bottom:0" },
+    el("strong", null, `Google Web OAuth Client (${st.oauth_clients.google.configured ? "Configured via " + st.oauth_clients.google.source : "Not set"})`),
+    el("p", { class: "muted" }, "Authorized Redirect URI:", el("br"), el("code", { id: "inline-cb-uri" }, cbGoogle)),
+    el("label", { for: "oauth-cid-google", class: "sr-only" }, "Google Web Client ID"),
+    el("input", { id: "oauth-cid-google", type: "text", placeholder: "Google Web Client ID (.apps.googleusercontent.com)", style: "margin-bottom:6px" }),
+    el("label", { for: "oauth-csec-google", class: "sr-only" }, "Google Web Client Secret"),
+    el("input", { id: "oauth-csec-google", type: "password", placeholder: "Google Web Client Secret", style: "margin-bottom:6px" }),
+    el("button", { type: "button", class: "sec sm", dataset: { action: "save-oauth-client", family: "google" } }, "Save Google OAuth Client to Cloud SQL")
+  );
 
-    <div class="silo-box">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-        <h3 style="margin:0">2. Enterprise SEO &amp; AI Providers Live Status</h3>
-        <div>
-          <button type="button" id="btn-selfcheck" class="sec sm" data-action="run-selfcheck" data-include-paid="false">Test Free APIs</button>
-          <button type="button" class="sm" data-action="run-selfcheck" data-include-paid="true">Run Full Live Self-Check (All Connected APIs)</button>
-        </div>
-      </div>
-      <table style="margin-top:8px"><thead><tr><th>Provider</th><th>Credential State</th><th>Live Verification</th><th>Role</th></tr></thead><tbody>${provRows}</tbody></table>
-    </div>
+  const bingClientBox = el("div", { class: "silo-box", style: "margin-bottom:0" },
+    el("strong", null, `Microsoft / Bing OAuth Client (${st.oauth_clients.bing.configured ? "Configured via " + st.oauth_clients.bing.source : "Not set"})`),
+    el("p", { class: "muted" }, "Authorized Redirect URI:", el("br"), el("code", null, cbBing)),
+    el("label", { for: "oauth-cid-bing", class: "sr-only" }, "Bing / Azure Client ID"),
+    el("input", { id: "oauth-cid-bing", type: "text", placeholder: "Bing / Azure Client ID", style: "margin-bottom:6px" }),
+    el("label", { for: "oauth-csec-bing", class: "sr-only" }, "Bing / Azure Client Secret"),
+    el("input", { id: "oauth-csec-bing", type: "password", placeholder: "Bing / Azure Client Secret", style: "margin-bottom:6px" }),
+    el("button", { type: "button", class: "sec sm", dataset: { action: "save-oauth-client", family: "bing" } }, "Save Bing OAuth Client to Cloud SQL")
+  );
 
-    <div class="two-col">
-      <div class="silo-box">
-        <h3>3. Encrypted Cloud SQL Key Vault (Fernet AES)</h3>
-        <p class="muted">Add or rotate enterprise API keys (Serper, SerpApi, DataForSEO, Open PageRank, Langfuse, Brave, Google Ads). Keys are Fernet-encrypted in Cloud SQL <code>cloud_credentials</code> and never written to disk.</p>
-        <label for="vault-key-name">Provider Key Name</label>
-        <select id="vault-key-name">${keyOpts}</select>
-        <label for="vault-key-val">Secret Value</label>
-        <input id="vault-key-val" type="password" placeholder="Paste API key or token">
-        <div class="row"><button type="button" class="sm" data-action="save-vault-key">Encrypt &amp; Save to Cloud SQL</button></div>
-      </div>
-      <div class="silo-box">
-        <h3>4. Daily API Budget Guardrails (UTC)</h3>
-        <table><thead><tr><th>Scope</th><th>Provider</th><th>Used / Cap</th><th>Day</th></tr></thead><tbody>${budgetRows}</tbody></table>
-        <div class="row" style="margin-top:10px">
-          <label for="budget-prov" class="sr-only">Budget Provider</label>
-          <select id="budget-prov" aria-label="Budget Provider" style="flex:1">${budgetProvOpts}</select>
-          <label for="budget-cap" class="sr-only">Daily Call Cap</label>
-          <input id="budget-cap" type="number" aria-label="Daily Call Cap" value="500" min="0" max="100000" style="width:105px">
-          <button type="button" class="sec sm" data-action="update-budget-cap">Set Cap</button>
-        </div>
-      </div>
-    </div>`;
+  const sec1 = el("div", { class: "silo-box" },
+    el("h3", null, "1. Keyless Enterprise Vertex AI & Browser Popup OAuth 2.0"),
+    el("p", { class: "muted" },
+      "Vertex AI Gemini runs 100% keyless via Cloud Run IAM on project ",
+      el("code", null, fmtVal(st.vertex_ai && st.vertex_ai.vertex_project)),
+      " using model ",
+      el("code", null, fmtVal(st.vertex_ai && st.vertex_ai.model)),
+      " (zero Gemini API keys). Connect user-owned webmaster & ads accounts below via browser popup:"
+    ),
+    oauthCards,
+    el("div", { class: "two-col", style: "margin-top:10px" }, googleClientBox, bingClientBox)
+  );
+
+  const sec2 = el("div", { class: "silo-box" },
+    el("div", { style: "display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px" },
+      el("h3", { style: "margin:0" }, "2. Enterprise SEO & AI Providers Live Status"),
+      el("div", null,
+        el("button", {
+          type: "button",
+          id: "btn-selfcheck",
+          class: "sec sm",
+          dataset: { action: "run-selfcheck", includePaid: "false" }
+        }, "Test Free APIs"),
+        " ",
+        el("button", {
+          type: "button",
+          class: "sm",
+          dataset: { action: "run-selfcheck", includePaid: "true" }
+        }, "Run Full Live Self-Check (All Connected APIs)")
+      )
+    ),
+    makeTable(["Provider", "Credential State", "Live Verification", "Role"], provRows, "margin-top:8px")
+  );
+
+  const sec3and4 = el("div", { class: "two-col" },
+    el("div", { class: "silo-box" },
+      el("h3", null, "3. Encrypted Cloud SQL Key Vault (Fernet AES)"),
+      el("p", { class: "muted" },
+        "Add or rotate enterprise API keys (Serper, SerpApi, DataForSEO, Open PageRank, Langfuse, Brave, Google Ads). Keys are Fernet-encrypted in Cloud SQL ",
+        el("code", null, "cloud_credentials"),
+        " and never written to disk."
+      ),
+      el("label", { for: "vault-key-name" }, "Provider Key Name"),
+      el("select", { id: "vault-key-name" }, keyOpts),
+      el("label", { for: "vault-key-val" }, "Secret Value"),
+      el("input", { id: "vault-key-val", type: "password", placeholder: "Paste API key or token" }),
+      el("div", { class: "row" },
+        el("button", { type: "button", class: "sm", dataset: { action: "save-vault-key" } }, "Encrypt & Save to Cloud SQL")
+      )
+    ),
+    el("div", { class: "silo-box" },
+      el("h3", null, "4. Daily API Budget Guardrails (UTC)"),
+      makeTable(["Scope", "Provider", "Used / Cap", "Day"], budgetRows),
+      el("div", { class: "row", style: "margin-top:10px" },
+        el("label", { for: "budget-prov", class: "sr-only" }, "Budget Provider"),
+        el("select", { id: "budget-prov", "aria-label": "Budget Provider", style: "flex:1" }, budgetProvOpts),
+        el("label", { for: "budget-cap", class: "sr-only" }, "Daily Call Cap"),
+        el("input", { id: "budget-cap", type: "number", "aria-label": "Daily Call Cap", value: "500", min: "0", max: "100000", style: "width:105px" }),
+        el("button", { type: "button", class: "sec sm", dataset: { action: "update-budget-cap" } }, "Set Cap")
+      )
+    )
+  );
+
+  out.replaceChildren(sec1, sec2, sec3and4);
 }
 
 function renderPagesView() {
   const out = $("view-out");
   if (!GENERATED_PAGES.length) {
-    out.innerHTML = `<p class="muted">No generated pages loaded yet. Build a Silo Map and click <strong>Generate 2027 Page</strong> on any pillar or subtopic, or enter a domain on the left and click <strong>Load DB</strong>.</p>`;
+    out.replaceChildren(
+      makeMutedMessage(
+        "No generated pages loaded yet. Build a Silo Map and click ",
+        "Generate 2027 Page",
+        " on any pillar or subtopic, or enter a domain on the left and click ",
+        "Load DB",
+        "."
+      )
+    );
     return;
   }
-  out.innerHTML = GENERATED_PAGES.map(p => `
-    <div class="silo-box">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-        <h3>#${escapeHtml(p.id)} &mdash; ${escapeHtml(p.title)}</h3>
-        <div>
-          <span class="pill ok">Slug: ${escapeHtml(p.slug)}</span>
-          <span class="pill">KW: ${escapeHtml(p.keyword)}</span>
-          ${p.langfuse_trace_id ? `<span class="pill">Langfuse: ${escapeHtml(p.langfuse_trace_id.slice(0,8))}</span>` : ""}
-        </div>
-      </div>
-      <pre>${escapeHtml(p.markdown_body)}</pre>
-      <details style="margin-top:8px"><summary class="muted" style="cursor:pointer">View Embedded 2027 JSON-LD Schema</summary>
-        <pre>${escapeHtml(JSON.stringify(p.jsonld || {}, null, 2))}</pre>
-      </details>
-    </div>`).join("");
+  const frag = document.createDocumentFragment();
+  for (const p of GENERATED_PAGES) {
+    frag.appendChild(el("div", { class: "silo-box" },
+      el("div", { style: "display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px" },
+        el("h3", null, `#${fmtVal(p.id)} — ${fmtVal(p.title)}`),
+        el("div", null,
+          pill(`Slug: ${fmtVal(p.slug)}`, "ok"),
+          pill(`KW: ${fmtVal(p.keyword)}`),
+          p.langfuse_trace_id ? pill(`Langfuse: ${String(p.langfuse_trace_id).slice(0, 8)}`) : null
+        )
+      ),
+      el("pre", null, String(p.markdown_body || "")),
+      el("details", { style: "margin-top:8px" },
+        el("summary", { class: "muted", style: "cursor:pointer" }, "View Embedded 2027 JSON-LD Schema"),
+        el("pre", null, JSON.stringify(p.jsonld || {}, null, 2))
+      )
+    ));
+  }
+  out.replaceChildren(frag);
 }
 
 function renderView() {
@@ -944,23 +1230,34 @@ function renderView() {
     return;
   }
   if (ACTIVE_VIEW === "raw") {
-    out.innerHTML = "<pre>" + escapeHtml(JSON.stringify(LAST_PACK || LAST_MAP || {}, null, 2)) + "</pre>";
+    out.replaceChildren(el("pre", null, JSON.stringify(LAST_PACK || LAST_MAP || {}, null, 2)));
     return;
   }
   if (ACTIVE_VIEW === "schema" && LAST_MAP) {
-    out.innerHTML = LAST_MAP.silos.map(s =>
-      `<div class="silo-box"><h3>${escapeHtml(s.service)} &mdash; Reusable 2027 JSON-LD</h3><pre>${escapeHtml(JSON.stringify(s.jsonld_templates, null, 2))}</pre></div>`
-    ).join("");
+    const frag = document.createDocumentFragment();
+    for (const s of (LAST_MAP.silos || [])) {
+      frag.appendChild(el("div", { class: "silo-box" },
+        el("h3", null, `${fmtVal(s.service)} — Reusable 2027 JSON-LD`),
+        el("pre", null, JSON.stringify(s.jsonld_templates, null, 2))
+      ));
+    }
+    out.replaceChildren(frag);
     return;
   }
   if (ACTIVE_VIEW === "keywords" && LAST_MAP) {
-    const rows = LAST_MAP.keyword_competitiveness_matrix.map(k => {
+    const rows = (LAST_MAP.keyword_competitiveness_matrix || []).map(k => {
       const c = k.competitiveness || {};
       const band = c.band || "unmeasured";
       const score = c.score != null ? `${c.score}/100 (${band})` : band;
-      return `<tr><td>${escapeHtml(k.service)}</td><td><strong>${escapeHtml(k.keyword)}</strong></td><td>${escapeHtml(k.intent)}</td><td><span class="pill ${escapeHtml(band)}">${escapeHtml(score)}</span></td><td><code>${escapeHtml(k.target_slug)}</code></td></tr>`;
-    }).join("");
-    out.innerHTML = `<table><thead><tr><th>Service</th><th>Primary Keyword</th><th>Intent</th><th>Competitiveness</th><th>Target URL</th></tr></thead><tbody>${rows}</tbody></table>`;
+      return el("tr", null,
+        el("td", null, fmtVal(k.service)),
+        el("td", null, el("strong", null, fmtVal(k.keyword))),
+        el("td", null, fmtVal(k.intent)),
+        el("td", null, pill(score, band)),
+        el("td", null, el("code", null, fmtVal(k.target_slug)))
+      );
+    });
+    out.replaceChildren(makeTable(["Service", "Primary Keyword", "Intent", "Competitiveness", "Target URL"], rows));
     return;
   }
   if (!LAST_MAP) {
@@ -968,43 +1265,93 @@ function renderView() {
       renderBriefsView();
       return;
     }
-    out.innerHTML = `<p class="muted">No silo map generated yet. Add one or more services on the left and click <strong>Generate Full 2027 Silo Map</strong>.</p>`;
+    out.replaceChildren(
+      makeMutedMessage(
+        "No silo map generated yet. Add one or more services on the left and click ",
+        "Generate Full 2027 Silo Map",
+        "."
+      )
+    );
     return;
   }
   // Tree view
-  out.innerHTML = LAST_MAP.silos.map(s => {
-    const p = s.pillar;
+  const frag = document.createDocumentFragment();
+  for (const s of (LAST_MAP.silos || [])) {
+    const p = s.pillar || {};
     const comp = p.competitiveness || {};
     const band = comp.band || "unmeasured";
     const scoreText = comp.score != null ? `Competitiveness: ${comp.score}/100 (${band})` : "Competitiveness: blueprint";
-    const provs = (p.providers_used || []).map(pr => `<span class="pill ok">${escapeHtml(pr)}</span>`).join("");
-    const kg = (p.knowledge_graph_entities || []).length ? `<p class="muted">Knowledge Graph Entities: ${escapeHtml(p.knowledge_graph_entities.map(e => e.name).join(", "))}</p>` : "";
-    const serp = (p.live_serp_top_domains || []).length ? `<p class="muted">Multi-Engine SERP Leaders: ${escapeHtml(p.live_serp_top_domains.slice(0,6).join(", "))}</p>` : "";
-    const ai = (p.live_ai_cited_domains || []).length ? `<p class="muted">Frontier AI Ecosystem Citations: ${escapeHtml(p.live_ai_cited_domains.slice(0,8).join(", "))}</p>` : "";
+    const provs = (p.providers_used || []).map(pr => pill(pr, "ok"));
+    const kg = (p.knowledge_graph_entities || []).length
+      ? el("p", { class: "muted" }, `Knowledge Graph Entities: ${p.knowledge_graph_entities.map(e => e.name).join(", ")}`)
+      : null;
+    const serp = (p.live_serp_top_domains || []).length
+      ? el("p", { class: "muted" }, `Multi-Engine SERP Leaders: ${p.live_serp_top_domains.slice(0, 6).join(", ")}`)
+      : null;
+    const ai = (p.live_ai_cited_domains || []).length
+      ? el("p", { class: "muted" }, `Frontier AI Ecosystem Citations: ${p.live_ai_cited_domains.slice(0, 8).join(", ")}`)
+      : null;
     const byModelEntries = Object.entries(p.ai_citations_by_model || {});
-    const byModel = byModelEntries.length ? `<p class="muted">Citations by Model: ${byModelEntries.map(([m, ds]) => `<strong>${escapeHtml(m)}</strong>: ${escapeHtml((ds || []).slice(0,3).join(", "))}`).join(" | ")}</p>` : "";
+    let byModel = null;
+    if (byModelEntries.length) {
+      const bmChildren = ["Citations by Model: "];
+      byModelEntries.forEach(([m, ds], idx) => {
+        if (idx > 0) bmChildren.push(" | ");
+        bmChildren.push(el("strong", null, String(m)));
+        bmChildren.push(`: ${(ds || []).slice(0, 3).join(", ")}`);
+      });
+      byModel = el("p", { class: "muted" }, bmChildren);
+    }
 
-    const subs = s.subtopics.map(st => `
-      <li>
-        <div>
-          <strong>${escapeHtml(st.title)}</strong> <span class="pill">${escapeHtml(st.intent)}</span> <code>${escapeHtml(st.slug)}</code><br>
-          <span class="muted">KW: ${escapeHtml(st.primary_keyword)} | Fan-out: ${escapeHtml((st.query_fanout || []).slice(0,2).join(" • "))}</span>
-        </div>
-        <button type="button" class="sec sm" data-action="generate-page" data-service="${escapeHtml(s.service)}" data-title="${escapeHtml(st.title)}" data-slug="${escapeHtml(st.slug)}" data-keyword="${escapeHtml(st.primary_keyword)}">Generate 2027 Page</button>
-      </li>`).join("");
+    const subs = (s.subtopics || []).map(st => el("li", null,
+      el("div", null,
+        el("strong", null, String(st.title || "")),
+        " ",
+        pill(st.intent || ""),
+        " ",
+        el("code", null, String(st.slug || "")),
+        el("br"),
+        el("span", { class: "muted" }, `KW: ${st.primary_keyword || ""} | Fan-out: ${(st.query_fanout || []).slice(0, 2).join(" • ")}`)
+      ),
+      el("button", {
+        type: "button",
+        class: "sec sm",
+        dataset: {
+          action: "generate-page",
+          service: String(s.service || ""),
+          title: String(st.title || ""),
+          slug: String(st.slug || ""),
+          keyword: String(st.primary_keyword || "")
+        }
+      }, "Generate 2027 Page")
+    ));
 
-    return `<div class="silo-box">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
-        <div>
-          <h3>${escapeHtml(p.title)}</h3>
-          <div><span class="pill">Pillar: ${escapeHtml(p.slug)}</span><span class="pill ${escapeHtml(band)}">${escapeHtml(scoreText)}</span>${provs}</div>
-        </div>
-        <button type="button" class="sm" data-action="generate-page" data-service="${escapeHtml(s.service)}" data-title="${escapeHtml(p.title)}" data-slug="${escapeHtml(p.slug)}" data-keyword="${escapeHtml(p.primary_keyword)}">Generate Pillar Page (Langflow 1.14)</button>
-      </div>
-      ${serp}${ai}${byModel}${kg}
-      <ul class="sub-list">${subs}</ul>
-    </div>`;
-  }).join("");
+    frag.appendChild(el("div", { class: "silo-box" },
+      el("div", { style: "display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap" },
+        el("div", null,
+          el("h3", null, String(p.title || "")),
+          el("div", null, pill(`Pillar: ${p.slug || ""}`), pill(scoreText, band), provs)
+        ),
+        el("button", {
+          type: "button",
+          class: "sm",
+          dataset: {
+            action: "generate-page",
+            service: String(s.service || ""),
+            title: String(p.title || ""),
+            slug: String(p.slug || ""),
+            keyword: String(p.primary_keyword || "")
+          }
+        }, "Generate Pillar Page (Langflow 1.14)")
+      ),
+      serp,
+      ai,
+      byModel,
+      kg,
+      el("ul", { class: "sub-list" }, subs)
+    ));
+  }
+  out.replaceChildren(frag);
 }
 
 $("view-out").addEventListener("click", (ev) => {
@@ -1018,6 +1365,8 @@ $("view-out").addEventListener("click", (ev) => {
       btn.dataset.slug || "",
       btn.dataset.keyword || ""
     );
+  } else if (action === "export-brief") {
+    exportBriefJson(btn.dataset.keyword || "");
   } else if (action === "start-service-popup") {
     startServicePopup(btn.dataset.service || "");
   } else if (action === "save-oauth-client") {
@@ -1080,6 +1429,8 @@ $("btn-build").addEventListener("click", async () => {
     $("btn-build").disabled = false;
   }
 });
+
+$("btn-export-brief").addEventListener("click", () => exportBriefJson());
 
 $("btn-download").addEventListener("click", () => {
   const payload = LAST_MAP || LAST_PACK;

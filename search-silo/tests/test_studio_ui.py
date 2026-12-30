@@ -27,16 +27,17 @@ class StudioUiSecurityAndControlsTests(unittest.TestCase):
         self.assertEqual(inline_handlers, [], f"Found inline event handlers: {inline_handlers}")
         self.assertNotRegex(self.html, re.compile(r"onclick\s*=.*JSON\.stringify", re.IGNORECASE))
 
-        # Tree view generate buttons must use escaped data-* attributes + delegated click handler.
-        self.assertIn('data-action="generate-page"', self.html)
-        self.assertIn('data-service="${escapeHtml(s.service)}"', self.html)
-        self.assertIn('data-title="${escapeHtml(st.title)}"', self.html)
-        self.assertIn('data-slug="${escapeHtml(st.slug)}"', self.html)
-        self.assertIn('data-keyword="${escapeHtml(st.primary_keyword)}"', self.html)
-        self.assertIn('data-title="${escapeHtml(p.title)}"', self.html)
+        # Zero innerHTML / outerHTML / insertAdjacentHTML across the entire studio UI (TASK-206).
+        self.assertNotIn("innerHTML", self.html)
+        self.assertNotIn("outerHTML", self.html)
+        self.assertNotIn("insertAdjacentHTML", self.html)
+
+        # Tree view generate buttons must use dataset attributes + delegated click handler (never inline handlers).
+        self.assertIn('action: "generate-page"', self.html)
+        self.assertIn('action: "export-brief"', self.html)
         self.assertIn('$("view-out").addEventListener("click"', self.html)
 
-        # Connections view actions must also use delegated data-action attributes.
+        # Connections view actions must also use delegated dataset.action attributes.
         for action in (
             "start-service-popup",
             "save-oauth-client",
@@ -44,7 +45,7 @@ class StudioUiSecurityAndControlsTests(unittest.TestCase):
             "save-vault-key",
             "update-budget-cap",
         ):
-            self.assertIn(f'data-action="{action}"', self.html)
+            self.assertIn(f'action: "{action}"', self.html)
 
     def test_session_storage_used_instead_of_local_storage(self) -> None:
         # S14: Machine token must never be read from or persisted to localStorage.

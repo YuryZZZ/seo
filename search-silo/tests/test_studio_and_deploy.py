@@ -63,14 +63,17 @@ def test_studio_html_removes_inline_onclick_and_json_stringify_xss() -> None:
     assert re.findall(r"\bon[a-z]+\s*=", html, flags=re.IGNORECASE) == []
     assert not re.search(r"onclick\s*=.*JSON\.stringify", html, flags=re.IGNORECASE)
 
-    # Delegated click listener + escaped data-* attributes for generate-page and connections actions
+    # Zero innerHTML / outerHTML / insertAdjacentHTML across studio.html (TASK-206)
+    assert "innerHTML" not in html
+    assert "outerHTML" not in html
+    assert "insertAdjacentHTML" not in html
+
+    # Delegated click listener + DOM dataset attributes for generate-page, export-brief, and connections actions
     assert '$("view-out").addEventListener("click"' in html
-    assert 'data-action="generate-page"' in html
-    assert 'data-service="${escapeHtml(s.service)}"' in html
-    assert 'data-title="${escapeHtml(st.title)}"' in html
-    assert 'data-title="${escapeHtml(p.title)}"' in html
-    assert 'data-slug="${escapeHtml(st.slug)}"' in html
-    assert 'data-keyword="${escapeHtml(st.primary_keyword)}"' in html
+    assert 'action: "generate-page"' in html
+    assert 'action: "export-brief"' in html
+    assert "document.createElement" in html
+    assert "replaceChildren" in html
 
 
 def test_studio_html_uses_session_storage_and_preserves_controls() -> None:

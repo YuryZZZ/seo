@@ -818,16 +818,13 @@ class TestStudioPreloadAndBriefsUi(unittest.TestCase):
         self.assertNotIn("localStorage.setItem", self.html)
         self.assertNotIn("localStorage.getItem", self.html)
         self.assertEqual(re.findall(r"\bon[a-z]+\s*=", self.html, flags=re.IGNORECASE), [])
-        # Dynamic fields in new renderers are passed through escapeHtml
-        for expr in (
-            "escapeHtml(site.domain)",
-            "escapeHtml(row.domain)",
-            "escapeHtml(c.domain)",
-            "escapeHtml(item.keyword",
-            "escapeHtml(m)",
-            "escapeHtml(JSON.stringify({ brief: b, geo_2027: g || null }, null, 2))",
-        ):
-            self.assertIn(expr, self.script)
+        # All dynamic rendering uses XSS-safe DOM APIs (zero innerHTML / outerHTML / insertAdjacentHTML)
+        self.assertNotIn("innerHTML", self.script)
+        self.assertNotIn("outerHTML", self.script)
+        self.assertNotIn("insertAdjacentHTML", self.script)
+        self.assertIn("document.createElement", self.script)
+        self.assertIn("document.createTextNode", self.script)
+        self.assertIn("replaceChildren", self.script)
         # Chat log appends via textContent (never innerHTML)
         m_add = re.search(r"function addMsg\([^)]*\)\s*\{(.*?)\n\}", self.script, flags=re.DOTALL)
         self.assertIsNotNone(m_add)
