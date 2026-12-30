@@ -53,13 +53,30 @@ class IndexNowEngine:
     }
 
     @staticmethod
+    def _has_control_chars(value: str) -> bool:
+        return any(ord(ch) < 32 or ord(ch) == 127 for ch in value)
+
+    @staticmethod
     def normalize_host(raw_host: str) -> str:
         """Strips scheme, trailing slashes, and paths to extract canonical host."""
-        host = (raw_host or "").strip().lower()
+        if not raw_host or not isinstance(raw_host, str):
+            return ""
+        host = raw_host.strip().lower()
+        if not host or IndexNowEngine._has_control_chars(host):
+            return ""
         if "://" in host:
-            parsed = urlparse(host)
+            try:
+                parsed = urlparse(host)
+                _ = parsed.port
+            except ValueError:
+                return ""
             host = parsed.netloc or parsed.path
         host = host.split("/")[0].split("?")[0].split("#")[0]
+        if ":" in host:
+            try:
+                _ = urlparse(f"http://{host}").port
+            except ValueError:
+                return ""
         return host
 
     @classmethod
@@ -124,14 +141,23 @@ class IndexNowEngine:
     @classmethod
     def validate_url_against_host(cls, url: str, host: str) -> bool:
         """Verifies that the URL is valid HTTP/HTTPS and matches the host domain."""
-        if not url or not isinstance(url, str):
+        if not url or not isinstance(url, str) or not host or not isinstance(host, str):
             return False
-        parsed = urlparse(url.strip())
-        if parsed.scheme not in ("http", "https"):
+        cleaned = url.strip()
+        if not cleaned or cls._has_control_chars(cleaned):
             return False
-        url_netloc = (parsed.netloc or "").split(":")[0].lower()
+        try:
+            parsed = urlparse(cleaned)
+            _ = parsed.port
+        except ValueError:
+            return False
+        if parsed.scheme.lower() not in ("http", "https"):
+            return False
+        url_host = (parsed.hostname or "").lower()
         norm_host = cls.normalize_host(host).split(":")[0].lower()
-        return url_netloc == norm_host or url_netloc.endswith("." + norm_host)
+        if not url_host or not norm_host:
+            return False
+        return url_host == norm_host or url_host.endswith("." + norm_host)
 
     @classmethod
     def validate_urls(cls, host: str, urls: List[str]) -> Tuple[List[str], List[str]]:
@@ -141,7 +167,11 @@ class IndexNowEngine:
         seen: Set[str] = set()
 
         for u in urls:
-            cleaned = (u or "").strip()
+            if not isinstance(u, str):
+                if u is not None:
+                    invalid_urls.append(str(u))
+                continue
+            cleaned = u.strip()
             if not cleaned or cleaned in seen:
                 continue
             seen.add(cleaned)

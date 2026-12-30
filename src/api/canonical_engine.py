@@ -164,6 +164,22 @@ class CanonicalEngine:
             reason="Unrecognized query parameter preserved in canonical representation."
         )
 
+    @staticmethod
+    def _has_control_chars(value: str) -> bool:
+        return any(ord(ch) < 32 or ord(ch) == 127 for ch in value)
+
+    @classmethod
+    def _split_url_checked(cls, raw_url: str) -> urllib.parse.SplitResult:
+        """Safely split a URL, rejecting control chars, malformed IPv6, and out-of-range ports."""
+        if cls._has_control_chars(raw_url):
+            raise ValueError("Input URL must not contain control characters.")
+        try:
+            parsed = urllib.parse.urlsplit(raw_url)
+            _ = parsed.port
+        except ValueError as exc:
+            raise ValueError(f"Malformed URL '{raw_url}': {exc}") from exc
+        return parsed
+
     @classmethod
     def normalize_url(cls, raw_url: str) -> str:
         """Sanitizes scheme, host, default ports, and trailing fragments."""
@@ -171,11 +187,13 @@ class CanonicalEngine:
             return ""
 
         url = raw_url.strip()
+        if not url:
+            return ""
         # Prepend https:// if protocol-relative
         if url.startswith("//"):
             url = "https:" + url
 
-        parsed = urllib.parse.urlsplit(url)
+        parsed = cls._split_url_checked(url)
         scheme = parsed.scheme.lower() if parsed.scheme else "https"
         netloc = parsed.netloc.lower()
 
@@ -205,11 +223,11 @@ class CanonicalEngine:
 
         and HTML/HTTP directive generation.
         """
-        if not raw_url or not raw_url.strip():
+        if not isinstance(raw_url, str) or not raw_url.strip():
             raise ValueError("Input URL cannot be empty.")
 
         normalized_orig = cls.normalize_url(raw_url)
-        parsed = urllib.parse.urlsplit(normalized_orig)
+        parsed = cls._split_url_checked(normalized_orig)
 
         scheme = parsed.scheme
         netloc = parsed.netloc
@@ -382,7 +400,11 @@ class CanonicalEngine:
         detected_session_params: Set[str] = set()
 
         for raw in urls:
-            if not raw or not raw.strip():
+            if raw is None:
+                continue
+            if not isinstance(raw, str):
+                raise ValueError("All URLs in cluster must be strings.")
+            if not raw.strip():
                 continue
             res = cls.canonicalize_url(
                 raw,

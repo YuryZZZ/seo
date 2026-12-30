@@ -248,22 +248,41 @@ class HreflangEngine:
         return False, cls.normalize_locale(cleaned), None, f"Unsupported locale format '{cleaned}'."
 
     @staticmethod
+    def _has_control_chars(value: str) -> bool:
+        return any(ord(ch) < 32 or ord(ch) == 127 for ch in value)
+
+    @staticmethod
     def is_absolute_url(url: str) -> bool:
         """Verifies if URL is a valid absolute HTTP or HTTPS URL."""
         if not url or not isinstance(url, str):
             return False
-        parsed = urlparse(url.strip())
-        return parsed.scheme in ("http", "https") and bool(parsed.netloc)
+        cleaned = url.strip()
+        if not cleaned or HreflangEngine._has_control_chars(cleaned):
+            return False
+        try:
+            parsed = urlparse(cleaned)
+            _ = parsed.port
+        except ValueError:
+            return False
+        return parsed.scheme.lower() in ("http", "https") and bool(parsed.hostname)
 
     @staticmethod
     def normalize_url(raw_url: str) -> str:
         """Normalizes URL for accurate cluster graph comparison."""
-        u = (raw_url or "").strip()
+        if not raw_url or not isinstance(raw_url, str):
+            return ""
+        u = raw_url.strip()
         if not u:
             return ""
         # Remove fragment
         u = u.split("#")[0]
-        parsed = urlparse(u)
+        if HreflangEngine._has_control_chars(u):
+            return u.lower()
+        try:
+            parsed = urlparse(u)
+            _ = parsed.port
+        except ValueError:
+            return u.lower()
         scheme = parsed.scheme.lower()
         netloc = parsed.netloc.lower()
         path = parsed.path if parsed.path else "/"
@@ -515,10 +534,14 @@ class HreflangEngine:
         # Build list of (normalized_locale, url)
         tag_items: List[Tuple[str, str]] = []
         for raw_loc, url in url_map.items():
+            if not cls.is_absolute_url(url):
+                raise ValueError(f"Invalid hreflang URL '{url}' for locale '{raw_loc}'.")
             norm_loc = cls.normalize_locale(raw_loc)
             tag_items.append((norm_loc, url.strip()))
 
         if default_url and "x-default" not in [t[0] for t in tag_items]:
+            if not cls.is_absolute_url(default_url):
+                raise ValueError(f"Invalid x-default hreflang URL '{default_url}'.")
             tag_items.append(("x-default", default_url.strip()))
 
         # Sort items for deterministic output: x-default first, then alphabetical

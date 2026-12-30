@@ -492,6 +492,25 @@ class SitemapEngine:
                 recommendations=["Ensure the XML root element is either <urlset> or <sitemapindex>."],
             )
 
+    @staticmethod
+    def _parse_http_url(raw_url: Any) -> Tuple[Optional[urllib.parse.ParseResult], Optional[str]]:
+        """Parse and validate an absolute http(s) URL without crashing on malformed IPv6, bad ports, or control chars."""
+        if not isinstance(raw_url, str):
+            return None, "URL must be a string."
+        cleaned = raw_url.strip()
+        if not cleaned:
+            return None, "URL cannot be empty."
+        if any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+            return None, "URL must not contain control characters."
+        try:
+            parsed = urllib.parse.urlparse(cleaned)
+            _ = parsed.port
+        except ValueError as exc:
+            return None, f"malformed URL ({exc})"
+        if parsed.scheme.lower() not in ("http", "https") or not parsed.hostname:
+            return None, "must be absolute http(s) with a valid host"
+        return parsed, None
+
     def _parse_sitemap_index(
         self,
         root: ET.Element,
@@ -523,8 +542,9 @@ class SitemapEngine:
             if not loc_val:
                 entry_issues.append("Missing required <loc> tag in <sitemap> entry.")
             else:
-                if not (loc_val.startswith("http://") or loc_val.startswith("https://")):
-                    entry_issues.append(f"Sub-sitemap URL '{loc_val}' must be absolute http(s).")
+                _parsed_loc, loc_err = self._parse_http_url(loc_val)
+                if loc_err:
+                    entry_issues.append(f"Sub-sitemap URL '{loc_val}' {loc_err}.")
 
             if lastmod_val:
                 is_valid, err = self.validate_w3c_datetime(lastmod_val, now=now)
@@ -663,8 +683,9 @@ class SitemapEngine:
             if not loc_val:
                 entry_issues.append("Missing required <loc> tag.")
             else:
-                if not (loc_val.startswith("http://") or loc_val.startswith("https://")):
-                    entry_issues.append(f"URL '{loc_val}' must be absolute http(s).")
+                _parsed_loc, loc_err = self._parse_http_url(loc_val)
+                if loc_err:
+                    entry_issues.append(f"URL '{loc_val}' {loc_err}.")
 
             if lastmod_val:
                 is_valid, err = self.validate_w3c_datetime(lastmod_val, now=now)
@@ -1030,6 +1051,9 @@ class SitemapEngine:
         buf.write(">\n")
 
         for u in request.urls:
+            _parsed_u, u_err = self._parse_http_url(u.loc)
+            if u_err:
+                raise ValueError(f"Invalid sitemap URL '{u.loc}': {u_err}")
             buf.write("  <url>\n")
             buf.write(f"    <loc>{html.escape(u.loc)}</loc>\n")
             if u.lastmod:
@@ -1097,8 +1121,8 @@ class SitemapEngine:
         total = len(request.urls)
 
         first_loc = request.urls[0].loc if request.urls else "https://example.com"
-        parsed = urllib.parse.urlparse(first_loc)
-        base = f"{parsed.scheme}://{parsed.netloc}" if parsed.netloc else "https://example.com"
+        parsed, _ = self._parse_http_url(first_loc)
+        base = f"{parsed.scheme}://{parsed.netloc}" if parsed and parsed.netloc else "https://example.com"
         robots_directive = f"Sitemap: {base}/sitemap.xml"
 
         return SitemapAuditGenerateResponse(
@@ -1116,6 +1140,9 @@ class SitemapEngine:
         buf.write('<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n')
 
         for sm in request.sitemaps:
+            _parsed_sm, sm_err = self._parse_http_url(sm.loc)
+            if sm_err:
+                raise ValueError(f"Invalid sub-sitemap URL '{sm.loc}': {sm_err}")
             buf.write("  <sitemap>\n")
             buf.write(f"    <loc>{html.escape(sm.loc)}</loc>\n")
             if sm.lastmod:
@@ -1128,8 +1155,8 @@ class SitemapEngine:
         total = len(request.sitemaps)
 
         first_loc = request.sitemaps[0].loc if request.sitemaps else "https://example.com"
-        parsed = urllib.parse.urlparse(first_loc)
-        base = f"{parsed.scheme}://{parsed.netloc}" if parsed.netloc else "https://example.com"
+        parsed, _ = self._parse_http_url(first_loc)
+        base = f"{parsed.scheme}://{parsed.netloc}" if parsed and parsed.netloc else "https://example.com"
         robots_directive = f"Sitemap: {base}/sitemap_index.xml"
 
         return SitemapAuditGenerateResponse(
