@@ -64,10 +64,14 @@ $pythonPrefixArgs = @()
 if ($null -ne $pythonCmd) {
     $pythonExe = $pythonCmd.Source
 } else {
-    $venvPython = Join-Path $repoRoot '.venv\Scripts\python.exe'
-    if (Test-Path -LiteralPath $venvPython -PathType Leaf) {
-        $pythonExe = $venvPython
-    } else {
+    foreach ($venvRel in @('.venv\Scripts\python.exe', 'venv\Scripts\python.exe')) {
+        $venvCandidate = Join-Path $repoRoot $venvRel
+        if (Test-Path -LiteralPath $venvCandidate -PathType Leaf) {
+            $pythonExe = $venvCandidate
+            break
+        }
+    }
+    if ([string]::IsNullOrWhiteSpace($pythonExe)) {
         $pyLauncher = Get-Command -Name 'py' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($null -ne $pyLauncher) {
             $pythonExe = $pyLauncher.Source
@@ -77,7 +81,7 @@ if ($null -ne $pythonCmd) {
 }
 
 if ([string]::IsNullOrWhiteSpace($pythonExe)) {
-    throw 'Python interpreter not found on PATH (or .venv\Scripts\python.exe). Install Python 3.11+ and retry.'
+    throw 'Python interpreter not found on PATH (or .venv\Scripts\python.exe / venv\Scripts\python.exe). Install Python 3.11+ and retry.'
 }
 
 $modeFlag = switch ($Mode) {

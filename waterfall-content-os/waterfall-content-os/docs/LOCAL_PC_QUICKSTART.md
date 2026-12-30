@@ -41,7 +41,10 @@ Key local endpoints:
 - **Local Langflow Graphs API:** `http://127.0.0.1:8088/v2/local-graphs` (`POST /v2/local-graphs/run-article`, `POST /v2/local-graphs/run-council`)
 - **System Readiness:** `http://127.0.0.1:8088/v2/system-readiness`
 - **60-Column Wiring Audit:** `http://127.0.0.1:8088/v2/column-wiring-audit`
-- **Local Saved Artifacts:** `http://127.0.0.1:8088/v2/published-artifacts`
+- **Local Saved Artifacts:** `http://127.0.0.1:8088/v2/published-artifacts` (and `GET /v2/published-artifacts/file?name=<rel_path>[&download=1]` for preview/download)
+- **Offline Langfuse JSONL Traces:** `http://127.0.0.1:8088/v2/local/traces?limit=50` (alias `/v2/local-traces`)
+
+> **Unified 3-App Stack Port Note:** Standalone `Start-WaterfallLocalStudio.ps1` defaults to port `8088`. When launched via the repo-root unified stack (`pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Serve` or `python scripts/run_local_stack.py --serve`), Waterfall runs on `http://127.0.0.1:8082` alongside Root SEO/GEO (`:8080`) and Search Silo (`:8081`).
 
 All checkpoints, human-review approval ledgers, and published deliverables are stored locally under `data/local_state/` (configurable via `--state-dir` or `WATERFALL_LOCAL_STATE_DIR`).
 
@@ -122,8 +125,8 @@ Compile any single article folder or multi-article batch directory into a comple
 
 ```powershell
 python scripts/local_cms_exporter.py `
-  --input-dir data\local_articles\kubernetes-finops-cost-allocation `
-  --output-dir data\local_articles\kubernetes-finops-cost-allocation\release_pack
+  --input-dir data\local_articles\kubernetes-finops-cost-allocation-united-states `
+  --output-dir data\local_articles\kubernetes-finops-cost-allocation-united-states\release_pack
 ```
 
 ---
