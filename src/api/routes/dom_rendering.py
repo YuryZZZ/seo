@@ -8,6 +8,7 @@ Provides endpoints for:
 """
 
 import logging
+import math
 from fastapi import APIRouter, HTTPException, status
 
 from src.api.dom_rendering_engine import DomRenderingEngine
@@ -62,6 +63,15 @@ async def audit_dom_endpoint(request: DomComplexityRequest) -> DomComplexityResp
 )
 async def audit_scripts_endpoint(request: HydrationBudgetRequest) -> HydrationBudgetResponse:
     """Evaluates JavaScript tags, render-blocking scripts, third-party tracking tags, and main-thread hydration time."""
+    for field_name, value in (
+        ("estimated_js_kb", request.estimated_js_kb),
+        ("main_thread_budget_ms", request.main_thread_budget_ms),
+    ):
+        if value is not None and not math.isfinite(value):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"Script audit parameter '{field_name}' must be a finite number.",
+            )
     try:
         return DomRenderingEngine.audit_scripts(request)
     except HTTPException:

@@ -1,6 +1,7 @@
 """FastAPI router for Search Engine Bot Log File & Crawl Budget Intelligence Engine (TASK-091)."""
 
 import logging
+import math
 from fastapi import APIRouter, HTTPException, status
 
 from src.api.crawler_log_engine import CrawlerLogEngine
@@ -32,6 +33,12 @@ async def analyze_crawler_logs(request: CrawlerLogAnalyzeRequest) -> CrawlerLogA
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="At least one of 'raw_logs' or 'entries' must be provided.",
         )
+    for entry in request.entries or ():
+        if entry.response_time_ms is not None and not math.isfinite(entry.response_time_ms):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Log entry 'response_time_ms' must be a finite number.",
+            )
     try:
         return CrawlerLogEngine.analyze_logs(request)
     except HTTPException:
