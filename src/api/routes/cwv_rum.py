@@ -48,11 +48,13 @@ async def audit_single_interaction_endpoint(
     """Audit single user interaction sample with subpart decomposition and LoAF attribution."""
     try:
         return CwvRumEngine.audit_single_interaction(request)
+    except HTTPException:
+        raise
     except Exception as exc:
         logger.error("Failed to audit single interaction: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Interaction audit failed: {exc}",
+            detail="Interaction audit failed.",
         ) from exc
 
 
@@ -72,6 +74,8 @@ async def audit_rum_corpus_endpoint(
     """Audit multi-session RUM interaction dataset for CrUX-aligned INP health."""
     try:
         return CwvRumEngine.audit_rum_corpus(request)
+    except HTTPException:
+        raise
     except ValueError as exc:
         logger.warning("Validation error in RUM corpus audit: %s", exc)
         raise HTTPException(
@@ -82,7 +86,7 @@ async def audit_rum_corpus_endpoint(
         logger.error("Failed to audit RUM corpus: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"RUM corpus audit failed: {exc}",
+            detail="RUM corpus audit failed.",
         ) from exc
 
 
@@ -102,11 +106,13 @@ async def audit_loaf_endpoint(
     """Diagnose a collection of Long Animation Frame entries."""
     try:
         return CwvRumEngine.diagnose_loaf_frames(request)
+    except HTTPException:
+        raise
     except Exception as exc:
         logger.error("Failed to audit LoAF entries: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"LoAF audit failed: {exc}",
+            detail="LoAF audit failed.",
         ) from exc
 
 
@@ -126,6 +132,8 @@ async def aggregate_rum_beacons_endpoint(
     """Aggregate raw CWV metric beacons and assess Google Page Experience status."""
     try:
         return CwvRumEngine.aggregate_cwv_beacons(request)
+    except HTTPException:
+        raise
     except ValueError as exc:
         logger.warning("Validation error in RUM beacon aggregation: %s", exc)
         raise HTTPException(
@@ -136,7 +144,7 @@ async def aggregate_rum_beacons_endpoint(
         logger.error("Failed to aggregate RUM beacons: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"RUM aggregation failed: {exc}",
+            detail="RUM aggregation failed.",
         ) from exc
 
 
@@ -154,11 +162,13 @@ async def get_standards_catalog_endpoint() -> LoafStandardsCatalogResponse:
     """Retrieve authoritative CWV INP standards and LoAF specifications."""
     try:
         return CwvRumEngine.get_standards_catalog()
+    except HTTPException:
+        raise
     except Exception as exc:
         logger.error("Failed to retrieve standards catalog: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve standards: {exc}",
+            detail="Failed to retrieve standards.",
         ) from exc
 
 
@@ -173,9 +183,11 @@ async def get_client_snippet_endpoint() -> Response:
     try:
         snippet_js = CwvRumEngine.get_client_snippet()
         return Response(content=snippet_js, media_type="application/javascript")
+    except HTTPException:
+        raise
     except Exception as exc:
         logger.error("Failed to generate client snippet: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate snippet: {exc}",
+            detail="Failed to generate snippet.",
         ) from exc

@@ -4,6 +4,7 @@ Part of the Enterprise SEO/GEO Platform (TASK-112).
 Reference: docs/PROJECT_SPEC.md Section 5 (#5 Competitor Gap Analysis).
 """
 
+import logging
 from fastapi import APIRouter, HTTPException, status
 
 from src.api.content_gap_engine import ContentGapEngine
@@ -12,6 +13,8 @@ from src.api.schemas import (
     ContentGapAuditResponse,
     ContentGapStandardsResponse,
 )
+
+logger = logging.getLogger("SEO_GEO_Framework.Routes.ContentGap")
 
 content_gap_router = APIRouter(prefix="/api/v1/content-gap", tags=["Competitor Content Gap"])
 
@@ -29,15 +32,18 @@ async def audit_content_gaps_endpoint(request: ContentGapAuditRequest) -> Conten
     """Execute competitor semantic content gap and topical authority audit."""
     try:
         return ContentGapEngine.audit_content_gaps(request)
+    except HTTPException:
+        raise
     except ValueError as ve:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(ve),
         )
     except Exception as e:
+        logger.error("Content gap audit failed: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Content gap audit failed: {str(e)}",
+            detail="Content gap audit failed.",
         )
 
 
@@ -54,8 +60,11 @@ async def get_standards_endpoint() -> ContentGapStandardsResponse:
     """Return authoritative competitor content gap standards."""
     try:
         return ContentGapEngine.get_standards()
+    except HTTPException:
+        raise
     except Exception as e:
+        logger.error("Failed to retrieve content gap standards: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve standards: {str(e)}",
+            detail="Failed to retrieve standards.",
         )

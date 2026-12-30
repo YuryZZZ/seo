@@ -2,6 +2,7 @@
 REST Endpoints for Topic Hierarchy & Semantic Content Outline Architect Engine (TASK-084).
 """
 
+import logging
 from typing import Any, Dict
 from fastapi import APIRouter, HTTPException, status
 
@@ -12,6 +13,8 @@ from src.api.schemas import (
     OutlineScoreRequest,
     OutlineScoreResponse,
 )
+
+logger = logging.getLogger("SEO_GEO_Framework.Routes.Outlines")
 
 outlines_router = APIRouter(prefix="/api/v1/outlines", tags=["Outlines"])
 router = outlines_router
@@ -30,10 +33,13 @@ router = outlines_router
 async def generate_outline(request: OutlineGenerateRequest) -> OutlineGenerateResponse:
     try:
         return OutlineEngine.generate_outline(request)
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Failed to generate content outline: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate content outline: {str(exc)}",
+            detail="Failed to generate content outline.",
         )
 
 
@@ -50,10 +56,13 @@ async def generate_outline(request: OutlineGenerateRequest) -> OutlineGenerateRe
 async def score_outline(request: OutlineScoreRequest) -> OutlineScoreResponse:
     try:
         return OutlineEngine.score_outline(request)
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Failed to score outline: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to score outline: {str(exc)}",
+            detail="Failed to score outline.",
         )
 
 
@@ -67,8 +76,11 @@ async def score_outline(request: OutlineScoreRequest) -> OutlineScoreResponse:
 async def list_templates() -> Dict[str, Any]:
     try:
         return OutlineEngine.get_templates()
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Failed to list outline templates: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to list outline templates: {str(exc)}",
+            detail="Failed to list outline templates.",
         )

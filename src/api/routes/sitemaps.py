@@ -2,6 +2,7 @@
 FastAPI Router for XML Sitemaps, Index Partitioning & Robots.txt Directives (TASK-085).
 """
 
+import logging
 from fastapi import APIRouter, HTTPException, status
 
 from src.api.schemas import (
@@ -13,6 +14,8 @@ from src.api.schemas import (
     SitemapGenerateResponse,
 )
 from src.api.sitemap_engine import SitemapEngine
+
+logger = logging.getLogger("SEO_GEO_Framework.Routes.Sitemaps")
 
 sitemaps_router = APIRouter(tags=["XML Sitemaps & Robots.txt Directives"])
 
@@ -31,10 +34,13 @@ sitemaps_router = APIRouter(tags=["XML Sitemaps & Robots.txt Directives"])
 def generate_sitemap(request: SitemapGenerateRequest) -> SitemapGenerateResponse:
     try:
         return SitemapEngine.partition_sitemap(request)
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Failed to generate XML sitemap: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate XML sitemap: {str(exc)}",
+            detail="Failed to generate XML sitemap.",
         )
 
 
@@ -59,10 +65,13 @@ def generate_robots_txt(request: RobotsTxtGenerateRequest) -> RobotsTxtGenerateR
             rule_count=len(request.rules),
             sitemap_count=len(request.sitemaps),
         )
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Failed to generate robots.txt: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate robots.txt: {str(exc)}",
+            detail="Failed to generate robots.txt.",
         )
 
 
@@ -85,8 +94,11 @@ def generate_robots_txt(request: RobotsTxtGenerateRequest) -> RobotsTxtGenerateR
 def test_robots_path(request: RobotsPathTestRequest) -> RobotsPathTestResponse:
     try:
         return SitemapEngine.test_robots_path(request)
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Failed to evaluate robots.txt path: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to evaluate robots.txt path: {str(exc)}",
+            detail="Failed to evaluate robots.txt path.",
         )

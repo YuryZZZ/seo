@@ -29,11 +29,13 @@ async def diagnose_cwv(request: CWVDiagnosticRequest) -> CWVDiagnosticResponse:
     """Diagnose Core Web Vitals and identify performance bottlenecks."""
     try:
         return CWVEngine.diagnose(request)
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Error diagnosing Core Web Vitals: {e}", exc_info=True)
+        logger.error("Error diagnosing Core Web Vitals: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to diagnose Core Web Vitals: {str(e)}",
+            detail="Failed to diagnose Core Web Vitals.",
         )
 
 
@@ -48,9 +50,11 @@ async def get_cwv_thresholds() -> CWVThresholdsResponse:
     """Retrieve Google Core Web Vitals thresholds and scoring weights."""
     try:
         return CWVEngine.get_thresholds()
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Error retrieving CWV thresholds: {e}", exc_info=True)
+        logger.error("Error retrieving CWV thresholds: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve CWV thresholds: {str(e)}",
+            detail="Failed to retrieve CWV thresholds.",
         )

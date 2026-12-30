@@ -270,11 +270,13 @@ def test_route_simulate_geo_exception_handling(client):
     with patch("src.api.routes.geo.GeoSimulatorEngine.simulate_citation", side_effect=RuntimeError("Simulated GEO crash")):
         response = client.post("/api/v1/geo/simulate", json=payload)
         assert response.status_code == 500
-        assert "Simulated GEO crash" in response.json()["detail"]
+        assert response.json()["detail"] == "Failed to simulate GEO citation."
+        assert "Simulated GEO crash" not in response.text
 
 
 def test_route_get_guidelines_exception_handling(client):
     with patch("src.api.routes.geo.GeoSimulatorEngine.get_guidelines", side_effect=RuntimeError("Simulated guidelines crash")):
         response = client.get("/api/v1/geo/guidelines")
         assert response.status_code == 500
-        assert "Simulated guidelines crash" in response.json()["detail"]
+        assert response.json()["detail"] == "Failed to retrieve GEO guidelines."
+        assert "Simulated guidelines crash" not in response.text

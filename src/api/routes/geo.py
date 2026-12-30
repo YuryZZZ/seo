@@ -2,6 +2,7 @@
 FastAPI Router for Generative Engine Optimization (GEO) & AI Search Citation Simulation.
 """
 
+import logging
 from fastapi import APIRouter, HTTPException, status
 
 from src.api.geo_simulator_engine import GeoSimulatorEngine
@@ -10,6 +11,8 @@ from src.api.schemas import (
     GeoSimulationRequest,
     GeoSimulationResponse,
 )
+
+logger = logging.getLogger("SEO_GEO_Framework.Routes.GEO")
 
 geo_router = APIRouter(tags=["Generative Engine Optimization (GEO)"])
 
@@ -28,10 +31,13 @@ geo_router = APIRouter(tags=["Generative Engine Optimization (GEO)"])
 def simulate_geo_citation(request: GeoSimulationRequest) -> GeoSimulationResponse:
     try:
         return GeoSimulatorEngine.simulate_citation(request)
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Failed to simulate GEO citation: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to simulate GEO citation: {str(exc)}",
+            detail="Failed to simulate GEO citation.",
         )
 
 
@@ -45,8 +51,11 @@ def simulate_geo_citation(request: GeoSimulationRequest) -> GeoSimulationRespons
 def get_geo_guidelines() -> GeoGuidelineResponse:
     try:
         return GeoSimulatorEngine.get_guidelines()
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Failed to retrieve GEO guidelines: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve GEO guidelines: {str(exc)}",
+            detail="Failed to retrieve GEO guidelines.",
         )
