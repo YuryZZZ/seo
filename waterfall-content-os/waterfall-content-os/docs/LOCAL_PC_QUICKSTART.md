@@ -34,17 +34,18 @@ python scripts/run_local_waterfall_server.py --host 127.0.0.1 --port 8088
 ```
 
 Key local endpoints:
-- **Studio UI (`v2.4.0`):** `http://127.0.0.1:8088/v2/studio` (press `Ctrl+Enter` in the brief form to run generation)
+- **Studio UI (`v2.4.0`):** `http://127.0.0.1:8088/v2/studio` (press `Ctrl+Enter` in the brief form to run generation; includes Site Discovery & Local Graphs status panels)
 - **Health:** `http://127.0.0.1:8088/health`
 - **Redacted Local Config:** `http://127.0.0.1:8088/v2/local-config`
 - **Configured Local LLM Providers:** `http://127.0.0.1:8088/v2/local-providers`
-- **Local Langflow Graphs API:** `http://127.0.0.1:8088/v2/local-graphs` (`POST /v2/local-graphs/run-article`, `POST /v2/local-graphs/run-council`)
+- **Deterministic Site Discovery:** `POST http://127.0.0.1:8088/v2/site-discovery` (deterministic `site_discovery_v1` plan + normalized evidence summary; zero GCP / zero network)
+- **Local Langflow Graphs API:** `GET http://127.0.0.1:8088/v2/local-graphs` (`POST /v2/local-graphs/run-article`, `POST /v2/local-graphs/run-council`; rendered live in Studio UI `#local_graphs_panel`)
 - **System Readiness:** `http://127.0.0.1:8088/v2/system-readiness`
 - **60-Column Wiring Audit:** `http://127.0.0.1:8088/v2/column-wiring-audit`
 - **Local Saved Artifacts:** `http://127.0.0.1:8088/v2/published-artifacts` (and `GET /v2/published-artifacts/file?name=<rel_path>[&download=1]` for preview/download)
 - **Offline Langfuse JSONL Traces:** `http://127.0.0.1:8088/v2/local/traces?limit=50` (alias `/v2/local-traces`)
 
-> **Unified 3-App Stack Port Note:** Standalone `Start-WaterfallLocalStudio.ps1` defaults to port `8088`. When launched via the repo-root unified stack (`pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Serve` or `python scripts/run_local_stack.py --serve`), Waterfall runs on `http://127.0.0.1:8082` alongside Root SEO/GEO (`:8080`) and Search Silo (`:8081`).
+> **Unified 3-App Stack Note:** Standalone `Start-WaterfallLocalStudio.ps1` defaults to port `8088`. From the repository root (`D:\GitHub\Websites\seo`), use `pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1` (`-Mode Doctor`, `Check`, `Bridge`, `Serve`, `Status`) or `python scripts/run_local_stack.py` to run diagnostics, in-process checks (including `/v2/site-discovery` and `/v2/local-graphs`), the 3-app bridge (`scripts/local_bridge_e2e.py`), or all 3 servers together (`:8080` Root SEO/GEO, `:8081` Search Silo, `:8082` Waterfall).
 
 All checkpoints, human-review approval ledgers, and published deliverables are stored locally under `data/local_state/` (configurable via `--state-dir` or `WATERFALL_LOCAL_STATE_DIR`).
 
@@ -168,9 +169,16 @@ python scripts/run_local_all_graphs_smoke.py --output-dir data\local_articles\gr
 ## 8. Run Local Verification & Full Regression Suite
 
 ```powershell
-# Targeted local PC suites
+# Targeted local PC suites (from waterfall-content-os/waterfall-content-os)
 python -m unittest discover -s tests -p "test_local_*.py" -v
 
-# Full repository regression suite
-python -m unittest discover -s tests -p "test_*.py" -q
+# Full Waterfall regression suite
+python -m pytest tests -q
+
+# Unified 3-app zero-GCP operator checks (from repo root D:\GitHub\Websites\seo)
+pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Doctor -Json
+python scripts/local_doctor.py --json
+python scripts/run_local_stack.py --check --json
+python scripts/run_local_stack.py --bridge-check --json
+python scripts/local_bridge_e2e.py --json
 ```

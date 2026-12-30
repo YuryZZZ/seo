@@ -3,7 +3,8 @@
     Windows PowerShell launcher for the Unified Local SEO/GEO Stack (zero GCP / zero paid APIs).
 
 .DESCRIPTION
-    Thin wrapper around scripts/run_local_stack.py for all three local services:
+    Thin wrapper around scripts/local_doctor.py (Doctor mode) and scripts/run_local_stack.py
+    for all three local services:
       1. Root SEO/GEO Framework API     (default http://127.0.0.1:8080)
       2. Search Silo Studio & API       (default http://127.0.0.1:8081)
       3. Waterfall Content OS v2 Runner (default http://127.0.0.1:8082)
@@ -11,7 +12,13 @@
     Never calls GCP or paid third-party APIs and contains no hardcoded secrets.
 
 .EXAMPLE
-    pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1
+    pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Doctor -Json
+
+.EXAMPLE
+    pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Check -Json
+
+.EXAMPLE
+    pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Bridge -Json
 
 .EXAMPLE
     pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Check -BridgeCheck -Json
@@ -24,7 +31,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Check', 'Serve', 'Status')]
+    [ValidateSet('Doctor', 'Check', 'Bridge', 'Serve', 'Status')]
     [string]$Mode = 'Check',
 
     [switch]$BridgeCheck,
@@ -52,9 +59,16 @@ $ErrorActionPreference = 'Stop'
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = Split-Path -Parent $scriptDir
 $launcherScript = Join-Path $scriptDir 'run_local_stack.py'
+$doctorScript = Join-Path $scriptDir 'local_doctor.py'
 
-if (-not (Test-Path -LiteralPath $launcherScript -PathType Leaf)) {
-    throw "Local stack launcher script not found: $launcherScript"
+if ($Mode -eq 'Doctor') {
+    if (-not (Test-Path -LiteralPath $doctorScript -PathType Leaf)) {
+        throw "Local doctor script not found: $doctorScript"
+    }
+} else {
+    if (-not (Test-Path -LiteralPath $launcherScript -PathType Leaf)) {
+        throw "Local stack launcher script not found: $launcherScript"
+    }
 }
 
 $pythonCmd = Get-Command -Name 'python' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -84,38 +98,51 @@ if ([string]::IsNullOrWhiteSpace($pythonExe)) {
     throw 'Python interpreter not found on PATH (or .venv\Scripts\python.exe / venv\Scripts\python.exe). Install Python 3.11+ and retry.'
 }
 
-$modeFlag = switch ($Mode) {
-    'Check'  { '--check' }
-    'Serve'  { '--serve' }
-    'Status' { '--status' }
-}
-
 $cliArgs = New-Object System.Collections.Generic.List[string]
 foreach ($prefixArg in $pythonPrefixArgs) {
     [void]$cliArgs.Add($prefixArg)
 }
-[void]$cliArgs.Add($launcherScript)
-[void]$cliArgs.Add($modeFlag)
 
-if ($BridgeCheck.IsPresent) {
-    [void]$cliArgs.Add('--bridge-check')
-}
-if ($Json.IsPresent) {
-    [void]$cliArgs.Add('--json')
-}
+if ($Mode -eq 'Doctor') {
+    [void]$cliArgs.Add($doctorScript)
+    if ($Json.IsPresent) {
+        [void]$cliArgs.Add('--json')
+    }
+    [void]$cliArgs.Add('--host')
+    [void]$cliArgs.Add($HostAddress.Trim())
+    [void]$cliArgs.Add('--ports')
+    [void]$cliArgs.Add("$RootPort,$SearchSiloPort,$WaterfallPort")
+} else {
+    $modeFlag = switch ($Mode) {
+        'Check'  { '--check' }
+        'Bridge' { '--check' }
+        'Serve'  { '--serve' }
+        'Status' { '--status' }
+    }
 
-[void]$cliArgs.Add('--host')
-[void]$cliArgs.Add($HostAddress.Trim())
-[void]$cliArgs.Add('--root-port')
-[void]$cliArgs.Add($RootPort.ToString())
-[void]$cliArgs.Add('--search-silo-port')
-[void]$cliArgs.Add($SearchSiloPort.ToString())
-[void]$cliArgs.Add('--waterfall-port')
-[void]$cliArgs.Add($WaterfallPort.ToString())
+    [void]$cliArgs.Add($launcherScript)
+    [void]$cliArgs.Add($modeFlag)
 
-if (-not [string]::IsNullOrWhiteSpace($RuntimeDir)) {
-    [void]$cliArgs.Add('--runtime-dir')
-    [void]$cliArgs.Add($RuntimeDir)
+    if ($Mode -eq 'Bridge' -or $BridgeCheck.IsPresent) {
+        [void]$cliArgs.Add('--bridge-check')
+    }
+    if ($Json.IsPresent) {
+        [void]$cliArgs.Add('--json')
+    }
+
+    [void]$cliArgs.Add('--host')
+    [void]$cliArgs.Add($HostAddress.Trim())
+    [void]$cliArgs.Add('--root-port')
+    [void]$cliArgs.Add($RootPort.ToString())
+    [void]$cliArgs.Add('--search-silo-port')
+    [void]$cliArgs.Add($SearchSiloPort.ToString())
+    [void]$cliArgs.Add('--waterfall-port')
+    [void]$cliArgs.Add($WaterfallPort.ToString())
+
+    if (-not [string]::IsNullOrWhiteSpace($RuntimeDir)) {
+        [void]$cliArgs.Add('--runtime-dir')
+        [void]$cliArgs.Add($RuntimeDir)
+    }
 }
 
 Push-Location -LiteralPath $repoRoot

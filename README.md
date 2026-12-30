@@ -30,6 +30,45 @@ cd seo
 pip install -r requirements.txt
 ```
 
+## Zero-GCP Local PC Operator Runbook
+
+All three local services — **Root SEO/GEO API** (`127.0.0.1:8080`), **Search Silo Studio & API** (`127.0.0.1:8081`), and **Waterfall Content OS v2 Runner** (`127.0.0.1:8082`) — run completely offline on a local PC using isolated SQLite / `.local_runtime/` storage with **zero GCP, zero external network, and zero paid API calls**. The local launchers automatically strip cloud/paid environment variables.
+
+### Windows PowerShell Unified Launcher (`scripts/Start-LocalSEOStack.ps1`)
+
+| Mode | Command | What it does |
+|---|---|---|
+| `Doctor` | `pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Doctor -Json` | Runs `scripts/local_doctor.py` workstation diagnostics (Python, packages, loopback ports, SQLite temp round-trip, `pytest.ini`, entrypoints, env hygiene). |
+| `Check` | `pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Check -Json` | Runs `scripts/run_local_stack.py --check --json` in-process verification across all 3 apps, including Waterfall `POST /v2/site-discovery` and `GET /v2/local-graphs`. |
+| `Bridge` | `pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Bridge -Json` | Runs `scripts/run_local_stack.py --check --bridge-check --json` (equivalent to `-Mode Check -BridgeCheck -Json`), exercising the 3-app local E2E bridge. |
+| `Serve` | `pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Serve` | Launches all 3 services locally on `127.0.0.1:8080`, `:8081`, and `:8082` under `.local_runtime/`. |
+| `Status` | `pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Status -Json` | Probes `/health` on each configured local port and reports `UP`/`DOWN`. |
+
+### Cross-Platform Python Operator CLIs
+
+```bash
+# 1. Local PC workstation diagnostics (zero GCP / zero network)
+python scripts/local_doctor.py --json
+
+# 2. In-process 3-app readiness check (Root API + Search Silo + Waterfall /v2/site-discovery & /v2/local-graphs)
+python scripts/run_local_stack.py --check --json
+
+# 3. Full 3-app check + cross-app E2E bridge verification
+python scripts/run_local_stack.py --bridge-check --json
+
+# 4. Standalone deterministic 3-app E2E bridge runner (Search Silo -> Waterfall -> Root SEO/GEO validation)
+python scripts/local_bridge_e2e.py --json
+
+# 5. Start all 3 local services together
+python scripts/run_local_stack.py --serve
+```
+
+### Key Local Service URLs & Endpoints
+
+- **Root SEO/GEO API (`http://127.0.0.1:8080`)**: `/dashboard`, `/docs`, `/health`, `/api/v1/profile`, `/api/v1/local/preload/costs-contracts`, `POST /api/v1/local/preload/costs-contracts/blueprint`
+- **Search Silo Studio (`http://127.0.0.1:8081`)**: `/` (Studio UI), `/health`, `/ui/config`, `/silo/costs-contracts/developments` (see [search-silo/README.md](search-silo/README.md))
+- **Waterfall Content OS v2 (`http://127.0.0.1:8082`)**: `/v2/studio` (Local Studio UI), `/health`, `/v2/system-readiness`, `POST /v2/site-discovery` (deterministic `site_discovery_v1` plan), `GET /v2/local-graphs` (`POST /v2/local-graphs/run-article`, `POST /v2/local-graphs/run-council`), `/v2/published-artifacts` (see [LOCAL_PC_QUICKSTART.md](waterfall-content-os/waterfall-content-os/docs/LOCAL_PC_QUICKSTART.md))
+
 ## Usage
 
 You can use the CLI or run the built-in API server.

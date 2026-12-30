@@ -215,10 +215,32 @@ trusted. A provider without credentials is `skipped`, never `pass`.
 - **Open review items:** see `docs/REVIEW_2026-12-27.md` (M3 plain CLI isolation, L10 robots matching, and T1-T11 regression tests have since been implemented; live verification of keyed upstream SEO providers remains open).
 - **Manual deployments:** nothing deploys automatically on commit; run `deploy-leadenrich.ps1` or explicit `gcloud` commands (see `docs/DEPLOY.md`).
 
+## Unified Local PC Stack (Zero GCP)
+
+Run Search Silo (`127.0.0.1:8081`) offline alongside Root SEO/GEO (`127.0.0.1:8080`) and Waterfall Content OS v2 (`127.0.0.1:8082`, exposing `POST /v2/site-discovery` and `GET /v2/local-graphs`) from the repository root with zero GCP, zero external network, and zero paid API calls:
+
+```powershell
+# Workstation diagnostics (Python, packages, loopback ports, SQLite temp check, pytest.ini)
+pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Doctor -Json
+# or directly: python scripts/local_doctor.py --json
+
+# Offline 3-app readiness check (Search Silo + Root API + Waterfall /v2/site-discovery & /v2/local-graphs)
+pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Check -Json
+# or directly: python scripts/run_local_stack.py --check --json
+
+# 3-app local E2E bridge check (Search Silo brief -> Waterfall synthesis -> Root SEO/GEO validation)
+pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Bridge -Json
+# or directly: python scripts/run_local_stack.py --bridge-check --json
+# standalone bridge CLI: python scripts/local_bridge_e2e.py --json
+
+# Launch all 3 services locally / check live status
+pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Serve
+pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Status -Json
+```
+
 ## Tests
 
-`python -m unittest discover -s tests` runs the test suite offline. The tests replace the HTTP
-transport and the page fetcher with fakes.
+From `search-silo/`, `python -m unittest discover -s tests` runs the test suite offline (HTTP transport and page fetchers are faked). From the repository root, `python -m pytest search-silo/tests/ -q` runs the full pytest suite without needing `PYTHONPATH`.
 
 ## Documentation
 
