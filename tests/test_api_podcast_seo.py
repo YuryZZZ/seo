@@ -618,17 +618,28 @@ def test_route_generate_schema_success():
 
 
 def test_route_generate_schema_exception():
-    with patch.object(EnterprisePodcastAudioSEOEngine, "generate_schema", side_effect=RuntimeError("Schema Error")):
-        payload = {
-            "episode_title": "AI Architectures",
-            "episode_description": "Technical discussion about machine learning infrastructure.",
-            "published_date": "2026-09-07T12:00:00Z",
-            "audio_url": "https://cdn.example.com/ai.mp3",
-            "canonical_url": "https://example.com/podcast/ai",
-        }
+    payload = {
+        "episode_title": "AI Architectures",
+        "episode_description": "Technical discussion about machine learning infrastructure.",
+        "published_date": "2026-09-07T12:00:00Z",
+        "audio_url": "https://cdn.example.com/ai.mp3",
+        "canonical_url": "https://example.com/podcast/ai",
+    }
+    with patch.object(EnterprisePodcastAudioSEOEngine, "generate_schema", side_effect=ValueError("Invalid schema input")):
+        response_400 = client.post("/api/v1/podcast/generate-schema", json=payload)
+        assert response_400.status_code == 400
+        assert "Invalid schema input" in response_400.json()["detail"]
+
+    with patch.object(
+        EnterprisePodcastAudioSEOEngine,
+        "generate_schema",
+        side_effect=RuntimeError("DB_PASSWORD=SECRET_SCHEMA_ERR internal trace"),
+    ):
         response = client.post("/api/v1/podcast/generate-schema", json=payload)
-        assert response.status_code == 400
-        assert "Schema Error" in response.json()["detail"]
+        assert response.status_code == 500
+        assert response.json()["detail"] == "Failed to generate podcast schema."
+        assert "SECRET_SCHEMA_ERR" not in response.text
+        assert "DB_PASSWORD" not in response.text
 
 
 def test_route_generate_webvtt_success():
@@ -651,20 +662,31 @@ def test_route_generate_webvtt_success():
 
 
 def test_route_generate_webvtt_exception():
-    with patch.object(EnterprisePodcastAudioSEOEngine, "generate_webvtt", side_effect=Exception("WebVTT Error")):
-        payload = {
-            "title": "Error Episode",
-            "segments": [
-                {
-                    "start_time": 0.0,
-                    "end_time": 10.0,
-                    "text": "Hello world.",
-                }
-            ],
-        }
+    payload = {
+        "title": "Error Episode",
+        "segments": [
+            {
+                "start_time": 0.0,
+                "end_time": 10.0,
+                "text": "Hello world.",
+            }
+        ],
+    }
+    with patch.object(EnterprisePodcastAudioSEOEngine, "generate_webvtt", side_effect=ValueError("Invalid WebVTT segment")):
+        response_400 = client.post("/api/v1/podcast/generate-webvtt", json=payload)
+        assert response_400.status_code == 400
+        assert "Invalid WebVTT segment" in response_400.json()["detail"]
+
+    with patch.object(
+        EnterprisePodcastAudioSEOEngine,
+        "generate_webvtt",
+        side_effect=RuntimeError("DB_PASSWORD=SECRET_WEBVTT_ERR internal trace"),
+    ):
         response = client.post("/api/v1/podcast/generate-webvtt", json=payload)
-        assert response.status_code == 400
-        assert "WebVTT Error" in response.json()["detail"]
+        assert response.status_code == 500
+        assert response.json()["detail"] == "Failed to generate podcast WebVTT."
+        assert "SECRET_WEBVTT_ERR" not in response.text
+        assert "DB_PASSWORD" not in response.text
 
 
 def test_route_standards_success():

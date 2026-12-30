@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from fastapi import APIRouter, HTTPException, status
 
 from src.podcast_seo import EnterprisePodcastAudioSEOEngine
@@ -23,6 +24,18 @@ router = APIRouter(prefix="/api/v1/podcast", tags=["podcast-seo"])
 _engine = EnterprisePodcastAudioSEOEngine()
 
 
+def _ensure_finite_segments(segments: list) -> None:
+    """Reject non-finite float timestamps (NaN/Infinity) in transcript segments with HTTP 422."""
+    for seg in segments:
+        for field_name in ("start_time", "end_time"):
+            val = getattr(seg, field_name, None)
+            if isinstance(val, float) and not math.isfinite(val):
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail=f"Segment {field_name} must be a finite numeric value.",
+                )
+
+
 @router.post(
     "/audit",
     response_model=PodcastAudioSEOAuditResponse,
@@ -31,6 +44,7 @@ _engine = EnterprisePodcastAudioSEOEngine()
 )
 def audit_podcast_episode_endpoint(payload: PodcastEpisodeAuditRequest) -> PodcastAudioSEOAuditResponse:
     """Evaluates audio enclosure, square artwork, spoken transcript depth, metadata and directory eligibility."""
+    _ensure_finite_segments(payload.transcript_segments)
     try:
         return _engine.audit_episode(payload)
     except HTTPException:
@@ -79,8 +93,14 @@ def generate_podcast_schema_endpoint(payload: PodcastSchemaGenerateRequest) -> P
         return _engine.generate_schema(payload)
     except HTTPException:
         raise
-    except Exception as exc:
+    except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except Exception as exc:
+        logger.error("Podcast schema generation failed: %s", exc, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to generate podcast schema.",
+        )
 
 
 @router.post(
@@ -91,12 +111,19 @@ def generate_podcast_schema_endpoint(payload: PodcastSchemaGenerateRequest) -> P
 )
 def generate_podcast_webvtt_endpoint(payload: PodcastWebVTTGenerateRequest) -> PodcastWebVTTGenerateResponse:
     """Synthesizes W3C WebVTT transcript cues for audio player synchronization and speech indexing."""
+    _ensure_finite_segments(payload.segments)
     try:
         return _engine.generate_webvtt(payload)
     except HTTPException:
         raise
-    except Exception as exc:
+    except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except Exception as exc:
+        logger.error("Podcast WebVTT generation failed: %s", exc, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to generate podcast WebVTT.",
+        )
 
 
 @router.get(
