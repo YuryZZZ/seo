@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-29 (Europe/London)  
 **Scope:** first-party README/MD/TXT files used to discuss the SEO Waterfall v4.8 runtime, plus the search-silo pipeline handshake and the production data/contract references.  
-**State:** source tree aligned and verified (TASK-128, 2026-12-29T23:31Z); deployment of the current source tree is blocked because the `leadenrich-a2b9d` linked billing account is closed and Cloud Scheduler returns `BILLING_DISABLED`. Live revision `seo-waterfall-v2-runner-00024-2n2` therefore predates the hybrid contract-input gate, brief-identity, research-brief freshness, release-bundle integrity, and public-origin integrity changes in the current tree.
+**State:** source tree aligned and verified (TASK-128, 2026-12-29T23:31Z; TASK-133 Search Silo silo-map origin integrity, 2026-12-30T00:58Z); deployment of the current source tree is blocked because the `leadenrich-a2b9d` linked billing account is closed and Cloud Scheduler returns `BILLING_DISABLED`. Live revisions `seo-waterfall-v2-runner-00024-2n2` and `search-silo-api-00049-zlg` therefore predate the hybrid contract-input gate, brief-identity, research-brief freshness, release-bundle integrity, public-origin integrity, and silo-map origin changes in the current tree.
 
 ## Decisions applied
 
@@ -42,7 +42,7 @@
 | `tests/test_public_origin_integrity.py` | **10 passed** (missing/placeholder/invalid origin omission, valid-origin round-trip, L6-502/902/903, CMS JSON-LD, HTML audit) |
 | `scripts/load_enterprise_v2_to_pg.py --dry-run` | **303 UPSERTs**; 60 active columns; 4 templates |
 | `node --test tests/generated-library.test.mjs` | **6 passed** (including legacy-banner assertion) |
-| `python -m unittest discover -s tests` (Search Silo) | **678 tests discovered**; latest run hit one local host-network `ConnectionAbortedError` after tests started (not an import error) |
+| `python -m unittest discover -s tests` (Search Silo) | **702 tests OK** in 78.771s (2026-12-30T00:58Z, TASK-133; replaces the earlier 678-discovered run with one host-network abort) |
 | Hybrid runtime tests | Added brief identity, contract external-read gating, false-completeness gating, GSC-allowance, and `raw_brief` fallback coverage in `test_research_brief_and_direct_llm.py`; added R11 validator coverage in `waterfall-contracts/tests/test_validate_contracts.py`. |
 
 ### Code implemented for the hybrid runtime
@@ -69,7 +69,7 @@
 | Remaining blockers | Real E2E artifact persistence requires an authorised paid live run (not authorised this cycle). Deployment remains blocked by the closed billing account / `BILLING_DISABLED`; live state was not altered. |
 2. **Strict contract-shaped prompt/output migration is deferred by the owner's hybrid decision.** Upstream rich field-property required reads are still governed by the existing dependency, research, evidence, and validation gates rather than a full contract read map; exact contract `output_schema` validation is not applied to the richer production field outputs. The contract harness and contract tests remain structurally complete.
 3. **External business inputs still required:** first-party evidence, Search Console property access, a publicly reachable site for `ai_access`, human review approval, and the unhealthy provider credentials/budgets remain outstanding. These are outside documentation compliance.
-4. **Search Silo full suite:** all 678 tests were discovered; the latest local run recorded one host-network connection error. Re-run after the host/network condition is restored.
+4. **Search Silo full suite:** the current local run passes **702 tests OK** (TASK-133, 2026-12-30T00:58Z); the earlier host-network connection error was not reproduced.
 5. **Legacy content blueprints:** marked legacy rather than rewritten to the 60-column architecture. The production field library, templates, contracts, and current spec are the authoritative sources.
 6. **Live-only snapshots not re-probed in this pass:** specific build IDs, the 8/14 provider-health snapshot, the `seo-geo-framework` 19/19 smoke result, and individual run timings/scores are historical until the billing block is cleared and they are re-probed. No repository-committed artifact currently reproduces those live claims.
 
@@ -104,3 +104,14 @@
 | Publish manifest & summaries | L6-502 emits empty `canonical_url` / `og:url` with an explanatory summary when no valid origin exists; L6-902/L6-903 summaries say `site origin unavailable` instead of inserting `https://example.com`. Publish-status semantics, the L1-007 dry-run scaffold and all contract/spec files are unchanged. |
 | Tests | New `tests/test_public_origin_integrity.py` **10 passed**; full waterfall pytest **398 passed**; contract suite **191 tests OK (1 skipped)**; contract validator **60 passed / 0 failed**; independent spec validator **27 passed / 0 failed**; patcher check-only **0 pending / 0 errors**. Existing gate-approval fixtures that used `example.com` canonicals now compile with valid `proof.*.example` origins. |
 | Deployment / live revision | Not deployed: re-check at 23:30 UTC shows project `billingEnabled: true` but linked account `015094-392C87-F3FF6E` `open=False`; live revision remains `seo-waterfall-v2-runner-00024-2n2` (100% traffic). Next action: restore billing, deploy the verified tree, and verify the new revision. |
+
+## TASK-133 Search Silo silo-map origin integrity closure (2026-12-30T00:58Z)
+
+| Check / change | Result |
+|---|---|
+| Gap reproduced | Probe of `silo_mapper.build_silo_map(services=["Roofing"], own_domain="", ...)` emitted `jsonld_templates` containing `https://example.com` (13 occurrences) and, with a store, `geo_2027_audit.own_domain == "example.com"` (14 occurrences). `POST /silo/map` accepts a blank/omitted `own_domain` with HTTP `200`, and `POST /silo/generate-page` stores the template JSON-LD verbatim. |
+| Origin guard | `silo_mapper._origin_domain` returns `""` for blank hosts and RFC 2606 `example.com`/`example.org`/`example.net` hosts (plus subdomains). |
+| JSON-LD templates | `_schema_jsonld_templates` emits Organization `@id`/`url`, Service `@id`/`url`/`provider`, Offer `itemOffered.url`, author `worksFor`, and Breadcrumb `item` values only when a publishable origin exists; otherwise they are omitted, never replaced with a placeholder host. Real domains keep the previous absolute URLs. |
+| GEO audit / warnings | `build_silo_map` uses the publishable origin for templates, live-enrichment `site_domain`, and `geo_2027_brief`; without an origin it keeps `geo_2027_audit: null`, sets `site.own_domain: null`, and adds a top-level `warnings` list. |
+| Tests | `search-silo/tests/test_silo_mapper.py` **8 tests OK** (4 new); full Search Silo suite **702 tests OK** in 78.771s; full waterfall pytest **398 passed**; contract suite **191 tests OK (1 skipped)**; contract validator **60 passed / 0 failed**; spec validator **27 passed / 0 failed**; patcher check-only **0 pending / 0 errors** on four specs. |
+| Deployment / live revision | Not deployed (read-only re-check 00:59 UTC): project `billingEnabled: true` but linked account `015094-392C87-F3FF6E` `open=False`; `search-silo-api` remains `search-silo-api-00049-zlg` and `seo-waterfall-v2-runner` remains `seo-waterfall-v2-runner-00024-2n2` at 100% traffic. Next action: restore billing, deploy the verified tree, verify the new revisions, and re-check `POST /silo/map` without `own_domain` (expect `warnings`, no placeholder origin). |

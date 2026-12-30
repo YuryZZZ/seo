@@ -31,9 +31,29 @@ from .store import Store
 
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
 
+_PLACEHOLDER_ORIGIN_HOSTS = ("example.com", "example.org", "example.net")
+
 
 def _slug(text: str) -> str:
     return _SLUG_RE.sub("-", (text or "").strip().lower()).strip("-")[:72] or "topic"
+
+
+def _origin_domain(domain: str) -> str:
+    """Host that may be used to build publishable absolute URLs, or '' when none is safe.
+
+    A missing host or an RFC 2606 placeholder host (example.com / example.org / example.net
+    and their subdomains) must never become a canonical/schema origin; callers omit the
+    URL-bearing fields instead of fabricating one.
+    """
+    host = (domain or "").strip().strip(".").lower()
+    if host.startswith("www."):
+        host = host[4:]
+    if not host:
+        return ""
+    for placeholder in _PLACEHOLDER_ORIGIN_HOSTS:
+        if host == placeholder or host.endswith("." + placeholder):
+            return ""
+    return host
 
 
 def _competitiveness_score(serp_domains: list[str], avg_word_count: float | None,
@@ -120,52 +140,70 @@ def _default_subtopics(service: str, country: str) -> list[dict[str, Any]]:
 
 def _schema_jsonld_templates(brand: str, domain: str, service: str, pillar_slug: str,
                              subtopics: list[dict[str, Any]]) -> dict[str, Any]:
-    """Reusable 2027-compliant JSON-LD templates (zero deprecated rich-result types)."""
-    base_url = f"https://{domain}" if domain else "https://example.com"
-    pillar_url = f"{base_url}{pillar_slug}"
+    """Reusable 2027-compliant JSON-LD templates (zero deprecated rich-result types).
+
+    Absolute URL keys are emitted only when a publishable origin is supplied; without one
+    they are omitted rather than pointing at a placeholder host.
+    """
+    base_url = f"https://{domain}" if domain else ""
+    pillar_url = f"{base_url}{pillar_slug}" if base_url else ""
+    organization: dict[str, Any] = {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": brand or domain or "Your Brand",
+        "sameAs": ["https://www.wikidata.org/wiki/REPLACE_ID", "https://www.linkedin.com/company/REPLACE"],
+    }
+    if base_url:
+        organization["@id"] = f"{base_url}/#organization"
+        organization["url"] = base_url
+    service_pillar: dict[str, Any] = {
+        "@context": "https://schema.org",
+        "@type": "Service",
+        "name": service,
+    }
+    if pillar_url:
+        service_pillar["@id"] = f"{pillar_url}#service"
+        service_pillar["url"] = pillar_url
+    if base_url:
+        service_pillar["provider"] = {"@id": f"{base_url}/#organization"}
+    offers: list[dict[str, Any]] = []
+    for st in subtopics:
+        item_offered: dict[str, Any] = {"@type": "Service", "name": st["title"]}
+        if base_url and st.get("slug"):
+            item_offered["url"] = f"{base_url}{st['slug']}"
+        offers.append({"@type": "Offer", "itemOffered": item_offered})
+    service_pillar["hasOfferCatalog"] = {
+        "@type": "OfferCatalog",
+        "name": f"{service} Sub-Services & Guides",
+        "itemListElement": offers,
+    }
+    author_entity: dict[str, Any] = {
+        "@type": "Person",
+        "name": "REPLACE_EXPERT_AUTHOR",
+        "jobTitle": f"Lead {service} Specialist",
+        "sameAs": ["https://www.linkedin.com/in/REPLACE"],
+    }
+    if base_url:
+        author_entity["worksFor"] = {"@id": f"{base_url}/#organization"}
+    crumbs = [
+        {"@type": "ListItem", "position": 1, "name": "Home"},
+        {"@type": "ListItem", "position": 2, "name": service},
+    ]
+    if base_url:
+        crumbs[0]["item"] = base_url
+        crumbs[1]["item"] = pillar_url
     return {
-        "organization": {
-            "@context": "https://schema.org",
-            "@type": "Organization",
-            "@id": f"{base_url}/#organization",
-            "name": brand or domain or "Your Brand",
-            "url": base_url,
-            "sameAs": ["https://www.wikidata.org/wiki/REPLACE_ID", "https://www.linkedin.com/company/REPLACE"],
-        },
-        "service_pillar": {
-            "@context": "https://schema.org",
-            "@type": "Service",
-            "@id": f"{pillar_url}#service",
-            "name": service,
-            "url": pillar_url,
-            "provider": {"@id": f"{base_url}/#organization"},
-            "hasOfferCatalog": {
-                "@type": "OfferCatalog",
-                "name": f"{service} Sub-Services & Guides",
-                "itemListElement": [
-                    {"@type": "Offer", "itemOffered": {"@type": "Service", "name": st["title"], "url": f"{base_url}{st['slug']}"}}
-                    for st in subtopics
-                ],
-            },
-        },
+        "organization": organization,
+        "service_pillar": service_pillar,
         "author_profile": {
             "@context": "https://schema.org",
             "@type": "ProfilePage",
-            "mainEntity": {
-                "@type": "Person",
-                "name": "REPLACE_EXPERT_AUTHOR",
-                "jobTitle": f"Lead {service} Specialist",
-                "worksFor": {"@id": f"{base_url}/#organization"},
-                "sameAs": ["https://www.linkedin.com/in/REPLACE"],
-            },
+            "mainEntity": author_entity,
         },
         "breadcrumb_template": {
             "@context": "https://schema.org",
             "@type": "BreadcrumbList",
-            "itemListElement": [
-                {"@type": "ListItem", "position": 1, "name": "Home", "item": base_url},
-                {"@type": "ListItem", "position": 2, "name": service, "item": pillar_url},
-            ],
+            "itemListElement": crumbs,
         },
         "deprecated_types_excluded": [
             "FAQPage (SERP rich result retired)", "ClaimReview", "CourseInfo",
@@ -378,8 +416,8 @@ def build_silo_map(
     clean_services = [s.strip() for s in services if s and s.strip()]
     if not clean_services:
         raise ValueError("Provide at least one service to build a silo map.")
-    own = domain_of(own_domain) if own_domain else ""
-    brand = brand_name.strip() or own or "Brand"
+    origin = _origin_domain(domain_of(own_domain) if own_domain else "")
+    brand = brand_name.strip() or origin or "Brand"
 
     silos: list[dict[str, Any]] = []
     internal_links: list[dict[str, str]] = []
@@ -388,13 +426,16 @@ def build_silo_map(
     for idx, svc in enumerate(clean_services, 1):
         p_slug = f"/services/{_slug(svc)}/"
         pillar_kw = f"{svc.lower()} {('uk' if country.lower() == 'gb' else country.lower())}".strip()
-        live = _enrich_keyword_live(store, reg, pillar_kw, country, own, service_name=svc) if live_research else {
+        live = _enrich_keyword_live(store, reg, pillar_kw, country, origin, service_name=svc) if live_research else {
             "providers_used": [], "serp_by_engine": {}, "serp_top_domains": [], "serp_top_urls": [],
             "ai_cited_domains": [], "knowledge_graph_entities": [], "ddg_entity": None,
             "monthly_search_volume": None, "domain_authority": {},
             "competitiveness": _competitiveness_score([], None, False),
         }
-        geo_packet = geo_2027_brief(store, pillar_kw, own or "example.com", country=country) if store is not None else None
+        geo_packet = (
+            geo_2027_brief(store, pillar_kw, origin, country=country)
+            if store is not None and origin else None
+        )
 
         subtopics: list[dict[str, Any]] = []
         for s_idx, st in enumerate(_default_subtopics(svc, country), 1):
@@ -461,7 +502,7 @@ def build_silo_map(
                 "domain_authority": live.get("domain_authority", {}),
             },
             "subtopics": subtopics,
-            "jsonld_templates": _schema_jsonld_templates(brand, own, svc, p_slug, subtopics),
+            "jsonld_templates": _schema_jsonld_templates(brand, origin, svc, p_slug, subtopics),
             "geo_2027_audit": geo_packet,
         }
         silos.append(silo_node)
@@ -469,9 +510,13 @@ def build_silo_map(
     return {
         "schema_version": "silo-map-2027.1",
         "generated_at": utcnow(),
+        "warnings": ([] if origin else [
+            "site origin unavailable: JSON-LD URL fields and the GEO own-domain audit are omitted; "
+            "supply a real own_domain to publish absolute schema URLs"
+        ]),
         "site": {
             "brand": brand,
-            "own_domain": own or None,
+            "own_domain": origin or None,
             "country": country,
             "language": language,
             "audience": audience or None,

@@ -1,6 +1,7 @@
 """Tests for reusable Silo Map Schema builder, WebUI Studio, and Langflow v1.12 integration."""
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 import unittest
@@ -9,6 +10,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from search_silo import api, langfuse_tracer, silo_mapper
+from search_silo.store import Store
 
 
 class SiloMapperAndStudioTests(unittest.TestCase):
@@ -80,6 +82,8 @@ class SiloMapperAndStudioTests(unittest.TestCase):
                 )
                 self.assertEqual(r_blank.status_code, 200, r_blank.text)
                 self.assertIsNotNone(r_blank.json()["db_id"])
+                self.assertNotIn("example.com", r_blank.text)
+                self.assertTrue(r_blank.json()["warnings"])
 
                 r_padded = client.post(
                     "/silo/map",
@@ -137,8 +141,98 @@ class SiloMapperAndStudioTests(unittest.TestCase):
                 self.assertEqual(r.status_code, 200, r.text)
                 body = r.json()
                 self.assertEqual(body["backend"], "gemini_grounded")
-                self.assertEqual(body["reply"], "Fallback answer")
-                self.assertIn("langflow down", body["fallback_reason"])
+        self.assertEqual(body["reply"], "Fallback answer")
+        self.assertIn("langflow down", body["fallback_reason"])
+
+
+    def test_silo_map_omits_placeholder_origin_when_own_domain_missing(self) -> None:
+        res = silo_mapper.build_silo_map(
+            services=["Roofing"],
+            own_domain="",
+            brand_name="Acme",
+            country="gb",
+            live_research=False,
+        )
+        self.assertNotIn("example.com", json.dumps(res))
+        self.assertTrue(res["warnings"])
+        first = res["silos"][0]
+        templates = first["jsonld_templates"]
+        self.assertNotIn("@id", templates["organization"])
+        self.assertNotIn("url", templates["organization"])
+        self.assertNotIn("@id", templates["service_pillar"])
+        self.assertNotIn("url", templates["service_pillar"])
+        self.assertNotIn("provider", templates["service_pillar"])
+        for offer in templates["service_pillar"]["hasOfferCatalog"]["itemListElement"]:
+            self.assertNotIn("url", offer["itemOffered"])
+        self.assertNotIn("worksFor", templates["author_profile"]["mainEntity"])
+        for crumb in templates["breadcrumb_template"]["itemListElement"]:
+            self.assertNotIn("item", crumb)
+        self.assertIsNone(first["geo_2027_audit"])
+
+    def test_silo_map_placeholder_own_domain_is_not_used_as_origin(self) -> None:
+        for domain in ("example.com", "www.example.com", "sub.example.org", "example.net"):
+            with self.subTest(domain=domain):
+                res = silo_mapper.build_silo_map(
+                    services=["Roofing"],
+                    own_domain=domain,
+                    brand_name="Acme",
+                    country="gb",
+                    live_research=False,
+                )
+                self.assertNotIn("example.com", json.dumps(res))
+                self.assertNotIn("example.org", json.dumps(res))
+                self.assertNotIn("example.net", json.dumps(res))
+                self.assertIsNone(res["site"]["own_domain"])
+                self.assertTrue(res["warnings"])
+                first = res["silos"][0]
+                self.assertIsNone(first["geo_2027_audit"])
+                template = first["jsonld_templates"]
+                self.assertNotIn("url", template["organization"])
+                self.assertNotIn("item", template["breadcrumb_template"]["itemListElement"][0])
+
+    def test_silo_map_reports_omitted_geo_audit_with_store_and_no_origin(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Store(os.path.join(tmp, "silo.db"))
+            try:
+                res = silo_mapper.build_silo_map(
+                    services=["Roofing"],
+                    own_domain="",
+                    brand_name="Acme",
+                    country="gb",
+                    live_research=False,
+                    store=store,
+                )
+            finally:
+                store.close()
+        self.assertIsNone(res["silos"][0]["geo_2027_audit"])
+        self.assertTrue(res["warnings"])
+
+    def test_silo_map_real_domain_keeps_absolute_urls_and_geo_own_domain(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Store(os.path.join(tmp, "silo.db"))
+            try:
+                res = silo_mapper.build_silo_map(
+                    services=["Roofing"],
+                    own_domain="acme.example",
+                    brand_name="Acme",
+                    country="gb",
+                    live_research=False,
+                    store=store,
+                )
+            finally:
+                store.close()
+        self.assertEqual(res["warnings"], [])
+        self.assertEqual(res["site"]["own_domain"], "acme.example")
+        first = res["silos"][0]
+        templates = first["jsonld_templates"]
+        self.assertEqual(templates["organization"]["url"], "https://acme.example")
+        self.assertEqual(templates["organization"]["@id"], "https://acme.example/#organization")
+        self.assertEqual(templates["service_pillar"]["url"], "https://acme.example/services/roofing/")
+        self.assertEqual(
+            templates["breadcrumb_template"]["itemListElement"][0]["item"],
+            "https://acme.example",
+        )
+        self.assertEqual(first["geo_2027_audit"]["own_domain"], "acme.example")
 
 
     def test_langfuse_tracer_config_and_batch_send(self) -> None:
