@@ -51,6 +51,8 @@ async def parse_sitemap_endpoint(
             raise ValueError("Sitemap XML content cannot be empty.")
 
         return engine.parse_sitemap(request)
+    except HTTPException:
+        raise
     except ValueError as e:
         logger.warning(f"Validation error in sitemap parse request: {e}")
         raise HTTPException(
@@ -61,7 +63,7 @@ async def parse_sitemap_endpoint(
         logger.error(f"Unexpected error parsing sitemap: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Internal server error parsing sitemap: {e}",
+            detail="Internal server error parsing sitemap.",
         )
 
 
@@ -87,6 +89,8 @@ async def audit_parity_endpoint(
             raise ValueError("crawled_pages list cannot be empty.")
 
         return engine.audit_parity(request)
+    except HTTPException:
+        raise
     except ValueError as e:
         logger.warning(f"Validation error in sitemap parity request: {e}")
         raise HTTPException(
@@ -97,7 +101,7 @@ async def audit_parity_endpoint(
         logger.error(f"Unexpected error auditing sitemap parity: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Internal server error auditing sitemap parity: {e}",
+            detail="Internal server error auditing sitemap parity.",
         )
 
 
@@ -124,6 +128,8 @@ async def generate_sitemap_endpoint(
                 raise ValueError("urls list cannot be empty when is_index=False.")
 
         return engine.generate_sitemap(request)
+    except HTTPException:
+        raise
     except ValueError as e:
         logger.warning(f"Validation error in sitemap generate request: {e}")
         raise HTTPException(
@@ -134,7 +140,7 @@ async def generate_sitemap_endpoint(
         logger.error(f"Unexpected error generating sitemap: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Internal server error generating sitemap: {e}",
+            detail="Internal server error generating sitemap.",
         )
 
 
@@ -152,9 +158,11 @@ async def get_standards_endpoint() -> SitemapStandardsResponse:
     """Retrieve authoritative sitemap protocol specifications and extension schemas."""
     try:
         return engine.get_standards()
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Unexpected error retrieving sitemap standards: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Internal server error retrieving sitemap standards: {e}",
+            detail="Internal server error retrieving sitemap standards.",
         )

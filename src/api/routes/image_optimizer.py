@@ -49,6 +49,8 @@ async def audit_images_endpoint(request: ImageAuditRequest) -> ImageAuditRespons
             raise ValueError("page_url cannot be empty.")
 
         return engine.audit_images(request)
+    except HTTPException:
+        raise
     except ValueError as e:
         logger.warning(f"Validation error in image audit: {e}")
         raise HTTPException(
@@ -59,7 +61,7 @@ async def audit_images_endpoint(request: ImageAuditRequest) -> ImageAuditRespons
         logger.error(f"Unexpected error in image audit: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Internal error processing image audit: {str(e)}",
+            detail="Internal error processing image audit.",
         )
 
 
@@ -84,6 +86,8 @@ async def generate_responsive_markup_endpoint(
             raise ValueError("Width and height must be positive integers.")
 
         return engine.generate_responsive_markup(request)
+    except HTTPException:
+        raise
     except ValueError as e:
         logger.warning(f"Validation error in responsive markup generation: {e}")
         raise HTTPException(
@@ -94,7 +98,7 @@ async def generate_responsive_markup_endpoint(
         logger.error(f"Unexpected error generating responsive markup: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Internal error generating responsive markup: {str(e)}",
+            detail="Internal error generating responsive markup.",
         )
 
 
@@ -121,6 +125,8 @@ async def generate_server_rules_endpoint(
             raise ValueError(f"Invalid server_type '{request.server_type}'. Supported: {sorted(list(valid_servers))}")
 
         return engine.generate_server_rules(request)
+    except HTTPException:
+        raise
     except ValueError as e:
         logger.warning(f"Validation error in server rules generation: {e}")
         raise HTTPException(
@@ -131,7 +137,7 @@ async def generate_server_rules_endpoint(
         logger.error(f"Unexpected error generating server rules: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Internal error generating server rules: {str(e)}",
+            detail="Internal error generating server rules.",
         )
 
 
@@ -146,9 +152,11 @@ async def get_standards_endpoint() -> ImageStandardsResponse:
     """Retrieve authoritative benchmarks and guidelines for image optimization."""
     try:
         return engine.get_standards()
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Unexpected error retrieving standards: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Internal error retrieving image standards: {str(e)}",
+            detail="Internal error retrieving image standards.",
         )

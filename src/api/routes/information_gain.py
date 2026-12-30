@@ -59,6 +59,8 @@ async def audit_information_gain_endpoint(
             reference_year=request.reference_year,
             competitor_corpus=request.competitor_corpus,
         )
+    except HTTPException:
+        raise
     except ValueError as e:
         logger.warning(f"Validation error in Information Gain audit: {e}")
         raise HTTPException(
@@ -69,7 +71,7 @@ async def audit_information_gain_endpoint(
         logger.error(f"Error executing Information Gain audit: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to execute Information Gain audit: {str(e)}",
+            detail="Failed to execute Information Gain audit.",
         )
 
 
@@ -98,6 +100,8 @@ async def evaluate_freshness_decay_endpoint(
             publication_date=request.publication_date,
             reference_year=request.reference_year,
         )
+    except HTTPException:
+        raise
     except ValueError as e:
         logger.warning(f"Validation error in Freshness Decay evaluation: {e}")
         raise HTTPException(
@@ -108,7 +112,7 @@ async def evaluate_freshness_decay_endpoint(
         logger.error(f"Error executing Freshness Decay evaluation: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to evaluate content decay: {str(e)}",
+            detail="Failed to evaluate content decay.",
         )
 
 
@@ -141,6 +145,8 @@ async def compare_information_gain_endpoint(
             competitor_contents=request.competitor_contents,
             target_query=request.target_query,
         )
+    except HTTPException:
+        raise
     except ValueError as e:
         logger.warning(f"Validation error in competitor comparison: {e}")
         raise HTTPException(
@@ -151,7 +157,7 @@ async def compare_information_gain_endpoint(
         logger.error(f"Error executing competitor comparison: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to execute competitor comparison: {str(e)}",
+            detail="Failed to execute competitor comparison.",
         )
 
 
@@ -169,9 +175,11 @@ async def get_information_gain_catalog_endpoint() -> InformationGainCatalogRespo
     """Retrieve catalog of guidelines, clichés, and patent heuristics."""
     try:
         return engine.get_catalog()
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error retrieving Information Gain catalog: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve catalog: {str(e)}",
+            detail="Failed to retrieve catalog.",
         )

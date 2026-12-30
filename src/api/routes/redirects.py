@@ -38,6 +38,8 @@ def trace_redirect_path(request: RedirectTraceRequest) -> RedirectTraceResult:
 
     try:
         return RedirectEngine.trace_path(request)
+    except HTTPException:
+        raise
     except ValueError as e:
         logger.warning(f"Validation error tracing redirect path: {e}")
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
@@ -45,7 +47,7 @@ def trace_redirect_path(request: RedirectTraceRequest) -> RedirectTraceResult:
         logger.error(f"Unexpected error tracing redirect path: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to trace redirect path: {str(e)}",
+            detail="Failed to trace redirect path.",
         )
 
 
@@ -59,6 +61,8 @@ def audit_redirect_batch(request: RedirectBatchAuditRequest) -> RedirectBatchAud
     """Audit a collection of redirect traces to identify systemic chains, loops, and crawl waste."""
     try:
         return RedirectEngine.audit_batch(request)
+    except HTTPException:
+        raise
     except ValueError as e:
         logger.warning(f"Validation error during batch redirect audit: {e}")
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
@@ -66,7 +70,7 @@ def audit_redirect_batch(request: RedirectBatchAuditRequest) -> RedirectBatchAud
         logger.error(f"Unexpected error during batch redirect audit: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to audit redirect batch: {str(e)}",
+            detail="Failed to audit redirect batch.",
         )
 
 
@@ -86,6 +90,8 @@ def generate_redirect_rules(request: RedirectRuleGenerateRequest) -> RedirectRul
 
     try:
         return RedirectEngine.generate_server_rules(request)
+    except HTTPException:
+        raise
     except ValueError as e:
         logger.warning(f"Validation error generating server rules: {e}")
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
@@ -93,7 +99,7 @@ def generate_redirect_rules(request: RedirectRuleGenerateRequest) -> RedirectRul
         logger.error(f"Unexpected error generating server rules: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate server rules: {str(e)}",
+            detail="Failed to generate server rules.",
         )
 
 
@@ -107,9 +113,11 @@ def get_redirect_standards_catalog() -> RedirectStandardsCatalogResponse:
     """Retrieve reference catalog of HTTP redirect status codes, Google crawl depth limits, and server templates."""
     try:
         return RedirectEngine.get_standards_catalog()
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Unexpected error retrieving redirect standards: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to fetch redirect standards catalog: {str(e)}",
+            detail="Failed to fetch redirect standards catalog.",
         )

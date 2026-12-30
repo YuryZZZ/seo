@@ -57,6 +57,8 @@ async def audit_nap_endpoint(request: NAPAuditRequest) -> NAPAuditResponse:
             raise ValueError("canonical_location.address.locality cannot be empty.")
 
         return engine.audit_nap_consistency(request)
+    except HTTPException:
+        raise
     except ValueError as e:
         logger.warning(f"Validation error in NAP audit: {e}")
         raise HTTPException(
@@ -67,7 +69,7 @@ async def audit_nap_endpoint(request: NAPAuditRequest) -> NAPAuditResponse:
         logger.error(f"Unexpected error in NAP audit: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to complete NAP consistency audit: {str(e)}",
+            detail="Failed to complete NAP consistency audit.",
         )
 
 
@@ -97,6 +99,8 @@ async def generate_schema_endpoint(
             raise ValueError("Business street address cannot be empty.")
 
         return engine.generate_local_business_schema(request)
+    except HTTPException:
+        raise
     except ValueError as e:
         logger.warning(f"Validation error in Schema.org LocalBusiness generation: {e}")
         raise HTTPException(
@@ -107,7 +111,7 @@ async def generate_schema_endpoint(
         logger.error(f"Unexpected error in Schema.org LocalBusiness generation: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate LocalBusiness structured data: {str(e)}",
+            detail="Failed to generate LocalBusiness structured data.",
         )
 
 
@@ -135,6 +139,8 @@ async def audit_page_endpoint(request: LocalPageAuditRequest) -> LocalPageAuditR
             raise ValueError("body_text cannot be empty.")
 
         return engine.audit_local_landing_page(request)
+    except HTTPException:
+        raise
     except ValueError as e:
         logger.warning(f"Validation error in local landing page audit: {e}")
         raise HTTPException(
@@ -145,7 +151,7 @@ async def audit_page_endpoint(request: LocalPageAuditRequest) -> LocalPageAuditR
         logger.error(f"Unexpected error in local landing page audit: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to audit local landing page: {str(e)}",
+            detail="Failed to audit local landing page.",
         )
 
 
@@ -160,9 +166,11 @@ async def get_standards_endpoint() -> LocalStandardsResponse:
     """Retrieve authoritative Local SEO standards."""
     try:
         return engine.get_standards()
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Unexpected error retrieving local SEO standards: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve local SEO standards: {str(e)}",
+            detail="Failed to retrieve local SEO standards.",
         )
