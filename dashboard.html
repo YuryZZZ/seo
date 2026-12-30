@@ -6,25 +6,40 @@
     <title>SEO/GEO API Dashboard</title>
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #f4f7f6; color: #333; margin: 0; padding: 20px; }
-        .container { max-width: 920px; margin: 0 auto; background: white; padding: 24px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .container { max-width: 960px; margin: 0 auto; background: white; padding: 24px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
         h1 { border-bottom: 2px solid #0070f3; padding-bottom: 10px; margin-top: 0; }
-        h3 { margin-top: 20px; }
-        .status-card { background: #fafafa; border: 1px solid #ddd; padding: 15px; border-radius: 5px; margin-bottom: 15px; }
+        h3 { margin-top: 0; margin-bottom: 10px; }
+        .status-card { background: #fafafa; border: 1px solid #ddd; padding: 16px; border-radius: 6px; margin-bottom: 16px; }
+        .card-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
         .success { color: #2e7d32; font-weight: bold; }
         .error { color: #d32f2f; font-weight: bold; }
-        .muted { color: #555; font-size: 14px; }
-        .btn { display: inline-block; background: #0070f3; color: white; padding: 10px 15px; text-decoration: none; border-radius: 5px; border: none; cursor: pointer; font-size: 14px; }
-        .btn:hover { background: #005bb5; }
+        .muted { color: #555; font-size: 14px; margin: 6px 0 12px; }
+        .btn { display: inline-block; background: #0070f3; color: white; padding: 9px 14px; text-decoration: none; border-radius: 5px; border: none; cursor: pointer; font-size: 14px; }
+        .btn:hover:not(:disabled) { background: #005bb5; }
+        .btn:disabled { opacity: 0.55; cursor: not-allowed; }
         .nav-links { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
-        .btn-secondary { display: inline-block; background: #1e293b; color: white; padding: 9px 14px; text-decoration: none; border-radius: 5px; font-size: 14px; }
-        .btn-secondary:hover { background: #0f172a; }
-        #metrics, .cc-metrics { display: flex; gap: 15px; flex-wrap: wrap; margin-bottom: 12px; }
-        .metric-box { flex: 1; min-width: 180px; background: #e3f2fd; padding: 15px; border-radius: 5px; text-align: center; border: 1px solid #bbdefb; }
-        .metric-value { font-size: 24px; font-weight: bold; margin: 10px 0; color: #1565c0; }
+        .btn-secondary { display: inline-block; background: #1e293b; color: white; padding: 9px 14px; text-decoration: none; border-radius: 5px; border: none; cursor: pointer; font-size: 14px; }
+        .btn-secondary:hover:not(:disabled) { background: #0f172a; }
+        .btn-secondary:disabled { opacity: 0.55; cursor: not-allowed; }
+        #metrics, .cc-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 12px; }
+        .metric-box { background: #e3f2fd; padding: 14px; border-radius: 5px; text-align: center; border: 1px solid #bbdefb; }
+        .metric-label { font-size: 13px; color: #334155; }
+        .metric-value { font-size: 22px; font-weight: bold; margin: 8px 0 2px; color: #1565c0; }
         .pill-list { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; padding: 0; list-style: none; }
         .pill { background: #eef2ff; color: #1e3a8a; border: 1px solid #c7d2fe; border-radius: 999px; padding: 4px 10px; font-size: 13px; }
-        .family-list { margin: 8px 0 0; padding-left: 18px; font-size: 14px; }
-        .family-list li { margin-bottom: 6px; }
+        .family-list, .bp-list { margin: 8px 0 12px; padding-left: 18px; font-size: 14px; }
+        .family-list li, .bp-list li { margin-bottom: 6px; }
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 12px; }
+        .field-group { display: flex; flex-direction: column; gap: 5px; }
+        .field-group label { font-size: 13px; font-weight: 600; color: #1e293b; }
+        .field-group select, .field-group input { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 14px; background: white; color: #0f172a; }
+        .action-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+        .bp-result { margin-top: 14px; padding-top: 14px; border-top: 1px solid #e2e8f0; }
+        .bp-result[hidden] { display: none; }
+        .bp-meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-bottom: 12px; }
+        .bp-meta-item { background: white; border: 1px solid #e2e8f0; border-radius: 5px; padding: 10px; font-size: 13px; }
+        .bp-meta-item strong { display: block; color: #475569; margin-bottom: 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; }
+        .code-block { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 12px; line-height: 1.5; max-height: 320px; margin: 8px 0 0; }
     </style>
 </head>
 <body>
@@ -32,8 +47,10 @@
         <h1>SEO/GEO API Dashboard</h1>
 
         <div class="status-card">
-            <h3>API Status: <span id="api-status">Checking...</span></h3>
-            <button class="btn" type="button" onclick="refreshAll()">Refresh Status</button>
+            <div class="card-header">
+                <h3>API Status: <span id="api-status">Checking...</span></h3>
+                <button class="btn" type="button" id="btn-refresh-all" onclick="refreshAll()">Refresh Status</button>
+            </div>
             <div class="nav-links" aria-label="Local Studio Navigation">
                 <a class="btn-secondary" id="link-search-silo" href="http://127.0.0.1:8081/" target="_blank" rel="noopener noreferrer">Search Silo Studio (8081)</a>
                 <a class="btn-secondary" id="link-waterfall-studio" href="http://127.0.0.1:8082/v2/studio" target="_blank" rel="noopener noreferrer">Waterfall Studio (8082)</a>
@@ -41,19 +58,120 @@
             </div>
         </div>
 
-        <h3>Performance Profile</h3>
-        <div id="metrics">
-            <div class="metric-box">
-                <div>CPU Usage</div>
-                <div class="metric-value" id="cpu-val">- %</div>
+        <div class="status-card" id="runtime-profile-card">
+            <div class="card-header">
+                <h3>Live Runtime Profile</h3>
+                <button class="btn-secondary" type="button" id="btn-refresh-profile" onclick="loadRuntimeProfile()">Refresh Profile</button>
             </div>
-            <div class="metric-box">
-                <div>Memory RSS</div>
-                <div class="metric-value" id="mem-val">- MB</div>
+            <p class="muted" id="profile-status">Fetching local runtime metrics from /api/v1/profile...</p>
+            <div id="metrics">
+                <div class="metric-box">
+                    <div class="metric-label">CPU Usage</div>
+                    <div class="metric-value" id="cpu-val">- %</div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-label">Memory RSS</div>
+                    <div class="metric-value" id="mem-val">- MB</div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-label">Memory VMS</div>
+                    <div class="metric-value" id="vms-val">- MB</div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-label">Active Threads</div>
+                    <div class="metric-value" id="thread-val">-</div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-label">Process PID</div>
+                    <div class="metric-value" id="pid-val">-</div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-label">Telemetry Source</div>
+                    <div class="metric-value" id="psutil-val">-</div>
+                </div>
             </div>
-            <div class="metric-box">
-                <div>Active Threads</div>
-                <div class="metric-value" id="thread-val">-</div>
+        </div>
+
+        <div class="status-card" id="blueprint-builder-card">
+            <div class="card-header">
+                <h3>Costs &amp; Contracts Blueprint Builder</h3>
+                <span class="pill" id="bp-matrix-badge">Loading matrix...</span>
+            </div>
+            <p class="muted" id="bp-preload-status">Loading preloaded clause families and page types...</p>
+
+            <form id="blueprint-form">
+                <div class="form-grid">
+                    <div class="field-group">
+                        <label for="bp-clause-family">Clause Family</label>
+                        <select id="bp-clause-family" name="clause_family" required></select>
+                    </div>
+                    <div class="field-group">
+                        <label for="bp-page-type">Service Child Page Type</label>
+                        <select id="bp-page-type" name="page_type" required></select>
+                    </div>
+                    <div class="field-group">
+                        <label for="bp-location">Target Location</label>
+                        <input id="bp-location" name="location" type="text" value="United Kingdom" placeholder="United Kingdom">
+                    </div>
+                    <div class="field-group">
+                        <label for="bp-own-domain">Own Domain Override (Optional)</label>
+                        <input id="bp-own-domain" name="own_domain" type="text" placeholder="Default preloaded domain">
+                    </div>
+                </div>
+                <div class="action-row">
+                    <button class="btn" type="submit" id="bp-generate-btn">Generate Blueprint</button>
+                    <button class="btn-secondary" type="button" id="bp-copy-payload-btn" disabled>Copy Waterfall Payload</button>
+                    <span class="muted" id="bp-status">Select a clause family and page type to generate a deterministic brief.</span>
+                </div>
+            </form>
+
+            <div class="bp-result" id="bp-result" hidden>
+                <div class="bp-meta-grid">
+                    <div class="bp-meta-item">
+                        <strong>Title</strong>
+                        <span id="bp-out-title">-</span>
+                    </div>
+                    <div class="bp-meta-item">
+                        <strong>H1</strong>
+                        <span id="bp-out-h1">-</span>
+                    </div>
+                    <div class="bp-meta-item">
+                        <strong>Target Keyword</strong>
+                        <span id="bp-out-keyword">-</span>
+                    </div>
+                    <div class="bp-meta-item">
+                        <strong>Canonical URL</strong>
+                        <span id="bp-out-canonical">-</span>
+                    </div>
+                    <div class="bp-meta-item">
+                        <strong>Target Word Count</strong>
+                        <span id="bp-out-word-count">-</span>
+                    </div>
+                    <div class="bp-meta-item">
+                        <strong>Meta Description</strong>
+                        <span id="bp-out-meta">-</span>
+                    </div>
+                </div>
+
+                <div>
+                    <strong>Recommended Schema Types</strong>
+                    <ul class="pill-list" id="bp-out-schemas"></ul>
+                </div>
+
+                <div>
+                    <strong>Required Sections</strong>
+                    <ol class="bp-list" id="bp-out-sections"></ol>
+                </div>
+
+                <div>
+                    <strong>Deterministic Internal Links</strong>
+                    <ul class="bp-list" id="bp-out-links"></ul>
+                </div>
+
+                <div>
+                    <strong>Waterfall /v2/generate-masterpiece Payload Template</strong>
+                    <pre class="code-block" id="bp-out-waterfall-payload"></pre>
+                </div>
             </div>
         </div>
 
@@ -62,15 +180,15 @@
             <p class="muted" id="cc-status">Loading local summary...</p>
             <div class="cc-metrics">
                 <div class="metric-box">
-                    <div>Clause Families</div>
+                    <div class="metric-label">Clause Families</div>
                     <div class="metric-value" id="cc-families-count">-</div>
                 </div>
                 <div class="metric-box">
-                    <div>Child Page Types</div>
+                    <div class="metric-label">Child Page Types</div>
                     <div class="metric-value" id="cc-page-types-count">-</div>
                 </div>
                 <div class="metric-box">
-                    <div>Clause Signals</div>
+                    <div class="metric-label">Clause Signals</div>
                     <div class="metric-value" id="cc-signals-count">-</div>
                 </div>
             </div>
@@ -86,34 +204,60 @@
     </div>
 
     <script>
+        let latestWaterfallPayloadText = "";
+
+        function formatFinite(value, decimals) {
+            const num = Number(value);
+            if (!Number.isFinite(num)) {
+                return "-";
+            }
+            return typeof decimals === "number" ? num.toFixed(decimals) : String(num);
+        }
+
+        async function loadRuntimeProfile() {
+            const profileStatus = document.getElementById('profile-status');
+            try {
+                const profRes = await fetch('/api/v1/profile');
+                if (!profRes.ok) {
+                    throw new Error("Profile request failed: " + profRes.status);
+                }
+                const profData = await profRes.json();
+                document.getElementById('cpu-val').textContent = formatFinite(profData.cpu_percent, 1) + " %";
+                document.getElementById('mem-val').textContent = formatFinite(profData.memory_rss_mb, 2) + " MB";
+                document.getElementById('vms-val').textContent = formatFinite(profData.memory_vms_mb, 2) + " MB";
+                document.getElementById('thread-val').textContent = formatFinite(profData.threads);
+                document.getElementById('pid-val').textContent = formatFinite(profData.pid);
+                const modeLabel = profData.psutil_available ? "psutil" : "stdlib";
+                document.getElementById('psutil-val').textContent = modeLabel;
+                profileStatus.textContent = "Live local runtime metrics updated (" + modeLabel + " mode, zero-GCP).";
+                profileStatus.className = "muted";
+            } catch (err) {
+                profileStatus.textContent = "Unable to load live runtime profile.";
+                profileStatus.className = "error";
+                console.error(err);
+            }
+        }
+
         async function checkStatus() {
             const statusEl = document.getElementById('api-status');
             statusEl.textContent = "Checking...";
             statusEl.className = "";
 
             try {
-                // Check health
                 const res = await fetch('/health');
                 if (res.ok) {
                     statusEl.textContent = "Online";
                     statusEl.className = "success";
                 } else {
-                    throw new Error("Not OK");
-                }
-
-                // Fetch profile
-                const profRes = await fetch('/api/v1/profile');
-                if (profRes.ok) {
-                    const profData = await profRes.json();
-                    document.getElementById('cpu-val').textContent = profData.cpu_percent + " %";
-                    document.getElementById('mem-val').textContent = Number(profData.memory_rss_mb).toFixed(2) + " MB";
-                    document.getElementById('thread-val').textContent = String(profData.threads);
+                    throw new Error("Health check returned " + res.status);
                 }
             } catch (err) {
                 statusEl.textContent = "Offline / Error";
                 statusEl.className = "error";
                 console.error(err);
             }
+
+            await loadRuntimeProfile();
         }
 
         function safeHttpUrl(candidate) {
@@ -129,6 +273,185 @@
                 return null;
             }
             return null;
+        }
+
+        function renderPillList(container, items) {
+            container.replaceChildren();
+            for (const item of (items || [])) {
+                const li = document.createElement('li');
+                li.className = 'pill';
+                li.textContent = String(item);
+                container.appendChild(li);
+            }
+        }
+
+        async function loadBlueprintPreload() {
+            const statusEl = document.getElementById('bp-preload-status');
+            const badgeEl = document.getElementById('bp-matrix-badge');
+            const clauseSelect = document.getElementById('bp-clause-family');
+            const pageTypeSelect = document.getElementById('bp-page-type');
+            const domainInput = document.getElementById('bp-own-domain');
+            const locationInput = document.getElementById('bp-location');
+
+            statusEl.textContent = "Loading preloaded clause families and page types...";
+            try {
+                const res = await fetch('/api/v1/local/preload/costs-contracts');
+                if (!res.ok) {
+                    throw new Error("Preload request failed: " + res.status);
+                }
+                const data = await res.json();
+                const families = data.clause_families || [];
+                const pageTypes = data.service_child_page_types || [];
+
+                const prevClause = clauseSelect.value;
+                const prevPageType = pageTypeSelect.value;
+
+                clauseSelect.replaceChildren();
+                for (const family of families) {
+                    const opt = document.createElement('option');
+                    opt.value = String(family.id || '');
+                    const label = family.label ? String(family.label) + " (" + String(family.id || '') + ")" : String(family.id || '');
+                    opt.textContent = label;
+                    clauseSelect.appendChild(opt);
+                }
+                if (prevClause) {
+                    clauseSelect.value = prevClause;
+                }
+
+                pageTypeSelect.replaceChildren();
+                for (const pt of pageTypes) {
+                    const opt = document.createElement('option');
+                    opt.value = String(pt);
+                    opt.textContent = String(pt);
+                    pageTypeSelect.appendChild(opt);
+                }
+                if (prevPageType) {
+                    pageTypeSelect.value = prevPageType;
+                }
+
+                if (data.target_domain) {
+                    domainInput.placeholder = String(data.target_domain);
+                }
+                if (data.preset && data.preset.location && !locationInput.value.trim()) {
+                    locationInput.value = String(data.preset.location);
+                }
+
+                const matrixCount = data.blueprint_matrix_count ?? (families.length * pageTypes.length);
+                badgeEl.textContent = String(matrixCount) + " deterministic blueprints";
+                statusEl.textContent = "Preset ready: " + String((data.preset && data.preset.name) || "Costs & Contracts") + " (" + String(data.target_domain || "") + ").";
+            } catch (err) {
+                badgeEl.textContent = "Preload unavailable";
+                statusEl.textContent = "Unable to load preloaded Costs & Contracts options.";
+                console.error(err);
+            }
+        }
+
+        function renderBlueprintOutput(blueprint) {
+            const resultEl = document.getElementById('bp-result');
+            document.getElementById('bp-out-title').textContent = String(blueprint.title || '-');
+            document.getElementById('bp-out-h1').textContent = String(blueprint.h1 || '-');
+            document.getElementById('bp-out-keyword').textContent = String(blueprint.target_keyword || '-');
+            document.getElementById('bp-out-canonical').textContent = String(blueprint.canonical_url || '-');
+            document.getElementById('bp-out-word-count').textContent = formatFinite(blueprint.target_word_count) + " words";
+            document.getElementById('bp-out-meta').textContent = String(blueprint.meta_description || '-');
+
+            renderPillList(document.getElementById('bp-out-schemas'), blueprint.recommended_schema_types || []);
+
+            const sectionsEl = document.getElementById('bp-out-sections');
+            sectionsEl.replaceChildren();
+            for (const section of (blueprint.required_sections || [])) {
+                const li = document.createElement('li');
+                li.textContent = String(section);
+                sectionsEl.appendChild(li);
+            }
+
+            const linksEl = document.getElementById('bp-out-links');
+            linksEl.replaceChildren();
+            for (const link of (blueprint.internal_links || [])) {
+                const li = document.createElement('li');
+                const strong = document.createElement('strong');
+                strong.textContent = String(link.relation || 'link');
+                li.appendChild(strong);
+                li.appendChild(document.createTextNode(': ' + String(link.anchor || '') + ' -> ' + String(link.to || '')));
+                linksEl.appendChild(li);
+            }
+
+            const waterfallTemplate = blueprint.waterfall_payload_template || {};
+            latestWaterfallPayloadText = JSON.stringify(waterfallTemplate, null, 2);
+            document.getElementById('bp-out-waterfall-payload').textContent = latestWaterfallPayloadText;
+            document.getElementById('bp-copy-payload-btn').disabled = !latestWaterfallPayloadText;
+            resultEl.hidden = false;
+        }
+
+        async function generateBlueprint(event) {
+            if (event && typeof event.preventDefault === 'function') {
+                event.preventDefault();
+            }
+            const statusEl = document.getElementById('bp-status');
+            const generateBtn = document.getElementById('bp-generate-btn');
+            const clauseFamily = document.getElementById('bp-clause-family').value;
+            const pageType = document.getElementById('bp-page-type').value;
+            const locationVal = document.getElementById('bp-location').value.trim();
+            const ownDomainVal = document.getElementById('bp-own-domain').value.trim();
+
+            const payload = {
+                clause_family: clauseFamily,
+                page_type: pageType,
+            };
+            if (locationVal) {
+                payload.location = locationVal;
+            }
+            if (ownDomainVal) {
+                payload.own_domain = ownDomainVal;
+            }
+
+            generateBtn.disabled = true;
+            statusEl.textContent = "Generating deterministic blueprint...";
+            statusEl.className = "muted";
+
+            try {
+                const res = await fetch('/api/v1/local/preload/costs-contracts/blueprint', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    const errMsg = (data && data.detail && data.detail.message) ? String(data.detail.message) : ("Request failed: " + res.status);
+                    throw new Error(errMsg);
+                }
+                renderBlueprintOutput(data);
+                statusEl.textContent = "Blueprint generated for " + String(data.clause_family) + " / " + String(data.page_type) + ".";
+                statusEl.className = "success";
+            } catch (err) {
+                statusEl.textContent = "Blueprint error: " + String(err && err.message ? err.message : err);
+                statusEl.className = "error";
+                console.error(err);
+            } finally {
+                generateBtn.disabled = false;
+            }
+        }
+
+        async function copyWaterfallPayload() {
+            const statusEl = document.getElementById('bp-status');
+            if (!latestWaterfallPayloadText) {
+                statusEl.textContent = "Generate a blueprint before copying the Waterfall payload.";
+                return;
+            }
+            try {
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                    await navigator.clipboard.writeText(latestWaterfallPayloadText);
+                    statusEl.textContent = "Copied Waterfall /v2/generate-masterpiece payload to clipboard.";
+                    statusEl.className = "success";
+                } else {
+                    statusEl.textContent = "Clipboard API unavailable in this browser context; copy from the preview box below.";
+                    statusEl.className = "muted";
+                }
+            } catch (err) {
+                statusEl.textContent = "Clipboard copy failed; select and copy from the preview box below.";
+                statusEl.className = "error";
+                console.error(err);
+            }
         }
 
         async function loadCostsContractsSummary() {
@@ -161,13 +484,7 @@
                 document.getElementById('cc-page-types-count').textContent = String(counts.service_child_page_types ?? 0);
                 document.getElementById('cc-signals-count').textContent = String(counts.total_clause_signals ?? 0);
 
-                pageTypesList.replaceChildren();
-                for (const pageType of (data.service_child_page_types || [])) {
-                    const li = document.createElement('li');
-                    li.className = 'pill';
-                    li.textContent = String(pageType);
-                    pageTypesList.appendChild(li);
-                }
+                renderPillList(pageTypesList, data.service_child_page_types || []);
 
                 familiesList.replaceChildren();
                 for (const family of (data.clause_families || [])) {
@@ -196,13 +513,27 @@
             }
         }
 
+        function bindEvents() {
+            const form = document.getElementById('blueprint-form');
+            if (form) {
+                form.addEventListener('submit', generateBlueprint);
+            }
+            const copyBtn = document.getElementById('bp-copy-payload-btn');
+            if (copyBtn) {
+                copyBtn.addEventListener('click', copyWaterfallPayload);
+            }
+        }
+
         function refreshAll() {
             checkStatus();
+            loadBlueprintPreload();
             loadCostsContractsSummary();
         }
 
-        // Initial load
-        window.onload = refreshAll;
+        window.addEventListener('DOMContentLoaded', function () {
+            bindEvents();
+            refreshAll();
+        });
     </script>
 </body>
 </html>
