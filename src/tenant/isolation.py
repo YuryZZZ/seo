@@ -4,8 +4,8 @@ Provides data isolation and encryption for multi-tenant environments.
 import hashlib
 import json
 import logging
-from typing import Dict, Any, Optional
-from datetime import datetime
+from typing import Dict, Any, List, Optional
+from datetime import datetime, timezone
 import uuid
 
 try:
@@ -164,7 +164,7 @@ class TenantIsolation:
             resource: Resource identifier
         """
         audit_entry = {
-            'timestamp': datetime.utcnow().isoformat(),
+            'timestamp': datetime.now(timezone.utc).isoformat(),
             'tenant_id': self.tenant_id,
             'action': action,
             'resource': resource,

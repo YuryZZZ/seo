@@ -7,7 +7,7 @@ generation for various authentication schemes (Bearer, OAuth2, etc.).
 import logging
 from typing import Dict, Optional, Any
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 logger = logging.getLogger(__name__)
 
@@ -127,7 +127,12 @@ class APIAuthManager:
         """
         if not self.credentials.expires_at:
             return self.credentials.access_token is None
-        return datetime.utcnow() >= (self.credentials.expires_at - timedelta(seconds=buffer_seconds))
+        expires_at = self.credentials.expires_at
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=timezone.utc)
+        else:
+            expires_at = expires_at.astimezone(timezone.utc)
+        return datetime.now(timezone.utc) >= (expires_at - timedelta(seconds=buffer_seconds))
     
     def set_refresh_callback(self, callback) -> None:
         """Set callback function for token refresh.

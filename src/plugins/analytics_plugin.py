@@ -5,7 +5,12 @@ Provides abstract base class for creating custom analytics plugins.
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Any
-from datetime import datetime
+from datetime import datetime, timezone
+
+
+def _utc_now() -> datetime:
+    """Return a timezone-aware UTC datetime for dataclass defaults."""
+    return datetime.now(timezone.utc)
 
 
 @dataclass
@@ -21,7 +26,7 @@ class AnalyticsEvent:
     """
     name: str
     properties: Dict[str, Any] = field(default_factory=dict)
-    timestamp: datetime = field(default_factory=datetime.utcnow)
+    timestamp: datetime = field(default_factory=_utc_now)
     user_id: Optional[str] = None
     session_id: Optional[str] = None
     

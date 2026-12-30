@@ -4,7 +4,7 @@ Provides variant assignment, traffic allocation, and result tracking.
 """
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, List, Optional, Any
 import random
 import hashlib
@@ -64,7 +64,7 @@ class ABTest:
         self.name = name
         self.variants = {v.id: v for v in variants}
         self.traffic_percentage = traffic_percentage
-        self.start_date = start_date or datetime.utcnow()
+        self.start_date = start_date or datetime.now(timezone.utc)
         self.end_date = end_date
         self._results: Dict[str, Dict] = {v.id: {'impressions': 0, 'conversions': 0} for v in variants}
     
@@ -124,7 +124,18 @@ class ABTest:
         Returns:
             True if test is active, False otherwise
         """
-        now = datetime.utcnow()
-        if self.end_date and now > self.end_date:
-            return False
-        return now >= self.start_date
+        now = datetime.now(timezone.utc)
+        if self.end_date:
+            end_utc = (
+                self.end_date.astimezone(timezone.utc)
+                if self.end_date.tzinfo is not None
+                else self.end_date.replace(tzinfo=timezone.utc)
+            )
+            if now > end_utc:
+                return False
+        start_utc = (
+            self.start_date.astimezone(timezone.utc)
+            if self.start_date.tzinfo is not None
+            else self.start_date.replace(tzinfo=timezone.utc)
+        )
+        return now >= start_utc

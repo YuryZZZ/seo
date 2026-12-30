@@ -4,7 +4,7 @@ Tracks changes, detects lost backlinks, and maintains history.
 """
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import List, Dict, Optional, Callable
 from .analyzer import Backlink, LinkType
 
@@ -23,7 +23,7 @@ class BacklinkTracker:
             self._history[key] = []
         self._history[key].append({
             'type': change_type,
-            'timestamp': datetime.utcnow().isoformat(),
+            'timestamp': datetime.now(timezone.utc).isoformat(),
             'backlink': backlink
         })
     
@@ -61,13 +61,17 @@ class BacklinkTracker:
     
     def get_lost_backlinks(self, since_days: int = 30) -> List[Backlink]:
         """Get backlinks lost within the specified time period."""
-        cutoff = datetime.utcnow() - __import__('datetime').timedelta(days=since_days)
+        cutoff = datetime.now(timezone.utc) - timedelta(days=since_days)
         
         lost = []
         for key, history in self._history.items():
             for event in history:
                 if event['type'] == 'lost':
-                    event_time = datetime.fromisoformat(event['timestamp'])
+                    event_time = datetime.fromisoformat(event['timestamp'].replace('Z', '+00:00'))
+                    if event_time.tzinfo is None:
+                        event_time = event_time.replace(tzinfo=timezone.utc)
+                    else:
+                        event_time = event_time.astimezone(timezone.utc)
                     if event_time >= cutoff:
                         lost.append(event['backlink'])
         

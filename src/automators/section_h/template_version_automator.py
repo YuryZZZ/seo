@@ -7,7 +7,7 @@ import os
 import json
 import hashlib
 import subprocess
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Any, Optional
 from dataclasses import dataclass, asdict
@@ -121,7 +121,7 @@ class TemplateVersionAutomator:
             'existing_version': existing_version,
             'is_new': existing_version is None,
             'git_available': self._is_git_available(),
-            'timestamp': datetime.utcnow().isoformat()
+            'timestamp': datetime.now(timezone.utc).isoformat()
         }
     
     def register_version(
@@ -146,7 +146,7 @@ class TemplateVersionAutomator:
             Created TemplateVersion
         """
         content_hash = self._compute_hash(content)
-        timestamp = datetime.utcnow().isoformat()
+        timestamp = datetime.now(timezone.utc).isoformat()
         version_id = f"{template_name}_{timestamp[:10]}_{content_hash[:8]}"
         
         # Get Git commit if available

@@ -1,7 +1,7 @@
 ﻿"""FeaturedImageSEOAutomator - Validates featured image SEO optimization"""
 
 from typing import Dict, Any, Optional, List
-from datetime import datetime
+from datetime import datetime, timezone
 import logging
 from PIL import Image
 import io
@@ -60,7 +60,7 @@ class FeaturedImageSEOAutomator(BaseAutomator):
         """
         results = {
             "automator": self.name,
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
             "section": self.section,
             "validation_passed": False,
             "score": 0.0,

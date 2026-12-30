@@ -5,7 +5,7 @@ Provides common functionality for all automators.
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Dict, List, Any, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 import json
 import logging
 
@@ -22,7 +22,7 @@ class AutomatorResult:
     signals: Dict[str, Any] = field(default_factory=dict)
     recommendations: List[str] = field(default_factory=list)
     metadata: Dict[str, Any] = field(default_factory=dict)
-    timestamp: str = field(default_factory=lambda: datetime.utcnow().isoformat())
+    timestamp: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     
     @property
     def normalized_score(self) -> float:

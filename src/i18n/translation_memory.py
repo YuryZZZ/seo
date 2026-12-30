@@ -8,7 +8,7 @@ import logging
 import os
 import re
 from dataclasses import dataclass, field, asdict
-from datetime import datetime
+from datetime import datetime, timezone
 from difflib import SequenceMatcher
 from typing import Dict, List, Optional, Any, Tuple
 
@@ -44,14 +44,14 @@ class TranslationUnit:
     
     def __post_init__(self):
         if self.created_at is None:
-            self.created_at = datetime.utcnow()
+            self.created_at = datetime.now(timezone.utc)
         if self.last_used is None:
             self.last_used = self.created_at
     
     def record_usage(self) -> None:
         """Record a usage of this translation unit."""
         self.use_count += 1
-        self.last_used = datetime.utcnow()
+        self.last_used = datetime.now(timezone.utc)
     
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary for serialization."""

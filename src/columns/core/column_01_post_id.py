@@ -16,7 +16,7 @@ import threading
 import time
 from dataclasses import dataclass
 from typing import Optional, Tuple, List, Callable
-from datetime import datetime
+from datetime import datetime, timezone
 
 
 @dataclass(frozen=True)
@@ -54,7 +54,7 @@ class PostId:
         return cls(
             value=str(uuid.uuid4()),
             format_type="uuid",
-            created_at=datetime.utcnow().isoformat()
+            created_at=datetime.now(timezone.utc).isoformat()
         )
     
     @classmethod
