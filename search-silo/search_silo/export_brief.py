@@ -72,8 +72,17 @@ def _merge_extras(ok: dict[str, dict[str, Any]], key: str) -> list[str]:
     seen: set[str] = set()
     out: list[str] = []
     for engine in sorted(ok):
-        extras = json.loads(ok[engine]["extras_json"] or "{}")
-        for item in extras.get(key) or []:
+        raw = ok[engine].get("extras_json")
+        try:
+            extras = json.loads(raw or "{}")
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(extras, dict):
+            continue
+        items = extras.get(key)
+        if not isinstance(items, list):
+            continue
+        for item in items:
             text = _item_text(item)
             if text and text.lower() not in seen:
                 seen.add(text.lower())

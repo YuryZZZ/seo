@@ -54,7 +54,7 @@ def validate_public_url(url: str) -> None:
     for addr in addresses:
         ip = ipaddress.ip_address(addr.split("%")[0])
         if (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved
-                or ip.is_multicast or ip.is_unspecified):
+                or ip.is_multicast or ip.is_unspecified or not ip.is_global):
             raise UnsafeUrl(f"host {parts.hostname} resolves to a non-public address")
 
 
