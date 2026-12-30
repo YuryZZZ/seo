@@ -39,6 +39,7 @@ from local_env_loader import (  # noqa: E402
 )
 from local_llm_router import LocalLLMRouter  # noqa: E402
 from local_state_store import DEFAULT_STATE_DIR, LocalStateStore  # noqa: E402
+import site_discovery  # noqa: E402
 
 _STUDIO_CACHE: dict[str, tuple[int, Any]] = {}
 _GRAPHS_CACHE: dict[str, tuple[int, Any]] = {}
@@ -485,6 +486,225 @@ def _cors_origin_for(headers: dict[str, str] | None) -> str | None:
     return None
 
 
+def _validate_site_url_or_domain(raw_value: Any, field_name: str) -> tuple[str, str, str | None]:
+    """Validate and normalize a domain or http(s) URL. Returns `(domain, base_url, error)`."""
+    if not isinstance(raw_value, str):
+        return "", "", f"Field {field_name!r} must be a string."
+    cleaned = raw_value.strip()
+    if not cleaned:
+        return "", "", None
+    if any(ch.isspace() or ord(ch) < 32 for ch in cleaned):
+        return "", "", f"Field {field_name!r} must not contain whitespace or control characters."
+
+    has_scheme = "://" in cleaned
+    candidate = cleaned if has_scheme else f"https://{cleaned}"
+    try:
+        parsed = urllib.parse.urlsplit(candidate)
+        _ = parsed.port
+    except ValueError as exc:
+        return "", "", f"Invalid URL/domain in {field_name!r}: {exc}"
+
+    scheme = parsed.scheme.lower()
+    if scheme not in ("http", "https"):
+        return "", "", f"Field {field_name!r} must use http or https scheme."
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
+    if not host or ".." in host or host.startswith(".") or host.startswith("-"):
+        return "", "", f"Invalid hostname in {field_name!r}."
+    if parsed.username or parsed.password:
+        return "", "", f"Field {field_name!r} must not embed credentials."
+
+    port_suffix = f":{parsed.port}" if parsed.port is not None else ""
+    host_fmt = f"[{host}]" if ":" in host else host
+    base_url = f"{scheme}://{host_fmt}{port_suffix}"
+    return host, base_url, None
+
+
+def handle_site_discovery_request(body: dict[str, Any] | None) -> tuple[int, dict[str, Any]]:
+    """Deterministically build a `site_discovery_v1` plan and normalized evidence summary."""
+    if body is None or not isinstance(body, dict):
+        return 400, {"status": "error", "error": "Request body must be a JSON object."}
+    if not body:
+        return 400, {
+            "status": "error",
+            "error": (
+                "Missing required site discovery input: provide at least one of domain, url, "
+                "site_base_url, site_type, site_description, topic, keyword, research_brief, "
+                "or evidence_items/first_party_evidence."
+            ),
+        }
+
+    profile_raw = body.get("profile")
+    if profile_raw is not None and not isinstance(profile_raw, dict):
+        return 400, {"status": "error", "error": "Field 'profile' must be a JSON object."}
+    profile: dict[str, Any] = dict(profile_raw) if isinstance(profile_raw, dict) else {}
+
+    # Merge top-level profile keys while excluding transport/meta keys handled separately.
+    reserved_keys = {
+        "profile",
+        "research_brief",
+        "first_party_evidence",
+        "evidence_items",
+        "evidence",
+        "required_categories",
+        "max_prompt_chars",
+        "domain",
+        "url",
+        "site_url",
+    }
+    for k, v in body.items():
+        if k not in reserved_keys:
+            profile[k] = v
+
+    # Validate and normalize domain / url / site_url / site_base_url inputs.
+    normalized_domain = ""
+    normalized_base_url = ""
+    for url_key in ("site_base_url", "url", "site_url", "domain"):
+        if url_key in body and body[url_key] is not None:
+            dom, base_url, err = _validate_site_url_or_domain(body[url_key], url_key)
+            if err:
+                return 400, {"status": "error", "error": err}
+            if dom and not normalized_domain:
+                normalized_domain = dom
+            if base_url and not normalized_base_url:
+                normalized_base_url = base_url
+        elif url_key in profile and profile[url_key] is not None and url_key == "site_base_url":
+            dom, base_url, err = _validate_site_url_or_domain(profile[url_key], "profile.site_base_url")
+            if err:
+                return 400, {"status": "error", "error": err}
+            if dom and not normalized_domain:
+                normalized_domain = dom
+            if base_url and not normalized_base_url:
+                normalized_base_url = base_url
+
+    if normalized_base_url:
+        profile["site_base_url"] = normalized_base_url
+
+    # Validate optional site_type against canonical SITE_TYPES allowlist.
+    if "site_type" in profile and profile["site_type"] is not None:
+        raw_st = profile["site_type"]
+        if not isinstance(raw_st, str):
+            return 400, {"status": "error", "error": "Field 'site_type' must be a string."}
+        norm_st = raw_st.strip().lower()
+        if norm_st:
+            if norm_st not in site_discovery.SITE_TYPES:
+                return 400, {
+                    "status": "error",
+                    "error": (
+                        f"Unsupported site_type {raw_st!r}. "
+                        f"Allowed values: {', '.join(site_discovery.SITE_TYPES)}."
+                    ),
+                }
+            profile["site_type"] = norm_st
+        else:
+            profile.pop("site_type", None)
+
+    # Validate optional content_type.
+    content_type = body.get("content_type")
+    if content_type is not None:
+        if not isinstance(content_type, str):
+            return 400, {"status": "error", "error": "Field 'content_type' must be a string."}
+        content_type = content_type.strip() or None
+
+    # Validate optional research_brief.
+    research_brief = body.get("research_brief")
+    if research_brief is not None and not isinstance(research_brief, dict):
+        return 400, {"status": "error", "error": "Field 'research_brief' must be a JSON object."}
+
+    # Resolve & validate optional evidence input aliases.
+    raw_evidence: Any = None
+    for ev_key in ("first_party_evidence", "evidence_items", "evidence"):
+        if ev_key in body and body[ev_key] is not None:
+            cand = body[ev_key]
+            if not isinstance(cand, (list, dict, str)):
+                return 400, {
+                    "status": "error",
+                    "error": f"Field {ev_key!r} must be a list, object, or string.",
+                }
+            raw_evidence = cand
+            break
+
+    # Validate optional required_categories.
+    required_categories = body.get("required_categories")
+    if required_categories is not None:
+        if isinstance(required_categories, str):
+            if not required_categories.strip():
+                required_categories = []
+        elif isinstance(required_categories, list):
+            if not all(isinstance(item, str) for item in required_categories):
+                return 400, {
+                    "status": "error",
+                    "error": "Field 'required_categories' must contain only strings.",
+                }
+        else:
+            return 400, {
+                "status": "error",
+                "error": "Field 'required_categories' must be a list of strings.",
+            }
+
+    # Validate optional max_prompt_chars.
+    max_prompt_chars = 2000
+    if "max_prompt_chars" in body and body["max_prompt_chars"] is not None:
+        raw_max = body["max_prompt_chars"]
+        if isinstance(raw_max, bool) or not isinstance(raw_max, int) or raw_max < 100 or raw_max > 8000:
+            return 400, {
+                "status": "error",
+                "error": "Field 'max_prompt_chars' must be an integer between 100 and 8000.",
+            }
+        max_prompt_chars = raw_max
+
+    plan = site_discovery.build_site_discovery_plan(
+        profile_or_state=profile,
+        research_brief=research_brief,
+        first_party_evidence=raw_evidence,
+        required_categories=required_categories,
+        content_type=content_type,
+    )
+    has_explicit_site_type = bool(profile.get("site_type"))
+    if not (
+        plan.get("has_profile_signals")
+        or normalized_domain
+        or normalized_base_url
+        or has_explicit_site_type
+    ):
+        return 400, {
+            "status": "error",
+            "error": (
+                "No usable site discovery signals found: supply at least one non-empty value for "
+                "domain, url, site_base_url, site_type, site_description, topic, keyword, "
+                "research_brief, or evidence_items/first_party_evidence."
+            ),
+        }
+
+    ev = plan["evidence"]
+    prompt_block = site_discovery.format_site_discovery_prompt_block(plan, max_chars=max_prompt_chars)
+    return 200, {
+        "status": "ok",
+        "schema_version": site_discovery.SCHEMA_VERSION,
+        "runtime_mode": "local",
+        "zero_gcp": True,
+        "zero_network": True,
+        "domain": normalized_domain,
+        "site_base_url": normalized_base_url,
+        "site_type": plan["site_type"],
+        "site_type_confidence": plan["site_type_confidence"],
+        "discovery_summary": plan["discovery_summary"],
+        "evidence_summary": {
+            "canonical_count": ev["canonical_count"],
+            "raw_count": ev["raw_count"],
+            "has_evidence": ev["has_evidence"],
+            "coverage_ratio": ev["coverage_ratio"],
+            "is_sufficient_for_claims": ev["is_sufficient_for_claims"],
+            "supplied_categories": list(ev["supplied_categories"]),
+            "missing_categories": list(ev["missing_categories"]),
+            "required_categories": list(ev["required_categories"]),
+            "sources_present": list(ev["sources_present"]),
+            "parse_warning": ev["parse_warning"],
+        },
+        "plan": plan,
+        "prompt_block": prompt_block,
+    }
+
+
 def dispatch_local_request(
     server_mod: Any,
     state_store: LocalStateStore,
@@ -610,6 +830,14 @@ def dispatch_local_request(
                 "endpoint": clean_path,
             }
         return dispatcher(method, path, body)
+
+    if clean_path == "/v2/site-discovery":
+        if method != "POST":
+            return 405, {
+                "status": "error",
+                "error": "Use POST /v2/site-discovery with a JSON request body.",
+            }
+        return handle_site_discovery_request(body)
 
     if method == "GET" and clean_path in ("/v2/studio", "/studio"):
         studio_html, source = render_local_studio_html(api_base="")
