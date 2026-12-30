@@ -162,7 +162,7 @@ def _main(argv: list[str] | None, opened: list[Store], env_report: dict | None =
                 out = selfcheck.run_checks(reg, only=[x for x in args.only.split(",") if x] or None,
                                            include_paid=not args.free_only)
             except ValueError as exc:
-                print(json.dumps({"status": "error", "detail": str(exc)}, indent=2))
+                print(json.dumps({"status": "error", "detail": str(exc)}, indent=2, allow_nan=False))
                 return 2
             if out["summary"]["fail"]:
                 exit_code = 1
@@ -237,9 +237,9 @@ def _main(argv: list[str] | None, opened: list[Store], env_report: dict | None =
                 out = {"bing_queries": store.save_owned(args.site, "bing", reg.bing.query_stats(args.site)),
                        "bing_pages": store.save_owned(args.site, "bing_pages", reg.bing.page_stats(args.site))}
     except SiloError as exc:
-        print(json.dumps({"status": "error", "detail": str(exc)}, indent=2))
+        print(json.dumps({"status": "error", "detail": str(exc)}, indent=2, allow_nan=False))
         return 2
-    print(json.dumps(out, indent=2, default=str))
+    print(json.dumps(out, indent=2, default=str, allow_nan=False))
     return exit_code
 
 

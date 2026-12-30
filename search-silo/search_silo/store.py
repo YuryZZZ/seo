@@ -473,7 +473,7 @@ class Store:
         base_sql = ("INSERT INTO serp_snapshots (keyword,country,engine,provider,status,detail,extras_json,fetched_at,site_domain)"
                     " VALUES (?,?,?,?,?,?,?,?,?)")
         params = (resp.query.lower(), country, resp.engine, resp.provider, resp.status, resp.detail,
-                  json.dumps(resp.extras), resp.fetched_at, sdom)
+                  json.dumps(resp.extras, allow_nan=False), resp.fetched_at, sdom)
         if self.is_postgres:
             cur = self._exec(base_sql + " RETURNING id", params)
             sid = int(cur.fetchone()["id"])
@@ -498,8 +498,8 @@ class Store:
                 *[a.get(c) for c in AUDIT_COLS],
                 None if "has_author" not in a else int(bool(a["has_author"])),
                 None if "has_open_graph" not in a else int(bool(a["has_open_graph"])),
-                json.dumps(a.get("schema_types", [])), a.get("date_published"), a.get("date_modified"),
-                json.dumps(a), utcnow()]
+                json.dumps(a.get("schema_types", []), allow_nan=False), a.get("date_published"), a.get("date_modified"),
+                json.dumps(a, allow_nan=False), utcnow()]
         self._exec(f"INSERT INTO page_audits ({','.join(cols)}) VALUES ({','.join('?' * len(cols))})", vals)
         self.db.commit()
 
@@ -507,7 +507,7 @@ class Store:
         self._exec("INSERT INTO page_speed (url,strategy,lab_performance_score,field_data_available,"
                    "field_p75_json,fetched_at) VALUES (?,?,?,?,?,?)",
                    (r["url"], r["strategy"], r.get("lab_performance_score"),
-                    int(bool(r.get("field_data_available"))), json.dumps(r.get("field_p75", {})), utcnow()))
+                    int(bool(r.get("field_data_available"))), json.dumps(r.get("field_p75", {}), allow_nan=False), utcnow()))
         self.db.commit()
 
     def save_domain_metric(self, domain: str, source: str, metric: str, value: float | None) -> None:
@@ -561,7 +561,7 @@ class Store:
             sql,
             [(r["keyword"].strip().lower(), country, r.get("source", ""), r.get("avg_monthly_searches"),
               None if r.get("competition") is None else str(r["competition"]), r.get("cpc"),
-              json.dumps(r.get("monthly", [])), now, sdom) for r in rows])
+              json.dumps(r.get("monthly", []), allow_nan=False), now, sdom) for r in rows])
         self.db.commit()
         return len(rows)
 
@@ -603,7 +603,7 @@ class Store:
             "featured_snippet_domain,organic_own_position,data_json,fetched_at,site_domain) VALUES (?,?,?,?,?,?,?,?,?)",
             (f["query"].strip().lower(), country, int(bool(ai.get("present"))), None if own is None else int(own),
              (f.get("featured_snippet") or {}).get("domain"), f.get("organic_own_position"),
-             json.dumps(f, default=str), utcnow(), sdom))
+             json.dumps(f, default=str, allow_nan=False), utcnow(), sdom))
         self.db.commit()
 
     def latest_serp_features(self, country: str | None = None, site_domain: str | None = None) -> list[dict[str, Any]]:
@@ -675,7 +675,7 @@ class Store:
     def enqueue_job(self, site_domain: str = "", steps: list[str] | None = None) -> int:
         sdom = self.scope_domain(site_domain)
         base_sql = "INSERT INTO job_runs (site_domain, steps_json, status, created_at) VALUES (?,?,?,?)"
-        params = (sdom, json.dumps(list(steps or [])), "queued", utcnow())
+        params = (sdom, json.dumps(list(steps or []), allow_nan=False), "queued", utcnow())
         if self.is_postgres:
             cur = self._exec(base_sql + " RETURNING id", params)
             jid = int(cur.fetchone()["id"])
@@ -719,7 +719,7 @@ class Store:
         )
         params = (
             dom, brand_name or dom, country, silo_map.get("schema_version", "silo-map-2027.1"),
-            json.dumps(services), json.dumps(silo_map, default=str), utcnow(),
+            json.dumps(services, allow_nan=False), json.dumps(silo_map, default=str, allow_nan=False), utcnow(),
         )
         if self.is_postgres:
             cur = self._exec(base_sql + " RETURNING id", params)
@@ -758,7 +758,7 @@ class Store:
         self._exec(
             "INSERT INTO site_content_briefs (site_domain,keyword,country,slug,brief_json,geo_2027_json,updated_at) "
             "VALUES (?,?,?,?,?,?,?)",
-            (dom, kw, ctry, slug_val, json.dumps(brief, default=str), json.dumps(geo_2027, default=str), utcnow()),
+            (dom, kw, ctry, slug_val, json.dumps(brief, default=str, allow_nan=False), json.dumps(geo_2027, default=str, allow_nan=False), utcnow()),
         )
         self.db.commit()
 
@@ -1217,7 +1217,7 @@ class Store:
             "jsonld_json,flow_id,langfuse_trace_id,created_at) VALUES (?,?,?,?,?,?,?,?,?)"
         )
         params = (dom, slug_val, keyword.strip().lower(), title, markdown_body,
-                  json.dumps(jsonld, default=str), flow_id, trace_id, utcnow())
+                  json.dumps(jsonld, default=str, allow_nan=False), flow_id, trace_id, utcnow())
         if self.is_postgres:
             cur = self._exec(base_sql + " RETURNING id", params)
             pid = int(cur.fetchone()["id"])

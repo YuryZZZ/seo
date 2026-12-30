@@ -402,7 +402,7 @@ def keyword_brief(store: Store, keyword: str, own_domain: str, top_n: int = 10,
 
 def canonical_json_bytes(payload: dict[str, Any]) -> bytes:
     """Canonical UTF-8 JSON bytes (keys sorted, compact separators) matching canonical_sha256."""
-    return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
 
 
 def canonical_sha256(payload: dict[str, Any]) -> str:
@@ -596,7 +596,7 @@ def export_briefs(store: Store, own_domain: str, out_dir: str, top_n: int = 10,
             skipped_no_serp += 1
         elif all(brief["data_completeness"].values()):
             complete += 1
-    idx_bytes = json.dumps(index, ensure_ascii=False, indent=2).encode("utf-8")
+    idx_bytes = json.dumps(index, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
     with open(os.path.join(out_dir, "index.json"), "wb") as fh:
         fh.write(idx_bytes)
     _maybe_upload_gcs(own, "index.json", idx_bytes)

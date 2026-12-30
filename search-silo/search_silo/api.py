@@ -1053,7 +1053,7 @@ def _sanitize_error_text(val: Any, max_len: int = 200) -> str:
 
 
 def _safe_json_for_script(obj: Any) -> str:
-    raw = json.dumps(obj, ensure_ascii=False)
+    raw = json.dumps(obj, ensure_ascii=False, allow_nan=False)
     return (
         raw.replace("&", "\\u0026")
         .replace("<", "\\u003c")
@@ -1137,7 +1137,7 @@ def _sign_oauth_browser_state(service: str, family: str, authed: bool, admin_act
     }
     if admin_actor:
         payload["admin"] = admin_actor
-    body = base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode("utf-8")).decode("ascii")
+    body = base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":"), allow_nan=False).encode("utf-8")).decode("ascii")
     sig = hmac.new(secret, body.encode("ascii"), hashlib.sha256).hexdigest()
     return f"{body}.{sig}"
 
@@ -1989,7 +1989,7 @@ def generate_silo_page(req: GeneratePageRequest):
             f"- Primary keyword: {keyword}\n"
             f"- Country / market: {country.upper()}\n"
             f"- Internal silo slugs to link naturally: {internal_links[:8]}\n"
-            f"- 2027 GEO & Competitor Brief JSON: {json.dumps(geo_packet, default=str)[:3500]}\n\n"
+            f"- 2027 GEO & Competitor Brief JSON: {json.dumps(geo_packet, default=str, allow_nan=False)[:3500]}\n\n"
             f"Mandatory 2027 SEO/GEO standards:\n"
             f"1. Start immediately under H1 with a 40-60 word BLUF (Bottom-Line-Up-Front) direct answer block.\n"
             f"2. Structure every H2/H3 section as a self-contained 120-280 word RAG-extractable passage.\n"

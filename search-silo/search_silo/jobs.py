@@ -574,9 +574,9 @@ def main(argv: list[str] | None = None) -> int:
             config = load_config(args.config)
             res = poll_queue(config, only_domain=args.only_domain)
         except (OSError, ValueError) as exc:
-            print(json.dumps({"status": "error", "queued_jobs": 0, "external_api_calls": 0, "detail": str(exc)}, indent=2))
+            print(json.dumps({"status": "error", "queued_jobs": 0, "external_api_calls": 0, "detail": str(exc)}, indent=2, allow_nan=False))
             return 2
-        print(json.dumps(res, indent=2))
+        print(json.dumps(res, indent=2, allow_nan=False))
         return 1 if res["status"] == "error" else 0
 
     steps: list[str] | None = None
@@ -597,9 +597,9 @@ def main(argv: list[str] | None = None) -> int:
             sites = [dict(s, steps=list(steps)) for s in sites]
         out = run_all(dict(config, sites=sites))
     except (OSError, ValueError) as exc:
-        print(json.dumps({"status": "error", "detail": str(exc)}, indent=2))
+        print(json.dumps({"status": "error", "detail": str(exc)}, indent=2, allow_nan=False))
         return 2
-    print(json.dumps(out, indent=2, default=str))
+    print(json.dumps(out, indent=2, default=str, allow_nan=False))
     return 1 if out["summary"]["steps_error"] else 0
 
 

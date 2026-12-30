@@ -223,7 +223,7 @@ class App:
         threading.Thread(target=go, daemon=True).start()
 
     def prompt(self, title: str, fields: list[list]) -> dict[str, str]:
-        res = subprocess.run([sys.executable, "-m", "search_silo.keyprompt", title, json.dumps(fields)],
+        res = subprocess.run([sys.executable, "-m", "search_silo.keyprompt", title, json.dumps(fields, allow_nan=False)],
                              capture_output=True, text=True, timeout=900, cwd=ROOT, encoding="utf-8", **_NO_WINDOW)
         try:
             data = json.loads(res.stdout or "{}")
@@ -389,7 +389,7 @@ class App:
         os.makedirs(self.vault.folder, exist_ok=True)
         tmp = self.sites_path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump({"sites": sites}, fh, indent=2, ensure_ascii=False)
+            json.dump({"sites": sites}, fh, indent=2, ensure_ascii=False, allow_nan=False)
         os.replace(tmp, self.sites_path)
 
     def save_site(self, raw: dict[str, Any]) -> None:
@@ -516,7 +516,7 @@ class App:
         items = [{"started_at": run["started_at"], "finished_at": run["finished_at"], "stopped": run["stopped"],
                   "sites": run["sites"]}] + self.history()
         with open(self.data_path("runs.json"), "w", encoding="utf-8") as fh:
-            json.dump(items[:30], fh)
+            json.dump(items[:30], fh, allow_nan=False)
 
     def history(self) -> list[dict[str, Any]]:
         try:
@@ -631,7 +631,7 @@ def make_handler(app: App):
                 self.wfile.write(data)
 
         def reply(self, data: Any, status: int = 200) -> None:
-            self.send(status, json.dumps(data, default=str), "application/json")
+            self.send(status, json.dumps(data, default=str, allow_nan=False), "application/json")
 
         def local(self) -> bool:
             if self.headers.get("Host") in (f"127.0.0.1:{app.port}", f"localhost:{app.port}"):
@@ -648,7 +648,13 @@ def make_handler(app: App):
         def do_GET(self) -> None:
             if not self.local():
                 return
-            url = urllib.parse.urlsplit(self.path)
+            raw_path = self.path if isinstance(self.path, str) else ""
+            if any(ord(ch) < 32 or ord(ch) == 127 for ch in raw_path):
+                return self.reply({"error": "Malformed request path."}, 400)
+            try:
+                url = urllib.parse.urlsplit(raw_path)
+            except ValueError:
+                return self.reply({"error": "Malformed request path."}, 400)
             path = urllib.parse.unquote(url.path)
             query = dict(urllib.parse.parse_qsl(url.query))
             try:

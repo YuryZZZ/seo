@@ -516,7 +516,7 @@ def _sample(value: Any, secrets: list[str]) -> str:
     if hasattr(value, "to_dict"):
         value = value.to_dict()
     try:
-        text = json.dumps(value, default=str)
+        text = json.dumps(value, default=str, allow_nan=False)
     except (TypeError, ValueError):
         text = str(value)
     return _clean(text, secrets)[:SAMPLE_MAX]
@@ -662,7 +662,7 @@ def main(argv: list[str] | None = None) -> int:
 
     report = run_checks(reg, only=only, include_paid=not args.free_only)
     if args.json:
-        print(json.dumps(report, indent=2, default=str))
+        print(json.dumps(report, indent=2, default=str, allow_nan=False))
     else:
         print(_table(report))
     return 1 if report["summary"]["fail"] else 0
