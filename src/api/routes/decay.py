@@ -82,7 +82,7 @@ async def audit_content_decay(payload: DecayAuditRequest = Body(...)) -> DecayAu
     """
     if not payload.pages:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="At least one page input is required for decay audit.",
         )
     _ensure_finite_floats(
@@ -123,7 +123,7 @@ async def generate_refresh_strategy_endpoint(
     """
     if not payload.current_content.strip():
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Current content cannot be empty.",
         )
     _ensure_finite_floats([payload.decay_score], "Refresh strategy numeric parameters")

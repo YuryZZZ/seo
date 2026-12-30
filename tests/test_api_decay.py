@@ -4,7 +4,7 @@ Covers EnterpriseContentDecayEngine, REST API endpoints, edge cases, and backwar
 """
 
 import pytest
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
@@ -54,7 +54,7 @@ class TestEnterpriseContentDecayEngine:
                     title="Best SEO Tools in 2023",
                     content="In 2023, SEO tools were very important.",
                     focus_keyword="seo tools",
-                    last_modified_iso=(datetime.utcnow() - timedelta(days=200)).isoformat(),
+                    last_modified_iso=(datetime.now(timezone.utc) - timedelta(days=200)).isoformat(),
                     current_30_clicks=50,
                     baseline_90_clicks=600,  # 30d equiv = 200. Drop: (200-50)/200 = 75%
                     current_30_impressions=500,
@@ -67,7 +67,7 @@ class TestEnterpriseContentDecayEngine:
                     title="Modern AI Techniques",
                     content="Latest models in 2026 are highly performant.",
                     focus_keyword="ai techniques",
-                    last_modified_iso=datetime.utcnow().isoformat(),
+                    last_modified_iso=datetime.now(timezone.utc).isoformat(),
                     current_30_clicks=300,
                     baseline_90_clicks=900,  # 30d equiv = 300. Drop = 0%
                 ),
@@ -95,7 +95,7 @@ class TestEnterpriseContentDecayEngine:
             pages=[
                 PageDecayInput(
                     url="https://example.com/article",
-                    last_modified_iso=(datetime.utcnow() - timedelta(days=50)).isoformat(),
+                    last_modified_iso=(datetime.now(timezone.utc) - timedelta(days=50)).isoformat(),
                     current_30_clicks=100,
                     baseline_90_clicks=300,
                 )
@@ -127,7 +127,7 @@ class TestEnterpriseContentDecayEngine:
             pages=[
                 PageDecayInput(
                     url="https://example.com/zero-traffic",
-                    last_modified_iso=datetime.utcnow().isoformat(),
+                    last_modified_iso=datetime.now(timezone.utc).isoformat(),
                     current_30_clicks=0,
                     baseline_90_clicks=0,
                 )
@@ -312,7 +312,7 @@ class TestDecayRoutes:
                     "title": "Old Article Title",
                     "content": "Outdated text written back in 2023.",
                     "focus_keyword": "old article",
-                    "last_modified_iso": (datetime.utcnow() - timedelta(days=150)).isoformat(),
+                    "last_modified_iso": (datetime.now(timezone.utc) - timedelta(days=150)).isoformat(),
                     "current_30_clicks": 20,
                     "baseline_90_clicks": 300,
                     "current_30_impressions": 200,
@@ -448,7 +448,7 @@ class TestDecayRoutes:
         assert res_failure == "Original untouched content"
 
     def test_audit_all_risk_tier_distribution(self):
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         pages = [
             # CRITICAL_EMERGENCY (score >= 0.70)
             PageDecayInput(
