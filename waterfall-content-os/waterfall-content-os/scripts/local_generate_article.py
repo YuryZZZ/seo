@@ -144,10 +144,21 @@ def _write_text_tracked(
     return path
 
 
+def _reject_non_finite_constant(token: str) -> Any:
+    raise ValueError(f"Non-finite JSON constant not allowed: {token!r}")
+
+
+def _validate_path_str(raw: str | Path, label: str) -> Path:
+    text = str(raw)
+    if not text.strip() or "\x00" in text:
+        raise ValueError(f"Invalid {label} path: {raw!r}")
+    return Path(raw)
+
+
 def _write_json_tracked(
     out_dir: Path, name: str, obj: Any, written: list[dict[str, Any]]
 ) -> Path:
-    serialized = json.dumps(obj, ensure_ascii=False, indent=2) + "\n"
+    serialized = json.dumps(obj, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
     return _write_text_tracked(out_dir, name, serialized, written)
 
 
@@ -268,7 +279,7 @@ def generate_single_article(
         str(compiled_summary.get("slug") or pipeline_result.get("keyword") or keyword)
     )
     target_dir = (
-        Path(output_dir)
+        _validate_path_str(output_dir, "output_dir")
         if output_dir is not None
         else DEFAULT_ARTICLES_ROOT / resolved_slug
     )
@@ -458,7 +469,7 @@ def generate_batch_articles(
     63-column `batch_export.csv` / `batch_export.xlsx`.
     """
     t0 = time.perf_counter()
-    batch_file = Path(batch_path)
+    batch_file = _validate_path_str(batch_path, "batch_path")
     if not batch_file.exists():
         raise FileNotFoundError(f"Batch file not found: {batch_file}")
 
@@ -480,7 +491,7 @@ def generate_batch_articles(
     sibling_nodes = cross_row_graph.get("nodes") or []
 
     batch_dir = (
-        Path(output_dir)
+        _validate_path_str(output_dir, "output_dir")
         if output_dir is not None
         else DEFAULT_ARTICLES_ROOT / f"batch-{slugify(batch_file.stem, 'batch')}"
     )
@@ -549,10 +560,12 @@ def generate_batch_articles(
 
             # Reload bundle fields for the 63-column export row
             bundle_json = json.loads(
-                (row_out_dir / "deliverable_bundle.json").read_text(encoding="utf-8")
+                (row_out_dir / "deliverable_bundle.json").read_text(encoding="utf-8"),
+                parse_constant=_reject_non_finite_constant,
             )
             audit_json = json.loads(
-                (row_out_dir / "audit_and_score.json").read_text(encoding="utf-8")
+                (row_out_dir / "audit_and_score.json").read_text(encoding="utf-8"),
+                parse_constant=_reject_non_finite_constant,
             )
             pseudo_res = {
                 "status": row_summary.get("status", "PASS"),
@@ -771,7 +784,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
 
-    print(json.dumps(summary, ensure_ascii=False, indent=2))
+    print(json.dumps(summary, ensure_ascii=False, indent=2, allow_nan=False))
     return 0 if summary.get("status") == "PASS" else 1
 
 

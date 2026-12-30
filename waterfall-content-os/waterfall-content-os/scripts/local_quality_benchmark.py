@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import math
 import sys
 import time
 from datetime import datetime, timezone
@@ -195,6 +196,8 @@ def run_local_quality_benchmark(
     and `local_cms_exporter`, verify all gates, and write JSON + Markdown scorecards.
     """
     t0 = time.perf_counter()
+    if output_dir is not None and "\x00" in str(output_dir):
+        raise ValueError(f"Invalid output_dir path: {output_dir!r}")
     out_root = Path(output_dir) if output_dir else DEFAULT_BENCHMARK_DIR
     out_root.mkdir(parents=True, exist_ok=True)
 
@@ -298,8 +301,20 @@ def run_local_quality_benchmark(
     all_draft_safe = all(r["draft_safe_verified"] and not r["auto_publish"] for r in results)
     distinct_hashes = len(set(hashes)) == len(results) and len(results) > 0
 
-    seo_scores = [float(r["seo_audit_score"]) for r in results if isinstance(r.get("seo_audit_score"), (int, float))]
-    ms_scores = [float(r["masterpiece_score"]) for r in results if isinstance(r.get("masterpiece_score"), (int, float))]
+    seo_scores = [
+        float(r["seo_audit_score"])
+        for r in results
+        if not isinstance(r.get("seo_audit_score"), bool)
+        and isinstance(r.get("seo_audit_score"), (int, float))
+        and math.isfinite(float(r["seo_audit_score"]))
+    ]
+    ms_scores = [
+        float(r["masterpiece_score"])
+        for r in results
+        if not isinstance(r.get("masterpiece_score"), bool)
+        and isinstance(r.get("masterpiece_score"), (int, float))
+        and math.isfinite(float(r["masterpiece_score"]))
+    ]
 
     overall_ok = (
         passed_count == len(results)
@@ -330,7 +345,7 @@ def run_local_quality_benchmark(
 
     json_path = out_root / "benchmark_scorecard.json"
     md_path = out_root / "benchmark_scorecard.md"
-    json_path.write_text(json.dumps(scorecard, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    json_path.write_text(json.dumps(scorecard, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     md_path.write_text(render_scorecard_markdown(scorecard), encoding="utf-8")
     scorecard["scorecard_json"] = str(json_path)
     scorecard["scorecard_md"] = str(md_path)
@@ -378,11 +393,11 @@ def main(argv: list[str] | None = None) -> int:
             defer_media=bool(args.defer_media),
             archetypes=args.archetypes,
         )
-        print(json.dumps(scorecard, ensure_ascii=False, indent=2))
+        print(json.dumps(scorecard, ensure_ascii=False, indent=2, allow_nan=False))
         return 0 if scorecard.get("status") == "PASS" else 1
     except Exception as exc:  # noqa: BLE001
         print(
-            json.dumps({"status": "ERROR", "error": str(exc)}, ensure_ascii=False, indent=2),
+            json.dumps({"status": "ERROR", "error": str(exc)}, ensure_ascii=False, indent=2, allow_nan=False),
             file=sys.stderr,
         )
         return 2

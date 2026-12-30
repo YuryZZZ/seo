@@ -24,6 +24,7 @@ Provides:
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import threading
@@ -190,9 +191,13 @@ def redact_secrets(text: str, extra_secrets: tuple[str, ...] | list[str] = ()) -
     return out
 
 
+def _reject_non_finite_constant(token: str) -> Any:
+    raise ValueError(f"Non-finite JSON constant not allowed: {token!r}")
+
+
 def _sanitize_url_for_display(url: str) -> str:
-    """Strip any embedded userinfo or query params from a URL before returning in status."""
-    raw = str(url or "").strip()
+    """Strip any embedded userinfo, control chars, or query params from a URL before returning in status."""
+    raw = "".join(ch for ch in str(url or "") if ord(ch) >= 32 and ord(ch) != 127).strip()
     if not raw:
         return ""
     if "?" in raw:
@@ -223,7 +228,10 @@ class LocalLLMRouter:
     ) -> None:
         self._env_override: Mapping[str, str] | None = env
         self.failure_threshold: int = max(1, int(failure_threshold))
-        self.cooldown_seconds: float = max(1.0, float(cooldown_seconds))
+        cooldown_val = float(cooldown_seconds)
+        if not math.isfinite(cooldown_val):
+            raise ValueError(f"cooldown_seconds must be a finite number, got {cooldown_seconds!r}")
+        self.cooldown_seconds: float = max(1.0, cooldown_val)
         self._clock: Callable[[], float] = clock_fn or time.monotonic
         self._priority_order: tuple[str, ...] = tuple(
             pid for pid in (priority_order or [s.id for s in PROVIDER_SPECS]) if pid in PROVIDER_SPECS_BY_ID
@@ -424,6 +432,9 @@ class LocalLLMRouter:
         chosen_model = str(model or self._resolve_model(spec)).strip()
         api_key = self._resolve_api_key(spec)
 
+        temp_val = float(temperature)
+        if not math.isfinite(temp_val):
+            raise ValueError(f"temperature must be finite, got {temperature!r}")
         if spec.wire_format == "anthropic":
             url = f"{base_url}/messages"
             headers = {
@@ -440,7 +451,7 @@ class LocalLLMRouter:
             payload: dict[str, Any] = {
                 "model": chosen_model,
                 "max_tokens": int(max_tokens),
-                "temperature": float(temperature),
+                "temperature": temp_val,
                 "messages": non_system or [{"role": "user", "content": ""}],
             }
             if system_parts:
@@ -454,7 +465,7 @@ class LocalLLMRouter:
         payload = {
             "model": chosen_model,
             "messages": messages,
-            "temperature": float(temperature),
+            "temperature": temp_val,
             "max_tokens": int(max_tokens),
         }
         return url, headers, payload
@@ -467,14 +478,19 @@ class LocalLLMRouter:
         payload: dict[str, Any],
         timeout: float,
     ) -> dict[str, Any]:
-        raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        raw = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
         req = urllib.request.Request(url, data=raw, headers=headers, method="POST")
         with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
             body = resp.read().decode("utf-8")
-            return json.loads(body)
+            parsed = json.loads(body, parse_constant=_reject_non_finite_constant)
+            if not isinstance(parsed, dict):
+                raise ValueError(f"Provider returned non-object JSON payload: {type(parsed).__name__}")
+            return parsed
 
     @staticmethod
     def _extract_content(spec: ProviderSpec, response_data: dict[str, Any]) -> str:
+        if not isinstance(response_data, dict):
+            return ""
         if spec.wire_format == "anthropic":
             blocks = response_data.get("content") or []
             if isinstance(blocks, list):

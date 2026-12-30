@@ -29,7 +29,7 @@ import re
 import sys
 import urllib.parse
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 from xml.sax.saxutils import escape as xml_escape
@@ -37,6 +37,23 @@ from xml.sax.saxutils import escape as xml_escape
 EXPORTER_VERSION = "1.0.0"
 
 SCRIPT_DIR = Path(__file__).resolve().parent
+
+_PLACEHOLDER_ORIGIN_HOSTS: tuple[str, ...] = (
+    "example.com",
+    "example.org",
+    "example.net",
+)
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_ISO_DATETIME_RE = re.compile(
+    r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:[Zz]|[+-]\d{2}:\d{2})?$"
+)
+_LASTMOD_KEYS: tuple[str, ...] = (
+    "lastmod",
+    "last_modified",
+    "updated_at",
+    "date_modified",
+    "dateModified",
+)
 
 REQUIRED_ARTICLE_INPUT_FILES: tuple[str, ...] = (
     "article.html",
@@ -92,11 +109,173 @@ def _slugify(raw: str, fallback: str = "article") -> str:
     return cleaned[:72].strip("-") or fallback
 
 
+def _reject_non_finite_constant(token: str) -> Any:
+    raise ValueError(f"Non-finite JSON constant not allowed: {token!r}")
+
+
 def _origin_from_url(url: str) -> str:
-    parsed = urllib.parse.urlsplit((url or "").strip())
-    if parsed.scheme in ("http", "https") and parsed.netloc:
-        return f"{parsed.scheme}://{parsed.netloc}"
+    if not isinstance(url, str):
+        return ""
+    cleaned = url.strip()
+    if not cleaned or re.search(r"[\s\x00-\x1f\x7f]", cleaned):
+        return ""
+    try:
+        parsed = urllib.parse.urlsplit(cleaned)
+        _ = parsed.port
+    except ValueError:
+        return ""
+    if parsed.scheme.lower() in ("http", "https") and parsed.hostname and parsed.netloc:
+        return f"{parsed.scheme.lower()}://{parsed.netloc}"
     return ""
+
+
+def _yaml_double_quoted(value: Any) -> str:
+    """Serialize a scalar string as a single-line YAML 1.2 double-quoted string."""
+    text = str("" if value is None else value).replace("\x00", "")
+    encoded = json.dumps(text, ensure_ascii=False)
+    encoded = re.sub(r"[\x7f-\x9f]", lambda m: f"\\u{ord(m.group(0)):04x}", encoded)
+    return (
+        encoded.replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
+
+
+def _single_line_md_text(value: Any) -> str:
+    """Collapse control/newline characters so Markdown list labels stay single-line."""
+    text = str("" if value is None else value).replace("\x00", "")
+    return re.sub(r"[\r\n\u0085\u2028\u2029]+", " ", text).strip()
+
+
+def _is_placeholder_host(host: str) -> bool:
+    clean = (host or "").strip().rstrip(".").lower()
+    return any(clean == h or clean.endswith("." + h) for h in _PLACEHOLDER_ORIGIN_HOSTS)
+
+
+def _validate_site_base_url(raw: str) -> str:
+    """Validate an optional site_base_url override, failing closed on placeholder or invalid origins."""
+    if raw is not None and not isinstance(raw, str):
+        raise ReleasePackValidationError(
+            f"site_base_url must be a string, got {type(raw).__name__}"
+        )
+    text = (raw or "").strip()
+    if not text:
+        return ""
+    if re.search(r"[\s\x00-\x1f\x7f]", text):
+        raise ReleasePackValidationError(
+            f"site_base_url must not contain whitespace or control characters: {raw!r}"
+        )
+    try:
+        parsed = urllib.parse.urlsplit(text)
+        _ = parsed.port
+    except ValueError as exc:
+        raise ReleasePackValidationError(f"site_base_url is malformed ({exc}): {raw!r}") from exc
+    host = (parsed.hostname or "").rstrip(".").lower()
+    if parsed.scheme.lower() not in ("http", "https") or not host:
+        raise ReleasePackValidationError(
+            f"site_base_url must be an absolute http/https URL with a host, got {raw!r}"
+        )
+    if (
+        parsed.username is not None
+        or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+        or "@" in parsed.netloc
+    ):
+        raise ReleasePackValidationError(
+            f"site_base_url must be a plain site origin/prefix without credentials, query, or fragment: {raw!r}"
+        )
+    if _is_placeholder_host(host):
+        raise ReleasePackValidationError(
+            f"site_base_url uses placeholder host '{host}'; provide a real public site origin."
+        )
+    return text.rstrip("/")
+
+
+def _validate_canonical_url(raw: str, *, context: str) -> str:
+    """Validate an absolute canonical URL, rejecting placeholder, credentialed, or malformed URLs."""
+    if raw is not None and not isinstance(raw, str):
+        raise ReleasePackValidationError(
+            f"Invalid canonical URL for {context}: must be a string, got {type(raw).__name__}"
+        )
+    text = (raw or "").strip()
+    if not text:
+        return ""
+    if re.search(r"[\s\x00-\x1f\x7f]", text):
+        raise ReleasePackValidationError(
+            f"Invalid canonical URL for {context}: must not contain whitespace or control characters."
+        )
+    try:
+        parsed = urllib.parse.urlsplit(text)
+        _ = parsed.port
+    except ValueError as exc:
+        raise ReleasePackValidationError(
+            f"Invalid canonical URL for {context} ({exc}): {raw!r}"
+        ) from exc
+    host = (parsed.hostname or "").rstrip(".").lower()
+    if parsed.scheme.lower() not in ("http", "https") or not host:
+        raise ReleasePackValidationError(
+            f"Invalid canonical URL for {context}: must be an absolute http/https URL, got {raw!r}"
+        )
+    if (
+        parsed.username is not None
+        or parsed.password is not None
+        or parsed.fragment
+        or "@" in parsed.netloc
+    ):
+        raise ReleasePackValidationError(
+            f"Invalid canonical URL for {context}: credentials and fragments are not permitted."
+        )
+    if _is_placeholder_host(host):
+        raise ReleasePackValidationError(
+            f"Canonical URL for {context} uses placeholder host '{host}'; pass --site-base-url with a real site origin."
+        )
+    return text
+
+
+def _normalize_iso_lastmod(raw: Any, *, field_label: str = "lastmod") -> str | None:
+    """Return normalized YYYY-MM-DD for a verified ISO-8601 date/datetime, None if absent, or fail closed."""
+    if raw is None:
+        return None
+    if not isinstance(raw, str):
+        raise ReleasePackValidationError(
+            f"{field_label} must be an ISO-8601 date or datetime string, got {type(raw).__name__}."
+        )
+    text = raw.strip()
+    if not text:
+        return None
+    if _ISO_DATE_RE.match(text):
+        try:
+            return date.fromisoformat(text).isoformat()
+        except ValueError as exc:
+            raise ReleasePackValidationError(
+                f"{field_label} is not a valid calendar date (YYYY-MM-DD): {raw!r}"
+            ) from exc
+    if _ISO_DATETIME_RE.match(text):
+        candidate = text[:-1] + "+00:00" if text.endswith(("Z", "z")) else text
+        try:
+            return datetime.fromisoformat(candidate).date().isoformat()
+        except ValueError as exc:
+            raise ReleasePackValidationError(
+                f"{field_label} is not a valid ISO-8601 datetime: {raw!r}"
+            ) from exc
+    raise ReleasePackValidationError(
+        f"{field_label} must be a valid ISO-8601 date (YYYY-MM-DD) or datetime, got {raw!r}"
+    )
+
+
+def _extract_article_lastmod(article_dir: Path, *sources: Any) -> str | None:
+    """Extract and validate per-article lastmod/updated_at ISO-8601 date across metadata files."""
+    for src in sources:
+        if not isinstance(src, dict):
+            continue
+        for key in _LASTMOD_KEYS:
+            if key not in src:
+                continue
+            val = src[key]
+            if val is None or (isinstance(val, str) and not val.strip()):
+                continue
+            return _normalize_iso_lastmod(val, field_label=f"{article_dir.name}.{key}")
+    return None
 
 
 def _strip_leading_frontmatter(md_text: str) -> str:
@@ -108,11 +287,19 @@ def _extract_body_html(html_full: str) -> str:
     return match.group(1).strip() if match else (html_full or "").strip()
 
 
-def _read_json_file(path: Path) -> Any:
+def _read_json_file(path: Path, *, expect_dict: bool = False) -> Any:
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(
+            path.read_text(encoding="utf-8"),
+            parse_constant=_reject_non_finite_constant,
+        )
     except Exception as exc:
         raise ReleasePackValidationError(f"Invalid JSON in {path}: {exc}") from exc
+    if expect_dict and not isinstance(data, dict):
+        raise ReleasePackValidationError(
+            f"Expected JSON object in {path}, got {type(data).__name__}"
+        )
+    return data
 
 
 def _is_article_dir(path: Path) -> bool:
@@ -177,20 +364,20 @@ def _load_and_compile_article(
 
     html_text = (article_dir / "article.html").read_text(encoding="utf-8")
     md_text = (article_dir / "article.md").read_text(encoding="utf-8")
-    seo_head = _read_json_file(article_dir / "seo_head.json")
+    seo_head = _read_json_file(article_dir / "seo_head.json", expect_dict=True)
     schema_graph = _read_json_file(article_dir / "schema_graph.json")
     bundle = (
-        _read_json_file(article_dir / "deliverable_bundle.json")
+        _read_json_file(article_dir / "deliverable_bundle.json", expect_dict=True)
         if (article_dir / "deliverable_bundle.json").is_file()
         else {}
     )
     audit_file = (
-        _read_json_file(article_dir / "audit_and_score.json")
+        _read_json_file(article_dir / "audit_and_score.json", expect_dict=True)
         if (article_dir / "audit_and_score.json").is_file()
         else {}
     )
     summary_file = (
-        _read_json_file(article_dir / "summary.json")
+        _read_json_file(article_dir / "summary.json", expect_dict=True)
         if (article_dir / "summary.json").is_file()
         else {}
     )
@@ -199,7 +386,7 @@ def _load_and_compile_article(
         raise ReleasePackValidationError(f"Empty article.html or article.md in {article_dir}")
 
     # Fail-closed retired schema check
-    schema_dump = json.dumps(schema_graph, ensure_ascii=False)
+    schema_dump = json.dumps(schema_graph, ensure_ascii=False, allow_nan=False)
     for retired in assembler.RETIRED_SCHEMA_TYPES:
         if f'"{retired}"' in schema_dump:
             raise ReleasePackValidationError(
@@ -250,9 +437,20 @@ def _load_and_compile_article(
         or compiled_summary.get("canonical_url")
         or ""
     ).strip()
-    clean_override = (site_base_url_override or "").strip().rstrip("/")
+    clean_override = _validate_site_base_url(site_base_url_override)
     if clean_override:
         canonical_url = f"{clean_override}/{slug}"
+    elif canonical_url:
+        canonical_url = _validate_canonical_url(canonical_url, context=f"article '{article_dir.name}'")
+
+    article_lastmod = _extract_article_lastmod(
+        article_dir,
+        seo_head,
+        summary_file,
+        compiled_summary,
+        bundle.get("assembler_summary") or {},
+        bundle,
+    )
 
     # Build/compile CMS payloads using `assemble_masterpiece_deliverable.compile_multi_cms_import_pack`
     synthetic_state: dict[str, Any] = {
@@ -294,18 +492,16 @@ def _load_and_compile_article(
     payloads["shopify_os2"]["published"] = False
     _assert_draft_safe_payloads(payloads)
 
-    # Build clean MDX page
+    # Build clean MDX page with safe YAML double-quoted string serialization
     body_md = _strip_leading_frontmatter(md_text)
-    escaped_title = title.replace('"', '\\"')
-    escaped_desc = description.replace('"', '\\"')
     mdx_text = (
         "---\n"
-        f'title: "{escaped_title}"\n'
-        f'description: "{escaped_desc}"\n'
-        f'slug: "{slug}"\n'
-        f'canonical: "{canonical_url}"\n'
-        f'archetype: "{archetype}"\n'
-        f'keyword: "{keyword.replace(chr(34), chr(92) + chr(34))}"\n'
+        f"title: {_yaml_double_quoted(title)}\n"
+        f"description: {_yaml_double_quoted(description)}\n"
+        f"slug: {_yaml_double_quoted(slug)}\n"
+        f"canonical: {_yaml_double_quoted(canonical_url)}\n"
+        f"archetype: {_yaml_double_quoted(archetype)}\n"
+        f"keyword: {_yaml_double_quoted(keyword)}\n"
         "draft: true\n"
         "---\n\n"
         f"{body_md.rstrip()}\n"
@@ -324,6 +520,7 @@ def _load_and_compile_article(
         "description": description,
         "canonical_url": canonical_url,
         "origin": _origin_from_url(canonical_url) or clean_override,
+        "lastmod": article_lastmod,
         "content_sha256": content_sha,
         "seo_audit_score": html_audit.get("score_0_100"),
         "seo_audit_passed": bool(html_audit.get("passed")),
@@ -335,24 +532,46 @@ def _load_and_compile_article(
     }
 
 
-def _build_sitemap_xml(articles: list[dict[str, Any]], lastmod: str) -> str:
+def _build_sitemap_xml(articles: list[dict[str, Any]], lastmod: str | None = None) -> str:
+    default_lastmod = _normalize_iso_lastmod(lastmod, field_label="lastmod") if lastmod is not None else None
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
     ]
+    seen_locs: set[str] = set()
     for art in articles:
-        loc = art["canonical_url"] or f"https://localhost/{art['slug']}"
-        priority = "0.9" if art["archetype"] in ("main_service_page", "landing_page_sales") else "0.7"
-        lines.extend(
+        slug = str(art.get("slug") or "")
+        raw_loc = str(art.get("canonical_url") or "").strip()
+        if not raw_loc:
+            raise ReleasePackValidationError(
+                f"Cannot build sitemap.xml entry for slug {slug!r}: missing canonical_url; "
+                "provide a real --site-base-url instead of emitting placeholder localhost URLs."
+            )
+        loc = _validate_canonical_url(raw_loc, context=f"sitemap entry for slug {slug!r}")
+        if loc in seen_locs:
+            raise ReleasePackValidationError(
+                f"Duplicate sitemap URL detected (fail-closed): {loc!r}"
+            )
+        seen_locs.add(loc)
+        art_lastmod = (
+            _normalize_iso_lastmod(art.get("lastmod"), field_label=f"{slug or 'article'}.lastmod")
+            or default_lastmod
+        )
+        priority = "0.9" if art.get("archetype") in ("main_service_page", "landing_page_sales") else "0.7"
+        url_lines = [
+            "  <url>",
+            f"    <loc>{xml_escape(loc)}</loc>",
+        ]
+        if art_lastmod:
+            url_lines.append(f"    <lastmod>{xml_escape(art_lastmod)}</lastmod>")
+        url_lines.extend(
             [
-                "  <url>",
-                f"    <loc>{xml_escape(loc)}</loc>",
-                f"    <lastmod>{xml_escape(lastmod)}</lastmod>",
                 "    <changefreq>weekly</changefreq>",
                 f"    <priority>{priority}</priority>",
                 "  </url>",
             ]
         )
+        lines.extend(url_lines)
     lines.append("</urlset>")
     xml_text = "\n".join(lines) + "\n"
     # Fail-closed XML well-formedness check
@@ -383,8 +602,9 @@ def _build_llms_txt(articles: list[dict[str, Any]], site_origin: str) -> str:
     ]
     for art in articles:
         url = art["canonical_url"] or f"/{art['slug']}"
-        desc = art["description"] or f"{art['archetype']} covering {art['keyword']}"
-        lines.append(f"- [{art['title']}]({url}): {desc}")
+        title_line = _single_line_md_text(art["title"])
+        desc_line = _single_line_md_text(art["description"] or f"{art['archetype']} covering {art['keyword']}")
+        lines.append(f"- [{title_line}]({url}): {desc_line}")
     lines.append("")
     return "\n".join(lines)
 
@@ -465,10 +685,14 @@ def export_local_cms_release_pack(
     Compile a complete, draft-safe, fail-closed CMS & Site Release Pack from a local
     article directory or multi-article batch folder.
     """
+    clean_site_base_url = _validate_site_base_url(site_base_url)
+    if "\x00" in str(input_dir):
+        raise ReleasePackValidationError(f"Invalid input_dir path: {input_dir!r}")
+    if output_dir is not None and "\x00" in str(output_dir):
+        raise ReleasePackValidationError(f"Invalid output_dir path: {output_dir!r}")
     in_path = Path(input_dir)
     mode, article_dirs = discover_article_dirs(in_path)
     out_path = Path(output_dir) if output_dir else (in_path / "release_pack")
-    out_path.mkdir(parents=True, exist_ok=True)
 
     assembler = get_assembler()
     batch_runner = get_batch_runner()
@@ -477,17 +701,38 @@ def export_local_cms_release_pack(
         _load_and_compile_article(
             adir,
             assembler=assembler,
-            site_base_url_override=site_base_url,
+            site_base_url_override=clean_site_base_url,
             strict_seo_audit=strict_seo_audit,
         )
         for adir in article_dirs
     ]
 
+    # Fail-closed duplicate slug detection (including post-_slugify truncation collisions)
+    slug_sources: dict[str, list[str]] = {}
+    for art in compiled_articles:
+        slug_sources.setdefault(art["slug"], []).append(art["source_dir"])
+    duplicate_slugs = {s: dirs for s, dirs in slug_sources.items() if len(dirs) > 1}
+    if duplicate_slugs:
+        detail = "; ".join(
+            f"{slug!r} ({len(dirs)} articles: {dirs})"
+            for slug, dirs in sorted(duplicate_slugs.items())
+        )
+        raise ReleasePackValidationError(
+            f"Duplicate normalized article slug(s) detected in batch export (fail-closed to prevent "
+            f"silent overwrite and duplicate sitemap URLs): {detail}"
+        )
+
     site_origin = (
-        _origin_from_url(site_base_url)
+        _origin_from_url(clean_site_base_url)
         or next((a["origin"] for a in compiled_articles if a["origin"]), "")
     )
-    lastmod = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    # Build and validate site-wide artifacts before creating/mutating output files
+    sitemap_xml = _build_sitemap_xml(compiled_articles)
+    robots_txt = _build_robots_txt(site_origin)
+    llms_txt = _build_llms_txt(compiled_articles, site_origin)
+    interlinking_graph = _build_interlinking_graph(compiled_articles, batch_runner)
+
+    out_path.mkdir(parents=True, exist_ok=True)
     written_files: list[dict[str, Any]] = []
 
     if mode == "single":
@@ -509,19 +754,19 @@ def export_local_cms_release_pack(
             sh = art["payloads"]["shopify_os2"]
             _write_bytes_recorded(
                 sub / "wordpress_post.json",
-                (json.dumps(wp, ensure_ascii=False, indent=2) + "\n").encode("utf-8"),
+                (json.dumps(wp, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8"),
                 out_path,
                 written_files,
             )
             _write_bytes_recorded(
                 sub / "webflow_item.json",
-                (json.dumps(wf, ensure_ascii=False, indent=2) + "\n").encode("utf-8"),
+                (json.dumps(wf, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8"),
                 out_path,
                 written_files,
             )
             _write_bytes_recorded(
                 sub / "shopify_article.json",
-                (json.dumps(sh, ensure_ascii=False, indent=2) + "\n").encode("utf-8"),
+                (json.dumps(sh, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8"),
                 out_path,
                 written_files,
             )
@@ -534,14 +779,17 @@ def export_local_cms_release_pack(
             wp_items.append(wp)
             wf_items.append(wf)
             sh_items.append(sh)
-            mdx_sections.append(f"- [{art['title']}](./articles/{art['slug']}/nextjs_page.mdx)")
+            mdx_sections.append(
+                f"- [{_single_line_md_text(art['title'])}](./articles/{art['slug']}/nextjs_page.mdx)"
+            )
 
         wp_payload = {"mode": "batch", "status": "draft", "auto_publish": False, "items": wp_items}
         wf_payload = {"mode": "batch", "isDraft": True, "isArchived": False, "auto_publish": False, "items": wf_items}
         sh_payload = {"mode": "batch", "published": False, "auto_publish": False, "items": sh_items}
+        batch_index_title = f"Batch Release Index ({len(compiled_articles)} pages)"
         mdx_payload = (
             "---\n"
-            f'title: "Batch Release Index ({len(compiled_articles)} pages)"\n'
+            f"title: {_yaml_double_quoted(batch_index_title)}\n"
             "draft: true\n"
             "---\n\n"
             "# Batch Release Index\n\n"
@@ -549,20 +797,15 @@ def export_local_cms_release_pack(
             + "\n"
         )
 
-    sitemap_xml = _build_sitemap_xml(compiled_articles, lastmod)
-    robots_txt = _build_robots_txt(site_origin)
-    llms_txt = _build_llms_txt(compiled_articles, site_origin)
-    interlinking_graph = _build_interlinking_graph(compiled_articles, batch_runner)
-
     root_specs: list[tuple[str, bytes]] = [
-        ("wordpress_post.json", (json.dumps(wp_payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8")),
-        ("webflow_item.json", (json.dumps(wf_payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8")),
-        ("shopify_article.json", (json.dumps(sh_payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8")),
+        ("wordpress_post.json", (json.dumps(wp_payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")),
+        ("webflow_item.json", (json.dumps(wf_payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")),
+        ("shopify_article.json", (json.dumps(sh_payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")),
         ("nextjs_page.mdx", mdx_payload.encode("utf-8")),
         ("sitemap.xml", sitemap_xml.encode("utf-8")),
         ("robots.txt", robots_txt.encode("utf-8")),
         ("llms.txt", llms_txt.encode("utf-8")),
-        ("interlinking_graph.json", (json.dumps(interlinking_graph, ensure_ascii=False, indent=2) + "\n").encode("utf-8")),
+        ("interlinking_graph.json", (json.dumps(interlinking_graph, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")),
     ]
     for fname, raw in root_specs:
         _write_bytes_recorded(out_path / fname, raw, out_path, written_files)
@@ -586,6 +829,7 @@ def export_local_cms_release_pack(
                 "archetype": a["archetype"],
                 "title": a["title"],
                 "canonical_url": a["canonical_url"],
+                "lastmod": a["lastmod"],
                 "seo_audit_score": a["seo_audit_score"],
                 "seo_audit_passed": a["seo_audit_passed"],
                 "masterpiece_score": a["masterpiece_score"],
@@ -597,7 +841,7 @@ def export_local_cms_release_pack(
         ],
         "files": written_files,
     }
-    manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")
     (out_path / "release_manifest.json").write_bytes(manifest_bytes)
     manifest["manifest_file"] = str(out_path / "release_manifest.json")
     return manifest
@@ -641,11 +885,11 @@ def main(argv: list[str] | None = None) -> int:
             site_base_url=args.site_base_url,
             strict_seo_audit=bool(args.strict_seo_audit),
         )
-        print(json.dumps(manifest, ensure_ascii=False, indent=2))
+        print(json.dumps(manifest, ensure_ascii=False, indent=2, allow_nan=False))
         return 0
     except Exception as exc:  # noqa: BLE001
         print(
-            json.dumps({"status": "ERROR", "error": str(exc)}, ensure_ascii=False, indent=2),
+            json.dumps({"status": "ERROR", "error": str(exc)}, ensure_ascii=False, indent=2, allow_nan=False),
             file=sys.stderr,
         )
         return 2

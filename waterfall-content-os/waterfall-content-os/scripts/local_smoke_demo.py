@@ -81,6 +81,27 @@ SHOWCASE_BRIEFS: tuple[dict[str, Any], ...] = (
 )
 
 
+def _reject_non_finite_constant(token: str) -> Any:
+    raise ValueError(f"Non-finite JSON constant not allowed: {token!r}")
+
+
+def _load_json_dict_or_error(path: Path, errors: list[str]) -> dict[str, Any]:
+    if not path.exists():
+        return {}
+    try:
+        parsed = json.loads(
+            path.read_text(encoding="utf-8"),
+            parse_constant=_reject_non_finite_constant,
+        )
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
+        errors.append(f"{path.name} is not valid RFC-8259 JSON: {exc}")
+        return {}
+    if not isinstance(parsed, dict):
+        errors.append(f"{path.name} must be a JSON object, got {type(parsed).__name__}")
+        return {}
+    return parsed
+
+
 def verify_deliverable_dir(
     out_dir: Path,
     *,
@@ -108,12 +129,12 @@ def verify_deliverable_dir(
     if empty:
         errors.append(f"Empty files: {empty}")
 
-    html_text = (out_dir / "article.html").read_text(encoding="utf-8") if (out_dir / "article.html").exists() else ""
-    md_text = (out_dir / "article.md").read_text(encoding="utf-8") if (out_dir / "article.md").exists() else ""
-    seo_head = json.loads((out_dir / "seo_head.json").read_text(encoding="utf-8")) if (out_dir / "seo_head.json").exists() else {}
-    schema_graph = json.loads((out_dir / "schema_graph.json").read_text(encoding="utf-8")) if (out_dir / "schema_graph.json").exists() else {}
-    audit = json.loads((out_dir / "audit_and_score.json").read_text(encoding="utf-8")) if (out_dir / "audit_and_score.json").exists() else {}
-    summary = json.loads((out_dir / "summary.json").read_text(encoding="utf-8")) if (out_dir / "summary.json").exists() else {}
+    html_text = (out_dir / "article.html").read_text(encoding="utf-8", errors="replace") if (out_dir / "article.html").exists() else ""
+    md_text = (out_dir / "article.md").read_text(encoding="utf-8", errors="replace") if (out_dir / "article.md").exists() else ""
+    seo_head = _load_json_dict_or_error(out_dir / "seo_head.json", errors)
+    schema_graph = _load_json_dict_or_error(out_dir / "schema_graph.json", errors)
+    audit = _load_json_dict_or_error(out_dir / "audit_and_score.json", errors)
+    summary = _load_json_dict_or_error(out_dir / "summary.json", errors)
 
     if "<!DOCTYPE html>" not in html_text:
         errors.append("article.html missing <!DOCTYPE html>")
@@ -121,7 +142,7 @@ def verify_deliverable_dir(
         errors.append("article.md missing YAML frontmatter")
     if schema_graph.get("@context") != "https://schema.org":
         errors.append("schema_graph.json missing @context=https://schema.org")
-    schema_dump = json.dumps(schema_graph)
+    schema_dump = json.dumps(schema_graph, allow_nan=False)
     if '"FAQPage"' in schema_dump or '"HowTo"' in schema_dump:
         errors.append("schema_graph.json contains retired FAQPage/HowTo schema")
 
@@ -183,6 +204,8 @@ def run_smoke_demo(
         raise FileNotFoundError(f"local_generate_article.py not found at {CLI_SCRIPT}")
 
     t0 = time.perf_counter()
+    if output_dir is not None and "\x00" in str(output_dir):
+        raise ValueError(f"Invalid output_dir path: {output_dir!r}")
     out_root = Path(output_dir) if output_dir else DEFAULT_DEMO_OUTPUT_DIR
     out_root.mkdir(parents=True, exist_ok=True)
 
@@ -219,8 +242,9 @@ def run_smoke_demo(
         cli_summary: dict[str, Any] = {}
         if proc.stdout.strip():
             try:
-                cli_summary = json.loads(proc.stdout)
-            except json.JSONDecodeError:
+                parsed_stdout = json.loads(proc.stdout, parse_constant=_reject_non_finite_constant)
+                cli_summary = parsed_stdout if isinstance(parsed_stdout, dict) else {"raw_stdout": proc.stdout[:500]}
+            except (json.JSONDecodeError, ValueError):
                 cli_summary = {"raw_stdout": proc.stdout[:500]}
 
         verification = verify_deliverable_dir(
@@ -266,7 +290,7 @@ def run_smoke_demo(
         "articles": article_reports,
     }
     summary_path = out_root / "smoke_demo_summary.json"
-    summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     summary["summary_file"] = str(summary_path)
     return summary
 
@@ -304,10 +328,10 @@ def main(argv: list[str] | None = None) -> int:
             cms_target=args.cms_target,
             defer_media=bool(args.defer_media),
         )
-        print(json.dumps(summary, ensure_ascii=False, indent=2))
+        print(json.dumps(summary, ensure_ascii=False, indent=2, allow_nan=False))
         return 0 if summary.get("status") == "PASS" else 1
     except Exception as exc:  # noqa: BLE001
-        print(json.dumps({"status": "ERROR", "error": str(exc)}, ensure_ascii=False, indent=2), file=sys.stderr)
+        print(json.dumps({"status": "ERROR", "error": str(exc)}, ensure_ascii=False, indent=2, allow_nan=False), file=sys.stderr)
         return 2
 
 

@@ -18,11 +18,17 @@ Zero external dependencies (Python 3.12 stdlib only).
 from __future__ import annotations
 
 import importlib.util
+import ipaddress
 import json
+import logging
+import os
 import re
 import sys
+import urllib.parse
 from pathlib import Path
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 APP_ROOT = SCRIPT_DIR.parent
@@ -39,7 +45,157 @@ ALLOWED_CONTENT_TYPES = frozenset({
 })
 FIELD_ID_RE = re.compile(r"^L[1-7]-\d{3}$")
 
+ALLOWED_HOSTS_ENV_VAR = "LOCAL_GRAPH_ALLOWED_HOSTS"
+ALLOWED_HOSTS_ENV_ALIASES: tuple[str, ...] = (
+    "LOCAL_GRAPH_ALLOWED_HOSTS",
+    "WATERFALL_LOCAL_GRAPH_ALLOWED_HOSTS",
+)
+_BLOCKED_METADATA_HOSTS: frozenset[str] = frozenset({
+    "metadata.google.internal",
+    "metadata",
+    "metadata.goog",
+    "instance-data",
+    "instance-data.ec2.internal",
+})
+_BLOCKED_METADATA_IPS: frozenset[str] = frozenset({
+    "169.254.169.254",
+    "169.254.170.2",
+    "fd00:ec2::254",
+    "100.100.100.200",
+})
+_OBFUSCATED_IP_LABEL_RE = re.compile(r"^(?:\d+|0x[0-9a-f]+)$", re.IGNORECASE)
+
 _LOADED_MODULES: dict[str, Any] = {}
+
+
+def _parse_strict_bool(body: dict[str, Any], key: str, *, default: bool) -> bool:
+    """Strictly parse boolean flags from JSON request bodies; reject invalid strings/types."""
+    if key not in body:
+        return default
+    val = body[key]
+    if isinstance(val, bool):
+        return val
+    if isinstance(val, int):
+        if val == 1:
+            return True
+        if val == 0:
+            return False
+        raise ValueError(
+            f"Invalid boolean value for {key!r}: expected true/false or 1/0."
+        )
+    if isinstance(val, str):
+        norm = val.strip().lower()
+        if norm in ("true", "1"):
+            return True
+        if norm in ("false", "0"):
+            return False
+        raise ValueError(
+            f"Invalid boolean value for {key!r}: expected 'true', 'false', '1', or '0'."
+        )
+    raise ValueError(
+        f"Invalid boolean value for {key!r}: expected boolean, 'true'/'false', or 1/0."
+    )
+
+
+def _is_allowlisted_host(scheme: str, host: str, port: int | None) -> bool:
+    """Return True if `(scheme, host, port)` is explicitly allowlisted via env var."""
+    raw_entries: list[str] = []
+    for env_key in ALLOWED_HOSTS_ENV_ALIASES:
+        val = os.environ.get(env_key, "")
+        if val.strip():
+            raw_entries.extend(part.strip() for part in val.split(","))
+    for entry in raw_entries:
+        if not entry or entry == "*":
+            continue
+        if "://" in entry:
+            try:
+                parsed = urllib.parse.urlsplit(entry)
+                e_port = parsed.port
+            except ValueError:
+                continue
+            e_scheme = parsed.scheme.lower()
+            e_host = (parsed.hostname or "").strip().rstrip(".").lower()
+            if e_scheme == scheme and e_host == host and (e_port is None or e_port == port):
+                return True
+        else:
+            e_host = entry.strip().strip("[]").rstrip(".").lower()
+            if e_host == host:
+                return True
+    return False
+
+
+def _validate_local_endpoint_url(raw_value: Any, *, field_name: str) -> str | None:
+    """Validate `runner_url` / `proxy_url` against SSRF, credential injection, and non-loopback hosts."""
+    if raw_value is None:
+        return None
+    if not isinstance(raw_value, str):
+        raise ValueError(f"{field_name} must be a URL string.")
+    raw = raw_value.strip()
+    if not raw:
+        return None
+    if re.search(r"[\s\x00-\x1f\x7f]", raw):
+        raise ValueError(f"{field_name} must not contain whitespace or control characters.")
+
+    try:
+        parsed = urllib.parse.urlsplit(raw)
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError(f"{field_name} is malformed or contains an invalid port: {exc}") from exc
+    scheme = parsed.scheme.lower()
+    if scheme not in ("http", "https"):
+        raise ValueError(f"{field_name} must use http or https scheme.")
+    if parsed.username is not None or parsed.password is not None or "@" in parsed.netloc:
+        raise ValueError(f"{field_name} must not contain embedded credentials.")
+
+    host = (parsed.hostname or "").strip().rstrip(".").lower()
+    if not host or "%" in host:
+        raise ValueError(f"{field_name} must include a valid host.")
+
+    # Always block cloud metadata hostnames even if an allowlist is set
+    if (
+        host in _BLOCKED_METADATA_HOSTS
+        or host.endswith(".metadata.google.internal")
+        or host.endswith(".metadata.goog")
+        or (host.endswith(".internal") and "metadata" in host)
+    ):
+        raise ValueError(f"{field_name} cannot target cloud metadata host {host!r}.")
+
+    ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address | None = None
+    try:
+        ip_obj = ipaddress.ip_address(host)
+    except ValueError:
+        ip_obj = None
+
+    if ip_obj is not None:
+        ip_eff = (
+            ip_obj.ipv4_mapped
+            if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped is not None
+            else ip_obj
+        )
+        if (
+            str(ip_eff) in _BLOCKED_METADATA_IPS
+            or ip_eff.is_link_local
+            or ip_eff.is_unspecified
+            or ip_eff.is_multicast
+        ):
+            raise ValueError(
+                f"{field_name} cannot target link-local, metadata, unspecified, or multicast address {host!r}."
+            )
+        is_loopback = bool(ip_eff.is_loopback)
+    else:
+        host_labels = host.split(".")
+        if _OBFUSCATED_IP_LABEL_RE.match(host) or all(
+            _OBFUSCATED_IP_LABEL_RE.match(part) for part in host_labels
+        ):
+            raise ValueError(f"{field_name} contains a disallowed numeric/obfuscated host {host!r}.")
+        is_loopback = host == "localhost"
+
+    if not is_loopback and not _is_allowlisted_host(scheme, host, port):
+        raise ValueError(
+            f"{field_name} host {host!r} is not permitted in local mode; only loopback hosts "
+            f"(127.0.0.1, localhost, ::1) are allowed unless explicitly allowlisted via {ALLOWED_HOSTS_ENV_VAR}."
+        )
+    return raw
 
 
 def _load_sibling_module(module_name: str, filename: str) -> Any:
@@ -59,8 +215,29 @@ def _load_sibling_module(module_name: str, filename: str) -> Any:
     return mod
 
 
+def _reject_non_finite_constant(token: str) -> Any:
+    raise ValueError(f"Non-finite JSON constant not allowed: {token!r}")
+
+
 def _inspect_flow_file(graph_id: str, path: Path, run_endpoint: str) -> dict[str, Any]:
-    rel_path = str(path.relative_to(APP_ROOT)).replace("\\", "/") if path.is_relative_to(APP_ROOT) else str(path)
+    path_str = str(path)
+    if "\x00" in path_str:
+        return {
+            "graph_id": graph_id,
+            "name": graph_id,
+            "flow_id": None,
+            "endpoint_name": None,
+            "file_path": path_str,
+            "exists": False,
+            "status": "invalid",
+            "error": "ValueError: embedded null byte in flow path",
+            "node_count": 0,
+            "edge_count": 0,
+            "nodes": [],
+            "size_bytes": 0,
+            "run_endpoint": run_endpoint,
+        }
+    rel_path = str(path.relative_to(APP_ROOT)).replace("\\", "/") if path.is_relative_to(APP_ROOT) else path_str
     if not path.exists():
         return {
             "graph_id": graph_id,
@@ -78,10 +255,24 @@ def _inspect_flow_file(graph_id: str, path: Path, run_endpoint: str) -> dict[str
         }
     try:
         raw_text = path.read_text(encoding="utf-8")
-        parsed = json.loads(raw_text)
-        data = parsed.get("data") or {}
-        nodes = data.get("nodes") or []
-        edges = data.get("edges") or []
+        parsed = json.loads(raw_text, parse_constant=_reject_non_finite_constant)
+        if not isinstance(parsed, dict):
+            raise ValueError(f"Flow JSON root must be an object, got {type(parsed).__name__}")
+        data = parsed.get("data")
+        if data is None:
+            data = {}
+        elif not isinstance(data, dict):
+            raise ValueError(f"Flow JSON 'data' must be an object, got {type(data).__name__}")
+        nodes = data.get("nodes")
+        if nodes is None:
+            nodes = []
+        elif not isinstance(nodes, list):
+            raise ValueError(f"Flow JSON 'data.nodes' must be a list, got {type(nodes).__name__}")
+        edges = data.get("edges")
+        if edges is None:
+            edges = []
+        elif not isinstance(edges, list):
+            raise ValueError(f"Flow JSON 'data.edges' must be a list, got {type(edges).__name__}")
         return {
             "graph_id": graph_id,
             "name": str(parsed.get("name") or graph_id),
@@ -93,11 +284,15 @@ def _inspect_flow_file(graph_id: str, path: Path, run_endpoint: str) -> dict[str
             "status": "ready",
             "node_count": len(nodes),
             "edge_count": len(edges),
-            "nodes": [str(n.get("id") or "") for n in nodes],
+            "nodes": [str(n.get("id") or "") for n in nodes if isinstance(n, dict)],
             "size_bytes": len(raw_text.encode("utf-8")),
             "run_endpoint": run_endpoint,
         }
     except Exception as exc:
+        try:
+            size_bytes = path.stat().st_size
+        except OSError:
+            size_bytes = 0
         return {
             "graph_id": graph_id,
             "name": graph_id,
@@ -110,7 +305,7 @@ def _inspect_flow_file(graph_id: str, path: Path, run_endpoint: str) -> dict[str
             "node_count": 0,
             "edge_count": 0,
             "nodes": [],
-            "size_bytes": path.stat().st_size,
+            "size_bytes": size_bytes,
             "run_endpoint": run_endpoint,
         }
 
@@ -147,6 +342,18 @@ def _handle_run_article(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         }
 
     try:
+        defer_media = _parse_strict_bool(body, "defer_media", default=True)
+        dry_run = _parse_strict_bool(body, "dry_run", default=True)
+        include_raw_pipeline_state = _parse_strict_bool(
+            body, "include_raw_pipeline_state", default=False
+        )
+        runner_url = _validate_local_endpoint_url(
+            body.get("runner_url"), field_name="runner_url"
+        )
+    except ValueError as exc:
+        return 400, {"status": "error", "error": str(exc)}
+
+    try:
         runner = _load_sibling_module(
             "wf2_local_article_graph",
             "run_local_langflow_article_graph.py",
@@ -164,19 +371,27 @@ def _handle_run_article(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
                 body.get("page_topics_and_outcome") or body.get("topic") or ""
             ).strip(),
             excel_base_brief=str(body.get("excel_base_brief") or "").strip(),
-            defer_media=bool(body.get("defer_media", True)),
-            dry_run=bool(body.get("dry_run", True)),
-            runner_url=str(body["runner_url"]).strip() if body.get("runner_url") else None,
+            defer_media=defer_media,
+            dry_run=dry_run,
+            runner_url=runner_url,
             cms_targets=str(body["cms_targets"]).strip() if body.get("cms_targets") else None,
-            include_raw_pipeline_state=bool(body.get("include_raw_pipeline_state", False)),
+            include_raw_pipeline_state=include_raw_pipeline_state,
             verbose=False,
         )
-    except FileNotFoundError as exc:
-        return 404, {"status": "error", "error": str(exc)}
+    except FileNotFoundError:
+        logger.warning("Local article graph asset not found", exc_info=True)
+        return 404, {
+            "status": "error",
+            "error": "Required local article graph asset was not found.",
+        }
     except ValueError as exc:
         return 400, {"status": "error", "error": str(exc)}
-    except Exception as exc:
-        return 500, {"status": "error", "error": f"{type(exc).__name__}: {exc}"}
+    except Exception:
+        logger.exception("Unhandled error executing local article graph")
+        return 500, {
+            "status": "error",
+            "error": "Internal error executing local article graph.",
+        }
 
     return 200, {
         "graph_id": "article_masterpiece",
@@ -193,6 +408,14 @@ def _handle_run_council(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         }
 
     try:
+        dry_run = _parse_strict_bool(body, "dry_run", default=True)
+        proxy_url = _validate_local_endpoint_url(
+            body.get("proxy_url"), field_name="proxy_url"
+        )
+    except ValueError as exc:
+        return 400, {"status": "error", "error": str(exc)}
+
+    try:
         runner = _load_sibling_module(
             "wf2_local_council_graph",
             "run_local_council_graph.py",
@@ -200,16 +423,24 @@ def _handle_run_council(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         report = runner.execute_council_graph(
             flow_path=COUNCIL_FLOW_PATH,
             field_id=field_id,
-            dry_run=bool(body.get("dry_run", True)),
-            proxy_url=str(body["proxy_url"]).strip() if body.get("proxy_url") else None,
+            dry_run=dry_run,
+            proxy_url=proxy_url,
             verbose=False,
         )
-    except FileNotFoundError as exc:
-        return 404, {"status": "error", "error": str(exc)}
+    except FileNotFoundError:
+        logger.warning("Local council graph asset not found", exc_info=True)
+        return 404, {
+            "status": "error",
+            "error": "Required local council graph asset was not found.",
+        }
     except (ValueError, KeyError) as exc:
         return 400, {"status": "error", "error": str(exc)}
-    except Exception as exc:
-        return 500, {"status": "error", "error": f"{type(exc).__name__}: {exc}"}
+    except Exception:
+        logger.exception("Unhandled error executing local council graph")
+        return 500, {
+            "status": "error",
+            "error": "Internal error executing local council graph.",
+        }
 
     return 200, {
         "graph_id": "five_model_council",
@@ -225,6 +456,11 @@ def dispatch_local_graph_request(
     """Dispatch `/v2/local-graphs*` HTTP requests in-process and return `(status_code, json_dict)`."""
     verb = str(method or "GET").strip().upper()
     clean_path = str(path or "").split("?", 1)[0].rstrip("/")
+    if payload is not None and not isinstance(payload, dict):
+        return 400, {
+            "status": "error",
+            "error": "Request payload must be a JSON object.",
+        }
     body = payload if isinstance(payload, dict) else {}
 
     if clean_path == "/v2/local-graphs":
