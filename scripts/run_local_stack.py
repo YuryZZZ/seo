@@ -339,6 +339,8 @@ def build_local_env(
         env["PYTHONPATH"] = _prepend_pythonpath(env.get("PYTHONPATH"), [SEARCH_SILO_DIR, REPO_ROOT])
     elif service_key == "waterfall_v2_runner":
         wf_data = runtime_dir / "waterfall_state"
+        env["WATERFALL_LOCAL_HOST"] = host
+        env["WATERFALL_LOCAL_PORT"] = str(waterfall_port)
         env["WATERFALL_LOCAL_STATE_DIR"] = str(wf_data)
         env["WATERFALL_OFFLINE_LOCAL"] = "1"
         env["WATERFALL_BRIEF_BASE_DIR"] = str(runtime_dir / "search_silo" / "briefs")
