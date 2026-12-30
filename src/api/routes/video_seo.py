@@ -53,17 +53,19 @@ async def audit_video_endpoint(request: VideoAuditRequest) -> VideoAuditResponse
             raise ValueError("video_title cannot be empty.")
 
         return engine.audit_video(request)
+    except HTTPException:
+        raise
     except ValueError as e:
-        logger.warning(f"Validation error in video SEO audit: {e}")
+        logger.warning("Validation error in video SEO audit: %s", e)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
     except Exception as e:
-        logger.error(f"Unexpected error in video SEO audit: {e}", exc_info=True)
+        logger.error("Unexpected error in video SEO audit: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Video SEO audit failed: {str(e)}",
+            detail="Video SEO audit failed.",
         )
 
 
@@ -91,17 +93,19 @@ async def generate_schema_endpoint(request: VideoSchemaRequest) -> VideoSchemaRe
             raise ValueError("upload_date cannot be empty.")
 
         return engine.generate_schema(request)
+    except HTTPException:
+        raise
     except ValueError as e:
-        logger.warning(f"Validation error in VideoObject schema generation: {e}")
+        logger.warning("Validation error in VideoObject schema generation: %s", e)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
     except Exception as e:
-        logger.error(f"Unexpected error in VideoObject schema generation: {e}", exc_info=True)
+        logger.error("Unexpected error in VideoObject schema generation: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"VideoObject schema generation failed: {str(e)}",
+            detail="VideoObject schema generation failed.",
         )
 
 
@@ -124,17 +128,19 @@ async def parse_duration_endpoint(
             raise ValueError("input_duration cannot be empty.")
 
         return engine.parse_duration_request(request)
+    except HTTPException:
+        raise
     except ValueError as e:
-        logger.warning(f"Validation error in duration parsing: {e}")
+        logger.warning("Validation error in duration parsing: %s", e)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
     except Exception as e:
-        logger.error(f"Unexpected error in duration parsing: {e}", exc_info=True)
+        logger.error("Unexpected error in duration parsing: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Duration parsing failed: {str(e)}",
+            detail="Duration parsing failed.",
         )
 
 
@@ -153,9 +159,11 @@ async def get_standards_endpoint() -> VideoStandardsResponse:
     """Return authoritative Google Video SEO reference standards."""
     try:
         return engine.get_standards()
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Failed to retrieve video SEO standards: {e}", exc_info=True)
+        logger.error("Failed to retrieve video SEO standards: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve video SEO standards: {str(e)}",
+            detail="Failed to retrieve video SEO standards.",
         )

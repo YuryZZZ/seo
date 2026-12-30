@@ -50,17 +50,19 @@ async def extract_and_disambiguate_endpoint(
             raise ValueError("Document text cannot be empty.")
 
         return engine.audit_document_entities(request)
+    except HTTPException:
+        raise
     except ValueError as e:
-        logger.warning(f"Validation error in entity audit: {e}")
+        logger.warning("Validation error in entity audit: %s", e)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
     except Exception as e:
-        logger.error(f"Error executing entity audit: {e}", exc_info=True)
+        logger.error("Error executing entity audit: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to execute entity audit: {str(e)}",
+            detail="Failed to execute entity audit.",
         )
 
 
@@ -85,17 +87,19 @@ async def cross_lingual_parity_endpoint(
             raise ValueError("Target text cannot be empty.")
 
         return engine.audit_cross_lingual_parity(request)
+    except HTTPException:
+        raise
     except ValueError as e:
-        logger.warning(f"Validation error in cross-lingual parity: {e}")
+        logger.warning("Validation error in cross-lingual parity: %s", e)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
     except Exception as e:
-        logger.error(f"Error executing cross-lingual parity: {e}", exc_info=True)
+        logger.error("Error executing cross-lingual parity: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to execute cross-lingual parity audit: {str(e)}",
+            detail="Failed to execute cross-lingual parity audit.",
         )
 
 
@@ -120,17 +124,19 @@ async def semantic_similarity_endpoint(
             raise ValueError("Text B cannot be empty.")
 
         return engine.analyze_semantic_similarity(request)
+    except HTTPException:
+        raise
     except ValueError as e:
-        logger.warning(f"Validation error in semantic similarity: {e}")
+        logger.warning("Validation error in semantic similarity: %s", e)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
     except Exception as e:
-        logger.error(f"Error executing semantic similarity: {e}", exc_info=True)
+        logger.error("Error executing semantic similarity: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to compute semantic similarity: {str(e)}",
+            detail="Failed to compute semantic similarity.",
         )
 
 
@@ -148,9 +154,11 @@ async def get_entity_catalog_endpoint() -> EntityKnowledgeGraphCatalogResponse:
     """Retrieve authoritative Knowledge Graph ontology catalog and standards."""
     try:
         return engine.get_catalog()
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Error retrieving Knowledge Graph catalog: {e}", exc_info=True)
+        logger.error("Error retrieving Knowledge Graph catalog: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve catalog: {str(e)}",
+            detail="Failed to retrieve catalog.",
         )

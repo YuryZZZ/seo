@@ -47,17 +47,19 @@ async def simulate_internal_pagerank_endpoint(
             raise ValueError("Pages list cannot be empty.")
 
         return PageRankEngine.simulate_pagerank(request)
+    except HTTPException:
+        raise
     except ValueError as e:
-        logger.warning(f"Validation error in PageRank simulation: {e}")
+        logger.warning("Validation error in PageRank simulation: %s", e)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
     except Exception as e:
-        logger.error(f"Error executing PageRank simulation: {e}", exc_info=True)
+        logger.error("Error executing PageRank simulation: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to execute internal PageRank simulation: {str(e)}",
+            detail="Failed to execute internal PageRank simulation.",
         )
 
 
@@ -82,17 +84,19 @@ async def audit_orphans_endpoint(
             raise ValueError("Pages list cannot be empty.")
 
         return PageRankEngine.audit_orphans(request)
+    except HTTPException:
+        raise
     except ValueError as e:
-        logger.warning(f"Validation error in orphan audit: {e}")
+        logger.warning("Validation error in orphan audit: %s", e)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
     except Exception as e:
-        logger.error(f"Error executing orphan audit: {e}", exc_info=True)
+        logger.error("Error executing orphan audit: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to execute orphan page audit: {str(e)}",
+            detail="Failed to execute orphan page audit.",
         )
 
 
@@ -107,9 +111,11 @@ async def get_pagerank_catalog_endpoint() -> PageRankCatalogResponse:
     """Retrieve PageRank and crawl depth standards catalog."""
     try:
         return PageRankEngine.get_catalog()
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Error retrieving PageRank catalog: {e}", exc_info=True)
+        logger.error("Error retrieving PageRank catalog: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve internal PageRank catalog: {str(e)}",
+            detail="Failed to retrieve internal PageRank catalog.",
         )

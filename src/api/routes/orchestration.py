@@ -31,8 +31,8 @@ def _get_orchestrator() -> Any:
             from src.orchestrator import SEOGEOOrchestrator
             _orchestrator = SEOGEOOrchestrator()
         except Exception as e:
-            logger.error(f"Failed to initialize SEOGEOOrchestrator: {e}")
-            raise HTTPException(status_code=503, detail=f"Orchestrator unavailable: {e}")
+            logger.error("Failed to initialize SEOGEOOrchestrator: %s", e, exc_info=True)
+            raise HTTPException(status_code=503, detail="Orchestrator unavailable.")
     return _orchestrator
 
 
@@ -228,10 +228,12 @@ async def execute_orchestration_phase(
             result=result,
             field_automations=field_automations,
         )
+    except HTTPException:
+        raise
     except Exception as e:
         duration_ms = round((time.time() - start_time) * 1000, 2)
-        logger.error(f"Error executing phase {phase_id}: {e}")
-        raise HTTPException(status_code=500, detail=f"Phase {phase_id} execution failed: {str(e)}")
+        logger.error("Error executing phase %s: %s", phase_id, e, exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Phase {phase_id} execution failed.")
 
 
 @router.post("/pipeline", response_model=PipelineRunResponse)
@@ -308,9 +310,11 @@ async def execute_pipeline(request: PipelineRunRequest) -> PipelineRunResponse:
                 automation_summary=full_summary.get("automation_summary"),
                 validation_quality_score=quality_score,
             )
+        except HTTPException:
+            raise
         except Exception as e:
-            logger.error(f"Full pipeline execution failed: {e}")
-            raise HTTPException(status_code=500, detail=f"Full pipeline execution failed: {str(e)}")
+            logger.error("Full pipeline execution failed: %s", e, exc_info=True)
+            raise HTTPException(status_code=500, detail="Full pipeline execution failed.")
 
     # Executing specific subset of phases
     results = {}

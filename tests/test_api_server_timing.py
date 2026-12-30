@@ -573,7 +573,8 @@ class TestApiEndpoints:
                 json={"server_timing_header": "db;dur=50"},
             )
             assert resp.status_code == 500
-            assert "Mock internal crash" in resp.json()["detail"]
+            assert resp.json()["detail"] == "Internal error processing Server-Timing audit."
+            assert "Mock internal crash" not in resp.text
 
     def test_audit_hints_500_internal_error(self, client):
         with patch.object(ServerTimingEngine, "audit_resource_hints", side_effect=RuntimeError("Mock hints crash")):
@@ -582,7 +583,8 @@ class TestApiEndpoints:
                 json={"html_content": "<link rel='preload' href='/test.css' as='style'>"},
             )
             assert resp.status_code == 500
-            assert "Mock hints crash" in resp.json()["detail"]
+            assert resp.json()["detail"] == "Internal error processing resource hints audit."
+            assert "Mock hints crash" not in resp.text
 
     def test_generate_early_hints_500_internal_error(self, client):
         with patch.object(ServerTimingEngine, "generate_early_hints", side_effect=RuntimeError("Mock early hints crash")):
@@ -591,10 +593,12 @@ class TestApiEndpoints:
                 json={"preload_styles": ["/style.css"]},
             )
             assert resp.status_code == 500
-            assert "Mock early hints crash" in resp.json()["detail"]
+            assert resp.json()["detail"] == "Internal error generating Early Hints."
+            assert "Mock early hints crash" not in resp.text
 
     def test_get_catalog_500_internal_error(self, client):
         with patch.object(ServerTimingEngine, "get_standards", side_effect=RuntimeError("Mock catalog crash")):
             resp = client.get("/api/v1/server-timing/catalog")
             assert resp.status_code == 500
-            assert "Mock catalog crash" in resp.json()["detail"]
+            assert resp.json()["detail"] == "Failed to retrieve standards catalog."
+            assert "Mock catalog crash" not in resp.text

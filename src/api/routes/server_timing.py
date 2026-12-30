@@ -51,17 +51,19 @@ async def audit_server_timing_endpoint(
             raise ValueError("Server-Timing header cannot be empty.")
 
         return engine.audit_server_timing(request)
+    except HTTPException:
+        raise
     except ValueError as e:
-        logger.warning(f"Validation error in Server-Timing audit: {e}")
+        logger.warning("Validation error in Server-Timing audit: %s", e)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
     except Exception as e:
-        logger.error(f"Unexpected error in Server-Timing audit: {e}", exc_info=True)
+        logger.error("Unexpected error in Server-Timing audit: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Internal error processing Server-Timing audit: {str(e)}",
+            detail="Internal error processing Server-Timing audit.",
         )
 
 
@@ -93,17 +95,19 @@ async def audit_resource_hints_endpoint(
             )
 
         return engine.audit_resource_hints(request)
+    except HTTPException:
+        raise
     except ValueError as e:
-        logger.warning(f"Validation error in resource hints audit: {e}")
+        logger.warning("Validation error in resource hints audit: %s", e)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
     except Exception as e:
-        logger.error(f"Unexpected error in resource hints audit: {e}", exc_info=True)
+        logger.error("Unexpected error in resource hints audit: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Internal error processing resource hints audit: {str(e)}",
+            detail="Internal error processing resource hints audit.",
         )
 
 
@@ -133,17 +137,19 @@ async def generate_early_hints_endpoint(
             raise ValueError("At least one resource or origin must be provided to generate Early Hints.")
 
         return engine.generate_early_hints(request)
+    except HTTPException:
+        raise
     except ValueError as e:
-        logger.warning(f"Validation error in Early Hints generation: {e}")
+        logger.warning("Validation error in Early Hints generation: %s", e)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
     except Exception as e:
-        logger.error(f"Unexpected error in Early Hints generation: {e}", exc_info=True)
+        logger.error("Unexpected error in Early Hints generation: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Internal error generating Early Hints: {str(e)}",
+            detail="Internal error generating Early Hints.",
         )
 
 
@@ -161,9 +167,11 @@ async def get_server_timing_standards_endpoint() -> ServerTimingStandardsRespons
     """Retrieve reference standards for Server-Timing and HTTP 103 Early Hints."""
     try:
         return engine.get_standards()
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Error fetching standards catalog: {e}", exc_info=True)
+        logger.error("Error fetching standards catalog: %s", e, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve standards catalog: {str(e)}",
+            detail="Failed to retrieve standards catalog.",
         )
