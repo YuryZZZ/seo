@@ -1,5 +1,6 @@
 import logging
-from fastapi import APIRouter, HTTPException
+import math
+from fastapi import APIRouter, HTTPException, status
 from typing import Dict, Any
 
 logger = logging.getLogger("SEO_GEO_Framework.Routes.PSEO")
@@ -18,11 +19,27 @@ except ImportError:
 router = APIRouter(prefix="/api/v1", tags=["pseo"])
 
 
+def _ensure_finite_dataset(value: Any) -> None:
+    """Reject non-finite float values (NaN/Infinity) anywhere in dataset rows with HTTP 422."""
+    if isinstance(value, float) and not math.isfinite(value):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Dataset must contain only finite numeric values.",
+        )
+    if isinstance(value, dict):
+        for item in value.values():
+            _ensure_finite_dataset(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            _ensure_finite_dataset(item)
+
+
 @router.post("/pseo/bulk", response_model=PSEOBulkGenerateResponse)
 async def bulk_generate_pseo_pages(request: PSEOBulkGenerateRequest) -> PSEOBulkGenerateResponse:
     """
     Bulk generates programmatic SEO pages from a template configuration and a dataset.
     """
+    _ensure_finite_dataset(request.dataset)
     try:
         engine = PSEOEngine(
             title_template=request.templates.title_template,
