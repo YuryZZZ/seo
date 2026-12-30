@@ -498,6 +498,40 @@ class TestLocalStudioUI(unittest.TestCase):
             self.assertGreater(int(graph.get("node_count") or 0), 0)
             self.assertTrue(graph.get("name") or graph.get("summary"))
 
+    def test_zero_innerhtml_across_entire_studio_ui_and_valid_js_syntax(self) -> None:
+        """TASK-207: Entire Local Studio UI must use strictly XSS-safe DOM APIs (0 innerHTML)."""
+        source_text = STUDIO_SCRIPT.read_text(encoding="utf-8")
+        for forbidden in ("innerHTML", "insertAdjacentHTML", "document.write("):
+            self.assertNotIn(
+                forbidden,
+                source_text,
+                f"Found forbidden {forbidden!r} in {STUDIO_SCRIPT.name}",
+            )
+            self.assertNotIn(
+                forbidden,
+                self.html,
+                f"Found forbidden {forbidden!r} in rendered Studio HTML",
+            )
+
+        # Verify inline <script> parses cleanly under node --check when node is available
+        import shutil
+        import subprocess
+
+        node_bin = shutil.which("node")
+        if node_bin:
+            scripts = re.findall(r"<script\b[^>]*>(.*?)</script>", self.html, flags=re.DOTALL | re.IGNORECASE)
+            self.assertGreaterEqual(len(scripts), 1)
+            with tempfile.TemporaryDirectory() as tmpdir:
+                js_path = Path(tmpdir) / "studio_inline.js"
+                js_path.write_text("\n;\n".join(scripts), encoding="utf-8")
+                proc = subprocess.run(
+                    [node_bin, "--check", str(js_path)],
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                )
+                self.assertEqual(proc.returncode, 0, f"node --check failed:\n{proc.stderr}")
+
 
 if __name__ == "__main__":
     unittest.main()

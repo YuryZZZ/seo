@@ -1291,8 +1291,65 @@ __CONTENT_TYPE_OPTIONS__
     return base ? base + path : path;
   }
 
-  function setStatus(htmlMsg) {
-    $("status_message").innerHTML = htmlMsg;
+  function decodeBasicEntities(str) {
+    return String(str == null ? "" : str)
+      .replace(/&quot;/g, '"')
+      .replace(/&gt;/g, ">")
+      .replace(/&lt;/g, "<")
+      .replace(/&amp;/g, "&");
+  }
+
+  function makeSpan(cls, text) {
+    const el = document.createElement("span");
+    if (cls) el.className = cls;
+    el.textContent = String(text == null ? "" : text);
+    return el;
+  }
+
+  function setDotPill(el, cls, text) {
+    if (!el) return;
+    if (cls != null) el.className = cls;
+    const dot = document.createElement("span");
+    dot.className = "dot";
+    el.replaceChildren(dot, document.createTextNode(String(text == null ? "" : text)));
+  }
+
+  function makeMetricCard(label, value, valueStyle) {
+    const card = document.createElement("div");
+    card.className = "metric";
+    const kEl = document.createElement("div");
+    kEl.className = "k";
+    kEl.textContent = String(label == null ? "" : label);
+    const vEl = document.createElement("div");
+    vEl.className = "v";
+    if (valueStyle) vEl.setAttribute("style", valueStyle);
+    vEl.textContent = String(value == null ? "" : value);
+    card.appendChild(kEl);
+    card.appendChild(vEl);
+    return card;
+  }
+
+  function setStatus(msg) {
+    const el = $("status_message");
+    if (!el) return;
+    const raw = String(msg == null ? "" : msg);
+    const frag = document.createDocumentFragment();
+    const re = /<strong>([\\s\\S]*?)<\\/strong>/gi;
+    let last = 0;
+    let m;
+    while ((m = re.exec(raw)) !== null) {
+      if (m.index > last) {
+        frag.appendChild(document.createTextNode(decodeBasicEntities(raw.slice(last, m.index))));
+      }
+      const strong = document.createElement("strong");
+      strong.textContent = decodeBasicEntities(m[1]);
+      frag.appendChild(strong);
+      last = re.lastIndex;
+    }
+    if (last < raw.length) {
+      frag.appendChild(document.createTextNode(decodeBasicEntities(raw.slice(last))));
+    }
+    el.replaceChildren(frag);
   }
 
   function escHtml(str) {
@@ -1396,7 +1453,7 @@ __CONTENT_TYPE_OPTIONS__
 
     if (!htmlStr) {
       $("metric_outline_check").textContent = "—";
-      $("metric_jsonld_types").innerHTML = '<span class="tag">None yet</span>';
+      $("metric_jsonld_types").replaceChildren(makeSpan("tag", "None yet"));
       return;
     }
 
@@ -1407,8 +1464,9 @@ __CONTENT_TYPE_OPTIONS__
     const h3Count = doc.querySelectorAll("h3").length;
     const outlineOk = h1Count === 1 && h2Count >= 1;
     const outlineCls = outlineOk ? "ok" : "warn";
-    $("metric_outline_check").innerHTML =
-      '<span class="pill ' + outlineCls + '">H1: ' + h1Count + " • H2: " + h2Count + " • H3: " + h3Count + (outlineOk ? " (OK)" : " (Check)") + "</span>";
+    $("metric_outline_check").replaceChildren(
+      makeSpan("pill " + outlineCls, "H1: " + h1Count + " • H2: " + h2Count + " • H3: " + h3Count + (outlineOk ? " (OK)" : " (Check)"))
+    );
 
     const typeSet = new Set();
     Array.from(doc.querySelectorAll('script[type="application/ld+json"]')).forEach((s) => {
@@ -1417,9 +1475,14 @@ __CONTENT_TYPE_OPTIONS__
       } catch (_) {}
     });
     const types = Array.from(typeSet);
-    $("metric_jsonld_types").innerHTML = types.length
-      ? types.map((t) => '<span class="pill ok">' + escHtml(t) + "</span>").join("")
-      : '<span class="pill warn">No JSON-LD @type</span>';
+    const jsonldEl = $("metric_jsonld_types");
+    if (types.length) {
+      const frag = document.createDocumentFragment();
+      types.forEach((t) => frag.appendChild(makeSpan("pill ok", t)));
+      jsonldEl.replaceChildren(frag);
+    } else {
+      jsonldEl.replaceChildren(makeSpan("pill warn", "No JSON-LD @type"));
+    }
   }
 
   // Preview mode switching
@@ -1477,12 +1540,16 @@ __CONTENT_TYPE_OPTIONS__
     const canonical = (doc.querySelector('link[rel="canonical"]') && doc.querySelector('link[rel="canonical"]').getAttribute("href")) || "(none)";
     const ldScripts = Array.from(doc.querySelectorAll('script[type="application/ld+json"]'));
 
-    $("seo_meta_cards").innerHTML = [
+    const seoCardsFrag = document.createDocumentFragment();
+    [
       { k: "Title", v: title },
       { k: "Canonical", v: canonical },
       { k: "JSON-LD Scripts", v: String(ldScripts.length) },
       { k: "Meta Description Len", v: String(desc === "(none)" ? 0 : desc.length) + " chars" }
-    ].map((m) => '<div class="metric"><div class="k">' + escHtml(m.k) + '</div><div class="v" style="font-size:13px;word-break:break-word;">' + escHtml(m.v) + "</div></div>").join("");
+    ].forEach((m) => {
+      seoCardsFrag.appendChild(makeMetricCard(m.k, m.v, "font-size:13px;word-break:break-word;"));
+    });
+    $("seo_meta_cards").replaceChildren(seoCardsFrag);
 
     const headNodes = Array.from(doc.head.querySelectorAll("title, meta, link"));
     $("seo_head_code").textContent = headNodes.map((n) => n.outerHTML).join("\\n") || "(no head tags found)";
@@ -1517,8 +1584,8 @@ __CONTENT_TYPE_OPTIONS__
     if (!fid) {
       $("spec_selected_title").textContent = "Select any column below to inspect depends_on, capability_tier, and required JSON Schema keys.";
       $("spec_capability_tier").textContent = "—";
-      $("spec_depends_on").innerHTML = '<span class="tag">None</span>';
-      $("spec_required_keys").innerHTML = '<span class="tag">None</span>';
+      $("spec_depends_on").replaceChildren(makeSpan("tag", "None"));
+      $("spec_required_keys").replaceChildren(makeSpan("tag", "None"));
       $("spec_detail_json").textContent = 'Click "Inspect Spec" on any L1–L7 column card to view its full contract and live output.';
       return;
     }
@@ -1529,23 +1596,41 @@ __CONTENT_TYPE_OPTIONS__
     const meta = getMergedColumnMeta(fid, auditMap);
 
     $("spec_selected_title").textContent = fid + (meta.field_name ? " — " + meta.field_name : "");
-    $("spec_capability_tier").innerHTML = meta.capability_tier
-      ? '<span class="pill ok">' + escHtml(meta.capability_tier) + "</span>"
-      : "—";
+    const tierEl = $("spec_capability_tier");
+    if (meta.capability_tier) {
+      tierEl.replaceChildren(makeSpan("pill ok", meta.capability_tier));
+    } else {
+      tierEl.textContent = "—";
+    }
 
     const deps = meta.depends_on || [];
-    $("spec_depends_on").innerHTML = deps.length
-      ? deps.map((d) => '<button type="button" class="stage-pill" data-jump-col="' + escHtml(d) + '">' + escHtml(d) + "</button>").join("")
-      : '<span class="tag">Wave 0 / Root (no upstream depends_on)</span>';
-
-    $("spec_depends_on").querySelectorAll("[data-jump-col]").forEach((btn) => {
-      btn.addEventListener("click", () => renderSpecDrawer(btn.getAttribute("data-jump-col") || ""));
-    });
+    const depsEl = $("spec_depends_on");
+    if (deps.length) {
+      const depsFrag = document.createDocumentFragment();
+      deps.forEach((d) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "stage-pill";
+        btn.setAttribute("data-jump-col", String(d));
+        btn.setAttribute("aria-label", "Inspect dependency " + String(d));
+        btn.textContent = String(d);
+        btn.addEventListener("click", () => renderSpecDrawer(String(d)));
+        depsFrag.appendChild(btn);
+      });
+      depsEl.replaceChildren(depsFrag);
+    } else {
+      depsEl.replaceChildren(makeSpan("tag", "Wave 0 / Root (no upstream depends_on)"));
+    }
 
     const reqKeys = meta.required_schema_keys || [];
-    $("spec_required_keys").innerHTML = reqKeys.length
-      ? reqKeys.map((k) => '<span class="tag lvl">' + escHtml(k) + "</span>").join("")
-      : '<span class="tag">No required keys declared</span>';
+    const reqEl = $("spec_required_keys");
+    if (reqKeys.length) {
+      const reqFrag = document.createDocumentFragment();
+      reqKeys.forEach((k) => reqFrag.appendChild(makeSpan("tag lvl", k)));
+      reqEl.replaceChildren(reqFrag);
+    } else {
+      reqEl.replaceChildren(makeSpan("tag", "No required keys declared"));
+    }
 
     const detailObj = {
       field_id: fid,
@@ -1574,9 +1659,11 @@ __CONTENT_TYPE_OPTIONS__
       if (m) stageCounts["L" + m[1]] += 1;
     });
 
-    $("waterfall_summary").innerHTML = Object.keys(stageCounts).map((lvl) =>
-      '<div class="metric"><div class="k">Stage ' + lvl + '</div><div class="v">' + stageCounts[lvl] + "</div></div>"
-    ).join("");
+    const wfSummaryFrag = document.createDocumentFragment();
+    Object.keys(stageCounts).forEach((lvl) => {
+      wfSummaryFrag.appendChild(makeMetricCard("Stage " + lvl, String(stageCounts[lvl])));
+    });
+    $("waterfall_summary").replaceChildren(wfSummaryFrag);
 
     const q = ($("col_search").value || "").trim().toLowerCase();
     const filtered = allIds.filter((fid) => {
@@ -1594,12 +1681,17 @@ __CONTENT_TYPE_OPTIONS__
       return hay.includes(q);
     });
 
+    const wfColsEl = $("waterfall_columns");
     if (!filtered.length) {
-      $("waterfall_columns").innerHTML = '<div class="empty-state">No columns match the current stage/tier/search filter.</div>';
+      const empty = document.createElement("div");
+      empty.className = "empty-state";
+      empty.textContent = "No columns match the current stage/tier/search filter.";
+      wfColsEl.replaceChildren(empty);
       return;
     }
 
-    $("waterfall_columns").innerHTML = filtered.map((fid) => {
+    const wfColsFrag = document.createDocumentFragment();
+    filtered.forEach((fid) => {
       const val = fields[fid];
       const meta = getMergedColumnMeta(fid, auditMap);
       const lvl = fid.split("-")[0] || "L?";
@@ -1609,29 +1701,44 @@ __CONTENT_TYPE_OPTIONS__
       const reqCount = (meta.required_schema_keys || []).length;
       const bodyObj = val !== undefined ? val : meta;
       const bodyStr = typeof bodyObj === "string" ? bodyObj : JSON.stringify(bodyObj, null, 2);
-      return (
-        '<details class="col-item">' +
-          "<summary>" +
-            '<span class="tag lvl">' + escHtml(lvl) + "</span>" +
-            '<span class="tag">' + escHtml(fid) + "</span>" +
-            "<span>" + escHtml(name || (val !== undefined ? "Generated Output" : "Column Spec")) + "</span>" +
-            '<span class="tag">deps: ' + depCount + "</span>" +
-            '<span class="tag">req: ' + reqCount + "</span>" +
-            (tier ? '<span class="tag">' + escHtml(tier) + "</span>" : "") +
-            '<button type="button" class="btn sm" data-inspect-col="' + escHtml(fid) + '" style="margin-left:auto;">Inspect Spec</button>' +
-          "</summary>" +
-          '<pre class="code-box" style="margin-top:8px;">' + escHtml(bodyStr) + "</pre>" +
-        "</details>"
-      );
-    }).join("");
 
-    $("waterfall_columns").querySelectorAll("[data-inspect-col]").forEach((btn) => {
-      btn.addEventListener("click", (ev) => {
+      const details = document.createElement("details");
+      details.className = "col-item";
+
+      const summary = document.createElement("summary");
+      summary.appendChild(makeSpan("tag lvl", lvl));
+      summary.appendChild(makeSpan("tag", fid));
+      summary.appendChild(makeSpan("", name || (val !== undefined ? "Generated Output" : "Column Spec")));
+      summary.appendChild(makeSpan("tag", "deps: " + depCount));
+      summary.appendChild(makeSpan("tag", "req: " + reqCount));
+      if (tier) {
+        summary.appendChild(makeSpan("tag", tier));
+      }
+
+      const inspectBtn = document.createElement("button");
+      inspectBtn.type = "button";
+      inspectBtn.className = "btn sm";
+      inspectBtn.setAttribute("data-inspect-col", fid);
+      inspectBtn.setAttribute("aria-label", "Inspect spec for " + fid);
+      inspectBtn.style.marginLeft = "auto";
+      inspectBtn.textContent = "Inspect Spec";
+      inspectBtn.addEventListener("click", (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
-        renderSpecDrawer(btn.getAttribute("data-inspect-col") || "");
+        renderSpecDrawer(fid);
       });
+      summary.appendChild(inspectBtn);
+
+      const pre = document.createElement("pre");
+      pre.className = "code-box";
+      pre.style.marginTop = "8px";
+      pre.textContent = bodyStr;
+
+      details.appendChild(summary);
+      details.appendChild(pre);
+      wfColsFrag.appendChild(details);
     });
+    wfColsEl.replaceChildren(wfColsFrag);
 
     if (state.selectedSpecCol) {
       renderSpecDrawer(state.selectedSpecCol);
@@ -1660,25 +1767,42 @@ __CONTENT_TYPE_OPTIONS__
       const tier = ms.tier || "—";
       const missing = Array.isArray(ms.missing_required_fields) ? ms.missing_required_fields.length : 0;
       const gateVerdict = (state.lastGate && state.lastGate.gate && (state.lastGate.gate.publish_verdict || state.lastGate.gate.status)) || "Not run";
-      $("score_metrics").innerHTML = [
+      const scoreMetricsFrag = document.createDocumentFragment();
+      [
         { k: "Composite Score", v: comp },
         { k: "Masterpiece Tier", v: tier },
         { k: "Missing Required", v: String(missing) },
         { k: "Pre-Publish Gate", v: String(gateVerdict) }
-      ].map((m) => '<div class="metric"><div class="k">' + escHtml(m.k) + '</div><div class="v">' + escHtml(m.v) + "</div></div>").join("");
+      ].forEach((m) => scoreMetricsFrag.appendChild(makeMetricCard(m.k, m.v)));
+      $("score_metrics").replaceChildren(scoreMetricsFrag);
 
       const subs = ms.sub_scores || {};
       const keys = Object.keys(subs);
-      $("score_bars").innerHTML = keys.length ? keys.map((k) => {
-        const num = Math.max(0, Math.min(100, Number(subs[k]) || 0));
-        return (
-          '<div class="score-bar-row">' +
-            "<span>" + escHtml(k) + "</span>" +
-            '<div class="bar-track"><div class="bar-fill" style="width:' + num + '%;"></div></div>' +
-            '<span style="text-align:right;font-family:var(--mono);">' + num.toFixed(1) + "</span>" +
-          "</div>"
-        );
-      }).join("") : "No sub-scores reported.";
+      const barsEl = $("score_bars");
+      if (keys.length) {
+        const barsFrag = document.createDocumentFragment();
+        keys.forEach((k) => {
+          const num = Math.max(0, Math.min(100, Number(subs[k]) || 0));
+          const row = document.createElement("div");
+          row.className = "score-bar-row";
+          row.appendChild(makeSpan("", k));
+          const track = document.createElement("div");
+          track.className = "bar-track";
+          const fill = document.createElement("div");
+          fill.className = "bar-fill";
+          fill.style.width = num + "%";
+          track.appendChild(fill);
+          row.appendChild(track);
+          const valSpan = makeSpan("", num.toFixed(1));
+          valSpan.style.textAlign = "right";
+          valSpan.style.fontFamily = "var(--mono)";
+          row.appendChild(valSpan);
+          barsFrag.appendChild(row);
+        });
+        barsEl.replaceChildren(barsFrag);
+      } else {
+        barsEl.textContent = "No sub-scores reported.";
+      }
     }
     if (state.lastGate) {
       $("gate_json").textContent = JSON.stringify(state.lastGate, null, 2);
@@ -1700,8 +1824,7 @@ __CONTENT_TYPE_OPTIONS__
     $("cms_json").textContent = JSON.stringify(payload, null, 2);
     const badge = $("cms_release_pack_badge");
     if (badge) {
-      badge.className = "pill ok";
-      badge.innerHTML = '<span class="dot"></span>Compiled • Draft-Safe • 7 Release Files Ready';
+      setDotPill(badge, "pill ok", "Compiled • Draft-Safe • 7 Release Files Ready");
     }
   }
 
@@ -1771,7 +1894,7 @@ __CONTENT_TYPE_OPTIONS__
   function renderLocalProviders(data) {
     const chipsEl = $("provider_chips");
     if (!data || typeof data !== "object") {
-      chipsEl.innerHTML = '<span class="pill warn">Providers unavailable</span>';
+      chipsEl.replaceChildren(makeSpan("pill warn", "Providers unavailable"));
       return;
     }
     const rawList = Array.isArray(data.providers)
@@ -1782,17 +1905,21 @@ __CONTENT_TYPE_OPTIONS__
               ? data.configured_providers.map((name) => ({ name, configured: true }))
               : []));
     if (!rawList.length) {
-      chipsEl.innerHTML = '<span class="pill warn">Offline / Dry-Run Only (0 external LLM keys)</span>';
+      chipsEl.replaceChildren(makeSpan("pill warn", "Offline / Dry-Run Only (0 external LLM keys)"));
       return;
     }
-    chipsEl.innerHTML = rawList.map((p) => {
+    const frag = document.createDocumentFragment();
+    rawList.forEach((p) => {
       const name = typeof p === "string" ? p : (p.name || p.provider || p.id || "provider");
       const configured = typeof p === "string" ? true : Boolean(p.configured !== false && p.available !== false && p.enabled !== false);
       const circuitOpen = Boolean(p && p.circuit_open);
       const cls = circuitOpen ? "err" : (configured ? "ok" : "");
       const suffix = circuitOpen ? " (cooldown)" : (configured ? " ready" : " unset");
-      return '<span class="pill ' + cls + '"><span class="dot"></span>' + escHtml(name + suffix) + "</span>";
-    }).join("");
+      const pill = document.createElement("span");
+      setDotPill(pill, cls ? ("pill " + cls) : "pill", name + suffix);
+      frag.appendChild(pill);
+    });
+    chipsEl.replaceChildren(frag);
   }
 
   // API Actions
@@ -1805,7 +1932,7 @@ __CONTENT_TYPE_OPTIONS__
         setStatus("Local provider status refreshed via <strong>GET /v2/local-providers</strong>.");
       }
     } catch (err) {
-      $("provider_chips").innerHTML = '<span class="pill warn">Local providers endpoint unavailable</span>';
+      $("provider_chips").replaceChildren(makeSpan("pill warn", "Local providers endpoint unavailable"));
       if (!silent) {
         setStatus("Local providers check failed: <strong>" + escHtml(err.message) + "</strong>");
       }
@@ -1818,23 +1945,25 @@ __CONTENT_TYPE_OPTIONS__
       const data = await apiFetch("/v2/system-readiness", { method: "GET" });
       state.lastReadiness = data;
       const band = data.readiness_band || "UNKNOWN";
-      const badge = $("readiness_badge");
-      badge.className = "pill " + (band === "PRODUCTION_READY" ? "ok" : "warn");
-      badge.innerHTML = '<span class="dot"></span>' + escHtml(band) + " (" + escHtml(data.active_columns || 0) + " cols)";
-      const barBadge = $("provider_bar_readiness");
-      barBadge.className = "pill " + (band === "PRODUCTION_READY" ? "ok" : "warn");
-      barBadge.innerHTML = '<span class="dot"></span>Readiness: ' + escHtml(band) + " • " + escHtml(data.active_columns || 0) + " cols";
-      $("readiness_summary").innerHTML =
-        "<strong>v" + escHtml(data.architecture_version || "4.8") + "</strong> | " +
-        escHtml(data.active_columns || 0) + " active cols | " +
-        escHtml(data.endpoint_count || 0) + " endpoints | Wiring: <strong>" +
-        (data.wiring_audit_passed ? "PASS" : "CHECK") + "</strong>";
+      const badgeCls = "pill " + (band === "PRODUCTION_READY" ? "ok" : "warn");
+      setDotPill($("readiness_badge"), badgeCls, band + " (" + String(data.active_columns || 0) + " cols)");
+      setDotPill($("provider_bar_readiness"), badgeCls, "Readiness: " + band + " • " + String(data.active_columns || 0) + " cols");
+      const summaryFrag = document.createDocumentFragment();
+      const verStrong = document.createElement("strong");
+      verStrong.textContent = "v" + String(data.architecture_version || "4.8");
+      const wiringStrong = document.createElement("strong");
+      wiringStrong.textContent = data.wiring_audit_passed ? "PASS" : "CHECK";
+      summaryFrag.appendChild(verStrong);
+      summaryFrag.appendChild(document.createTextNode(
+        " | " + String(data.active_columns || 0) + " active cols | " +
+        String(data.endpoint_count || 0) + " endpoints | Wiring: "
+      ));
+      summaryFrag.appendChild(wiringStrong);
+      $("readiness_summary").replaceChildren(summaryFrag);
       if (!silent) setStatus("System readiness loaded: <strong>" + escHtml(band) + "</strong>.");
     } catch (err) {
-      $("readiness_badge").className = "pill err";
-      $("readiness_badge").innerHTML = '<span class="dot"></span>Offline';
-      $("provider_bar_readiness").className = "pill err";
-      $("provider_bar_readiness").innerHTML = '<span class="dot"></span>Readiness: Offline';
+      setDotPill($("readiness_badge"), "pill err", "Offline");
+      setDotPill($("provider_bar_readiness"), "pill err", "Readiness: Offline");
       if (!silent) setStatus("System readiness error: <strong>" + escHtml(err.message) + "</strong>");
     }
   }
@@ -2062,12 +2191,14 @@ __CONTENT_TYPE_OPTIONS__
       });
       state.lastBatchResult = data;
       const colCount = data.column_count || 63;
-      $("batch_metrics").innerHTML = [
+      const batchMetricsFrag = document.createDocumentFragment();
+      [
         { k: "Rows Processed", v: String(data.row_count || 0) },
         { k: "Passed Rows", v: String(data.passed_row_count || 0) },
         { k: "Failed Rows", v: String(data.failed_row_count || 0) },
         { k: "Export Columns", v: String(colCount) }
-      ].map((m) => '<div class="metric"><div class="k">' + escHtml(m.k) + '</div><div class="v">' + escHtml(m.v) + "</div></div>").join("");
+      ].forEach((m) => batchMetricsFrag.appendChild(makeMetricCard(m.k, m.v)));
+      $("batch_metrics").replaceChildren(batchMetricsFrag);
 
       $("btn_dl_batch_csv").disabled = !data.exported_csv;
       $("btn_dl_batch_xlsx").disabled = !data.exported_xlsx_base64;
@@ -2529,14 +2660,12 @@ __CONTENT_TYPE_OPTIONS__
       if (port) parts.push(":" + port);
       if (configuredProviders != null) parts.push(configuredProviders + " keys");
       if (envFiles) parts.push(envFiles + " .env");
-      badge.className = "pill ok";
-      badge.innerHTML = '<span class="dot"></span>Local Config' + (parts.length ? " (" + escHtml(parts.join(" • ")) + ")" : ": ready");
+      setDotPill(badge, "pill ok", "Local Config" + (parts.length ? " (" + parts.join(" • ") + ")" : ": ready"));
       if (!silent) {
         setStatus("Local runtime config loaded via <strong>GET /v2/local-config</strong>.");
       }
     } catch (_err) {
-      badge.className = "pill";
-      badge.innerHTML = '<span class="dot"></span>Config: local';
+      setDotPill(badge, "pill", "Config: local");
     }
   }
 
@@ -2545,12 +2674,17 @@ __CONTENT_TYPE_OPTIONS__
     const sel = $("graph_council_field_id");
     if (!sel || !Array.isArray(COLUMN_SPEC_CATALOG) || !COLUMN_SPEC_CATALOG.length) return;
     const prev = sel.value || "L2-101";
-    sel.innerHTML = COLUMN_SPEC_CATALOG.map((col) => {
+    const frag = document.createDocumentFragment();
+    COLUMN_SPEC_CATALOG.forEach((col) => {
       const fid = String(col.field_id || "");
       const name = String(col.field_name || "");
-      const selected = fid === prev ? " selected" : "";
-      return '<option value="' + escHtml(fid) + '"' + selected + ">" + escHtml(fid + (name ? " — " + name : "")) + "</option>";
-    }).join("");
+      const opt = document.createElement("option");
+      opt.value = fid;
+      opt.selected = fid === prev;
+      opt.textContent = fid + (name ? " — " + name : "");
+      frag.appendChild(opt);
+    });
+    sel.replaceChildren(frag);
   }
 
   function renderGraphInventory(data) {
@@ -2562,21 +2696,18 @@ __CONTENT_TYPE_OPTIONS__
           ? Object.keys(graphsRaw).map((k) => Object.assign({ graph_id: k }, graphsRaw[k]))
           : []);
     if (!list.length) {
-      grid.innerHTML = '<div class="metric"><div class="k">Local Graphs</div><div class="v" style="font-size:14px;">None discovered</div></div>';
+      grid.replaceChildren(makeMetricCard("Local Graphs", "None discovered", "font-size:14px;"));
       return;
     }
-    grid.innerHTML = list.map((g) => {
+    const frag = document.createDocumentFragment();
+    list.forEach((g) => {
       const title = g.name || g.graph_id || g.id || "Graph";
       const nodes = g.node_count != null ? g.node_count : (Array.isArray(g.nodes) ? g.nodes.length : "—");
       const edges = g.edge_count != null ? g.edge_count : (Array.isArray(g.edges) ? g.edges.length : "—");
       const status = g.exists === false ? "MISSING" : (g.status || "READY");
-      return (
-        '<div class="metric">' +
-          '<div class="k">' + escHtml(String(title)) + "</div>" +
-          '<div class="v" style="font-size:14px;">' + escHtml(String(nodes)) + " nodes • " + escHtml(String(edges)) + " edges (" + escHtml(String(status)) + ")</div>" +
-        "</div>"
-      );
-    }).join("");
+      frag.appendChild(makeMetricCard(String(title), String(nodes) + " nodes • " + String(edges) + " edges (" + String(status) + ")", "font-size:14px;"));
+    });
+    grid.replaceChildren(frag);
   }
 
   function renderGraphTimings(data) {
@@ -2589,20 +2720,34 @@ __CONTENT_TYPE_OPTIONS__
           ? Object.keys(rawTimings).map((k) => Object.assign({ node_id: k }, typeof rawTimings[k] === "object" ? rawTimings[k] : { elapsed_ms: rawTimings[k] }))
           : []);
     if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="3" style="color:var(--text-muted);">No per-node timings returned.</td></tr>';
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 3;
+      td.style.color = "var(--text-muted)";
+      td.textContent = "No per-node timings returned.";
+      tr.appendChild(td);
+      tbody.replaceChildren(tr);
     } else {
-      tbody.innerHTML = rows.map((r) => {
+      const frag = document.createDocumentFragment();
+      rows.forEach((r) => {
         const nid = r.node_id || r.id || r.name || "node";
         const st = r.status || (r.ok === false ? "ERROR" : "OK");
         const ms = r.elapsed_ms != null ? Number(r.elapsed_ms).toFixed(2) : (r.duration_ms != null ? Number(r.duration_ms).toFixed(2) : "—");
-        return (
-          "<tr>" +
-            '<td style="font-family:var(--mono);">' + escHtml(String(nid)) + "</td>" +
-            "<td>" + escHtml(String(st)) + "</td>" +
-            '<td style="font-family:var(--mono);">' + escHtml(String(ms)) + "</td>" +
-          "</tr>"
-        );
-      }).join("");
+        const tr = document.createElement("tr");
+        const tdNode = document.createElement("td");
+        tdNode.style.fontFamily = "var(--mono)";
+        tdNode.textContent = String(nid);
+        const tdSt = document.createElement("td");
+        tdSt.textContent = String(st);
+        const tdMs = document.createElement("td");
+        tdMs.style.fontFamily = "var(--mono)";
+        tdMs.textContent = String(ms);
+        tr.appendChild(tdNode);
+        tr.appendChild(tdSt);
+        tr.appendChild(tdMs);
+        frag.appendChild(tr);
+      });
+      tbody.replaceChildren(frag);
     }
 
     const verdictObj = (data && (data.promotion_verdict || (data.result && data.result.promotion_verdict))) || null;
@@ -2611,11 +2756,9 @@ __CONTENT_TYPE_OPTIONS__
       const promoted = Boolean(verdictObj.promoted);
       const label = verdictObj.promotion_label || (promoted ? "PROMOTED" : "HELD");
       const score = verdictObj.selfcheck_score != null ? " • score " + verdictObj.selfcheck_score : "";
-      verdictBadge.className = "pill " + (promoted ? "ok" : "warn");
-      verdictBadge.innerHTML = '<span class="dot"></span>Verdict: ' + escHtml(String(label) + score);
+      setDotPill(verdictBadge, "pill " + (promoted ? "ok" : "warn"), "Verdict: " + String(label) + score);
     } else if (data && data.status) {
-      verdictBadge.className = "pill ok";
-      verdictBadge.innerHTML = '<span class="dot"></span>Run Status: ' + escHtml(String(data.status));
+      setDotPill(verdictBadge, "pill ok", "Run Status: " + String(data.status));
     }
   }
 
