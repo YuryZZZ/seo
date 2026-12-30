@@ -41,8 +41,11 @@ import html as html_lib
 import importlib.util
 import inspect
 import json
+import math
 import os
 import re
+import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -52,7 +55,7 @@ import uuid
 from contextlib import nullcontext
 from datetime import date, datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -90,7 +93,12 @@ def _try_load_sibling(module_name: str, filename: str) -> Any | None:
     if not spec or not spec.loader:
         return None
     mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    sys.modules[module_name] = mod
+    try:
+        spec.loader.exec_module(mod)
+    except Exception:
+        sys.modules.pop(module_name, None)
+        raise
     _OPTIONAL_SIBLING_CACHE[module_name] = (mtime_ns, mod)
     return mod
 
@@ -648,6 +656,26 @@ _CHECKPOINT_LOCKS: dict[str, threading.Lock] = {}
 _APPROVALS_LOCK = threading.Lock()
 _HUMAN_REVIEW_APPROVALS: list[dict[str, Any]] = []
 _GCS_READ_LOCAL = threading.local()
+_LOCAL_STATE_STORE: Any = None
+_SAFE_JOB_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-]{0,127}$")
+
+
+def _validate_job_id(job_id: str) -> bool:
+    if not job_id or ".." in job_id or "/" in job_id or "\\" in job_id:
+        return False
+    return bool(_SAFE_JOB_ID_RE.fullmatch(job_id))
+
+
+def _parse_stage_level(raw_stage: Any, *, allow_l_prefix: bool = False) -> int:
+    if isinstance(raw_stage, bool):
+        raise ValueError(f"stage_level must be an integer between 1 and 7, got {raw_stage!r}")
+    if allow_l_prefix and isinstance(raw_stage, str) and raw_stage.strip().upper().startswith("L"):
+        stage_level = int(raw_stage.strip()[1:])
+    else:
+        stage_level = int(raw_stage)
+    if not 1 <= stage_level <= 7:
+        raise ValueError(f"stage_level must be between 1 and 7, got {stage_level}")
+    return stage_level
 MAX_REQUEST_BODY_BYTES = int(
     os.getenv("WATERFALL_MAX_REQUEST_BODY_BYTES")
     or os.getenv("MAX_REQUEST_BODY_BYTES")
@@ -929,7 +957,12 @@ def _execute_async_job(job_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     mode = str(payload.get("mode") or "masterpiece").strip().lower()
     dry_run = bool(payload.get("dry_run", True))
     upload_gcs = bool(payload.get("upload_gcs", False))
-    persist_gcs = bool(payload.get("persist_gcs", upload_gcs or bool(os.getenv("K_SERVICE"))))
+    persist_gcs = bool(
+        payload.get(
+            "persist_gcs",
+            upload_gcs or bool(os.getenv("K_SERVICE")) or (_LOCAL_STATE_STORE is not None),
+        )
+    )
     bucket = _gcs_bucket(payload)
     start_stage = int(payload.get("start_stage", 1))
     end_stage = int(payload.get("end_stage", 7))
@@ -1176,6 +1209,596 @@ def _intake(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+_EVIDENCE_VAULT_LOCK = threading.Lock()
+_EVIDENCE_VAULT_CACHE: dict[str, Any] = {}
+_EVIDENCE_LLM_ROUTER: Any = None
+
+
+def _reject_nonfinite_json_constant(token: str) -> Any:
+    raise ValueError(f"Non-finite JSON constant not allowed: {token!r}")
+
+
+def _ev_has_control_or_null(text: str) -> bool:
+    return any(ord(ch) < 32 or ord(ch) == 127 for ch in text)
+
+
+def _ev_has_path_traversal(raw_path: str) -> bool:
+    posix_parts = PurePosixPath(raw_path.replace("\\", "/")).parts
+    win_parts = PureWindowsPath(raw_path).parts
+    return any(part == ".." for part in posix_parts) or any(part == ".." for part in win_parts)
+
+
+def _validate_evidence_site_url(raw_value: Any, field_name: str = "site_url") -> tuple[str, str, str | None]:
+    """Validate and normalize a domain or http(s) URL. Returns `(domain, base_url, error)`."""
+    if not isinstance(raw_value, str):
+        return "", "", f"Field {field_name!r} must be a string."
+    cleaned = raw_value.strip()
+    if not cleaned:
+        return "", "", f"Field {field_name!r} must not be empty."
+    if any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+        return "", "", f"Field {field_name!r} must not contain whitespace or control characters."
+    candidate = cleaned if "://" in cleaned else f"https://{cleaned}"
+    try:
+        parsed = urllib.parse.urlsplit(candidate)
+        _ = parsed.port
+    except ValueError as exc:
+        return "", "", f"Invalid URL/domain in {field_name!r}: {exc}"
+    scheme = parsed.scheme.lower()
+    if scheme not in ("http", "https"):
+        return "", "", f"Field {field_name!r} must use http or https scheme."
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
+    if not host or ".." in host or host.startswith(".") or host.startswith("-"):
+        return "", "", f"Invalid hostname in {field_name!r}."
+    if parsed.username or parsed.password:
+        return "", "", f"Field {field_name!r} must not embed credentials."
+    port_suffix = f":{parsed.port}" if parsed.port is not None else ""
+    host_fmt = f"[{host}]" if ":" in host else host
+    return host, f"{scheme}://{host_fmt}{port_suffix}", None
+
+
+def _resolve_required_evidence_site_url(payload: dict[str, Any]) -> tuple[str, str, str | None]:
+    for key in ("site_url", "url", "site_base_url", "domain"):
+        if key in payload and payload[key] is not None:
+            return _validate_evidence_site_url(payload[key], key)
+    return "", "", "Missing required field 'site_url'."
+
+
+def _get_evidence_vault_store() -> Any:
+    """Resolve the active Evidence Vault store (`_LOCAL_STATE_STORE`, `WATERFALL_EVIDENCE_VAULT_DIR`, or `/tmp/waterfall_evidence_vault`)."""
+    if _LOCAL_STATE_STORE is not None and hasattr(_LOCAL_STATE_STORE, "get_site_evidence"):
+        return _LOCAL_STATE_STORE
+
+    lss_mod = _try_load_sibling("wf2_local_state_store", "local_state_store.py")
+    if lss_mod is None or not hasattr(lss_mod, "LocalStateStore"):
+        raise RuntimeError("local_state_store.py is not available for evidence vault persistence.")
+
+    env_dir = os.getenv("WATERFALL_EVIDENCE_VAULT_DIR", "").strip()
+    if env_dir:
+        if _ev_has_control_or_null(env_dir) or _ev_has_path_traversal(env_dir):
+            raise ValueError("Invalid WATERFALL_EVIDENCE_VAULT_DIR path.")
+        vault_dir = Path(env_dir).expanduser().resolve()
+    else:
+        vault_dir = (Path(tempfile.gettempdir()) / "waterfall_evidence_vault").resolve()
+
+    key = str(vault_dir)
+    with _EVIDENCE_VAULT_LOCK:
+        cached = _EVIDENCE_VAULT_CACHE.get(key)
+        if cached is None:
+            cached = lss_mod.LocalStateStore(vault_dir)
+            _EVIDENCE_VAULT_CACHE[key] = cached
+        return cached
+
+
+def _load_evidence_modules() -> tuple[Any, Any, Any, Any]:
+    """Load sibling evidence modules (`site_discovery`, `site_evidence_crawler`, `evidence_interview_engine`, `l4_904_evidence_gate`)."""
+    sd_mod = _try_load_sibling("wf2_site_discovery", "site_discovery.py")
+    crawler_mod = _try_load_sibling("wf2_site_evidence_crawler", "site_evidence_crawler.py")
+    eie_mod = _try_load_sibling("wf2_evidence_interview_engine", "evidence_interview_engine.py")
+    gate_mod = _try_load_sibling("wf2_l4_904_evidence_gate", "l4_904_evidence_gate.py")
+    missing = [
+        name
+        for name, mod in (
+            ("site_discovery.py", sd_mod),
+            ("site_evidence_crawler.py", crawler_mod),
+            ("evidence_interview_engine.py", eie_mod),
+            ("l4_904_evidence_gate.py", gate_mod),
+        )
+        if mod is None
+    ]
+    if missing:
+        raise RuntimeError(f"Required evidence module(s) unavailable: {', '.join(missing)}")
+    return sd_mod, crawler_mod, eie_mod, gate_mod
+
+
+def _validate_evidence_site_type(sd_mod: Any, raw_val: Any, default: str = "") -> tuple[str, str | None]:
+    if raw_val is None:
+        return default, None
+    if not isinstance(raw_val, str):
+        return "", "Field 'site_type' must be a string."
+    cleaned = raw_val.strip().lower()
+    if not cleaned:
+        return default, None
+    if cleaned not in sd_mod.SITE_TYPES:
+        return "", f"Unsupported site_type {raw_val!r}. Allowed values: {', '.join(sd_mod.SITE_TYPES)}."
+    return cleaned, None
+
+
+def _handle_evidence_ingest(body: dict[str, Any] | None) -> tuple[int, dict[str, Any]]:
+    """POST /v2/evidence/ingest — ingest inline pages, local files, or 403-resilient crawl + tailored questions."""
+    if body is None or not isinstance(body, dict):
+        return 400, {"status": "error", "error": "Request body must be a JSON object."}
+
+    try:
+        sd_mod, crawler_mod, eie_mod, gate_mod = _load_evidence_modules()
+        vault_store = _get_evidence_vault_store()
+    except Exception as exc:
+        return 503, {"status": "error", "error": f"{type(exc).__name__}: {exc}"}
+
+    domain, norm_site_url, url_err = _resolve_required_evidence_site_url(body)
+    if url_err:
+        return 400, {"status": "error", "error": url_err}
+
+    raw_keyword = body.get("keyword", "")
+    if raw_keyword is None:
+        raw_keyword = ""
+    if not isinstance(raw_keyword, str):
+        return 400, {"status": "error", "error": "Field 'keyword' must be a string."}
+    keyword = raw_keyword.strip()
+    if _ev_has_control_or_null(keyword):
+        return 400, {"status": "error", "error": "Field 'keyword' contains forbidden control characters."}
+    if len(keyword) > 240:
+        return 400, {"status": "error", "error": "Field 'keyword' exceeds maximum length of 240 characters."}
+
+    explicit_site_type, st_err = _validate_evidence_site_type(sd_mod, body.get("site_type"), default="")
+    if st_err:
+        return 400, {"status": "error", "error": st_err}
+
+    # Optional inline page records (critical for Cloud Run clients when target site returns HTTP 403)
+    raw_inline_pages = body.get("pages")
+    inline_pages: list[dict[str, Any]] = []
+    if raw_inline_pages is not None:
+        if not isinstance(raw_inline_pages, list):
+            return 400, {"status": "error", "error": "Field 'pages' must be a list of page objects."}
+        norm_fn = getattr(crawler_mod, "_normalize_json_page_dict", None)
+        for idx, entry in enumerate(raw_inline_pages):
+            if not isinstance(entry, dict):
+                return 400, {"status": "error", "error": f"pages[{idx}] must be a JSON object."}
+            if callable(norm_fn):
+                inline_pages.append(
+                    norm_fn(entry, default_url=norm_site_url, rel_path=f"inline#{idx}", source_file="inline")
+                )
+            else:
+                copy_rec = dict(entry)
+                copy_rec.setdefault("url", norm_site_url)
+                inline_pages.append(copy_rec)
+
+    raw_local_paths = body.get("local_paths")
+    local_paths: list[str] = []
+    if raw_local_paths is not None:
+        if isinstance(raw_local_paths, str):
+            raw_list: list[Any] = [raw_local_paths] if raw_local_paths.strip() else []
+        elif isinstance(raw_local_paths, list):
+            raw_list = raw_local_paths
+        else:
+            return 400, {"status": "error", "error": "Field 'local_paths' must be a list of path strings."}
+        for entry in raw_list:
+            if not isinstance(entry, str) or not entry.strip():
+                return 400, {"status": "error", "error": "Every entry in 'local_paths' must be a non-empty string."}
+            cleaned_p = entry.strip()
+            if _ev_has_control_or_null(cleaned_p) or _ev_has_path_traversal(cleaned_p):
+                return 400, {
+                    "status": "error",
+                    "error": f"Rejected unsafe path in 'local_paths': {cleaned_p!r}.",
+                }
+            local_paths.append(cleaned_p)
+
+    raw_crawl = body.get("crawl")
+    if raw_crawl is not None and not isinstance(raw_crawl, bool):
+        return 400, {"status": "error", "error": "Field 'crawl' must be a boolean."}
+    do_crawl = raw_crawl if raw_crawl is not None else (len(inline_pages) == 0 and len(local_paths) == 0)
+
+    raw_max_pages = body.get("max_pages", crawler_mod.DEFAULT_MAX_PAGES)
+    if (
+        isinstance(raw_max_pages, bool)
+        or not isinstance(raw_max_pages, int)
+        or raw_max_pages < 1
+        or raw_max_pages > crawler_mod.MAX_ALLOWED_PAGES
+    ):
+        return 400, {
+            "status": "error",
+            "error": f"Field 'max_pages' must be an integer between 1 and {crawler_mod.MAX_ALLOWED_PAGES}.",
+        }
+
+    raw_timeout = body.get("timeout_seconds", crawler_mod.DEFAULT_TIMEOUT_SECONDS)
+    if (
+        isinstance(raw_timeout, bool)
+        or not isinstance(raw_timeout, (int, float))
+        or not math.isfinite(float(raw_timeout))
+        or float(raw_timeout) <= 0
+        or float(raw_timeout) > 30.0
+    ):
+        return 400, {
+            "status": "error",
+            "error": "Field 'timeout_seconds' must be a finite number between 0 and 30.",
+        }
+    timeout_seconds = float(raw_timeout)
+
+    raw_use_ai = body.get("use_ai_questions")
+    if raw_use_ai is None and "use_llm" in body:
+        raw_use_ai = body.get("use_llm")
+    if raw_use_ai is not None and not isinstance(raw_use_ai, bool):
+        return 400, {"status": "error", "error": "Field 'use_ai_questions' must be a boolean."}
+    use_ai_questions = bool(raw_use_ai) if raw_use_ai is not None else False
+
+    router_mod = _try_load_sibling("wf2_local_llm_router", "local_llm_router.py")
+    raw_ai_model = body.get("llm_model") if body.get("llm_model") is not None else body.get("model")
+    chosen_ai_model: str | None = None
+    if raw_ai_model is not None:
+        if not isinstance(raw_ai_model, str):
+            return 400, {"status": "error", "error": "Field 'llm_model' must be a string."}
+        cleaned_ai_model = raw_ai_model.strip()
+        if cleaned_ai_model and cleaned_ai_model.lower() != "auto":
+            is_sft = (
+                bool(router_mod.is_prohibited_sft_model(cleaned_ai_model))
+                if router_mod is not None and callable(getattr(router_mod, "is_prohibited_sft_model", None))
+                else ("legalai-sft" in cleaned_ai_model.lower())
+            )
+            if is_sft:
+                return 400, {
+                    "status": "error",
+                    "error": (
+                        f"Model '{cleaned_ai_model}' is a LegalAI Gemini SFT model "
+                        "and cannot be routed via local_llm_router."
+                    ),
+                }
+            chosen_ai_model = cleaned_ai_model
+
+    pages: list[dict[str, Any]] = list(inline_pages)
+    blocked = False
+    blocked_reason = ""
+    fallback_hint = ""
+    crawl_errors: list[str] = []
+
+    if local_paths:
+        local_res = crawler_mod.ingest_local_site_files(local_paths, site_url=norm_site_url)
+        pages.extend(local_res.get("pages") or [])
+        crawl_errors.extend(local_res.get("errors") or [])
+
+    if do_crawl:
+        crawl_res = crawler_mod.crawl_site_pages(
+            norm_site_url,
+            max_pages=raw_max_pages,
+            timeout_seconds=timeout_seconds,
+        )
+        pages.extend(crawl_res.get("pages") or [])
+        blocked = bool(crawl_res.get("blocked", False))
+        blocked_reason = str(crawl_res.get("blocked_reason") or "")
+        fallback_hint = str(crawl_res.get("fallback_hint") or "")
+        crawl_errors.extend(crawl_res.get("errors") or [])
+
+    extracted = eie_mod.extract_evidence_from_site_content(pages, norm_site_url)
+    site_profile = dict(extracted["site_profile"])
+    if explicit_site_type:
+        site_profile["site_type"] = explicit_site_type
+    extracted_evidence = list(extracted["extracted_evidence"])
+
+    existing_vault = vault_store.get_site_evidence(norm_site_url, verified_only=False)
+    existing_evidence = list(existing_vault["items"])
+    verified_fps = {str(it["fingerprint"]) for it in existing_evidence if it.get("verified")}
+    verified_existing = [it for it in existing_evidence if it.get("verified")]
+
+    new_unverified = [
+        item for item in extracted_evidence if str(item.get("fingerprint") or "") not in verified_fps
+    ]
+    if new_unverified:
+        vault_store.save_site_evidence(norm_site_url, new_unverified, replace=False)
+
+    llm_callable = None
+    router_fallback_reason = ""
+    if use_ai_questions:
+        active_router = _EVIDENCE_LLM_ROUTER
+        if active_router is None and router_mod is not None and hasattr(router_mod, "LocalLLMRouter"):
+            active_router = router_mod.LocalLLMRouter()
+        if active_router is None:
+            router_fallback_reason = "no_local_llm_provider_configured"
+        else:
+            try:
+                candidates = active_router.select_candidates()
+            except Exception as exc:
+                candidates = []
+                router_fallback_reason = f"{type(exc).__name__}: {exc}"
+            if candidates:
+                def _cloud_router_callable(prompt: str) -> str:
+                    res = active_router.complete(
+                        [
+                            {
+                                "role": "system",
+                                "content": (
+                                    "You are a factual SEO/GEO first-party evidence interviewer. "
+                                    "Return strictly valid RFC-8259 JSON only."
+                                ),
+                            },
+                            {"role": "user", "content": prompt},
+                        ],
+                        model=chosen_ai_model,
+                        temperature=0.2,
+                    )
+                    return str(res.get("content") or "")
+
+                llm_callable = _cloud_router_callable
+            elif not router_fallback_reason:
+                router_fallback_reason = "no_local_llm_provider_configured"
+
+    interview = eie_mod.generate_tailored_questions(
+        site_url=norm_site_url,
+        keyword=keyword,
+        site_profile=site_profile,
+        extracted_evidence=extracted_evidence,
+        existing_evidence=verified_existing,
+        llm_callable=llm_callable,
+    )
+    if router_fallback_reason and not interview.get("llm_fallback_reason"):
+        interview = {**interview, "llm_fallback_reason": router_fallback_reason}
+
+    session_keyword = keyword or "(site discovery)"
+    session = vault_store.save_interview_session(
+        site_url=norm_site_url,
+        keyword=session_keyword,
+        questions=interview["questions"],
+        answers=[],
+        status="in_progress",
+    )
+
+    readiness = gate_mod.evaluate_evidence_readiness(
+        verified_existing,
+        site_type=str(site_profile.get("site_type") or "general"),
+    )
+
+    return 200, {
+        "status": "ok",
+        "site_url": norm_site_url,
+        "domain": domain,
+        "keyword": keyword,
+        "site_profile": site_profile,
+        "pages_ingested": len(pages),
+        "blocked": blocked,
+        "blocked_reason": blocked_reason,
+        "fallback_hint": fallback_hint,
+        "crawl_errors": crawl_errors,
+        "extracted_evidence": extracted_evidence,
+        "existing_evidence": existing_evidence,
+        "use_ai_questions": use_ai_questions,
+        "generation_mode": interview["generation_mode"],
+        "llm_fallback_reason": str(interview.get("llm_fallback_reason") or ""),
+        "questions": interview["questions"],
+        "interview": interview,
+        "session_id": session["session_id"],
+        "readiness": readiness,
+    }
+
+
+def _handle_evidence_interview_submit(body: dict[str, Any] | None) -> tuple[int, dict[str, Any]]:
+    """POST /v2/evidence/interview/submit — compile verified answers + extracted claims & score L4-904."""
+    if body is None or not isinstance(body, dict):
+        return 400, {"status": "error", "error": "Request body must be a JSON object."}
+
+    try:
+        sd_mod, _crawler_mod, eie_mod, gate_mod = _load_evidence_modules()
+        vault_store = _get_evidence_vault_store()
+    except Exception as exc:
+        return 503, {"status": "error", "error": f"{type(exc).__name__}: {exc}"}
+
+    domain, norm_site_url, url_err = _resolve_required_evidence_site_url(body)
+    if url_err:
+        return 400, {"status": "error", "error": url_err}
+
+    raw_keyword = body.get("keyword", "")
+    if raw_keyword is None:
+        raw_keyword = ""
+    if not isinstance(raw_keyword, str):
+        return 400, {"status": "error", "error": "Field 'keyword' must be a string."}
+    keyword = raw_keyword.strip()
+    if _ev_has_control_or_null(keyword):
+        return 400, {"status": "error", "error": "Field 'keyword' contains forbidden control characters."}
+
+    if "qa_pairs" not in body and "verified_extracted" not in body:
+        return 400, {
+            "status": "error",
+            "error": "Provide at least one of 'qa_pairs' or 'verified_extracted'.",
+        }
+
+    qa_pairs = body.get("qa_pairs", [])
+    if qa_pairs is None:
+        qa_pairs = []
+    if not isinstance(qa_pairs, list):
+        return 400, {"status": "error", "error": "Field 'qa_pairs' must be a list."}
+
+    verified_extracted = body.get("verified_extracted", [])
+    if verified_extracted is None:
+        verified_extracted = []
+    if not isinstance(verified_extracted, list):
+        return 400, {"status": "error", "error": "Field 'verified_extracted' must be a list."}
+
+    resolved_site_type, st_err = _validate_evidence_site_type(sd_mod, body.get("site_type"), default="general")
+    if st_err:
+        return 400, {"status": "error", "error": st_err}
+
+    raw_draft = body.get("draft_text", "")
+    if raw_draft is None:
+        raw_draft = ""
+    if not isinstance(raw_draft, str):
+        return 400, {"status": "error", "error": "Field 'draft_text' must be a string."}
+
+    compiled = eie_mod.compile_interview_answers_to_evidence(
+        site_url=norm_site_url,
+        qa_pairs=qa_pairs,
+        verified_extracted=verified_extracted,
+        site_type=resolved_site_type,
+    )
+
+    if compiled["verified_items"]:
+        vault_store.save_site_evidence(norm_site_url, compiled["verified_items"], replace=False)
+
+    vault_verified = vault_store.get_site_evidence(norm_site_url, verified_only=True)
+    canonical_verified = list(vault_verified["first_party_evidence"])
+
+    readiness = gate_mod.evaluate_evidence_readiness(
+        canonical_verified,
+        site_type=resolved_site_type,
+        draft_text=raw_draft,
+    )
+
+    session_keyword = keyword or "(site discovery)"
+    prev_session = vault_store.get_latest_interview_session(norm_site_url, keyword=session_keyword)
+    session_questions = list(prev_session["questions"]) if isinstance(prev_session, dict) else []
+    session = vault_store.save_interview_session(
+        site_url=norm_site_url,
+        keyword=session_keyword,
+        questions=session_questions,
+        answers=qa_pairs,
+        status="completed",
+    )
+
+    return 200, {
+        "status": "ok",
+        "site_url": norm_site_url,
+        "domain": domain,
+        "keyword": keyword,
+        "site_type": resolved_site_type,
+        "first_party_evidence": canonical_verified,
+        "verified_items": list(vault_verified["items"]),
+        "evidence_count": len(canonical_verified),
+        "compiled": {
+            "newly_compiled_count": compiled["evidence_count"],
+            "skipped_answers_count": compiled["skipped_answers_count"],
+            "sha256": compiled["sha256"],
+            "l4_904_ready": compiled["l4_904_ready"],
+        },
+        "session_id": session["session_id"],
+        "readiness": readiness,
+        "l4_904_status": readiness["l4_904_status"],
+        "l6_501_status": readiness["l6_501_status"],
+        "l6_501_score": readiness["l6_501_score"],
+        "l6_502_status": readiness["l6_502_status"],
+        "actionable_gaps": readiness["actionable_gaps"],
+    }
+
+
+def _handle_evidence_vault_get(query: dict[str, str]) -> tuple[int, dict[str, Any]]:
+    """GET /v2/evidence/vault — list all sites or inspect a site's stored evidence & live L4-904 readiness."""
+    try:
+        sd_mod, _crawler_mod, _eie_mod, gate_mod = _load_evidence_modules()
+        vault_store = _get_evidence_vault_store()
+    except Exception as exc:
+        return 503, {"status": "error", "error": f"{type(exc).__name__}: {exc}"}
+
+    raw_site_url = str(query.get("site_url") or query.get("domain") or "").strip()
+    if not raw_site_url:
+        sites = vault_store.list_evidence_sites()
+        return 200, {
+            "status": "ok",
+            "site_count": len(sites),
+            "sites": sites,
+        }
+
+    _domain, norm_site_url, url_err = _validate_evidence_site_url(raw_site_url, "site_url")
+    if url_err:
+        return 400, {"status": "error", "error": url_err}
+
+    raw_verified_only = str(query.get("verified_only") or "").strip().lower()
+    if raw_verified_only in ("", "false", "0", "no"):
+        verified_only = False
+    elif raw_verified_only in ("true", "1", "yes"):
+        verified_only = True
+    else:
+        return 400, {
+            "status": "error",
+            "error": "Query parameter 'verified_only' must be 'true' or 'false'.",
+        }
+
+    resolved_site_type, st_err = _validate_evidence_site_type(sd_mod, query.get("site_type"), default="general")
+    if st_err:
+        return 400, {"status": "error", "error": st_err}
+
+    vault = vault_store.get_site_evidence(norm_site_url, verified_only=verified_only)
+    verified_vault = vault if verified_only else vault_store.get_site_evidence(norm_site_url, verified_only=True)
+    readiness = gate_mod.evaluate_evidence_readiness(
+        verified_vault["first_party_evidence"],
+        site_type=resolved_site_type,
+    )
+    latest_session = vault_store.get_latest_interview_session(norm_site_url)
+
+    return 200, {
+        "status": "ok",
+        **vault,
+        "site_type": resolved_site_type,
+        "readiness": readiness,
+        "l4_904_status": readiness["l4_904_status"],
+        "l6_501_status": readiness["l6_501_status"],
+        "l6_501_score": readiness["l6_501_score"],
+        "l6_502_status": readiness["l6_502_status"],
+        "actionable_gaps": readiness["actionable_gaps"],
+        "latest_session": latest_session,
+    }
+
+
+def _handle_evidence_vault_delete(
+    query: dict[str, str],
+    body: dict[str, Any] | None = None,
+) -> tuple[int, dict[str, Any]]:
+    """DELETE /v2/evidence/vault?site_url=...&fingerprint=... — delete a single stored evidence item."""
+    try:
+        sd_mod, _crawler_mod, _eie_mod, gate_mod = _load_evidence_modules()
+        vault_store = _get_evidence_vault_store()
+    except Exception as exc:
+        return 503, {"status": "error", "error": f"{type(exc).__name__}: {exc}"}
+
+    raw_site_url = str(
+        query.get("site_url")
+        or query.get("domain")
+        or ((body or {}).get("site_url") if isinstance(body, dict) else "")
+        or ""
+    ).strip()
+    if not raw_site_url:
+        return 400, {"status": "error", "error": "Missing required query parameter 'site_url'."}
+
+    _domain, norm_site_url, url_err = _validate_evidence_site_url(raw_site_url, "site_url")
+    if url_err:
+        return 400, {"status": "error", "error": url_err}
+
+    raw_fp = str(
+        query.get("fingerprint")
+        or ((body or {}).get("fingerprint") if isinstance(body, dict) else "")
+        or ""
+    ).strip()
+    if not raw_fp:
+        return 400, {"status": "error", "error": "Missing required query parameter 'fingerprint'."}
+
+    resolved_site_type, st_err = _validate_evidence_site_type(sd_mod, query.get("site_type"), default="general")
+    if st_err:
+        return 400, {"status": "error", "error": st_err}
+
+    try:
+        deleted_res = vault_store.delete_site_evidence_item(norm_site_url, raw_fp)
+    except ValueError as exc:
+        return 400, {"status": "error", "error": str(exc)}
+
+    remaining_verified = vault_store.get_site_evidence(norm_site_url, verified_only=True)
+    readiness = gate_mod.evaluate_evidence_readiness(
+        remaining_verified["first_party_evidence"],
+        site_type=resolved_site_type,
+    )
+    return 200, {
+        "status": "ok",
+        **deleted_res,
+        "readiness": readiness,
+        "l4_904_status": readiness["l4_904_status"],
+        "l6_501_status": readiness["l6_501_status"],
+        "l6_501_score": readiness["l6_501_score"],
+        "l6_502_status": readiness["l6_502_status"],
+    }
+
+
 def dispatch_request(
     method: str,
     path: str,
@@ -1183,10 +1806,35 @@ def dispatch_request(
     headers: dict[str, str] | None = None,
 ) -> tuple[int, dict[str, Any]]:
     """Pure request dispatcher (directly unit-testable without opening sockets)."""
+    if body is not None and not isinstance(body, dict):
+        return 400, {"error": "Request body must be a JSON object."}
     payload = body or {}
-    split = urllib.parse.urlsplit(path)
+    try:
+        split = urllib.parse.urlsplit(path)
+    except ValueError:
+        return 400, {"status": "error", "error": "Malformed request path."}
     clean_path = split.path.rstrip("/") or "/"
     query = {k: v[-1] for k, v in urllib.parse.parse_qs(split.query).items() if v}
+
+    if clean_path == "/v2/evidence/ingest":
+        if method != "POST":
+            return 405, {"status": "error", "error": "Use POST /v2/evidence/ingest with a JSON request body."}
+        return _handle_evidence_ingest(body)
+
+    if clean_path == "/v2/evidence/interview/submit":
+        if method != "POST":
+            return 405, {
+                "status": "error",
+                "error": "Use POST /v2/evidence/interview/submit with a JSON request body.",
+            }
+        return _handle_evidence_interview_submit(body)
+
+    if clean_path == "/v2/evidence/vault":
+        if method == "GET":
+            return _handle_evidence_vault_get(query)
+        if method == "DELETE":
+            return _handle_evidence_vault_delete(query, body=body)
+        return 405, {"status": "error", "error": "Use GET or DELETE /v2/evidence/vault."}
 
     if method == "GET" and clean_path in ("/", "/health"):
         bundle = STAGE_RUNNER.load_enterprise_bundle()
@@ -1207,7 +1855,10 @@ def dispatch_request(
 
     if method == "GET" and clean_path == "/v2/manifest":
         content_type = query.get("content_type") or payload.get("content_type", "landing_page_sales")
-        return 200, STAGE_RUNNER.get_stage_manifest(content_type=content_type)
+        try:
+            return 200, STAGE_RUNNER.get_stage_manifest(content_type=content_type)
+        except ValueError as exc:
+            return 400, {"error": str(exc)}
 
     if method == "GET" and clean_path == "/v2/column-wiring-audit":
         include_cols = str(query.get("include_columns", "true")).lower() in ("1", "true", "yes")
@@ -1224,6 +1875,8 @@ def dispatch_request(
         job_id = str(query.get("job_id") or payload.get("job_id") or "").strip()
         if not job_id:
             return 400, {"error": "Missing required query parameter `job_id`."}
+        if not _validate_job_id(job_id):
+            return 400, {"error": f"Invalid `job_id`: {job_id!r}."}
         try:
             rec = _load_job_record(job_id, query.get("gcs_bucket"))
         except GCSStateError as exc:
@@ -1242,7 +1895,12 @@ def dispatch_request(
             query.get("archetype_id") or query.get("content_type") or payload.get("archetype_id") or "landing_page_sales"
         ).strip()
         max_cols_raw = query.get("max_llm_cols_per_wave") or payload.get("max_llm_cols_per_wave") or 4
-        max_cols = max(1, min(12, int(max_cols_raw)))
+        try:
+            if isinstance(max_cols_raw, bool):
+                raise ValueError(f"Invalid max_llm_cols_per_wave: {max_cols_raw!r}")
+            max_cols = max(1, min(12, int(max_cols_raw)))
+        except (TypeError, ValueError):
+            return 400, {"error": f"Invalid integer for `max_llm_cols_per_wave`: {max_cols_raw!r}."}
         defer_media_flag = str(query.get("defer_media", payload.get("defer_media", ""))).strip().lower() in ("1", "true", "yes")
         media_only_flag = str(query.get("media_only", payload.get("media_only", ""))).strip().lower() in ("1", "true", "yes")
         try:
@@ -1528,8 +2186,12 @@ def dispatch_request(
         }
 
     if method == "POST" and clean_path == "/v2/run-stage":
-        stage_level = int(payload.get("stage_level", 1))
-        intake = _intake(payload)
+        try:
+            stage_level = _parse_stage_level(payload.get("stage_level", 1))
+            intake = _intake(payload)
+            max_repair_attempts = int(payload.get("max_repair_attempts", 2))
+        except (TypeError, ValueError) as exc:
+            return 400, {"error": str(exc)}
         content_type = intake["content_type"]
         dry_run = bool(payload.get("dry_run", True))
         state = payload.get("state") or STAGE_RUNNER.init_pipeline_state(
@@ -1544,21 +2206,24 @@ def dispatch_request(
             excel_base_brief=intake.get("excel_base_brief"),
             initial_inputs=intake.get("initial_inputs"),
         )
-        res = STAGE_RUNNER.run_stage(
-            stage_level,
-            state,
-            content_type=content_type,
-            dry_run=dry_run,
-            use_batching=intake["use_batching"],
-            batch_size=intake["batch_size"],
-            use_council_deliberation=intake["use_council_deliberation"],
-            use_adaptive_routing=intake["use_adaptive_routing"],
-            strict_hard_fail=intake["strict_hard_fail"],
-            max_workers=payload.get("max_workers"),
-            max_repair_attempts=int(payload.get("max_repair_attempts", 2)),
-            field_ids=payload.get("field_ids"),
-            skip_completed=bool(payload.get("skip_completed", False)),
-        )
+        try:
+            res = STAGE_RUNNER.run_stage(
+                stage_level,
+                state,
+                content_type=content_type,
+                dry_run=dry_run,
+                use_batching=intake["use_batching"],
+                batch_size=intake["batch_size"],
+                use_council_deliberation=intake["use_council_deliberation"],
+                use_adaptive_routing=intake["use_adaptive_routing"],
+                strict_hard_fail=intake["strict_hard_fail"],
+                max_workers=payload.get("max_workers"),
+                max_repair_attempts=max_repair_attempts,
+                field_ids=payload.get("field_ids"),
+                skip_completed=bool(payload.get("skip_completed", False)),
+            )
+        except ValueError as exc:
+            return 400, {"error": str(exc)}
         if stage_level == 7:
             score_payload = {
                 "content_type": content_type,
@@ -1585,7 +2250,7 @@ def dispatch_request(
                 media_only=bool(payload.get("media_only", False)),
                 prior_fields=payload.get("prior_fields") if isinstance(payload.get("prior_fields"), dict) else None,
             )
-        except ValueError as exc:
+        except (TypeError, ValueError) as exc:
             return 400, {"error": str(exc)}
         return 200, res
 
@@ -1626,9 +2291,9 @@ def dispatch_request(
         }
 
     if method == "POST" and clean_path == "/v2/generate-masterpiece":
-        intake = _intake(payload)
-        content_type = intake["content_type"]
         try:
+            intake = _intake(payload)
+            content_type = intake["content_type"]
             res = STAGE_RUNNER.run_pipeline(
                 **intake,
                 analysis_date=payload.get("analysis_date"),
@@ -1641,7 +2306,7 @@ def dispatch_request(
                 media_only=bool(payload.get("media_only", False)),
                 prior_fields=payload.get("prior_fields") if isinstance(payload.get("prior_fields"), dict) else None,
             )
-        except ValueError as exc:
+        except (TypeError, ValueError) as exc:
             return 400, {"error": str(exc)}
         if not isinstance(res.get("masterpiece_score"), dict):
             res["masterpiece_score"] = MASTERPIECE_MOD.score_pipeline_output(
@@ -1818,10 +2483,19 @@ def dispatch_request(
         mode = str(payload.get("mode") or "masterpiece").strip().lower()
         if mode not in ("masterpiece", "excel_batch"):
             return 400, {"error": f"Unsupported mode {mode!r}; expected 'masterpiece' or 'excel_batch'."}
-        job_id = str(payload.get("job_id") or f"wfjob-{uuid.uuid4().hex[:12]}")
+        job_id = str(payload.get("job_id") or f"wfjob-{uuid.uuid4().hex[:12]}").strip()
+        if not _validate_job_id(job_id):
+            return 400, {"error": f"Invalid `job_id`: {job_id!r}."}
         run_sync = bool(payload.get("run_synchronously", True))
         bucket = _gcs_bucket(payload)
-        persist_gcs = bool(payload.get("persist_gcs", bool(payload.get("upload_gcs", False)) or bool(os.getenv("K_SERVICE"))))
+        persist_gcs = bool(
+            payload.get(
+                "persist_gcs",
+                bool(payload.get("upload_gcs", False))
+                or bool(os.getenv("K_SERVICE"))
+                or (_LOCAL_STATE_STORE is not None),
+            )
+        )
         rec: dict[str, Any] = {
             "job_id": job_id,
             "mode": mode,
@@ -1843,13 +2517,10 @@ def dispatch_request(
         return 202, {"status": "accepted", "job_id": job_id, "job": rec}
 
     if method == "POST" and clean_path == "/v2/jobs/run-wave":
-        raw_stage = payload.get("stage_level", 1)
-        if isinstance(raw_stage, str) and raw_stage.upper().startswith("L"):
-            stage_level = int(raw_stage[1:])
-        else:
-            stage_level = int(raw_stage)
-        if not 1 <= stage_level <= 7:
-            return 400, {"error": f"stage_level must be between 1 and 7, got {stage_level}"}
+        try:
+            stage_level = _parse_stage_level(payload.get("stage_level", 1), allow_l_prefix=True)
+        except (TypeError, ValueError) as exc:
+            return 400, {"error": str(exc)}
         checkpoint_uri = str(payload.get("checkpoint_uri") or "").strip()
         parsed_gs: tuple[str, str] | None = None
         if checkpoint_uri:
@@ -1885,7 +2556,11 @@ def dispatch_request(
                     expected_gen = meta.get("generation") if meta.get("generation") is not None else 0
                 else:
                     expected_gen = meta.get("generation")
-            intake = _intake(payload)
+            try:
+                intake = _intake(payload)
+                max_repair_attempts = int(payload.get("max_repair_attempts", 2))
+            except (TypeError, ValueError) as exc:
+                return 400, {"error": str(exc)}
             content_type = str(
                 (row_ctx.get("content_type") if isinstance(row_ctx, dict) else None) or intake["content_type"]
             )
@@ -1923,7 +2598,7 @@ def dispatch_request(
                 use_adaptive_routing=intake["use_adaptive_routing"],
                 strict_hard_fail=intake["strict_hard_fail"],
                 max_workers=payload.get("max_workers"),
-                max_repair_attempts=int(payload.get("max_repair_attempts", 2)),
+                max_repair_attempts=max_repair_attempts,
                 field_ids=payload.get("field_ids"),
                 skip_completed=bool(payload.get("skip_completed", True)),
             )
@@ -2099,6 +2774,7 @@ def dispatch_request(
                 row_ctx,
                 assembled=payload.get("assembled"),
                 targets=targets,
+                site_base_url=payload.get("site_base_url"),
             )
         except ValueError as exc:
             return 400, {"error": str(exc)}
@@ -2137,7 +2813,27 @@ def dispatch_request(
         import xml.sax.saxutils as saxutils
 
         site_name = str(payload.get("site_name") or "Site Cluster").strip()
-        base_url = str(payload.get("base_url") or "https://example.com").strip().rstrip("/")
+        base_url = str(payload.get("base_url") or "").strip().rstrip("/")
+        if not base_url:
+            return 400, {
+                "error": "`base_url` is required; provide the real absolute http/https site origin (for example https://www.yourdomain.co.uk)."
+            }
+        parsed_base = urllib.parse.urlsplit(base_url)
+        base_host = (parsed_base.hostname or "").rstrip(".").lower()
+        placeholder_hosts = ("example.com", "example.org", "example.net")
+        base_url_problem = ""
+        if parsed_base.scheme.lower() not in ("http", "https") or not base_host:
+            base_url_problem = "`base_url` must be an absolute http/https URL with a host."
+        elif parsed_base.username or parsed_base.password or parsed_base.query or parsed_base.fragment:
+            base_url_problem = "`base_url` must be a plain site origin/prefix without credentials, query, or fragment."
+        elif any(base_host == h or base_host.endswith("." + h) for h in placeholder_hosts):
+            base_url_problem = (
+                f"`base_url` uses the placeholder host '{base_host}'; provide the real site origin."
+            )
+        elif re.search(r"\s", base_url):
+            base_url_problem = "`base_url` must not contain whitespace."
+        if base_url_problem:
+            return 400, {"error": base_url_problem}
         pages = payload.get("pages")
         if not isinstance(pages, list) or not pages:
             return 400, {"error": "Body must include a non-empty `pages` list."}
@@ -2145,19 +2841,46 @@ def dispatch_request(
         if excel_mod is None or not hasattr(excel_mod, "build_cross_row_sibling_link_index"):
             return 503, {"error": "excel_batch_runner.build_cross_row_sibling_link_index is not available"}
 
+        def _cluster_slug(raw: Any) -> str:
+            """Use the same slug contract as build_cross_row_sibling_link_index (72-char cap)."""
+            slug = re.sub(r"[^a-z0-9]+", "-", str(raw or "").strip().lower()).strip("-")
+            return slug[:72] or "page"
+
+        def _cluster_lastmod(raw: Any) -> str | None:
+            """Return an ISO date for a supplied lastmod, None when absent, '' when malformed."""
+            text = str(raw or "").strip()
+            if not text:
+                return None
+            candidate = text[:-1] + "+00:00" if text.endswith(("Z", "z")) else text
+            try:
+                return datetime.fromisoformat(candidate).date().isoformat()
+            except ValueError:
+                return ""
+
         norm_rows: list[dict[str, Any]] = []
-        meta_by_slug: dict[str, dict[str, Any]] = {}
-        today = _utc_now_iso()[:10]
-        for pg in pages:
+        meta_by_index: dict[int, dict[str, Any]] = {}
+        slug_indexes: dict[str, list[int]] = {}
+        for idx, pg in enumerate(pages, start=1):
             if not isinstance(pg, dict):
-                continue
+                return 400, {"error": f"pages[{idx}] must be a JSON object."}
             arch = str(pg.get("archetype_id") or pg.get("content_type") or "informational_blog").strip()
             kw = str(pg.get("primary_keyword") or pg.get("keyword") or "").strip()
-            slug = str(pg.get("target_url_slug") or pg.get("slug") or kw).strip().strip("/").lower()
-            slug = re.sub(r"[^a-z0-9\-/]+", "-", slug).strip("-") or "page"
+            raw_target = str(pg.get("target_url_slug") or pg.get("slug") or kw).strip()
+            slug = _cluster_slug(raw_target)
+            slug_indexes.setdefault(slug, []).append(idx)
             title = str(pg.get("title") or kw or slug).strip()
             summary_txt = str(pg.get("summary") or f"{title} ({arch})").strip()
             ms = pg.get("masterpiece_score")
+            raw_lastmod = pg.get("lastmod")
+            if raw_lastmod is None:
+                raw_lastmod = pg.get("last_modified")
+            if raw_lastmod is None:
+                raw_lastmod = pg.get("updated_at")
+            lastmod = _cluster_lastmod(raw_lastmod)
+            if lastmod == "":
+                return 400, {
+                    "error": f"pages[{idx}].lastmod must be an ISO-8601 date or datetime (YYYY-MM-DD)."
+                }
             norm_rows.append(
                 {
                     "content_type": arch,
@@ -2165,31 +2888,64 @@ def dispatch_request(
                     "target_url_slug": slug,
                 }
             )
-            meta_by_slug[slug] = {
+            meta_by_index[idx] = {
                 "archetype_id": arch,
                 "primary_keyword": kw or title,
                 "target_url_slug": slug,
                 "url": f"{base_url}/{slug}",
                 "title": title,
                 "summary": summary_txt,
+                "lastmod": lastmod,
                 "masterpiece_score": ms,
                 "is_pillar": arch in ("landing_page_sales", "main_service_page"),
             }
+        duplicates = {slug: idxs for slug, idxs in slug_indexes.items() if len(idxs) > 1}
+        if duplicates:
+            return 400, {
+                "error": "Duplicate normalized target URLs; every page in a site cluster must have a unique target_url_slug.",
+                "duplicates": [
+                    {"slug": slug, "page_indexes": idxs}
+                    for slug, idxs in sorted(duplicates.items())
+                ],
+            }
 
         graph = excel_mod.build_cross_row_sibling_link_index(norm_rows)
+        nodes = graph.get("nodes") or []
+        if len(nodes) != len(pages):
+            return 500, {
+                "error": "Site cluster graph did not preserve every page.",
+                "page_count": len(pages),
+                "node_count": len(nodes),
+            }
+        for node in nodes:
+            try:
+                row_index = int(node.get("row_index"))
+            except (TypeError, ValueError):
+                return 500, {"error": "Site cluster graph node is missing its row_index."}
+            meta = meta_by_index.get(row_index)
+            if meta is None:
+                return 500, {
+                    "error": f"Site cluster graph node has no page metadata (row_index={row_index})."
+                }
+            if str(node.get("slug") or "") != meta["target_url_slug"]:
+                return 500, {
+                    "error": "Site cluster graph slug drifted from the normalized target slug.",
+                    "row_index": row_index,
+                }
 
         # Standard sitemap.xml
         url_nodes: list[str] = []
-        for node in graph.get("nodes") or []:
-            slug = str(node.get("slug") or "").strip("/")
-            meta = meta_by_slug.get(slug) or {
-                "url": f"{base_url}/{slug}",
-                "is_pillar": node.get("hub_role") == "pillar",
-            }
+        for node in nodes:
+            meta = meta_by_index[int(node.get("row_index"))]
             loc = saxutils.escape(meta["url"])
             prio = "1.0" if meta["is_pillar"] else "0.8"
+            lastmod_lines = (
+                f"\n    <lastmod>{saxutils.escape(str(meta['lastmod']))}</lastmod>"
+                if meta.get("lastmod")
+                else ""
+            )
             url_nodes.append(
-                f"  <url>\n    <loc>{loc}</loc>\n    <lastmod>{today}</lastmod>\n    <priority>{prio}</priority>\n  </url>"
+                f"  <url>\n    <loc>{loc}</loc>{lastmod_lines}\n    <priority>{prio}</priority>\n  </url>"
             )
         sitemap_xml = (
             '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -2199,9 +2955,10 @@ def dispatch_request(
         )
 
         # 2026 GEO llms.txt
-        pillars = [m for m in meta_by_slug.values() if m["is_pillar"]]
-        spokes = [m for m in meta_by_slug.values() if not m["is_pillar"]]
-        llms_lines = [f"# {site_name}", "", f"> Canonical site cluster compiled from {len(meta_by_slug)} pages.", ""]
+        meta_list = [meta_by_index[i] for i in sorted(meta_by_index)]
+        pillars = [m for m in meta_list if m["is_pillar"]]
+        spokes = [m for m in meta_list if not m["is_pillar"]]
+        llms_lines = [f"# {site_name}", "", f"> Canonical site cluster compiled from {len(meta_list)} pages.", ""]
         llms_lines.append("## Pillars")
         for m in pillars:
             llms_lines.append(f"- [{m['title']}]({m['url']}): {m['summary']}")
@@ -2234,7 +2991,7 @@ def dispatch_request(
             "status": "ok",
             "site_name": site_name,
             "base_url": base_url,
-            "page_count": len(meta_by_slug),
+            "page_count": len(meta_list),
             "cross_row_interlinking_graph": graph,
             "sitemap_xml": sitemap_xml,
             "llms_txt": llms_txt,
@@ -2245,7 +3002,9 @@ def dispatch_request(
         sc_code, sc_resp = dispatch_request("POST", "/v2/compile-site-cluster", payload)
         if sc_code != 200:
             return sc_code, sc_resp
-        base_url = str(sc_resp.get("base_url") or "https://example.com").rstrip("/")
+        base_url = str(sc_resp.get("base_url") or "").rstrip("/")
+        if not base_url:
+            return 500, {"error": "Site cluster response did not include the validated base_url."}
         ai_bots = ("Googlebot", "OAI-SearchBot", "PerplexityBot", "ClaudeBot", "Google-Extended")
         robots_lines = ["User-agent: *", "Allow: /", ""]
         for bot in ai_bots:
@@ -2411,12 +3170,22 @@ def dispatch_request(
 
     if method == "GET" and clean_path == "/v2/published-artifacts":
         qs = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
-        bucket = (qs.get("bucket", [""])[0] or os.getenv("GCS_ASSETS_BUCKET") or _default_assets_bucket()).strip()
+        raw_bucket = (qs.get("bucket", [""])[0] or "").strip()
         prefix = (qs.get("prefix", [""])[0] or "").strip()
         try:
             max_results = max(1, min(1000, int(qs.get("max_results", ["200"])[0])))
         except Exception:
             max_results = 200
+
+        if _LOCAL_STATE_STORE is not None:
+            return 200, _LOCAL_STATE_STORE.list_artifacts(
+                bucket=raw_bucket or None,
+                prefix=prefix,
+                max_results=max_results,
+                include_output=True,
+            )
+
+        bucket = (raw_bucket or os.getenv("GCS_ASSETS_BUCKET") or _default_assets_bucket()).strip()
 
         token = os.getenv("GCP_ACCESS_TOKEN", "").strip()
         if not token:
@@ -2520,9 +3289,18 @@ def dispatch_request(
         ep_count = int(readiness.get("endpoint_count") or 35)
         active_cols = int(readiness.get("active_columns") or 0)
         retired_cols = int(readiness.get("retired_columns") or 0)
-        depleted_count = int(circuit.get("active_depleted_count") or 0)
-        total_cycles = int(ledger.get("total_cycles") or 0)
-        latest_cycle = ledger.get("latest_cycle") or {}
+        depleted_count = int(
+            circuit.get("active_depleted_count")
+            if circuit.get("active_depleted_count") is not None
+            else (circuit.get("active_count") or 0)
+        )
+        evo_ledger = ledger.get("evolution_ledger") if isinstance(ledger.get("evolution_ledger"), dict) else {}
+        total_cycles = int(
+            ledger.get("total_cycles")
+            if ledger.get("total_cycles") is not None
+            else (evo_ledger.get("total_cycles") or 0)
+        )
+        latest_cycle = ledger.get("latest_cycle") or evo_ledger.get("latest_cycle") or {}
         observations_analyzed = int((latest_cycle.get("observations_analyzed") if isinstance(latest_cycle, dict) else None) or 0)
         total_objs = int(artifacts.get("total_objects") or 0)
         bundle_cnt = int(artifacts.get("bundle_count") or 0)
@@ -2923,12 +3701,59 @@ class WaterfallV2Handler(BaseHTTPRequestHandler):
                     },
                 )
                 return
-            raw = raw_bytes.decode("utf-8")
-            body = json.loads(raw) if raw.strip() else {}
+            try:
+                raw = raw_bytes.decode("utf-8")
+                body = json.loads(raw, parse_constant=_reject_nonfinite_json_constant) if raw.strip() else {}
+            except (UnicodeDecodeError, json.JSONDecodeError, ValueError, RecursionError) as exc:
+                self._send(400, {"error": f"Invalid JSON request body: {exc}"})
+                return
+            if not isinstance(body, dict):
+                self._send(400, {"error": "Request body must be a JSON object."})
+                return
             code, resp = dispatch_request("POST", self.path, body, headers=dict(self.headers))
             self._send(code, resp)
         except Exception as exc:
-            self._send(400, {"error": str(exc)})
+            self._send(500, {"error": f"{type(exc).__name__}: {exc}"})
+
+    def do_DELETE(self) -> None:  # noqa: N802
+        try:
+            body: dict[str, Any] | None = None
+            raw_len = self.headers.get("Content-Length", "0")
+            try:
+                length = int(raw_len)
+            except (TypeError, ValueError):
+                self._send(400, {"error": f"Invalid Content-Length header: {raw_len!r}"})
+                return
+            if length < 0:
+                self._send(400, {"error": "Negative Content-Length header is not allowed"})
+                return
+            if length > 0:
+                max_body_bytes = _effective_max_request_body_bytes()
+                if length > max_body_bytes:
+                    self._send(
+                        413,
+                        {
+                            "error": "Payload Too Large",
+                            "max_bytes": max_body_bytes,
+                            "content_length": length,
+                        },
+                    )
+                    return
+                raw_bytes = self.rfile.read(length)
+                try:
+                    raw = raw_bytes.decode("utf-8")
+                    parsed = json.loads(raw, parse_constant=_reject_nonfinite_json_constant) if raw.strip() else {}
+                except (UnicodeDecodeError, json.JSONDecodeError, ValueError, RecursionError) as exc:
+                    self._send(400, {"error": f"Invalid JSON request body: {exc}"})
+                    return
+                if not isinstance(parsed, dict):
+                    self._send(400, {"error": "Request body must be a JSON object."})
+                    return
+                body = parsed
+            code, resp = dispatch_request("DELETE", self.path, body, headers=dict(self.headers))
+            self._send(code, resp)
+        except Exception as exc:
+            self._send(500, {"error": f"{type(exc).__name__}: {exc}"})
 
 
 def main() -> int:
