@@ -13,6 +13,7 @@ import base64
 import hashlib
 import hmac
 import json
+import math
 import os
 import secrets
 import time
@@ -53,18 +54,31 @@ def _sign(payload: dict[str, Any]) -> str:
 
 
 def _verify(token: str | None) -> dict[str, Any] | None:
-    if not token or "." not in token:
+    if not token or not isinstance(token, str) or "." not in token:
         return None
     body, sig = token.rsplit(".", 1)
-    expected = hmac.new(_secret(), body.encode("ascii"), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(sig, expected):
+    try:
+        body_bytes = body.encode("ascii")
+        sig_bytes = sig.encode("ascii")
+    except UnicodeEncodeError:
+        return None
+    expected = hmac.new(_secret(), body_bytes, hashlib.sha256).hexdigest().encode("ascii")
+    if not hmac.compare_digest(sig_bytes, expected):
         return None
     try:
         pad = "=" * (-len(body) % 4)
         data = json.loads(base64.urlsafe_b64decode(body + pad))
     except Exception:
         return None
-    if not isinstance(data, dict) or data.get("exp", 0) < time.time():
+    if not isinstance(data, dict):
+        return None
+    exp = data.get("exp")
+    if (
+        not isinstance(exp, (int, float))
+        or isinstance(exp, bool)
+        or not math.isfinite(exp)
+        or exp < time.time()
+    ):
         return None
     return data
 
@@ -77,7 +91,12 @@ def read_session(cookie_value: str | None) -> dict[str, Any] | None:
     data = _verify(cookie_value)
     if not data:
         return None
-    email = (data.get("email") or "").lower()
+    raw_email = data.get("email")
+    if not isinstance(raw_email, str):
+        return None
+    email = raw_email.strip().lower()
+    if not email:
+        return None
     allowed = allowed_emails()
     if allowed and email not in allowed:
         return None

@@ -77,7 +77,12 @@ def no_redirect_urlopen(req: urllib.request.Request | str, timeout: float = 30.0
     monkeypatches on `urllib.request.urlopen`.
     """
     url_str = req.full_url if isinstance(req, urllib.request.Request) else str(req)
-    scheme = urllib.parse.urlsplit(url_str).scheme.lower()
+    try:
+        parts = urllib.parse.urlsplit(url_str)
+        _ = parts.port
+    except ValueError as exc:
+        raise ValueError("Malformed URL for outbound request.") from exc
+    scheme = (parts.scheme or "").lower()
     if scheme not in ("http", "https"):
         raise ValueError(f"Unsupported URL scheme for outbound request: {scheme!r}")
     current_urlopen = urllib.request.urlopen
@@ -99,15 +104,12 @@ def build_no_redirect_opener() -> urllib.request.OpenerDirector:
 
 
 def _match_host_entry(netloc: str, host: str, entry: str) -> bool:
-    if entry == netloc:
+    if entry == netloc or entry == host:
         return True
-    if ":" not in entry:
-        if entry == host:
+    if ":" not in entry and entry.startswith("*.") and len(entry) > 2:
+        dom = entry[2:]
+        if "." in dom and host.endswith("." + dom) and len(host) > len(dom) + 1:
             return True
-        if entry.startswith("*.") and len(entry) > 2:
-            dom = entry[2:]
-            if "." in dom and host.endswith("." + dom) and len(host) > len(dom) + 1:
-                return True
     return False
 
 
@@ -128,10 +130,14 @@ def validate_credential_endpoint_url(
     raw = (url or "").strip().rstrip("/")
     if not raw:
         raise ValueError("Endpoint URL must not be empty.")
-    parts = urllib.parse.urlsplit(raw)
+    try:
+        parts = urllib.parse.urlsplit(raw)
+        _ = parts.port
+    except ValueError as exc:
+        raise ValueError("Endpoint URL is malformed or has an invalid port.") from exc
     scheme = (parts.scheme or "").lower()
     if scheme not in ("http", "https") or not parts.hostname:
-        raise ValueError(f"Endpoint URL must be an http(s) URL with a valid host: {raw[:120]}")
+        raise ValueError("Endpoint URL must be an http(s) URL with a valid host.")
     if parts.username is not None or parts.password is not None or parts.query or parts.fragment:
         raise ValueError("Endpoint URL must not contain embedded userinfo, query parameters, or fragments.")
 
@@ -159,7 +165,7 @@ def validate_credential_endpoint_url(
         ip = None
 
     if ip is not None:
-        if is_loopback and (allow_localhost_http or (allowed_hosts and host in allowed_hosts)):
+        if is_loopback and (allow_localhost_http or explicit_host_match):
             pass
         elif (
             ip.is_private
@@ -168,8 +174,9 @@ def validate_credential_endpoint_url(
             or ip.is_reserved
             or ip.is_multicast
             or ip.is_unspecified
+            or not ip.is_global
         ):
-            raise ValueError(f"Private, loopback, or metadata IP endpoint rejected: {host}")
+            raise ValueError(f"Private, loopback, metadata, or non-global IP endpoint rejected: {host}")
 
     if not allow_any_public_https:
         host_match = any(_match_host_entry(netloc, host, entry) for entry in normalized_allowed)
