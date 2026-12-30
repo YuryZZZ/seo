@@ -1,7 +1,7 @@
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 from typing import Optional, List, Dict, Any
-from datetime import datetime
+from datetime import datetime, timezone
 
 class SEOAPIException(Exception):
     def __init__(self, status_code: int, detail: str, error_code: str = None):
@@ -34,6 +34,6 @@ def register_exception_handlers(app):
             content={
                 "error_code": exc.error_code,
                 "message": exc.detail,
-                "timestamp": datetime.utcnow().isoformat()
+                "timestamp": datetime.now(timezone.utc).isoformat()
             }
         )

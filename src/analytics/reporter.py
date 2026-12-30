@@ -2,7 +2,7 @@ import logging
 import urllib.parse
 import requests
 from typing import Dict, List, Any, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 
 from src.apis.google_analytics import GoogleAnalyticsClient, redact_credentials
 
@@ -107,7 +107,7 @@ class AnalyticsReporter:
             "pageviews": ga4_data.get("pageviews", 0),
             "bounce_rate": ga4_data.get("bounce_rate", 0.0),
             "average_engagement_time_sec": ga4_data.get("average_engagement_time_sec", 0.0),
-            "merged_at": datetime.utcnow().isoformat()
+            "merged_at": datetime.now(timezone.utc).isoformat()
         }
 
     def detect_traffic_anomalies(self, current_data: Dict[str, Any], baseline_data: Dict[str, Any]) -> Dict[str, Any]:
@@ -143,7 +143,7 @@ class AnalyticsReporter:
             "click_drop_percent": round(click_drop * 100, 2),
             "pageview_drop_percent": round(pageview_drop * 100, 2),
             "reasons": reasons,
-            "checked_at": datetime.utcnow().isoformat()
+            "checked_at": datetime.now(timezone.utc).isoformat()
         }
 
     def trigger_anomaly_alert(self, anomaly_report: Dict[str, Any], url: str) -> bool:

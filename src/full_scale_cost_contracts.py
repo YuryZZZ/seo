@@ -95,11 +95,33 @@ class FullScaleCostContractsBuilder:
     ]
 
     def __init__(self, repo_root: Path | None = None):
-        self.repo_root = repo_root or Path(__file__).resolve().parents[1]
+        self.repo_root = (
+            Path(repo_root).resolve() if repo_root is not None else Path(__file__).resolve().parents[1]
+        )
+
+    def _resolve_output_dir(self, output_dir: Path | str) -> Path:
+        raw = str(output_dir) if output_dir is not None else ""
+        if not raw.strip() or "\x00" in raw:
+            raise ValueError("Invalid output directory path")
+        resolved = Path(raw).resolve()
+        if resolved.exists() and not resolved.is_dir():
+            raise ValueError(f"Output path exists and is not a directory: {resolved}")
+        return resolved
+
+    def _resolve_contained_path(self, base_dir: Path, *parts: str) -> Path:
+        resolved_base = base_dir.resolve()
+        for part in parts:
+            if not part or "\x00" in part:
+                raise ValueError(f"Invalid output path component: {part!r}")
+        target = resolved_base.joinpath(*parts).resolve()
+        if not target.is_relative_to(resolved_base):
+            raise ValueError(f"Output path escapes base directory: {target}")
+        return target
 
     def build_from_package(self, package: Dict[str, Any], output_dir: Path) -> Dict[str, Any]:
+        output_dir = self._resolve_output_dir(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
-        exports_dir = output_dir / "production_exports"
+        exports_dir = self._resolve_contained_path(output_dir, "production_exports")
         exports_dir.mkdir(parents=True, exist_ok=True)
 
         services_cfg = self._load_yaml(self.repo_root / "services.yaml")
@@ -107,9 +129,10 @@ class FullScaleCostContractsBuilder:
         contracts_cfg = self._load_yaml(self.repo_root / "contracts.yaml")
 
         pages = self._collect_pages(package)
-        service_map = package.get("research_dossier", {}).get("service_page_topic_keyword_map", [])
-        topics = package.get("research_dossier", {}).get("topics", [])
-        keyword_universe = package.get("keyword_universe", [])
+        dossier = package.get("research_dossier") or {}
+        service_map = dossier.get("service_page_topic_keyword_map") or []
+        topics = dossier.get("topics") or []
+        keyword_universe = package.get("keyword_universe") or []
 
         service_structure = self._build_service_structure_map(service_map, services_cfg, cost_cfg, contracts_cfg)
         clause_pack = self._build_clause_research_pack(service_structure, topics, contracts_cfg)
@@ -134,16 +157,16 @@ class FullScaleCostContractsBuilder:
         page_blueprints = self._build_page_blueprints(package, service_structure, topics, pages)
         topic_subtopic_keyword_index = self._build_topic_subtopic_keyword_index(topics, keyword_universe)
 
-        self._write_json(output_dir / "knowledge_graph.json", knowledge_graph)
-        self._write_json(output_dir / "service_structure_map.json", service_structure)
-        self._write_json(output_dir / "topic_subtopic_keyword_index.json", topic_subtopic_keyword_index)
-        self._write_json(output_dir / "contract_clause_research_pack.json", clause_pack)
-        self._write_json(output_dir / "cost_intelligence_model.json", cost_intelligence)
-        self._write_json(output_dir / "crosslink_architecture.json", crosslink_graph)
-        self._write_json(output_dir / "coverage_gap_report.json", gap_report)
-        self._write_json(exports_dir / "site_map.json", site_map)
-        self._write_json(exports_dir / "service_topic_keyword_map.json", service_structure)
-        self._write_json(exports_dir / "page_blueprints.json", page_blueprints)
+        self._write_json(output_dir / "knowledge_graph.json", knowledge_graph, base_dir=output_dir)
+        self._write_json(output_dir / "service_structure_map.json", service_structure, base_dir=output_dir)
+        self._write_json(output_dir / "topic_subtopic_keyword_index.json", topic_subtopic_keyword_index, base_dir=output_dir)
+        self._write_json(output_dir / "contract_clause_research_pack.json", clause_pack, base_dir=output_dir)
+        self._write_json(output_dir / "cost_intelligence_model.json", cost_intelligence, base_dir=output_dir)
+        self._write_json(output_dir / "crosslink_architecture.json", crosslink_graph, base_dir=output_dir)
+        self._write_json(output_dir / "coverage_gap_report.json", gap_report, base_dir=output_dir)
+        self._write_json(exports_dir / "site_map.json", site_map, base_dir=output_dir)
+        self._write_json(exports_dir / "service_topic_keyword_map.json", service_structure, base_dir=output_dir)
+        self._write_json(exports_dir / "page_blueprints.json", page_blueprints, base_dir=output_dir)
 
         summary = {
             "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -171,38 +194,47 @@ class FullScaleCostContractsBuilder:
                 "page_blueprints": str(exports_dir / "page_blueprints.json"),
             },
         }
-        self._write_json(output_dir / "summary.json", summary)
+        self._write_json(output_dir / "summary.json", summary, base_dir=output_dir)
         return summary
 
     def build_from_package_file(self, package_path: Path, output_dir: Path) -> Dict[str, Any]:
-        package = json.loads(package_path.read_text(encoding="utf-8"))
-        return self.build_from_package(package=package, output_dir=output_dir)
+        package_file = Path(package_path)
+        package = json.loads(package_file.read_text(encoding="utf-8"))
+        return self.build_from_package(package=package, output_dir=Path(output_dir))
 
     def _load_yaml(self, path: Path) -> Dict[str, Any]:
         if not path.exists():
             return {}
-        return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
 
-    def _write_json(self, path: Path, payload: Dict[str, Any]) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    def _write_json(self, path: Path, payload: Dict[str, Any], base_dir: Path | None = None) -> None:
+        target = Path(path).resolve()
+        if base_dir is not None:
+            resolved_base = Path(base_dir).resolve()
+            if not target.is_relative_to(resolved_base):
+                raise ValueError(f"Refusing to write JSON outside output_dir: {target}")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
 
     def _collect_pages(self, package: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
-        site = package.get("site_structure", {})
+        site = package.get("site_structure") or {}
         pages: Dict[str, Dict[str, Any]] = {}
-        briefs = dict(site.get("page_briefs", {}))
-        briefs.update(site.get("coverage_page_briefs", {}))
+        briefs = dict(site.get("page_briefs") or {})
+        briefs.update(site.get("coverage_page_briefs") or {})
         for slug, brief in briefs.items():
+            brief = brief or {}
             pages[slug] = {
                 "slug": slug,
                 "title": brief.get("title", slug),
                 "type": brief.get("template", "article"),
                 "primary_keyword": brief.get("primary_keyword", ""),
-                "h2_count": len(brief.get("h2_outline", [])),
+                "h2_count": len(brief.get("h2_outline") or []),
             }
-        topics = package.get("research_dossier", {}).get("topics", [])
+        topics = (package.get("research_dossier") or {}).get("topics") or []
         for topic in topics:
-            topic_slug = f"/resources/costs-contracts/topics/{slugify(topic.get('topic_id', 'topic'))}/"
+            topic_key = slugify(str(topic.get("topic_id") or "topic")) or "topic"
+            topic_slug = f"/resources/costs-contracts/topics/{topic_key}/"
             pages.setdefault(
                 topic_slug,
                 {
@@ -210,7 +242,7 @@ class FullScaleCostContractsBuilder:
                     "title": topic.get("topic_name", topic_slug),
                     "type": "topic_hub",
                     "primary_keyword": (topic.get("priority_keywords") or [""])[0],
-                    "h2_count": len(topic.get("subtopics", [])),
+                    "h2_count": len(topic.get("subtopics") or []),
                 },
             )
         return pages
@@ -222,21 +254,20 @@ class FullScaleCostContractsBuilder:
         cost_cfg: Dict[str, Any],
         contracts_cfg: Dict[str, Any],
     ) -> Dict[str, Any]:
-        services_yaml = services_cfg.get("services", {})
-        costs_yaml = cost_cfg.get("services", {})
+        services_yaml = services_cfg.get("services") or {}
+        costs_yaml = cost_cfg.get("services") or {}
         service_contracts = (
-            contracts_cfg.get("contracts", {})
-            .get("service_contracts", {})
-            .get("services", {})
+            ((contracts_cfg.get("contracts") or {}).get("service_contracts") or {}).get("services") or {}
         )
 
         rows = []
-        for row in service_map:
-            name = row.get("service_name")
-            svc = services_yaml.get(name, {})
-            cost = costs_yaml.get(name, {})
-            contract = service_contracts.get(name, {})
-            service_page = row.get("service_page_slug")
+        for idx, row in enumerate(service_map):
+            name = str(row.get("service_name") or "").strip() or f"service-{idx}"
+            svc = services_yaml.get(name) or {}
+            cost = costs_yaml.get(name) or {}
+            contract = service_contracts.get(name) or {}
+            raw_slug = row.get("service_page_slug")
+            service_page = str(raw_slug).strip() if raw_slug else f"/services/{slugify(name) or 'service'}/"
             child_pages = [
                 {
                     "page_type": child_type,
@@ -245,7 +276,7 @@ class FullScaleCostContractsBuilder:
                 for child_type in self.SERVICE_CHILD_PAGE_TYPES
             ]
             clause_keywords = []
-            service_label = svc.get("display_name", name).lower()
+            service_label = str(svc.get("display_name") or name).lower()
             for family_id, family in self.CLAUSE_FAMILIES.items():
                 primary_signal = sorted(family["signals"])[0]
                 clause_keywords.append(f"{service_label} {primary_signal} clause")
@@ -288,13 +319,13 @@ class FullScaleCostContractsBuilder:
         topics: List[Dict[str, Any]],
         contracts_cfg: Dict[str, Any],
     ) -> Dict[str, Any]:
-        contracts_text = json.dumps(contracts_cfg, ensure_ascii=True).lower()
+        contracts_text = json.dumps(contracts_cfg, ensure_ascii=True, default=str).lower()
         topic_keywords = []
         for topic in topics:
-            topic_keywords.extend(topic.get("priority_keywords", []))
-            for sub in topic.get("subtopics", []):
-                topic_keywords.extend(sub.get("priority_keywords", []))
-        topic_blob = " ".join(topic_keywords).lower()
+            topic_keywords.extend(topic.get("priority_keywords") or [])
+            for sub in topic.get("subtopics") or []:
+                topic_keywords.extend(sub.get("priority_keywords") or [])
+        topic_blob = " ".join(str(k) for k in topic_keywords if k).lower()
 
         families = []
         for family_id, family in self.CLAUSE_FAMILIES.items():
@@ -302,16 +333,16 @@ class FullScaleCostContractsBuilder:
             service_coverage = []
             for row in service_structure.get("services", []):
                 service_terms_parts = []
-                service_terms_parts.extend(row.get("keywords", []))
-                service_terms_parts.extend(row.get("required_sections", []))
-                service_terms_parts.extend(row.get("contract_clause_keywords", []))
-                for route in row.get("topic_routes", []):
-                    service_terms_parts.append(route.get("topic_name", ""))
-                    service_terms_parts.extend(route.get("keywords", []))
-                    for sub in route.get("subtopics", []):
-                        service_terms_parts.append(sub.get("subtopic_name", ""))
-                        service_terms_parts.extend(sub.get("keywords", []))
-                service_terms = " ".join(service_terms_parts).lower()
+                service_terms_parts.extend(row.get("keywords") or [])
+                service_terms_parts.extend(row.get("required_sections") or [])
+                service_terms_parts.extend(row.get("contract_clause_keywords") or [])
+                for route in row.get("topic_routes") or []:
+                    service_terms_parts.append(route.get("topic_name") or "")
+                    service_terms_parts.extend(route.get("keywords") or [])
+                    for sub in route.get("subtopics") or []:
+                        service_terms_parts.append(sub.get("subtopic_name") or "")
+                        service_terms_parts.extend(sub.get("keywords") or [])
+                service_terms = " ".join(str(p) for p in service_terms_parts if p).lower()
                 hit = any(signal in service_terms for signal in signals)
                 service_coverage.append(
                     {
@@ -404,12 +435,16 @@ class FullScaleCostContractsBuilder:
         topics: List[Dict[str, Any]],
         pages: Dict[str, Dict[str, Any]],
     ) -> Dict[str, Any]:
-        pillar_slug = package.get("site_structure", {}).get("pillar", {}).get("slug", "/resources/costs-contracts/")
+        pillar_slug = (
+            ((package.get("site_structure") or {}).get("pillar") or {}).get("slug")
+            or "/resources/costs-contracts/"
+        )
         links: Set[Tuple[str, str, str]] = set()
 
         topic_slug_lookup = {}
         for topic in topics:
-            topic_slug = f"/resources/costs-contracts/topics/{slugify(topic.get('topic_id', 'topic'))}/"
+            topic_key = slugify(str(topic.get("topic_id") or "topic")) or "topic"
+            topic_slug = f"/resources/costs-contracts/topics/{topic_key}/"
             topic_slug_lookup[topic.get("topic_id")] = topic_slug
             links.add((pillar_slug, topic_slug, "pillar_to_topic"))
             links.add((topic_slug, pillar_slug, "topic_to_pillar"))
@@ -501,12 +536,13 @@ class FullScaleCostContractsBuilder:
                 nodes.append(GraphNode(sub_id, "subtopic", subtopic.get("subtopic_name", "subtopic"), {}))
                 edges.append(GraphEdge(topic_node, sub_id, "has_subtopic", {}))
                 for kw in subtopic.get("priority_keywords", []):
-                    kw_id = f"keyword:{slugify(kw)}"
-                    nodes.append(GraphNode(kw_id, "keyword", kw, {}))
+                    kw_text = str(kw or "")
+                    kw_id = f"keyword:{slugify(kw_text)}"
+                    nodes.append(GraphNode(kw_id, "keyword", kw_text, {}))
                     edges.append(GraphEdge(sub_id, kw_id, "targets_keyword", {}))
 
         for kw in keyword_universe:
-            kw_text = kw.get("keyword", "")
+            kw_text = str(kw.get("keyword") or "")
             kw_id = f"keyword:{slugify(kw_text)}"
             nodes.append(
                 GraphNode(
@@ -580,9 +616,10 @@ class FullScaleCostContractsBuilder:
         expected_services = {
             item["service_name"] for item in service_structure.get("services", [])
         }
+        dossier = package.get("research_dossier") or {}
         mapped_services = {
             row.get("service_name")
-            for row in package.get("research_dossier", {}).get("service_page_topic_keyword_map", [])
+            for row in (dossier.get("service_page_topic_keyword_map") or [])
         }
         missing_services = sorted(expected_services - mapped_services)
         if missing_services:
@@ -603,12 +640,12 @@ class FullScaleCostContractsBuilder:
         if orphan_pages:
             warnings.append({"type": "orphan_pages", "count": len(orphan_pages), "samples": orphan_pages[:30]})
 
-        topics = package.get("research_dossier", {}).get("topics", [])
-        thin_topics = [t.get("topic_id") for t in topics if len(t.get("subtopics", [])) == 0]
+        topics = dossier.get("topics") or []
+        thin_topics = [t.get("topic_id") for t in topics if len(t.get("subtopics") or []) == 0]
         if thin_topics:
             warnings.append({"type": "topics_without_subtopics", "count": len(thin_topics), "samples": thin_topics[:50]})
 
-        duplicate_keyword_count = self._duplicate_keyword_count(package.get("keyword_universe", []))
+        duplicate_keyword_count = self._duplicate_keyword_count(package.get("keyword_universe") or [])
         if duplicate_keyword_count > 0:
             warnings.append({"type": "duplicate_keywords", "count": duplicate_keyword_count})
 
@@ -629,8 +666,8 @@ class FullScaleCostContractsBuilder:
         counts = Counter([term for term in normalized if term])
         return sum(v - 1 for v in counts.values() if v > 1)
 
-    def _normalize_keyword(self, term: str) -> str:
-        line = term.strip().lower()
+    def _normalize_keyword(self, term: str | None) -> str:
+        line = str(term or "").strip().lower()
         line = re.sub(r"\s+", " ", line)
         return line
 
@@ -645,7 +682,7 @@ class FullScaleCostContractsBuilder:
             {
                 "topic_id": topic.get("topic_id"),
                 "topic_name": topic.get("topic_name"),
-                "slug": f"/resources/costs-contracts/topics/{slugify(topic.get('topic_id', 'topic'))}/",
+                "slug": f"/resources/costs-contracts/topics/{slugify(str(topic.get('topic_id') or 'topic')) or 'topic'}/",
             }
             for topic in topics
         ]
@@ -664,20 +701,21 @@ class FullScaleCostContractsBuilder:
         topics: List[Dict[str, Any]],
         pages: Dict[str, Dict[str, Any]],
     ) -> Dict[str, Any]:
-        site = package.get("site_structure", {})
-        briefs = dict(site.get("page_briefs", {}))
-        briefs.update(site.get("coverage_page_briefs", {}))
+        site = package.get("site_structure") or {}
+        briefs = dict(site.get("page_briefs") or {})
+        briefs.update(site.get("coverage_page_briefs") or {})
 
         topic_lookup = {topic.get("topic_id"): topic.get("topic_name") for topic in topics}
         service_pages = {service["service_page_slug"]: service["service_name"] for service in service_structure.get("services", [])}
 
         blueprints = []
         for slug, page in pages.items():
-            brief = briefs.get(slug, {})
+            brief = briefs.get(slug) or {}
             assigned_services = [name for s_slug, name in service_pages.items() if slug.startswith(s_slug.rstrip("/") + "/") or slug == s_slug]
             assigned_topics = []
             for topic_id, topic_name in topic_lookup.items():
-                topic_slug = f"/resources/costs-contracts/topics/{slugify(topic_id)}/"
+                topic_key = slugify(str(topic_id or "topic")) or "topic"
+                topic_slug = f"/resources/costs-contracts/topics/{topic_key}/"
                 if slug == topic_slug:
                     assigned_topics.append({"topic_id": topic_id, "topic_name": topic_name})
 
@@ -721,6 +759,6 @@ class FullScaleCostContractsBuilder:
 
         return {
             "topics": topic_rows,
-            "intent_index": intent_index,
+            "intent_index": dict(sorted(intent_index.items())),
             "keyword_count_total": len(keyword_universe),
         }

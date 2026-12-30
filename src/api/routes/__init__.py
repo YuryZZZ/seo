@@ -52,9 +52,11 @@ from .visual_search import router as visual_search_router
 from .ecommerce_seo import router as ecommerce_seo_router
 from .news_seo import router as news_seo_router
 from .podcast_seo import router as podcast_seo_router
+from .local_preload import router as local_preload_router
 
 __all__ = [
     "podcast_seo_router",
+    "local_preload_router",
     "news_seo_router",
     "ecommerce_seo_router",
     "visual_search_router",
@@ -167,6 +169,7 @@ def include_routers(app: FastAPI):
     app.include_router(ecommerce_seo_router)
     app.include_router(news_seo_router)
     app.include_router(podcast_seo_router)
+    app.include_router(local_preload_router)
 
 
 
