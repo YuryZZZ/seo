@@ -17,6 +17,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
+import math
 from pathlib import Path
 import re
 from typing import Any, Dict, List, Set, Tuple
@@ -27,6 +28,28 @@ try:
     from .content_utils import slugify
 except ImportError:  # pragma: no cover
     from content_utils import slugify
+
+
+def _as_dict(value: Any) -> Dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _as_dict_list(value: Any) -> List[Dict[str, Any]]:
+    if not isinstance(value, list):
+        return []
+    return [item for item in value if isinstance(item, dict)]
+
+
+def _safe_nonneg_float(value: Any, default: float = 0.0) -> float:
+    if isinstance(value, bool) or value is None:
+        return default
+    try:
+        num = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return default
+    if not math.isfinite(num) or num < 0.0:
+        return default
+    return num
 
 
 @dataclass
@@ -119,6 +142,8 @@ class FullScaleCostContractsBuilder:
         return target
 
     def build_from_package(self, package: Dict[str, Any], output_dir: Path) -> Dict[str, Any]:
+        if not isinstance(package, dict):
+            raise ValueError("Package payload must be a JSON object")
         output_dir = self._resolve_output_dir(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
         exports_dir = self._resolve_contained_path(output_dir, "production_exports")
@@ -129,10 +154,10 @@ class FullScaleCostContractsBuilder:
         contracts_cfg = self._load_yaml(self.repo_root / "contracts.yaml")
 
         pages = self._collect_pages(package)
-        dossier = package.get("research_dossier") or {}
-        service_map = dossier.get("service_page_topic_keyword_map") or []
-        topics = dossier.get("topics") or []
-        keyword_universe = package.get("keyword_universe") or []
+        dossier = _as_dict(package.get("research_dossier"))
+        service_map = _as_dict_list(dossier.get("service_page_topic_keyword_map"))
+        topics = _as_dict_list(dossier.get("topics"))
+        keyword_universe = _as_dict_list(package.get("keyword_universe"))
 
         service_structure = self._build_service_structure_map(service_map, services_cfg, cost_cfg, contracts_cfg)
         clause_pack = self._build_clause_research_pack(service_structure, topics, contracts_cfg)
@@ -198,14 +223,25 @@ class FullScaleCostContractsBuilder:
         return summary
 
     def build_from_package_file(self, package_path: Path, output_dir: Path) -> Dict[str, Any]:
-        package_file = Path(package_path)
-        package = json.loads(package_file.read_text(encoding="utf-8"))
+        raw_path = str(package_path) if package_path is not None else ""
+        if not raw_path.strip() or "\x00" in raw_path:
+            raise ValueError("Invalid package file path")
+        package_file = Path(raw_path)
+        try:
+            package = json.loads(package_file.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Invalid JSON in package file {package_file}: {exc}") from exc
+        if not isinstance(package, dict):
+            raise ValueError(f"Package file {package_file} must contain a JSON object")
         return self.build_from_package(package=package, output_dir=Path(output_dir))
 
     def _load_yaml(self, path: Path) -> Dict[str, Any]:
         if not path.exists():
             return {}
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        try:
+            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except (yaml.YAMLError, OSError):
+            return {}
         return data if isinstance(data, dict) else {}
 
     def _write_json(self, path: Path, payload: Dict[str, Any], base_dir: Path | None = None) -> None:
@@ -215,34 +251,41 @@ class FullScaleCostContractsBuilder:
             if not target.is_relative_to(resolved_base):
                 raise ValueError(f"Refusing to write JSON outside output_dir: {target}")
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+        target.write_text(
+            json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False),
+            encoding="utf-8",
+        )
 
     def _collect_pages(self, package: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
-        site = package.get("site_structure") or {}
+        site = _as_dict(package.get("site_structure"))
         pages: Dict[str, Dict[str, Any]] = {}
-        briefs = dict(site.get("page_briefs") or {})
-        briefs.update(site.get("coverage_page_briefs") or {})
+        briefs = dict(_as_dict(site.get("page_briefs")))
+        briefs.update(_as_dict(site.get("coverage_page_briefs")))
         for slug, brief in briefs.items():
-            brief = brief or {}
-            pages[slug] = {
-                "slug": slug,
-                "title": brief.get("title", slug),
+            brief = _as_dict(brief)
+            slug_str = str(slug)
+            pages[slug_str] = {
+                "slug": slug_str,
+                "title": brief.get("title", slug_str),
                 "type": brief.get("template", "article"),
                 "primary_keyword": brief.get("primary_keyword", ""),
-                "h2_count": len(brief.get("h2_outline") or []),
+                "h2_count": len(brief.get("h2_outline")) if isinstance(brief.get("h2_outline"), list) else 0,
             }
-        topics = (package.get("research_dossier") or {}).get("topics") or []
+        topics = _as_dict_list(_as_dict(package.get("research_dossier")).get("topics"))
         for topic in topics:
             topic_key = slugify(str(topic.get("topic_id") or "topic")) or "topic"
             topic_slug = f"/resources/costs-contracts/topics/{topic_key}/"
+            prio = topic.get("priority_keywords")
+            primary_kw = prio[0] if isinstance(prio, list) and prio else ""
+            subtopics = topic.get("subtopics")
             pages.setdefault(
                 topic_slug,
                 {
                     "slug": topic_slug,
                     "title": topic.get("topic_name", topic_slug),
                     "type": "topic_hub",
-                    "primary_keyword": (topic.get("priority_keywords") or [""])[0],
-                    "h2_count": len(topic.get("subtopics") or []),
+                    "primary_keyword": primary_kw,
+                    "h2_count": len(subtopics) if isinstance(subtopics, list) else 0,
                 },
             )
         return pages
@@ -382,41 +425,52 @@ class FullScaleCostContractsBuilder:
         cost_cfg: Dict[str, Any],
         service_structure: Dict[str, Any],
     ) -> Dict[str, Any]:
-        cost_services = cost_cfg.get("services", {})
-        global_cfg = cost_cfg.get("global", {})
+        cost_services = _as_dict(cost_cfg.get("services"))
+        global_cfg = _as_dict(cost_cfg.get("global"))
         rows = []
         for service in service_structure.get("services", []):
             name = service["service_name"]
-            cost = cost_services.get(name, {})
-            unit_cost = float((cost.get("pricing") or {}).get("unit_cost_usd", 0.0) or 0.0)
-            budget = float(cost.get("budget_usd", 0.0) or 0.0)
-            if unit_cost > 0:
-                base_units = int(budget / unit_cost) if budget > 0 else 0
+            cost = _as_dict(cost_services.get(name))
+            pricing = _as_dict(cost.get("pricing"))
+            unit_cost = _safe_nonneg_float(pricing.get("unit_cost_usd", 0.0), 0.0)
+            budget = _safe_nonneg_float(cost.get("budget_usd", 0.0), 0.0)
+            if unit_cost > 0.0 and budget > 0.0:
+                ratio = budget / unit_cost
+                base_units = int(ratio) if math.isfinite(ratio) else 0
             else:
                 base_units = 0
+            def _finite_usd(val: float) -> float:
+                return round(val, 2) if math.isfinite(val) else 0.0
+
             scenarios = {
-                "low": {"units": int(base_units * 0.6), "monthly_cost_usd": round(budget * 0.6, 2)},
-                "base": {"units": base_units, "monthly_cost_usd": round(budget, 2)},
-                "high": {"units": int(base_units * 1.4), "monthly_cost_usd": round(budget * 1.4, 2)},
+                "low": {"units": int(base_units * 0.6), "monthly_cost_usd": _finite_usd(budget * 0.6)},
+                "base": {"units": base_units, "monthly_cost_usd": _finite_usd(budget)},
+                "high": {"units": int(base_units * 1.4), "monthly_cost_usd": _finite_usd(budget * 1.4)},
             }
             rows.append(
                 {
                     "service_name": name,
                     "budget_usd": budget,
                     "billable": bool(cost.get("billable")),
-                    "unit": (cost.get("pricing") or {}).get("unit"),
+                    "unit": pricing.get("unit"),
                     "unit_cost_usd": unit_cost,
                     "cost_formula": cost.get("cost_formula"),
                     "scenarios": scenarios,
                     "annual_projection_usd": {
-                        k: round(v["monthly_cost_usd"] * 12, 2)
+                        k: _finite_usd(v["monthly_cost_usd"] * 12)
                         for k, v in scenarios.items()
                     },
                 }
             )
 
-        total_monthly_base = round(sum(row["scenarios"]["base"]["monthly_cost_usd"] for row in rows), 2)
+        total_monthly_base = round(
+            sum(row["scenarios"]["base"]["monthly_cost_usd"] for row in rows), 2
+        )
+        if not math.isfinite(total_monthly_base):
+            total_monthly_base = 0.0
         total_annual_base = round(total_monthly_base * 12, 2)
+        if not math.isfinite(total_annual_base):
+            total_annual_base = 0.0
         return {
             "currency": cost_cfg.get("currency", "USD"),
             "billing_window": global_cfg.get("billing_window", "monthly"),
@@ -436,7 +490,7 @@ class FullScaleCostContractsBuilder:
         pages: Dict[str, Dict[str, Any]],
     ) -> Dict[str, Any]:
         pillar_slug = (
-            ((package.get("site_structure") or {}).get("pillar") or {}).get("slug")
+            _as_dict(_as_dict(package.get("site_structure")).get("pillar")).get("slug")
             or "/resources/costs-contracts/"
         )
         links: Set[Tuple[str, str, str]] = set()
@@ -616,10 +670,10 @@ class FullScaleCostContractsBuilder:
         expected_services = {
             item["service_name"] for item in service_structure.get("services", [])
         }
-        dossier = package.get("research_dossier") or {}
+        dossier = _as_dict(package.get("research_dossier"))
         mapped_services = {
             row.get("service_name")
-            for row in (dossier.get("service_page_topic_keyword_map") or [])
+            for row in _as_dict_list(dossier.get("service_page_topic_keyword_map"))
         }
         missing_services = sorted(expected_services - mapped_services)
         if missing_services:
@@ -640,12 +694,16 @@ class FullScaleCostContractsBuilder:
         if orphan_pages:
             warnings.append({"type": "orphan_pages", "count": len(orphan_pages), "samples": orphan_pages[:30]})
 
-        topics = dossier.get("topics") or []
-        thin_topics = [t.get("topic_id") for t in topics if len(t.get("subtopics") or []) == 0]
+        topics = _as_dict_list(dossier.get("topics"))
+        thin_topics = [
+            t.get("topic_id")
+            for t in topics
+            if len(t.get("subtopics") if isinstance(t.get("subtopics"), list) else []) == 0
+        ]
         if thin_topics:
             warnings.append({"type": "topics_without_subtopics", "count": len(thin_topics), "samples": thin_topics[:50]})
 
-        duplicate_keyword_count = self._duplicate_keyword_count(package.get("keyword_universe") or [])
+        duplicate_keyword_count = self._duplicate_keyword_count(_as_dict_list(package.get("keyword_universe")))
         if duplicate_keyword_count > 0:
             warnings.append({"type": "duplicate_keywords", "count": duplicate_keyword_count})
 
@@ -701,9 +759,9 @@ class FullScaleCostContractsBuilder:
         topics: List[Dict[str, Any]],
         pages: Dict[str, Dict[str, Any]],
     ) -> Dict[str, Any]:
-        site = package.get("site_structure") or {}
-        briefs = dict(site.get("page_briefs") or {})
-        briefs.update(site.get("coverage_page_briefs") or {})
+        site = _as_dict(package.get("site_structure"))
+        briefs = dict(_as_dict(site.get("page_briefs")))
+        briefs.update(_as_dict(site.get("coverage_page_briefs")))
 
         topic_lookup = {topic.get("topic_id"): topic.get("topic_name") for topic in topics}
         service_pages = {service["service_page_slug"]: service["service_name"] for service in service_structure.get("services", [])}
@@ -740,10 +798,12 @@ class FullScaleCostContractsBuilder:
         keyword_universe: List[Dict[str, Any]],
     ) -> Dict[str, Any]:
         intent_index: Dict[str, List[str]] = defaultdict(list)
-        for row in keyword_universe:
-            intent = row.get("intent", "informational")
+        for row in _as_dict_list(keyword_universe):
+            raw_intent = row.get("intent")
+            intent = str(raw_intent).strip() if raw_intent not in (None, "") else "informational"
+            intent = intent or "informational"
             if len(intent_index[intent]) < 5000:
-                intent_index[intent].append(row.get("keyword", ""))
+                intent_index[intent].append(str(row.get("keyword") or ""))
 
         topic_rows = []
         for topic in topics:

@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import sys
+from urllib.parse import urlsplit
 
 sys.path.insert(0, os.path.abspath(os.path.dirname(__file__)))
 
@@ -47,12 +48,32 @@ def parse_args():
     
     return parser.parse_args()
 
+def _validate_http_url(url: str) -> str:
+    """Validate an http(s) URL without crashing on malformed IPv6/port inputs."""
+    if not isinstance(url, str):
+        raise ValueError("URL must be a non-empty http(s) URL string")
+    cleaned = url.strip()
+    if not cleaned or any(ord(ch) < 32 or ch == "\x7f" for ch in cleaned):
+        raise ValueError(f"Invalid URL: {url!r}")
+    try:
+        parsed = urlsplit(cleaned)
+        _ = parsed.port
+    except ValueError as exc:
+        raise ValueError(f"Invalid URL: {url!r}") from exc
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.hostname:
+        raise ValueError(f"URL must use http:// or https:// with a valid host: {url!r}")
+    return cleaned
+
+
 def run_audit(url: str, max_pages: int):
-    print(f"Auditing {url}...")
+    safe_url = _validate_http_url(url)
+    if isinstance(max_pages, bool) or not isinstance(max_pages, int) or max_pages < 1:
+        raise ValueError(f"max_pages must be a positive integer, got {max_pages!r}")
+    print(f"Auditing {safe_url}...")
     try:
         from src.auditor import SEOAuditor
         import json
-        auditor = SEOAuditor(url, max_pages=max_pages)
+        auditor = SEOAuditor(safe_url, max_pages=max_pages)
         report = auditor.crawl_and_audit()
         print(json.dumps(report, indent=2))
     except ImportError:
@@ -63,15 +84,18 @@ def run_sitemap(url: str, output: str = None):
     from datetime import datetime, timezone
     from src.sitemap_generator import SitemapGenerator
 
+    safe_url = _validate_http_url(url)
     xml_output = SitemapGenerator.generate([
         {
-            "loc": url,
+            "loc": safe_url,
             "lastmod": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
             "changefreq": "weekly",
             "priority": "1.0",
         }
     ])
-    if output:
+    if output is not None:
+        if not isinstance(output, str) or not output.strip() or "\x00" in output:
+            raise ValueError(f"Invalid sitemap output path: {output!r}")
         out_dir = os.path.dirname(os.path.abspath(output))
         if out_dir:
             os.makedirs(out_dir, exist_ok=True)
@@ -83,6 +107,10 @@ def run_sitemap(url: str, output: str = None):
 
 
 def run_serve(port: int, host: str = "127.0.0.1"):
+    if isinstance(port, bool) or not isinstance(port, int) or not (1 <= port <= 65535):
+        raise ValueError(f"port must be an integer between 1 and 65535, got {port!r}")
+    if not isinstance(host, str) or not host.strip() or "\x00" in host:
+        raise ValueError(f"Invalid host: {host!r}")
     print(f"Starting server on {host}:{port}...")
     import uvicorn
     from src.main import app
@@ -102,7 +130,14 @@ def _sanitize_filename_stem(raw_value: str, fallback: str, *, lowercase: bool = 
 
 def _resolve_safe_output_path(out_dir: Path, filename: str) -> Path:
     """Ensure the resolved output file path stays strictly inside out_dir."""
-    if not filename or "/" in filename or "\\" in filename or filename in (".", ".."):
+    if (
+        not isinstance(filename, str)
+        or not filename
+        or "\x00" in filename
+        or "/" in filename
+        or "\\" in filename
+        or filename in (".", "..")
+    ):
         raise ValueError(f"Refusing to write outside output directory: {filename!r}")
     out_root = Path(out_dir).resolve()
     candidate = (out_root / filename).resolve()
@@ -112,15 +147,20 @@ def _resolve_safe_output_path(out_dir: Path, filename: str) -> Path:
 
 
 def run_pseo(data_path: str, title_tmpl: str, meta_tmpl: str, h1_tmpl: str, body_tmpl: str, out_dir: str, spin: bool, seed_key: str):
+    if not isinstance(data_path, str) or not data_path.strip() or "\x00" in data_path:
+        raise ValueError("Invalid data_path")
+    if not isinstance(out_dir, str) or not out_dir.strip() or "\x00" in out_dir:
+        raise ValueError("Invalid out_dir")
     try:
         from src.pseo_engine import PSEODataParser, PSEOEngine
     except ImportError:
         from pseo_engine import PSEODataParser, PSEOEngine
 
-    # Resolve input data format
-    if data_path.endswith(".csv"):
+    # Resolve input data format (case-insensitive extension)
+    suffix = Path(data_path).suffix.lower()
+    if suffix == ".csv":
         dataset = PSEODataParser.parse_csv(data_path)
-    elif data_path.endswith(".json"):
+    elif suffix == ".json":
         dataset = PSEODataParser.parse_json(data_path)
     else:
         raise ValueError("Unsupported data source format. Must be .csv or .json")
