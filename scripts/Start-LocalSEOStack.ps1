@@ -3,8 +3,8 @@
     Windows PowerShell launcher for the Unified Local SEO/GEO Stack (zero GCP / zero paid APIs).
 
 .DESCRIPTION
-    Thin wrapper around scripts/local_doctor.py (Doctor mode) and scripts/run_local_stack.py
-    for all three local services:
+    Thin wrapper around scripts/local_doctor.py (Doctor mode), scripts/run_local_test_suite.py
+    (TestFast / TestFull modes), and scripts/run_local_stack.py for all three local services:
       1. Root SEO/GEO Framework API     (default http://127.0.0.1:8080)
       2. Search Silo Studio & API       (default http://127.0.0.1:8081)
       3. Waterfall Content OS v2 Runner (default http://127.0.0.1:8082)
@@ -28,15 +28,23 @@
 
 .EXAMPLE
     pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Status -Json
+
+.EXAMPLE
+    pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode TestFast -Json
+
+.EXAMPLE
+    pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode TestFull -Json
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Doctor', 'Check', 'Bridge', 'Serve', 'Status')]
+    [ValidateSet('Doctor', 'Check', 'Bridge', 'Serve', 'Status', 'TestFast', 'TestFull')]
     [string]$Mode = 'Check',
 
     [switch]$BridgeCheck,
 
     [switch]$Json,
+
+    [switch]$DryRun,
 
     [ValidateNotNullOrEmpty()]
     [string]$HostAddress = '127.0.0.1',
@@ -60,10 +68,15 @@ $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = Split-Path -Parent $scriptDir
 $launcherScript = Join-Path $scriptDir 'run_local_stack.py'
 $doctorScript = Join-Path $scriptDir 'local_doctor.py'
+$testSuiteScript = Join-Path $scriptDir 'run_local_test_suite.py'
 
 if ($Mode -eq 'Doctor') {
     if (-not (Test-Path -LiteralPath $doctorScript -PathType Leaf)) {
         throw "Local doctor script not found: $doctorScript"
+    }
+} elseif ($Mode -eq 'TestFast' -or $Mode -eq 'TestFull') {
+    if (-not (Test-Path -LiteralPath $testSuiteScript -PathType Leaf)) {
+        throw "Local test suite script not found: $testSuiteScript"
     }
 } else {
     if (-not (Test-Path -LiteralPath $launcherScript -PathType Leaf)) {
@@ -112,6 +125,17 @@ if ($Mode -eq 'Doctor') {
     [void]$cliArgs.Add($HostAddress.Trim())
     [void]$cliArgs.Add('--ports')
     [void]$cliArgs.Add("$RootPort,$SearchSiloPort,$WaterfallPort")
+} elseif ($Mode -eq 'TestFast' -or $Mode -eq 'TestFull') {
+    $suiteProfile = if ($Mode -eq 'TestFast') { 'fast' } else { 'full' }
+    [void]$cliArgs.Add($testSuiteScript)
+    [void]$cliArgs.Add('--profile')
+    [void]$cliArgs.Add($suiteProfile)
+    if ($DryRun.IsPresent) {
+        [void]$cliArgs.Add('--dry-run')
+    }
+    if ($Json.IsPresent) {
+        [void]$cliArgs.Add('--json')
+    }
 } else {
     $modeFlag = switch ($Mode) {
         'Check'  { '--check' }

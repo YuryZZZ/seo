@@ -29,6 +29,8 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PS1_PATH = REPO_ROOT / "scripts" / "Start-LocalSEOStack.ps1"
 DOCTOR_SCRIPT_PATH = REPO_ROOT / "scripts" / "local_doctor.py"
+TEST_SUITE_SCRIPT_PATH = REPO_ROOT / "scripts" / "run_local_test_suite.py"
+README_PATH = REPO_ROOT / "README.md"
 
 OPERATOR_DOCS: tuple[Path, ...] = (
     REPO_ROOT / "README.md",
@@ -90,13 +92,70 @@ def test_start_local_seo_stack_ps1_declares_all_modes_and_doctor_delegation() ->
     assert validate_match is not None, "Missing [ValidateSet(...)] for -Mode"
 
     declared_modes = set(re.findall(r"'([^']+)'", validate_match.group(1)))
-    assert declared_modes == {"Doctor", "Check", "Bridge", "Serve", "Status"}
+    assert declared_modes == {"Doctor", "Check", "Bridge", "Serve", "Status", "TestFast", "TestFull"}
     assert "[switch]$BridgeCheck" in content
     assert "[switch]$Json" in content
+    assert "[switch]$DryRun" in content
     assert "local_doctor.py" in content
     assert "run_local_stack.py" in content
+    assert "run_local_test_suite.py" in content
+    assert "--profile" in content
     assert "--json" in content
     assert "--bridge-check" in content
+    assert TEST_SUITE_SCRIPT_PATH.is_file(), f"Missing {TEST_SUITE_SCRIPT_PATH}"
+
+
+@pytest.mark.parametrize(
+    ("mode", "expected_profile", "expected_min_steps"),
+    [
+        ("TestFast", "fast", 6),
+        ("TestFull", "full", 10),
+    ],
+)
+def test_start_local_seo_stack_ps1_test_modes_delegate_to_run_local_test_suite(
+    mode: str,
+    expected_profile: str,
+    expected_min_steps: int,
+) -> None:
+    pwsh = _pwsh_executable()
+    proc = subprocess.run(
+        [
+            pwsh,
+            "-NoProfile",
+            "-File",
+            str(PS1_PATH),
+            "-Mode",
+            mode,
+            "-DryRun",
+            "-Json",
+        ],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        timeout=45,
+    )
+    assert proc.returncode == 0, f"{mode} dry-run failed (rc={proc.returncode}):\n{proc.stdout}\n{proc.stderr}"
+
+    payload = json.loads(proc.stdout)
+    assert payload["tool"] == "run_local_test_suite"
+    assert payload["profile"] == expected_profile
+    assert payload["dry_run"] is True
+    assert payload["ok"] is True
+    assert payload["status"] == "dry_run"
+    assert payload["zero_gcp"] is True
+    assert payload["total_steps"] >= expected_min_steps
+
+
+def test_readme_documents_test_fast_test_full_and_run_local_test_suite() -> None:
+    text = README_PATH.read_text(encoding="utf-8")
+    for token in (
+        "TestFast",
+        "TestFull",
+        "scripts/run_local_test_suite.py",
+        "--profile fast",
+        "--profile full",
+    ):
+        assert token in text, f"README.md missing expected TASK-221 token: {token}"
 
 
 def test_start_local_seo_stack_ps1_doctor_mode_json_exits_zero() -> None:

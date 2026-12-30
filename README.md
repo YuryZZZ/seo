@@ -43,6 +43,8 @@ All three local services — **Root SEO/GEO API** (`127.0.0.1:8080`), **Search S
 | `Bridge` | `pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Bridge -Json` | Runs `scripts/run_local_stack.py --check --bridge-check --json` (equivalent to `-Mode Check -BridgeCheck -Json`), exercising the 3-app local E2E bridge. |
 | `Serve` | `pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Serve` | Launches all 3 services locally on `127.0.0.1:8080`, `:8081`, and `:8082` under `.local_runtime/`. |
 | `Status` | `pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Status -Json` | Probes `/health` on each configured local port and reports `UP`/`DOWN`. |
+| `TestFast` | `pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode TestFast -Json` | Runs `scripts/run_local_test_suite.py --profile fast --json` across Doctor, all-3-UIs zero-`innerHTML` gate, Waterfall Contracts, and Waterfall Studio loopback E2E (supports `-DryRun`). |
+| `TestFull` | `pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode TestFull -Json` | Runs `scripts/run_local_test_suite.py --profile full --json` across all 4 apps including 3-app bridge E2E, stack launcher, full Search Silo bare-pytest suite, and root core/security suites (supports `-DryRun`). |
 
 ### Cross-Platform Python Operator CLIs
 
@@ -59,7 +61,11 @@ python scripts/run_local_stack.py --bridge-check --json
 # 4. Standalone deterministic 3-app E2E bridge runner (Search Silo -> Waterfall -> Root SEO/GEO validation)
 python scripts/local_bridge_e2e.py --json
 
-# 5. Start all 3 local services together
+# 5. One-command zero-GCP local test suite runner across all 4 apps (fast or full profile)
+python scripts/run_local_test_suite.py --profile fast --json
+python scripts/run_local_test_suite.py --profile full --json
+
+# 6. Start all 3 local services together
 python scripts/run_local_stack.py --serve
 ```
 
