@@ -2072,8 +2072,22 @@ def generate_silo_page(req: GeneratePageRequest):
         store.close()
 
 
+def _ensure_finite_json_value(value: Any, path: str = "silo_context") -> None:
+    """Recursively reject non-finite float values (NaN/Infinity) in free-form JSON dicts."""
+    if isinstance(value, float) and not math.isfinite(value):
+        raise HTTPException(422, f"{path} must not contain non-finite float values (NaN/Infinity)")
+    if isinstance(value, dict):
+        for k, v in value.items():
+            _ensure_finite_json_value(v, f"{path}.{k}")
+    elif isinstance(value, (list, tuple)):
+        for idx, item in enumerate(value):
+            _ensure_finite_json_value(item, f"{path}[{idx}]")
+
+
 @api.post("/silo/chat")
 def silo_chat(req: SiloChatRequest):
+    if req.silo_context is not None:
+        _ensure_finite_json_value(req.silo_context)
     _sync_vault_if_present()
     flow_id = (req.flow_id or os.getenv("DEFAULT_LANGFLOW_FLOW_ID") or "").strip() or None
     chosen_model = (req.model or "").strip() or "gemini-4-carbon"
