@@ -30,11 +30,13 @@ import os
 import re
 import sys
 import time
+import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-CLI_VERSION = "1.0.0"
+CLI_VERSION = "1.1.0"
+MIN_VERIFIED_EVIDENCE_ITEMS = 3
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 WATERFALL_ROOT = SCRIPT_DIR.parent
@@ -103,6 +105,10 @@ def get_excel_batch_runner() -> Any:
     )
 
 
+def get_site_discovery() -> Any:
+    return _load_sibling_module("wf_local_site_discovery", "site_discovery.py")
+
+
 def slugify(text: str, fallback: str = "article") -> str:
     """Generate a deterministic URL/filesystem-safe slug."""
     cleaned = re.sub(r"[^a-z0-9]+", "-", (text or "").strip().lower()).strip("-")
@@ -155,6 +161,208 @@ def _validate_path_str(raw: str | Path, label: str) -> Path:
     return Path(raw)
 
 
+def _validate_evidence_file_path(raw: str | Path) -> Path:
+    """Validate `--evidence-file` path against null bytes, control chars, and `..` traversal."""
+    text = str(raw)
+    if not text.strip() or any(ord(ch) < 32 or ord(ch) == 127 for ch in text):
+        raise ValueError(f"Invalid evidence_file path: {raw!r}")
+    path = Path(text)
+    if ".." in path.parts:
+        raise ValueError(f"evidence_file path must not contain parent traversal ('..'): {raw!r}")
+    resolved = path.expanduser().resolve()
+    if not resolved.exists() or not resolved.is_file():
+        raise FileNotFoundError(f"Evidence file not found: {resolved}")
+    return resolved
+
+
+def _validate_site_url(raw: str) -> str:
+    """Validate optional `--site-url` / `--site-base-url` safely (guarded urlsplit + .port)."""
+    cleaned = (raw or "").strip()
+    if not cleaned:
+        return ""
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+        raise ValueError(f"Invalid site URL (control characters not allowed): {raw!r}")
+    try:
+        parsed = urllib.parse.urlsplit(cleaned)
+        _ = parsed.port
+    except ValueError as exc:
+        raise ValueError(f"Malformed site URL {raw!r}: {exc}") from exc
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.hostname:
+        raise ValueError(f"Site URL must use http(s) with a valid hostname: {raw!r}")
+    return cleaned.rstrip("/")
+
+
+def _extract_unverified_fingerprints(raw_payload: Any) -> set[str]:
+    """Identify statements explicitly marked `verified=False` in raw evidence JSON."""
+    unverified: set[str] = set()
+    items: list[Any] = []
+    if isinstance(raw_payload, list):
+        items = raw_payload
+    elif isinstance(raw_payload, dict):
+        for key in ("first_party_evidence", "canonical_items", "evidence", "items", "entries", "records"):
+            val = raw_payload.get(key)
+            if isinstance(val, list):
+                items = val
+                break
+        else:
+            items = [raw_payload]
+
+    for entry in items:
+        if isinstance(entry, dict) and entry.get("verified") is False:
+            for st_key in ("statement", "claim", "fact", "text", "detail", "description", "summary", "content"):
+                val = entry.get(st_key)
+                if isinstance(val, str) and val.strip():
+                    unverified.add(val.strip().lower())
+                    break
+    return unverified
+
+
+def load_and_normalize_evidence(
+    *,
+    evidence_file: str | Path | None = None,
+    first_party_evidence: Any = None,
+) -> dict[str, Any]:
+    """Load strict RFC-8259 evidence JSON (if given) and normalize via `site_discovery`."""
+    raw_payload: Any = first_party_evidence
+    source_file_str = ""
+    if evidence_file is not None:
+        resolved = _validate_evidence_file_path(evidence_file)
+        source_file_str = str(resolved)
+        raw_text = resolved.read_text(encoding="utf-8")
+        try:
+            raw_payload = json.loads(raw_text, parse_constant=_reject_non_finite_constant)
+        except (ValueError, RecursionError) as exc:
+            raise ValueError(f"Invalid or non-finite JSON in evidence_file '{resolved}': {exc}") from exc
+        if not isinstance(raw_payload, (dict, list)):
+            raise ValueError("evidence_file root must be a JSON object or array.")
+
+    sd = get_site_discovery()
+    normalized = sd.normalize_first_party_evidence(raw_payload)
+    canonical_items: list[dict[str, str]] = list(normalized.get("canonical_items") or [])
+    rich_items: list[dict[str, Any]] = list(normalized.get("rich_items") or [])
+    unverified_statements = _extract_unverified_fingerprints(raw_payload)
+
+    verified_items: list[dict[str, str]] = []
+    verified_categories: set[str] = set()
+    verified_sources: set[str] = set()
+    for idx, item in enumerate(canonical_items):
+        stmt = (item.get("statement") or "").strip()
+        src = (item.get("source") or "").strip()
+        if not stmt or not src:
+            continue
+        if stmt.lower() in unverified_statements:
+            continue
+        verified_items.append(item)
+        verified_sources.add(src)
+        explicit_type = (item.get("type") or "").strip().lower()
+        inferred_cat = (
+            rich_items[idx].get("category")
+            if idx < len(rich_items) and isinstance(rich_items[idx], dict)
+            else ""
+        )
+        cat = explicit_type if (explicit_type and explicit_type != "other") else (inferred_cat or "other")
+        verified_categories.add(str(cat))
+
+    return {
+        "evidence_file": source_file_str,
+        "normalized": normalized,
+        "canonical_items": canonical_items,
+        "verified_items": verified_items,
+        "verified_count": len(verified_items),
+        "total_canonical_count": len(canonical_items),
+        "verified_categories": sorted(verified_categories),
+        "verified_sources": sorted(verified_sources),
+    }
+
+
+def render_first_party_evidence_block(
+    items: list[dict[str, str]],
+    *,
+    keyword: str,
+    site_url: str = "",
+) -> str:
+    """Render cited first-party evidence items as deterministic Markdown prose for L4-904."""
+    if not items:
+        return ""
+    header_scope = f" for {site_url}" if site_url else ""
+    lines: list[str] = [
+        f"### Verified First-Party Proof, Case Evidence & Data{header_scope}",
+        "",
+        f"The following first-party evidence points substantiate our guidance on {keyword.strip() or 'this topic'} "
+        "using verified internal records and cited primary sources:",
+        "",
+    ]
+    for item in items:
+        ev_type = (item.get("type") or "evidence").replace("_", " ").title()
+        stmt = (item.get("statement") or "").strip()
+        src = (item.get("source") or "").strip()
+        if src:
+            lines.append(f"- **{ev_type}:** {stmt} *(Source: {src})*")
+        else:
+            lines.append(f"- **{ev_type}:** {stmt}")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def evaluate_evidence_gates(
+    evidence_info: dict[str, Any],
+    *,
+    l4_904_text: str,
+) -> dict[str, Any]:
+    """Compute deterministic L4-904, L6-501 evidence readiness, and L6-502 publish gate."""
+    verified_items: list[dict[str, str]] = list(evidence_info.get("verified_items") or [])
+    verified_count = len(verified_items)
+    total_canonical = int(evidence_info.get("total_canonical_count") or 0)
+    categories = list(evidence_info.get("verified_categories") or [])
+    sources = list(evidence_info.get("verified_sources") or [])
+
+    l4_lower = (l4_904_text or "").lower()
+    grounded_count = 0
+    for item in verified_items:
+        stmt = (item.get("statement") or "").strip().lower()
+        src = (item.get("source") or "").strip().lower()
+        if stmt and stmt in l4_lower and (not src or src in l4_lower):
+            grounded_count += 1
+
+    grounded_in_l4_904 = verified_count > 0 and grounded_count == verified_count
+    has_insufficient_marker = "insufficient_evidence" in l4_lower
+
+    l4_904_status = (
+        "PASS"
+        if (verified_count >= MIN_VERIFIED_EVIDENCE_ITEMS and grounded_in_l4_904 and not has_insufficient_marker)
+        else "INSUFFICIENT_EVIDENCE"
+    )
+
+    count_pts = min(verified_count, MIN_VERIFIED_EVIDENCE_ITEMS) / MIN_VERIFIED_EVIDENCE_ITEMS * 60.0
+    diversity_pts = min(len(categories), 3) / 3.0 * 25.0
+    grounding_pts = (grounded_count / verified_count * 15.0) if verified_count > 0 else 0.0
+    readiness_score = round(count_pts + diversity_pts + grounding_pts, 2)
+    l6_501_status = "PASS" if (l4_904_status == "PASS" and readiness_score >= 75.0) else "FAIL"
+    # Never auto-publish: passing L4-904 + L6-501 yields READY_FOR_HUMAN_REVIEW, else BLOCKED.
+    l6_502_publish_gate = (
+        "READY_FOR_HUMAN_REVIEW"
+        if (l4_904_status == "PASS" and l6_501_status == "PASS")
+        else "BLOCKED"
+    )
+
+    return {
+        "l4_904_status": l4_904_status,
+        "evidence_items_used": verified_count if verified_count > 0 else total_canonical,
+        "l6_501_evidence_readiness": {
+            "status": l6_501_status,
+            "score": readiness_score,
+            "verified_count": verified_count,
+            "total_canonical_count": total_canonical,
+            "min_required": MIN_VERIFIED_EVIDENCE_ITEMS,
+            "categories_covered": categories,
+            "sources_count": len(sources),
+            "grounded_count": grounded_count,
+            "grounded_in_l4_904": grounded_in_l4_904,
+        },
+        "l6_502_publish_gate": l6_502_publish_gate,
+    }
+
+
 def _write_json_tracked(
     out_dir: Path, name: str, obj: Any, written: list[dict[str, Any]]
 ) -> Path:
@@ -192,6 +400,7 @@ def generate_single_article(
     keyword: str,
     location: str = "Global",
     site_base_url: str = "",
+    site_url: str = "",
     site_description: str = "",
     topics_outcome: str = "",
     archetype: str = "informational_blog",
@@ -206,6 +415,8 @@ def generate_single_article(
     source_text: str = "",
     excel_base_brief: Any = None,
     excel_row: Any = None,
+    evidence_file: str | Path | None = None,
+    first_party_evidence: Any = None,
 ) -> dict[str, Any]:
     """
     Execute the 7-stage Enterprise Waterfall pipeline for a single subject,
@@ -230,12 +441,31 @@ def generate_single_article(
 
     topic, desired_outcome = parse_topics_outcome(topics_outcome)
     initial_inputs: dict[str, Any] = dict(extra_initial_inputs or {})
-    clean_base_url = (site_base_url or "").strip().rstrip("/")
+
+    validated_site_url = _validate_site_url(site_url) if (site_url or "").strip() else ""
+    clean_base_url = (site_base_url or "").strip().rstrip("/") or validated_site_url
+    effective_site_url = validated_site_url or clean_base_url
     if clean_base_url:
         initial_inputs["site_base_url"] = clean_base_url
         initial_inputs.setdefault("L1-007", clean_base_url)
+    if effective_site_url:
+        initial_inputs["site_url"] = effective_site_url
     if topics_outcome.strip():
         initial_inputs.setdefault("L1-904", topics_outcome.strip())
+
+    # Load & normalize first-party evidence (from --evidence-file, programmatic arg, or initial_inputs)
+    raw_fpe = (
+        first_party_evidence
+        if first_party_evidence is not None
+        else initial_inputs.get("first_party_evidence")
+    )
+    evidence_info = load_and_normalize_evidence(
+        evidence_file=evidence_file,
+        first_party_evidence=raw_fpe,
+    )
+    canonical_evidence: list[dict[str, str]] = list(evidence_info.get("canonical_items") or [])
+    if canonical_evidence:
+        initial_inputs["first_party_evidence"] = canonical_evidence
 
     # Fetch stage manifest for traceability
     manifest = runner.get_stage_manifest(archetype)
@@ -260,9 +490,42 @@ def generate_single_article(
         defer_media=defer_media,
     )
 
-    # 2. Score via production masterpiece_scorer (reuse if already attached)
+    # 1b. Deterministically inject normalized first-party evidence into L1-000 & L4-904
+    #     so compiled article.md and article.html cite the real supplied proof points.
+    fields = pipeline_result.get("fields")
+    if not isinstance(fields, dict):
+        fields = {}
+        pipeline_result["fields"] = fields
+    if isinstance(fields.get("L1-000"), dict):
+        fields["L1-000"]["first_party_evidence"] = canonical_evidence
+        if effective_site_url:
+            fields["L1-000"].setdefault("site_url", effective_site_url)
+
+    items_to_render = evidence_info["verified_items"] or canonical_evidence
+    evidence_block = render_first_party_evidence_block(
+        items_to_render,
+        keyword=str(pipeline_result.get("keyword") or keyword),
+        site_url=effective_site_url,
+    )
+    existing_l4_904 = str(fields.get("L4-904") or "").strip()
+    if evidence_block:
+        if not existing_l4_904 or "INSUFFICIENT_EVIDENCE" in existing_l4_904.upper():
+            fields["L4-904"] = evidence_block.strip()
+        elif not all(
+            (item.get("statement") or "").strip().lower() in existing_l4_904.lower()
+            for item in items_to_render
+            if (item.get("statement") or "").strip()
+        ):
+            fields["L4-904"] = f"{evidence_block.strip()}\n\n{existing_l4_904}"
+
+    evidence_gate_report = evaluate_evidence_gates(
+        evidence_info,
+        l4_904_text=str(fields.get("L4-904") or ""),
+    )
+
+    # 2. Score via production masterpiece_scorer (re-score when evidence modified L4-904)
     masterpiece_score = pipeline_result.get("masterpiece_score")
-    if not isinstance(masterpiece_score, dict):
+    if evidence_block or not isinstance(masterpiece_score, dict):
         masterpiece_score = scorer.score_pipeline_output(pipeline_result)
         pipeline_result["masterpiece_score"] = masterpiece_score
 
@@ -381,6 +644,10 @@ def generate_single_article(
         "retired_schema_types_in_output": compiled_summary.get(
             "retired_schema_types_in_output", []
         ),
+        "l4_904_status": evidence_gate_report["l4_904_status"],
+        "evidence_items_used": evidence_gate_report["evidence_items_used"],
+        "l6_501_evidence_readiness": evidence_gate_report["l6_501_evidence_readiness"],
+        "l6_502_publish_gate": evidence_gate_report["l6_502_publish_gate"],
     }
 
     # 6. Write all deliverable files
@@ -440,6 +707,10 @@ def generate_single_article(
             "issues": html_seo_audit.get("issues", []),
         },
         "validation_summary": pipeline_result.get("validation_summary", {}),
+        "l4_904_status": evidence_gate_report["l4_904_status"],
+        "evidence_items_used": evidence_gate_report["evidence_items_used"],
+        "l6_501_evidence_readiness": evidence_gate_report["l6_501_evidence_readiness"],
+        "l6_502_publish_gate": evidence_gate_report["l6_502_publish_gate"],
         "output_dir": str(target_dir),
         "files": list(written_files),
         "elapsed_ms": elapsed_ms,
@@ -455,6 +726,7 @@ def generate_batch_articles(
     batch_path: str | Path,
     output_dir: str | Path | None = None,
     site_base_url: str = "",
+    site_url: str = "",
     dry_run: bool = False,
     defer_media: bool = True,
     cms_target: str = "all",
@@ -462,6 +734,7 @@ def generate_batch_articles(
     max_rows: int = 25,
     executor: Callable[[dict[str, Any], dict[str, Any], str, dict[str, Any]], Any]
     | None = None,
+    evidence_file: str | Path | None = None,
 ) -> dict[str, Any]:
     """
     Execute the 7-stage Waterfall pipeline across every row in a CSV or XLSX batch file,
@@ -539,6 +812,7 @@ def generate_batch_articles(
                 keyword=str(intake.get("keyword") or ""),
                 location=str(intake.get("location") or "Global"),
                 site_base_url=eff_site_url,
+                site_url=site_url,
                 site_description=str(intake.get("site_description") or ""),
                 topics_outcome=str(intake.get("page_topics_and_outcome") or ""),
                 archetype=str(intake.get("content_type") or "informational_blog"),
@@ -552,6 +826,7 @@ def generate_batch_articles(
                 source_text=str(intake.get("source_text") or ""),
                 excel_base_brief=row_excel_brief,
                 excel_row=row_excel_multi,
+                evidence_file=evidence_file,
             )
             row_summary["row_index"] = idx
             row_summaries.append(row_summary)
@@ -663,6 +938,16 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Site base URL used for canonical links and Site-DNA (e.g. https://acme.io).",
     )
     parser.add_argument(
+        "--site-url",
+        default="",
+        help="Optional target site URL (e.g. https://acme.io) for evidence attribution & canonicals.",
+    )
+    parser.add_argument(
+        "--evidence-file",
+        default=None,
+        help="Optional path to a strict RFC-8259 JSON file of first-party evidence items to inject into L1-000 & L4-904.",
+    )
+    parser.add_argument(
         "--site-description",
         default="",
         help="Overall site/brand/domain description (populates L1-903).",
@@ -758,18 +1043,21 @@ def main(argv: list[str] | None = None) -> int:
                 batch_path=args.batch_csv,
                 output_dir=args.output_dir,
                 site_base_url=args.site_base_url,
+                site_url=args.site_url,
                 dry_run=args.dry_run,
                 defer_media=args.defer_media,
                 cms_target=args.cms_target,
                 analysis_date=args.analysis_date,
                 max_rows=args.max_rows,
                 executor=executor,
+                evidence_file=args.evidence_file,
             )
         else:
             summary = generate_single_article(
                 keyword=args.keyword,
                 location=args.location,
                 site_base_url=args.site_base_url,
+                site_url=args.site_url,
                 site_description=args.site_description,
                 topics_outcome=args.topics_outcome,
                 archetype=args.archetype,
@@ -779,6 +1067,7 @@ def main(argv: list[str] | None = None) -> int:
                 cms_target=args.cms_target,
                 analysis_date=args.analysis_date,
                 executor=executor,
+                evidence_file=args.evidence_file,
             )
     except (OSError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
