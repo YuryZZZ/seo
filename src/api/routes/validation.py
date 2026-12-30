@@ -7,6 +7,7 @@ and actionable publishing readiness evaluation.
 
 from __future__ import annotations
 
+import logging
 from fastapi import APIRouter, HTTPException, status
 
 from src.api.schemas import (
@@ -16,6 +17,8 @@ from src.api.schemas import (
     ValidationStandardsResponse,
 )
 from src.api.validation_engine import ValidationEngine
+
+logger = logging.getLogger("SEO_GEO_Framework.Routes.Validation")
 
 validation_router = APIRouter(
     prefix="/api/v1/validation",
@@ -34,10 +37,13 @@ def audit_content_quality(request: ContentValidationRequest) -> ContentValidatio
     """Evaluate article content, metadata, schema, and media against all 12 validation gates."""
     try:
         return _engine.audit_content(request)
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Validation audit error: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Validation audit error: {str(exc)}",
+            detail="Validation audit error.",
         ) from exc
 
 
@@ -55,10 +61,13 @@ def audit_single_validation_gate(gate_id: str, request: ContentValidationRequest
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(exc),
         ) from exc
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Gate evaluation error for gate %s: %s", gate_id, exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Gate evaluation error: {str(exc)}",
+            detail="Gate evaluation error.",
         ) from exc
 
 
@@ -71,8 +80,11 @@ def get_validation_standards() -> ValidationStandardsResponse:
     """Retrieve complete catalog of 12 validation gates, dimensional weights, and readiness thresholds."""
     try:
         return _engine.get_standards()
+    except HTTPException:
+        raise
     except Exception as exc:
+        logger.error("Standards retrieval error: %s", exc, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Standards retrieval error: {str(exc)}",
+            detail="Standards retrieval error.",
         ) from exc

@@ -1,3 +1,4 @@
+import logging
 from fastapi import APIRouter, HTTPException, Body, status
 from typing import List, Dict, Any, Optional
 from datetime import datetime
@@ -19,6 +20,8 @@ from src.api.schemas import (
     ContentDiffResponse,
     DecayStandardsResponse,
 )
+
+logger = logging.getLogger("SEO_GEO_Framework.Routes.Decay")
 
 router = APIRouter(prefix="/api/v1/decay", tags=["decay"])
 
@@ -71,7 +74,16 @@ async def audit_content_decay(payload: DecayAuditRequest = Body(...)) -> DecayAu
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="At least one page input is required for decay audit.",
         )
-    return EnterpriseContentDecayEngine.audit_decay(payload)
+    try:
+        return EnterpriseContentDecayEngine.audit_decay(payload)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Failed to execute decay audit: %s", exc, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to execute decay audit.",
+        ) from exc
 
 
 @router.post(
@@ -92,7 +104,16 @@ async def generate_refresh_strategy_endpoint(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Current content cannot be empty.",
         )
-    return EnterpriseContentDecayEngine.generate_refresh_strategy(payload)
+    try:
+        return EnterpriseContentDecayEngine.generate_refresh_strategy(payload)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Failed to generate content refresh strategy: %s", exc, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to generate content refresh strategy.",
+        ) from exc
 
 
 @router.post(
@@ -108,7 +129,16 @@ async def compute_content_diff_endpoint(
     Analyzes lexical differences, word count deltas, change density percentage, and
     unified diff lines between original and updated content drafts.
     """
-    return EnterpriseContentDecayEngine.compute_content_diff(payload)
+    try:
+        return EnterpriseContentDecayEngine.compute_content_diff(payload)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Failed to compute content diff: %s", exc, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to compute content diff.",
+        ) from exc
 
 
 @router.get(
@@ -122,7 +152,16 @@ async def get_decay_standards_endpoint() -> DecayStandardsResponse:
     Returns authoritative industry vertical half-lives, risk tier thresholds,
     mathematical decay formulas, and recommended refresh schedules.
     """
-    return EnterpriseContentDecayEngine.get_decay_standards()
+    try:
+        return EnterpriseContentDecayEngine.get_decay_standards()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Failed to retrieve decay standards: %s", exc, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to retrieve decay standards.",
+        ) from exc
 
 
 # ==============================================================================
@@ -135,29 +174,38 @@ async def get_decay_queue():
     Returns list of decaying pages that need a content refresh.
     Excludes pages with low decay score (<= 0.5).
     """
-    analyzer = ContentDecayAnalyzer()
-    queue = []
-    
-    for url, info in _decay_store.items():
-        score = analyzer.calculate_decay_score(
-            last_modified_iso=info["last_modified"],
-            current_30_clicks=info["current_30_clicks"],
-            baseline_90_clicks=info["baseline_90_clicks"]
-        )
-        
-        # Only queue if decay score is greater than 0.5
-        if score > 0.5:
-            queue.append({
-                "url": url,
-                "title": info["title"],
-                "decay_score": score,
-                "last_modified": info["last_modified"],
-                "days_since_modification": (datetime.utcnow() - datetime.fromisoformat(info["last_modified"])).days
-            })
-            
-    # Sort queue by decay score descending
-    queue.sort(key=lambda x: x["decay_score"], reverse=True)
-    return queue
+    try:
+        analyzer = ContentDecayAnalyzer()
+        queue = []
+
+        for url, info in _decay_store.items():
+            score = analyzer.calculate_decay_score(
+                last_modified_iso=info["last_modified"],
+                current_30_clicks=info["current_30_clicks"],
+                baseline_90_clicks=info["baseline_90_clicks"]
+            )
+
+            # Only queue if decay score is greater than 0.5
+            if score > 0.5:
+                queue.append({
+                    "url": url,
+                    "title": info["title"],
+                    "decay_score": score,
+                    "last_modified": info["last_modified"],
+                    "days_since_modification": (datetime.utcnow() - datetime.fromisoformat(info["last_modified"])).days
+                })
+
+        # Sort queue by decay score descending
+        queue.sort(key=lambda x: x["decay_score"], reverse=True)
+        return queue
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Failed to retrieve decay queue: %s", exc, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to retrieve decay queue.",
+        ) from exc
 
 
 @router.post("/refresh", status_code=200)
@@ -168,31 +216,40 @@ async def refresh_content(payload: RefreshPayload = Body(...)):
     url = payload.url
     if url not in _decay_store:
         raise HTTPException(status_code=404, detail=f"Page with URL '{url}' not found in decay store.")
-        
-    info = _decay_store[url]
-    refresher = ContentRefreshStrategy()
-    
-    old_content = info["content"]
-    refreshed_content = refresher.refresh_page_content(
-        current_content=old_content,
-        focus_keyword=info["focus_keyword"],
-        missing_lsi=payload.missing_lsi,
-        target_year=payload.target_year
-    )
-    
-    # Generate HTML diff
-    html_diff = DiffComparisonTool.generate_html_diff(old_content, refreshed_content)
-    
-    # Update in-memory DB
-    info["content"] = refreshed_content
-    info["last_modified"] = datetime.utcnow().isoformat()
-    info["current_30_clicks"] = info["baseline_90_clicks"] // 3 # reset clicks to match baseline (simulated)
-    
-    return {
-        "url": url,
-        "old_content": old_content,
-        "refreshed_content": refreshed_content,
-        "html_diff": html_diff,
-        "last_modified": info["last_modified"]
-    }
+
+    try:
+        info = _decay_store[url]
+        refresher = ContentRefreshStrategy()
+
+        old_content = info["content"]
+        refreshed_content = refresher.refresh_page_content(
+            current_content=old_content,
+            focus_keyword=info["focus_keyword"],
+            missing_lsi=payload.missing_lsi,
+            target_year=payload.target_year
+        )
+
+        # Generate HTML diff
+        html_diff = DiffComparisonTool.generate_html_diff(old_content, refreshed_content)
+
+        # Update in-memory DB
+        info["content"] = refreshed_content
+        info["last_modified"] = datetime.utcnow().isoformat()
+        info["current_30_clicks"] = info["baseline_90_clicks"] // 3 # reset clicks to match baseline (simulated)
+
+        return {
+            "url": url,
+            "old_content": old_content,
+            "refreshed_content": refreshed_content,
+            "html_diff": html_diff,
+            "last_modified": info["last_modified"]
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Failed to refresh content for %s: %s", url, exc, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to refresh content.",
+        ) from exc
 

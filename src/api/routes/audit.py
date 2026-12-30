@@ -4,6 +4,7 @@ Provides REST endpoints for evaluating on-page SEO, GEO (generative engine optim
 readability, and Schema.org structured data compliance for raw drafts and completed jobs.
 """
 
+import logging
 from typing import Any, Dict
 from uuid import UUID
 from fastapi import APIRouter, HTTPException, Query
@@ -15,6 +16,8 @@ from src.api.schemas import (
 from src.api.audit_engine import ContentAuditEngine
 from src.api.job_store import get_job_store
 
+logger = logging.getLogger("SEO_GEO_Framework.Routes.Audit")
+
 router = APIRouter(prefix="/api/v1", tags=["audit"])
 
 
@@ -24,8 +27,13 @@ async def audit_content_draft(request: ContentAuditRequest) -> AuditReport:
     try:
         report = ContentAuditEngine.audit_content(request)
         return report
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Failed to audit content: {str(e)}")
+        logger.error("Failed to audit content: %s", e, exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal audit error.")
 
 
 @router.get("/jobs/{job_id}/audit", response_model=AuditReport, status_code=200)
@@ -50,8 +58,11 @@ async def audit_job_result(job_id: UUID) -> AuditReport:
         return report
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Internal audit error: {str(e)}")
+        logger.error("Internal audit error for job %s: %s", job_id, e, exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal audit error.")
 
 
 @router.get("/audit/rules", status_code=200)

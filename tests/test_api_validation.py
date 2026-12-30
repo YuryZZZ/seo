@@ -391,11 +391,13 @@ def test_api_audit_endpoint_success(client: TestClient, valid_validation_request
 
 
 def test_api_audit_endpoint_internal_error(client: TestClient) -> None:
-    """Test POST /api/v1/validation/audit error handling with 500 status."""
+    """Test POST /api/v1/validation/audit error handling with sanitized 500 status."""
     with patch("src.api.routes.validation._engine.audit_content", side_effect=RuntimeError("Engine boom")):
         response = client.post("/api/v1/validation/audit", json={"content": "Sample content"})
         assert response.status_code == 500
-        assert "Validation audit error: Engine boom" in response.json()["detail"]
+        detail = response.json()["detail"]
+        assert "Validation audit error" in detail
+        assert "Engine boom" not in detail
 
 
 def test_api_single_gate_endpoint_success(client: TestClient, sample_valid_content: str) -> None:
@@ -420,12 +422,14 @@ def test_api_single_gate_endpoint_not_found(client: TestClient) -> None:
 
 
 def test_api_single_gate_endpoint_internal_error(client: TestClient) -> None:
-    """Test POST /api/v1/validation/gate/{gate_id} returns 500 on unexpected exception."""
+    """Test POST /api/v1/validation/gate/{gate_id} returns sanitized 500 on unexpected exception."""
     with patch("src.api.routes.validation._engine.audit_single_gate", side_effect=RuntimeError("Gate crashed")):
         payload = {"content": "Sample content"}
         response = client.post(f"/api/v1/validation/gate/{ValidationGateId.HELPFUL_CONTENT.value}", json=payload)
         assert response.status_code == 500
-        assert "Gate evaluation error: Gate crashed" in response.json()["detail"]
+        detail = response.json()["detail"]
+        assert "Gate evaluation error" in detail
+        assert "Gate crashed" not in detail
 
 
 def test_api_standards_endpoint_success(client: TestClient) -> None:
@@ -442,8 +446,10 @@ def test_api_standards_endpoint_success(client: TestClient) -> None:
 
 
 def test_api_standards_endpoint_internal_error(client: TestClient) -> None:
-    """Test GET /api/v1/validation/standards returns 500 on unexpected exception."""
+    """Test GET /api/v1/validation/standards returns sanitized 500 on unexpected exception."""
     with patch("src.api.routes.validation._engine.get_standards", side_effect=RuntimeError("Standards error")):
         response = client.get("/api/v1/validation/standards")
         assert response.status_code == 500
-        assert "Standards retrieval error: Standards error" in response.json()["detail"]
+        detail = response.json()["detail"]
+        assert "Standards retrieval error" in detail
+        assert "Standards error" not in detail

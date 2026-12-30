@@ -4,9 +4,9 @@ import json
 from pathlib import Path
 from typing import Any, Dict
 from urllib.parse import urlparse
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 import logging
 import sys
 import os
@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
 from src.api.config import settings
 from src.api.exceptions import register_exception_handlers
 from src.api.middleware import LoggingMiddleware, TimingMiddleware
+from src.middleware_security import SecurityHeadersMiddleware, RateLimitingMiddleware
 
 logging.basicConfig(level=getattr(logging, settings.log_level))
 logger = logging.getLogger("seo_api")
@@ -50,8 +51,26 @@ app.add_middleware(
 
 app.add_middleware(LoggingMiddleware)
 app.add_middleware(TimingMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(RateLimitingMiddleware, max_requests=100, window_seconds=60)
 
 register_exception_handlers(app)
+
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    """Global exception handler for consistent sanitized 500 responses (parity with src/main.py)."""
+    logger.error("Unhandled exception: %s", exc, exc_info=True)
+    request_time = getattr(request.state, "request_time", None)
+    timestamp = str(request_time) if request_time else datetime.now(timezone.utc).isoformat()
+    return JSONResponse(
+        status_code=500,
+        content={
+            "error": "Internal server error",
+            "detail": "Internal server error",
+            "timestamp": timestamp,
+        },
+    )
 
 def include_routes():
     from src.api.routes import include_routers

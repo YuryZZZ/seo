@@ -1,5 +1,8 @@
+import logging
 from fastapi import APIRouter, HTTPException
 from typing import Dict, Any
+
+logger = logging.getLogger("SEO_GEO_Framework.Routes.PSEO")
 
 try:
     from ...pseo_engine import PSEOEngine
@@ -52,8 +55,11 @@ async def bulk_generate_pseo_pages(request: PSEOBulkGenerateRequest) -> PSEOBulk
             status="success",
             pages=pages
         )
+    except HTTPException:
+        raise
     except Exception as e:
+        logger.error("Programmatic SEO bulk generation failed: %s", e, exc_info=True)
         raise HTTPException(
             status_code=500,
-            detail=f"Programmatic SEO bulk generation failed: {str(e)}"
+            detail="Programmatic SEO bulk generation failed.",
         )

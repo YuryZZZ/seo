@@ -59,7 +59,7 @@ async def audit_geo_content_endpoint(
         logger.error(f"Error executing GEO audit: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to execute GEO audit: {str(e)}",
+            detail="Failed to execute GEO audit.",
         )
 
 
@@ -94,7 +94,7 @@ async def synthesize_bluf_endpoint(
         logger.error(f"Error synthesizing BLUF block: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to synthesize BLUF block: {str(e)}",
+            detail="Failed to synthesize BLUF block.",
         )
 
 
@@ -127,7 +127,7 @@ async def audit_rag_chunks_endpoint(
         logger.error(f"Error auditing RAG chunk boundaries: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to audit RAG chunk boundaries: {str(e)}",
+            detail="Failed to audit RAG chunk boundaries.",
         )
 
 
@@ -149,5 +149,5 @@ async def get_geo_benchmarks_endpoint() -> GeoStandardsCatalogResponse:
         logger.error(f"Error retrieving GEO benchmarks: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve GEO benchmarks catalog: {str(e)}",
+            detail="Failed to retrieve GEO benchmarks catalog.",
         )
