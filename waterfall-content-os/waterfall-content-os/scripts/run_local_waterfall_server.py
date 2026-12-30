@@ -1,0 +1,693 @@
+#!/usr/bin/env python3
+"""
+Turnkey Local PC HTTP Server Launcher for Enterprise Waterfall v2.
+
+Boots `scripts/waterfall_v2_cloudrun_server.py` 100% locally with zero GCP/GCS
+spend by wiring `LocalStateStore` for atomic CAS checkpoints, human-review
+approval ledgers, and published deliverables, mounting `/v2/studio`, and
+enabling localhost CORS.
+"""
+
+from __future__ import annotations
+
+import argparse
+import html as html_lib
+import importlib.util
+import inspect
+import json
+import os
+import sys
+import urllib.parse
+import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+APP_ROOT = SCRIPT_DIR.parent
+
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from local_env_loader import get_redacted_local_config, load_local_env_files  # noqa: E402
+from local_llm_router import LocalLLMRouter  # noqa: E402
+from local_state_store import DEFAULT_STATE_DIR, LocalStateStore  # noqa: E402
+
+_STUDIO_CACHE: dict[str, tuple[int, Any]] = {}
+_GRAPHS_CACHE: dict[str, tuple[int, Any]] = {}
+_LOCALHOST_ORIGINS = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
+def _load_module_from_path(module_name: str, path: Path) -> Any:
+    spec = importlib.util.spec_from_file_location(module_name, str(path))
+    if not spec or not spec.loader:
+        raise RuntimeError(f"Unable to load module spec from {path}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _try_load_studio_module() -> Any | None:
+    """Dynamically load `scripts/local_studio_ui.py` if present (reloads on mtime change)."""
+    studio_path = SCRIPT_DIR / "local_studio_ui.py"
+    if not studio_path.exists():
+        return None
+    mtime_ns = studio_path.stat().st_mtime_ns
+    cached = _STUDIO_CACHE.get("local_studio_ui")
+    if cached is not None and cached[0] == mtime_ns:
+        return cached[1]
+    mod = _load_module_from_path("wf2_local_studio_ui", studio_path)
+    _STUDIO_CACHE["local_studio_ui"] = (mtime_ns, mod)
+    return mod
+
+
+def _try_load_local_graphs_module() -> Any | None:
+    """Dynamically load `scripts/local_graph_endpoints.py` if present (reloads on mtime change)."""
+    graphs_path = SCRIPT_DIR / "local_graph_endpoints.py"
+    if not graphs_path.exists():
+        _GRAPHS_CACHE.pop("local_graph_endpoints", None)
+        return None
+    mtime_ns = graphs_path.stat().st_mtime_ns
+    cached = _GRAPHS_CACHE.get("local_graph_endpoints")
+    if cached is not None and cached[0] == mtime_ns:
+        return cached[1]
+    mod = _load_module_from_path("wf2_local_graph_endpoints", graphs_path)
+    _GRAPHS_CACHE["local_graph_endpoints"] = (mtime_ns, mod)
+    return mod
+
+
+def _render_fallback_studio_html(api_base: str = "", reason: str = "") -> str:
+    esc = html_lib.escape
+    note = f"<p class='muted'>Fallback UI active ({esc(reason)}).</p>" if reason else ""
+    base = esc(api_base)
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enterprise Waterfall v2 — Local PC Studio</title>
+<style>
+body{{background:#0d1117;color:#e6edf3;font-family:system-ui,-apple-system,sans-serif;margin:0;padding:28px;line-height:1.5}}
+.card{{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:18px;max-width:760px}}
+.muted{{color:#8b949e;font-size:.9rem}}
+a{{color:#58a6ff;margin-right:14px;text-decoration:none}}
+a:hover{{text-decoration:underline}}
+code{{background:#0d1117;padding:2px 6px;border-radius:4px}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Enterprise Waterfall v2 — Local PC Studio</h1>
+  <p>Running 100% locally with <code>LocalStateStore</code> (zero GCP/GCS spend).</p>
+  {note}
+  <p>
+    <a href="{base}/health">Health</a>
+    <a href="{base}/v2/system-readiness">System Readiness</a>
+    <a href="{base}/v2/column-wiring-audit">60-Column Wiring Audit</a>
+    <a href="{base}/v2/dashboard">Control Center Dashboard</a>
+    <a href="{base}/v2/published-artifacts">Local Artifacts</a>
+  </p>
+</div>
+</body>
+</html>
+"""
+
+
+def render_local_studio_html(api_base: str = "") -> tuple[str, str]:
+    """Return `(html_string, source_tag)` using `local_studio_ui.render_studio_html()` or fallback."""
+    try:
+        mod = _try_load_studio_module()
+        if mod is not None and callable(getattr(mod, "render_studio_html", None)):
+            fn = mod.render_studio_html
+            sig = inspect.signature(fn)
+            if "api_base" in sig.parameters:
+                html_str = fn(api_base=api_base)
+            else:
+                html_str = fn()
+            if isinstance(html_str, str) and html_str.strip():
+                return html_str, "local_studio_ui"
+    except Exception as exc:
+        return _render_fallback_studio_html(api_base=api_base, reason=f"{type(exc).__name__}: {exc}"), "fallback_error"
+    return _render_fallback_studio_html(api_base=api_base, reason="local_studio_ui.py not present"), "fallback"
+
+
+def wire_local_state_store(server_mod: Any, state_store: LocalStateStore) -> None:
+    """
+    Bind `LocalStateStore` into a loaded `waterfall_v2_cloudrun_server` module instance
+    so all checkpoints, approval ledgers, job records, and deliverable bundles persist
+    to local disk without any GCS/GCP metadata network calls.
+    """
+    assemble_mod = server_mod.ASSEMBLE_MOD
+    gcs_read_error_cls = server_mod.GCSReadError
+
+    def _local_read_json_from_gcs(
+        bucket: str,
+        obj_name: str,
+        timeout: float = 5.0,
+        *,
+        meta_out: dict[str, Any] | None = None,
+    ) -> Any | None:
+        return state_store.read_json(
+            bucket,
+            obj_name,
+            timeout=timeout,
+            meta_out=meta_out,
+            error_cls=gcs_read_error_cls,
+        )
+
+    def _local_upload_bytes_to_gcs(
+        objects: list[tuple[str, bytes, str]],
+        bucket_name: str | None = None,
+        prefix: str | None = None,
+        dry_run: bool | None = None,
+        if_generation_match: int | str | None = None,
+    ) -> dict[str, Any]:
+        return state_store.upload_bytes(
+            objects,
+            bucket_name=bucket_name,
+            prefix=prefix,
+            dry_run=dry_run,
+            if_generation_match=if_generation_match,
+        )
+
+    def _local_upload_deliverable_bundle_to_gcs(
+        compiled: dict[str, Any],
+        bucket_name: str | None = None,
+        prefix: str | None = None,
+        dry_run: bool | None = None,
+    ) -> dict[str, Any]:
+        return state_store.upload_deliverable_bundle(
+            compiled,
+            bucket_name=bucket_name,
+            prefix=prefix,
+            dry_run=dry_run,
+        )
+
+    assemble_mod.read_json_from_gcs = _local_read_json_from_gcs
+    assemble_mod.upload_bytes_to_gcs = _local_upload_bytes_to_gcs
+    assemble_mod.upload_deliverable_bundle_to_gcs = _local_upload_deliverable_bundle_to_gcs
+    server_mod._LOCAL_STATE_STORE = state_store
+
+
+def make_local_router_executor(stage_runner_mod: Any, llm_router: LocalLLMRouter) -> Any:
+    """Build a `STAGE_RUNNER` executor callable backed by `LocalLLMRouter`."""
+
+    def _exec(
+        field_def: dict[str, Any],
+        model_cfg: dict[str, Any],
+        rendered_prompt: str,
+        state: dict[str, Any],
+    ) -> Any:
+        st_ctx_by_id, st_ctx_by_name = stage_runner_mod._state_context_maps(state)
+        rendered_si = stage_runner_mod.render_system_instruction(field_def, st_ctx_by_name, st_ctx_by_id)
+        system_content = (
+            rendered_si if isinstance(rendered_si, str) else json.dumps(rendered_si, ensure_ascii=False)
+        )
+        temperature = float(model_cfg.get("temperature") if model_cfg.get("temperature") is not None else 0.2)
+        max_tokens = max(int(model_cfg.get("max_tokens") or 2048), 2048)
+        result = llm_router.complete(
+            [
+                {"role": "system", "content": system_content},
+                {"role": "user", "content": rendered_prompt},
+            ],
+            temperature=temperature,
+            max_tokens=max_tokens,
+        )
+        return stage_runner_mod._coerce_field_output(result.get("content", ""), field_def.get("output_type"))
+
+    setattr(_exec, "_local_llm_router", llm_router)
+    return _exec
+
+
+def wire_local_llm_router(server_mod: Any, llm_router: LocalLLMRouter) -> None:
+    """
+    Wire `LocalLLMRouter` into `server_mod.STAGE_RUNNER` in memory so `dry_run=False`
+    calls automatically route through configured local providers (API keys or Ollama)
+    without requiring `LLM_PROXY_URL` or touching `run_enterprise_waterfall_7stage.py`.
+    """
+    stage_runner = server_mod.STAGE_RUNNER
+    orig_run_stage = stage_runner.run_stage
+    orig_run_pipeline = stage_runner.run_pipeline
+
+    def _wrapped_run_stage(*args: Any, **kwargs: Any) -> Any:
+        dry_run = bool(kwargs.get("dry_run", True))
+        if not dry_run and kwargs.get("executor") is None and llm_router.select_candidates():
+            kwargs["executor"] = make_local_router_executor(stage_runner, llm_router)
+        return orig_run_stage(*args, **kwargs)
+
+    def _wrapped_run_pipeline(*args: Any, **kwargs: Any) -> Any:
+        dry_run = bool(kwargs.get("dry_run", True))
+        if not dry_run and kwargs.get("executor") is None and llm_router.select_candidates():
+            kwargs["executor"] = make_local_router_executor(stage_runner, llm_router)
+        return orig_run_pipeline(*args, **kwargs)
+
+    stage_runner.run_stage = _wrapped_run_stage
+    stage_runner.run_pipeline = _wrapped_run_pipeline
+
+
+def load_local_server_module(
+    state_store: LocalStateStore,
+    *,
+    llm_router: LocalLLMRouter | None = None,
+    instance_tag: str | None = None,
+) -> Any:
+    """Load an isolated `waterfall_v2_cloudrun_server` module wired to `state_store` and `llm_router`."""
+    tag = instance_tag or uuid.uuid4().hex[:8]
+    server_path = SCRIPT_DIR / "waterfall_v2_cloudrun_server.py"
+    server_mod = _load_module_from_path(f"wf2_local_server_{tag}", server_path)
+    wire_local_state_store(server_mod, state_store)
+    if llm_router is not None:
+        wire_local_llm_router(server_mod, llm_router)
+    return server_mod
+
+
+def _sanitize_content_disposition_filename(filename: str) -> str:
+    cleaned = "".join(ch for ch in str(filename or "artifact") if ord(ch) >= 32 and ch not in ('"', "\\", "/", ";"))
+    cleaned = cleaned.strip()
+    return cleaned or "artifact"
+
+
+def _cors_origin_for(headers: dict[str, str] | None) -> str | None:
+    """Allow CORS strictly for localhost origins (and `null` for local file:// Studio HTML)."""
+    if not headers:
+        return None
+    origin = ""
+    for k, v in headers.items():
+        if str(k).lower() == "origin":
+            origin = str(v).strip()
+            break
+    if not origin:
+        return None
+    if origin.lower() == "null":
+        return "null"
+    parsed = urllib.parse.urlsplit(origin)
+    if parsed.scheme.lower() not in ("http", "https"):
+        return None
+    host = (parsed.hostname or "").lower()
+    if host in _LOCALHOST_ORIGINS:
+        return origin
+    return None
+
+
+def dispatch_local_request(
+    server_mod: Any,
+    state_store: LocalStateStore,
+    method: str,
+    path: str,
+    body: dict[str, Any] | None = None,
+    headers: dict[str, str] | None = None,
+    *,
+    llm_router: LocalLLMRouter | None = None,
+    loaded_env_files: list[str] | tuple[str, ...] = (),
+) -> tuple[int, dict[str, Any]]:
+    """Dispatch a request through the local server layer with `LocalStateStore`, `LocalLLMRouter`, and `/v2/studio`."""
+    if body is not None and not isinstance(body, dict):
+        return 400, {"error": "Request body must be a JSON object."}
+    split = urllib.parse.urlsplit(path)
+    clean_path = split.path.rstrip("/") or "/"
+    query = {k: v[-1] for k, v in urllib.parse.parse_qs(split.query).items() if v}
+
+    if clean_path == "/v2/local-providers":
+        if method != "GET":
+            return 405, {
+                "status": "error",
+                "error": "GET /v2/local-providers is read-only.",
+            }
+        router = llm_router or LocalLLMRouter()
+        return 200, router.get_provider_status()
+
+    if clean_path == "/v2/local-config":
+        if method != "GET":
+            return 405, {
+                "status": "error",
+                "error": "GET /v2/local-config is read-only.",
+            }
+        router = llm_router or LocalLLMRouter()
+        return 200, get_redacted_local_config(
+            loaded_files=loaded_env_files,
+            llm_router=router,
+            state_dir=state_store.root_dir,
+        )
+
+    if clean_path == "/v2/local-graphs" or clean_path.startswith("/v2/local-graphs/"):
+        graphs_mod = _try_load_local_graphs_module()
+        dispatcher = getattr(graphs_mod, "dispatch_local_graph_request", None) if graphs_mod is not None else None
+        if not callable(dispatcher):
+            return 501, {
+                "status": "not_implemented",
+                "error": "Local graph endpoints module (scripts/local_graph_endpoints.py) is not installed.",
+                "endpoint": clean_path,
+            }
+        return dispatcher(method, path, body)
+
+    if method == "GET" and clean_path in ("/v2/studio", "/studio"):
+        studio_html, source = render_local_studio_html(api_base="")
+        return 200, {
+            "status": "ok",
+            "source": source,
+            "content_type": "text/html; charset=utf-8",
+            "html": studio_html,
+        }
+
+    if method == "GET" and clean_path == "/v2/published-artifacts":
+        bucket = (query.get("bucket") or "").strip() or None
+        prefix = (query.get("prefix") or "").strip()
+        try:
+            max_results = max(1, min(1000, int(query.get("max_results") or "200")))
+        except ValueError:
+            max_results = 200
+        return 200, state_store.list_artifacts(
+            bucket=bucket,
+            prefix=prefix,
+            max_results=max_results,
+            include_output=True,
+        )
+
+    if clean_path == "/v2/published-artifacts/file":
+        if method != "GET":
+            return 405, {
+                "status": "error",
+                "error": "GET /v2/published-artifacts/file is read-only.",
+            }
+        raw_name = query.get("name", "")
+        if not raw_name or not raw_name.strip():
+            return 400, {
+                "status": "error",
+                "error": "Missing required query parameter 'name'.",
+            }
+        bucket = (query.get("bucket") or "").strip() or None
+        download = (query.get("download") or "").strip().lower() in ("1", "true", "yes")
+        try:
+            artifact = state_store.read_artifact_bytes(raw_name, bucket=bucket)
+        except ValueError as exc:
+            return 400, {
+                "status": "error",
+                "error": f"Invalid artifact path: {exc}",
+            }
+        if artifact is None:
+            return 404, {
+                "status": "error",
+                "error": f"Artifact not found: {raw_name}",
+            }
+        data, content_type, filename = artifact
+        headers_out: dict[str, str] = {
+            "Content-Type": content_type,
+            "X-Content-Type-Options": "nosniff",
+        }
+        if download:
+            safe_disp_name = _sanitize_content_disposition_filename(filename)
+            headers_out["Content-Disposition"] = f'attachment; filename="{safe_disp_name}"'
+        return 200, {
+            "status": "ok",
+            "name": raw_name,
+            "bucket": bucket,
+            "filename": filename,
+            "content_type": content_type,
+            "bytes": len(data),
+            "download": download,
+            "headers": headers_out,
+            "body_bytes": data,
+        }
+
+    code, resp = server_mod.dispatch_request(method, path, body=body, headers=headers)
+
+    if method == "GET" and clean_path in ("/", "/health") and code == 200 and isinstance(resp, dict):
+        resp = {
+            **resp,
+            "runtime_mode": "local",
+            "state_store": "LocalStateStore",
+            "local_state_dir": str(state_store.root_dir),
+        }
+        return code, resp
+
+    if (
+        method == "POST"
+        and clean_path == "/v2/generate-masterpiece"
+        and code == 200
+        and isinstance(resp, dict)
+        and isinstance(resp.get("deliverables"), dict)
+    ):
+        payload = body or {}
+        if bool(payload.get("save_local", True)):
+            job_id = str(payload.get("job_id") or f"local-{uuid.uuid4().hex[:10]}")
+            saved = state_store.save_published_deliverables(
+                job_id,
+                resp["deliverables"],
+                summary=resp.get("summary") if isinstance(resp.get("summary"), dict) else None,
+            )
+            resp = {**resp, "local_output": saved}
+        return code, resp
+
+    return code, resp
+
+
+def build_local_handler(
+    server_mod: Any,
+    state_store: LocalStateStore,
+    *,
+    llm_router: LocalLLMRouter | None = None,
+    loaded_env_files: list[str] | tuple[str, ...] = (),
+    quiet: bool = False,
+) -> type[BaseHTTPRequestHandler]:
+    """Build a `BaseHTTPRequestHandler` subclass with localhost CORS, `/v2/studio`, and `LocalStateStore`."""
+    active_router = llm_router or LocalLLMRouter()
+    env_files_tuple = tuple(loaded_env_files)
+
+    class LocalWaterfallV2Handler(BaseHTTPRequestHandler):
+        def _send_cors_headers(self) -> None:
+            origin = _cors_origin_for(dict(self.headers))
+            if origin:
+                self.send_header("Access-Control-Allow-Origin", origin)
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+                self.send_header(
+                    "Access-Control-Allow-Headers",
+                    "Content-Type, Authorization, X-Requested-With, X-Forwarded-User, "
+                    "X-Auth-Request-Email, X-Caller-Service",
+                )
+                self.send_header("Access-Control-Max-Age", "86400")
+            self.send_header("Vary", "Origin")
+
+        def _send_json(self, code: int, data: dict[str, Any]) -> None:
+            raw = json.dumps(data, ensure_ascii=False).encode("utf-8")
+            self.send_response(code)
+            self._send_cors_headers()
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def _send_html(self, code: int, html_text: str) -> None:
+            raw = html_text.encode("utf-8")
+            self.send_response(code)
+            self._send_cors_headers()
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def _send_bytes(
+            self,
+            code: int,
+            raw: bytes,
+            *,
+            content_type: str = "application/octet-stream",
+            extra_headers: dict[str, str] | None = None,
+        ) -> None:
+            self.send_response(code)
+            self._send_cors_headers()
+            self.send_header("Content-Type", content_type)
+            self.send_header("X-Content-Type-Options", "nosniff")
+            for hk, hv in (extra_headers or {}).items():
+                if hk.lower() in ("content-type", "content-length", "x-content-type-options"):
+                    continue
+                self.send_header(hk, hv)
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def do_OPTIONS(self) -> None:  # noqa: N802
+            hdrs = dict(self.headers)
+            has_origin = any(str(k).lower() == "origin" and str(v).strip() for k, v in hdrs.items())
+            if has_origin and _cors_origin_for(hdrs) is None:
+                self._send_json(
+                    403,
+                    {"error": "Cross-origin preflight rejected: only localhost origins are permitted."},
+                )
+                return
+            self.send_response(204)
+            self._send_cors_headers()
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def do_GET(self) -> None:  # noqa: N802
+            try:
+                code, resp = dispatch_local_request(
+                    server_mod,
+                    state_store,
+                    "GET",
+                    self.path,
+                    headers=dict(self.headers),
+                    llm_router=active_router,
+                    loaded_env_files=env_files_tuple,
+                )
+                sp = urllib.parse.urlsplit(self.path)
+                clean_path = sp.path.rstrip("/") or "/"
+                qs = urllib.parse.parse_qs(sp.query)
+                if (
+                    code == 200
+                    and clean_path == "/v2/published-artifacts/file"
+                    and isinstance(resp.get("body_bytes"), (bytes, bytearray))
+                ):
+                    extra_hdrs: dict[str, str] = {}
+                    resp_hdrs = resp.get("headers") if isinstance(resp.get("headers"), dict) else {}
+                    if "Content-Disposition" in resp_hdrs:
+                        extra_hdrs["Content-Disposition"] = str(resp_hdrs["Content-Disposition"])
+                    self._send_bytes(
+                        200,
+                        bytes(resp["body_bytes"]),
+                        content_type=str(resp.get("content_type") or "application/octet-stream"),
+                        extra_headers=extra_hdrs,
+                    )
+                    return
+                if (
+                    code == 200
+                    and clean_path in ("/v2/dashboard", "/v2/studio", "/studio")
+                    and qs.get("format", [""])[0].lower() != "json"
+                    and isinstance(resp.get("html"), str)
+                ):
+                    self._send_html(200, resp["html"])
+                    return
+                self._send_json(code, resp)
+            except Exception as exc:
+                self._send_json(500, {"error": f"{type(exc).__name__}: {exc}"})
+
+        def do_POST(self) -> None:  # noqa: N802
+            try:
+                raw_len = self.headers.get("Content-Length", "0")
+                try:
+                    length = int(raw_len)
+                except (TypeError, ValueError):
+                    self._send_json(400, {"error": f"Invalid Content-Length header: {raw_len!r}"})
+                    return
+                if length < 0:
+                    self._send_json(400, {"error": "Negative Content-Length header is not allowed"})
+                    return
+                max_body_bytes = server_mod._effective_max_request_body_bytes()
+                if length > max_body_bytes:
+                    self._send_json(
+                        413,
+                        {
+                            "error": "Payload Too Large",
+                            "max_bytes": max_body_bytes,
+                            "content_length": length,
+                        },
+                    )
+                    return
+                raw_bytes = self.rfile.read(length) if length > 0 else b"{}"
+                if len(raw_bytes) > max_body_bytes:
+                    self._send_json(
+                        413,
+                        {
+                            "error": "Payload Too Large",
+                            "max_bytes": max_body_bytes,
+                            "content_length": len(raw_bytes),
+                        },
+                    )
+                    return
+                try:
+                    raw = raw_bytes.decode("utf-8")
+                    body = json.loads(raw) if raw.strip() else {}
+                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    self._send_json(400, {"error": f"Invalid JSON request body: {exc}"})
+                    return
+                if not isinstance(body, dict):
+                    self._send_json(400, {"error": "Request body must be a JSON object."})
+                    return
+                code, resp = dispatch_local_request(
+                    server_mod,
+                    state_store,
+                    "POST",
+                    self.path,
+                    body=body,
+                    headers=dict(self.headers),
+                    llm_router=active_router,
+                    loaded_env_files=env_files_tuple,
+                )
+                self._send_json(code, resp)
+            except Exception as exc:
+                self._send_json(500, {"error": f"{type(exc).__name__}: {exc}"})
+
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+            if not quiet:
+                super().log_message(format, *args)
+
+    return LocalWaterfallV2Handler
+
+
+def create_local_server(
+    *,
+    host: str = "127.0.0.1",
+    port: int = 8088,
+    state_dir: str | os.PathLike[str] | None = None,
+    llm_router: LocalLLMRouter | None = None,
+    load_env: bool = True,
+    env_root: str | os.PathLike[str] | None = None,
+    quiet: bool = False,
+) -> tuple[ThreadingHTTPServer, LocalStateStore, Any]:
+    """Instantiate a ready-to-serve local `ThreadingHTTPServer`, its `LocalStateStore`, and server module."""
+    loaded_files: list[str] = []
+    if load_env:
+        search_dirs = [env_root] if env_root is not None else [APP_ROOT]
+        env_report = load_local_env_files(search_dirs=search_dirs)
+        loaded_files = list(env_report.get("loaded_files") or [])
+    store = LocalStateStore(state_dir)
+    router = llm_router or LocalLLMRouter()
+    server_mod = load_local_server_module(store, llm_router=router)
+    handler_cls = build_local_handler(
+        server_mod,
+        store,
+        llm_router=router,
+        loaded_env_files=loaded_files,
+        quiet=quiet,
+    )
+    httpd = ThreadingHTTPServer((host, port), handler_cls)
+    return httpd, store, server_mod
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Local PC HTTP Server for Enterprise Waterfall v2 (zero GCP/GCS spend)"
+    )
+    parser.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
+    parser.add_argument("--port", type=int, default=int(os.getenv("PORT", "8088")), help="Bind port (default: 8088)")
+    parser.add_argument(
+        "--state-dir",
+        default=os.getenv("WATERFALL_LOCAL_STATE_DIR", str(DEFAULT_STATE_DIR)),
+        help="Root directory for LocalStateStore checkpoints, ledgers, and output deliverables",
+    )
+    parser.add_argument("--quiet", action="store_true", help="Suppress per-request access logs")
+    args = parser.parse_args(argv)
+
+    httpd, store, _server_mod = create_local_server(
+        host=args.host,
+        port=args.port,
+        state_dir=args.state_dir,
+        quiet=args.quiet,
+    )
+    actual_host, actual_port = httpd.server_address[:2]
+    print(
+        f"seo-waterfall-v2-local listening on http://{actual_host}:{actual_port} "
+        f"(studio: http://{actual_host}:{actual_port}/v2/studio | state_dir: {store.root_dir})",
+        flush=True,
+    )
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        httpd.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

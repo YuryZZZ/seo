@@ -18,12 +18,100 @@ import argparse
 import base64
 import json
 import os
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
+
+_LOCAL_TRACE_FILE_LOCK = threading.Lock()
+
+
+def _resolve_local_trace_path(path: str | Path | None = None) -> Path | None:
+    if path is None:
+        env_val = os.getenv("WATERFALL_LOCAL_TRACES_FILE", "").strip()
+        if not env_val:
+            return None
+        return Path(env_val).expanduser()
+    if isinstance(path, str):
+        stripped = path.strip()
+        if not stripped:
+            return None
+        return Path(stripped).expanduser()
+    return Path(path).expanduser()
+
+
+def _append_local_trace_jsonl(trace_path: Path, entry: dict[str, Any]) -> bool:
+    """Thread-safe, fail-open single-write JSONL append (creates parent directories)."""
+    try:
+        line_bytes = (json.dumps(entry, ensure_ascii=False, default=str) + "\n").encode("utf-8")
+        with _LOCAL_TRACE_FILE_LOCK:
+            trace_path.parent.mkdir(parents=True, exist_ok=True)
+            flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND
+            if hasattr(os, "O_BINARY"):
+                flags |= os.O_BINARY
+            fd = os.open(str(trace_path), flags, 0o644)
+            try:
+                view = memoryview(line_bytes)
+                written_total = 0
+                while written_total < len(line_bytes):
+                    n = os.write(fd, view[written_total:])
+                    if n <= 0:
+                        break
+                    written_total += n
+            finally:
+                os.close(fd)
+        return True
+    except Exception:
+        return False
+
+
+def read_local_traces(
+    path: str | Path | None = None,
+    limit: int = 100,
+) -> list[dict[str, Any]]:
+    """Reload persisted offline Langfuse JSONL events cleanly (returns up to `limit` most recent)."""
+    return load_local_traces(path=path, limit=limit)
+
+
+def load_local_traces(
+    path: str | Path | None = None,
+    limit: int | None = None,
+) -> list[dict[str, Any]]:
+    """
+    Load persisted offline Langfuse JSONL trace events from `path` (or `WATERFALL_LOCAL_TRACES_FILE`).
+
+    Fail-open: returns an empty list if unset, missing, or unreadable, and skips blank
+    or malformed lines. When `limit` is provided, returns up to the `limit` most recent events.
+    """
+    resolved = _resolve_local_trace_path(path)
+    if resolved is None or not resolved.is_file():
+        return []
+    events: list[dict[str, Any]] = []
+    try:
+        with _LOCAL_TRACE_FILE_LOCK:
+            text = resolved.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            parsed = json.loads(line)
+        except Exception:
+            continue
+        if isinstance(parsed, dict):
+            events.append(parsed)
+    if limit is not None:
+        eff_limit = int(limit)
+        if eff_limit <= 0:
+            return []
+        return events[-eff_limit:]
+    return events
 
 
 def _utc_now() -> str:
@@ -59,6 +147,7 @@ class LangfuseClientV2:
         *,
         dry_run: bool = False,
         timeout: int = 15,
+        local_trace_path: str | Path | None = None,
     ) -> None:
         self.host = (host or os.getenv("LANGFUSE_HOST", "")).rstrip("/")
         self.public_key = public_key or os.getenv("LANGFUSE_PUBLIC_KEY", "")
@@ -66,7 +155,39 @@ class LangfuseClientV2:
         self.timeout = timeout
         self.configured = bool(self.host and self.public_key and self.secret_key)
         self.dry_run = dry_run or not self.configured
+        self.local_trace_path: Path | None = (
+            _resolve_local_trace_path(local_trace_path)
+            if (local_trace_path is not None or self.dry_run)
+            else None
+        )
+        self._persisted_event_ids: set[int] = set()
         self.buffered_events: list[dict[str, Any]] = []
+        self.events_sent: int = 0
+
+    def read_local_traces(
+        self,
+        path: str | Path | None = None,
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        """Reload persisted JSONL trace events from `path` or this client's `local_trace_path`."""
+        target = path if path is not None else self.local_trace_path
+        return read_local_traces(path=target, limit=limit)
+
+    def load_local_traces(
+        self,
+        path: str | Path | None = None,
+        limit: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """Load persisted JSONL trace events from `path` or this client's `local_trace_path`."""
+        target = path if path is not None else self.local_trace_path
+        return load_local_traces(path=target, limit=limit)
+
+    def _dry_run_events(self) -> list[dict[str, Any]]:
+        if self.local_trace_path is None:
+            return self.buffered_events
+        disk_events = load_local_traces(self.local_trace_path)
+        unpersisted = [ev for ev in self.buffered_events if id(ev) not in self._persisted_event_ids]
+        return disk_events + unpersisted
 
     def _auth_header(self) -> str:
         raw = f"{self.public_key}:{self.secret_key}".encode("utf-8")
@@ -76,6 +197,9 @@ class LangfuseClientV2:
         if self.dry_run:
             entry = {"method": method, "path": path, "payload": payload, "timestamp": _utc_now(), "mode": "buffered"}
             self.buffered_events.append(entry)
+            if self.local_trace_path is not None and method.upper() == "POST":
+                if _append_local_trace_jsonl(self.local_trace_path, entry):
+                    self._persisted_event_ids.add(id(entry))
             return {"ok": True, "mode": "buffered", "path": path}
 
         url = f"{self.host}{path}"
@@ -108,6 +232,8 @@ class LangfuseClientV2:
 
     def ingest_batch(self, events: list[dict[str, Any]]) -> dict[str, Any]:
         resp = self._request("POST", "/api/public/ingestion", {"batch": events})
+        if resp.get("ok") and not self.dry_run:
+            self.events_sent += len(events)
         if resp.get("ok") and not self.dry_run:
             errs = (resp.get("data") or {}).get("errors") or []
             if errs:
@@ -232,7 +358,7 @@ class LangfuseClientV2:
                 elif upper_type == "SPAN":
                     allowed_event_types = {"span-create"}
             items: list[dict[str, Any]] = []
-            for ev in self.buffered_events:
+            for ev in self._dry_run_events():
                 payload = ev.get("payload") or {}
                 for b in payload.get("batch") or []:
                     if b.get("type") in allowed_event_types:
@@ -265,7 +391,7 @@ class LangfuseClientV2:
         eff_page = max(1, int(page))
         if self.dry_run:
             items: list[dict[str, Any]] = []
-            for ev in self.buffered_events:
+            for ev in self._dry_run_events():
                 if ev.get("path") == "/api/public/scores":
                     sc = dict(ev.get("payload") or {})
                     if name and sc.get("name") != name:
@@ -302,7 +428,7 @@ class LangfuseClientV2:
 
         if self.dry_run:
             items: list[dict[str, Any]] = []
-            for ev in self.buffered_events:
+            for ev in self._dry_run_events():
                 payload = ev.get("payload") or {}
                 for b in payload.get("batch") or []:
                     if b.get("type") == "trace-create":
@@ -421,6 +547,7 @@ def main() -> int:
             "secret_key_set": bool(client.secret_key),
             "ready_for_live": client.configured,
             "mode": "live" if client.configured else "buffered_dry_run",
+            "local_trace_path": str(client.local_trace_path) if client.local_trace_path else None,
         }, indent=2))
         return 0
     if args.check:
