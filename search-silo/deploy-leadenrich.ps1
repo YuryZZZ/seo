@@ -254,9 +254,9 @@ $secretCandidates = [ordered]@{
     "GOOGLE_ADS_CUSTOMER_ID"      = @("seo-silo-google-ads-customer-id", "GOOGLE_ADS_CUSTOMER_ID")
     "INDEXNOW_KEY"                = @("seo-silo-indexnow-key", "INDEXNOW_KEY")
     "STATELESS_LLM_PROXY_API_KEY" = @("STATELESS_LLM_PROXY_API_KEY")
-    "LANGFUSE_HOST"               = @("LANGFUSE_HOST", "langfuse-host")
-    "LANGFUSE_PUBLIC_KEY"         = @("LANGFUSE_PUBLIC_KEY", "langfuse-public-key")
-    "LANGFUSE_SECRET_KEY"         = @("LANGFUSE_SECRET_KEY", "langfuse-secret-key")
+    "LANGFUSE_HOST"               = @("SEO_LANGFUSE_HOST", "LANGFUSE_HOST", "langfuse-host")
+    "LANGFUSE_PUBLIC_KEY"         = @("SEO_LANGFUSE_PUBLIC_KEY", "LANGFUSE_PUBLIC_KEY", "langfuse-public-key")
+    "LANGFUSE_SECRET_KEY"         = @("SEO_LANGFUSE_SECRET_KEY", "LANGFUSE_SECRET_KEY", "langfuse-secret-key")
     "GOOGLE_CLIENT_ID"            = @("GOOGLE_CLIENT_ID")
     "GOOGLE_CLIENT_SECRET"        = @("GOOGLE_CLIENT_SECRET")
     "MS_CLIENT_ID"                = @("MS_CLIENT_ID")
@@ -264,9 +264,6 @@ $secretCandidates = [ordered]@{
     "SESSION_SECRET_KEY"          = @("OAUTH_STATE_SIGNING_KEY", "seo-silo-session-secret")
     "SEARCH_SILO_DB"              = @("seo-silo-db-dsn")
     "SEARCH_SILO_API_TOKEN"       = @("seo-silo-api-token")
-    "LANGFUSE_HOST"               = @("SEO_LANGFUSE_HOST", "LANGFUSE_HOST")
-    "LANGFUSE_PUBLIC_KEY"         = @("SEO_LANGFUSE_PUBLIC_KEY", "LANGFUSE_PUBLIC_KEY")
-    "LANGFUSE_SECRET_KEY"         = @("SEO_LANGFUSE_SECRET_KEY", "LANGFUSE_SECRET_KEY")
 }
 $secretBindings = [System.Collections.Generic.List[string]]::new()
 foreach ($envName in $secretCandidates.Keys) {

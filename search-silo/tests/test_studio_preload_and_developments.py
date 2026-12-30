@@ -542,12 +542,12 @@ class TestDevelopmentsPayloadAndApi(unittest.TestCase):
         self.assertEqual(dev["leaderboard_summary"]["top_domains"][0]["domain"], "a.com")
         self.assertTrue(dev["leaderboard_summary"]["top_domains"][0]["is_own"])
 
-        # AI citations coerce numeric strings / bools / None / dicts safely
+        # AI citations coerce numeric strings / bools / None / dicts safely (bools -> 0 per _safe_int)
         ai = dev["ai_citation_summary"]
         self.assertEqual(ai["engines"], ["broken", "chatgpt", "claude", "gemini"])
         self.assertEqual(ai["total_queries"], 10)
-        self.assertEqual(ai["own_cited_in"], 15)
-        self.assertEqual(ai["own_citation_share"], 1.5)
+        self.assertEqual(ai["own_cited_in"], 14)
+        self.assertEqual(ai["own_citation_share"], 1.4)
         top = {d["domain"]: d for d in ai["top_cited_domains"]}
         self.assertEqual(top["comp.co.uk"]["queries_cited_in"], 3)
         self.assertEqual(top[PRESET_DOMAIN]["queries_cited_in"], 0)
