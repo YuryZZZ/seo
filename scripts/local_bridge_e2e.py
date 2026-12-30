@@ -525,12 +525,16 @@ def run_step1_search_silo_brief(
     brief_sha256 = ""
     sha256_verified = False
     data_completeness: dict[str, bool] = {}
+    studio_cross_nav: dict[str, Any] = {"ok": False, "endpoint": "/"}
 
     with _scoped_environ(env, BRIDGE_BLOCKED_ENV_VARS):
         store = None
         try:
+            from fastapi.testclient import TestClient
+
             export_brief_mod = importlib.import_module("search_silo.export_brief")
             store_mod = importlib.import_module("search_silo.store")
+            silo_api_mod = importlib.import_module("search_silo.api")
             store = store_mod.Store(str(db_path), site_domain=own_domain)
 
             seed_info = seed_synthetic_demo_store(
@@ -589,6 +593,43 @@ def run_step1_search_silo_brief(
                         data_completeness = dict(brief_obj.get("data_completeness") or {})
                         if not all(bool(v) for v in data_completeness.values()):
                             errors.append(f"Incomplete brief data_completeness: {data_completeness}")
+
+            # 1b. Search Silo Studio cross-app navigation & zero-innerHTML verification (GET /)
+            with TestClient(silo_api_mod.app) as silo_client:
+                r_silo_ui = silo_client.get("/")
+                silo_ct = r_silo_ui.headers.get("content-type", "")
+                silo_html = r_silo_ui.text
+                silo_zero_innerhtml = "innerHTML" not in silo_html
+                has_waterfall_studio_link = 'id="waterfall-studio-link"' in silo_html
+                has_btn_open_waterfall = 'id="btn-open-waterfall"' in silo_html
+                has_waterfall_studio_url = "127.0.0.1:8082/v2/studio" in silo_html
+                has_btn_export_brief = 'id="btn-export-brief"' in silo_html
+                silo_ui_ok = (
+                    r_silo_ui.status_code == 200
+                    and "text/html" in silo_ct.lower()
+                    and len(silo_html) > 200
+                    and silo_zero_innerhtml
+                    and has_waterfall_studio_link
+                    and has_btn_open_waterfall
+                    and has_waterfall_studio_url
+                    and has_btn_export_brief
+                )
+                studio_cross_nav = {
+                    "ok": silo_ui_ok,
+                    "endpoint": "/",
+                    "http_status": r_silo_ui.status_code,
+                    "content_type": silo_ct,
+                    "html_bytes": len(r_silo_ui.content),
+                    "zero_innerhtml": silo_zero_innerhtml,
+                    "has_waterfall_studio_link": has_waterfall_studio_link,
+                    "has_btn_open_waterfall": has_btn_open_waterfall,
+                    "has_waterfall_studio_url": has_waterfall_studio_url,
+                    "has_btn_export_brief": has_btn_export_brief,
+                }
+                if not silo_ui_ok:
+                    errors.append(
+                        f"Search Silo GET / cross-app navigation check failed (HTTP {r_silo_ui.status_code}, content_type={silo_ct!r})"
+                    )
         except Exception as exc:
             errors.append(f"{type(exc).__name__}: {exc}")
         finally:
@@ -599,7 +640,12 @@ def run_step1_search_silo_brief(
                     pass
 
     elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
-    ok = not errors and sha256_verified and bool(schema_validation.get("ok"))
+    ok = (
+        not errors
+        and sha256_verified
+        and bool(schema_validation.get("ok"))
+        and bool(studio_cross_nav.get("ok"))
+    )
     return {
         "stage": "step1_search_silo_brief",
         "ok": ok,
@@ -617,6 +663,7 @@ def run_step1_search_silo_brief(
         "data_completeness": data_completeness,
         "export_summary": export_summary,
         "schema_validation": schema_validation,
+        "studio_cross_nav": studio_cross_nav,
         "errors": errors,
     }
 
@@ -685,19 +732,31 @@ def verify_waterfall_local_http_endpoints(
     traversal_sentinel_secret = "BRIDGE_TRAVERSAL_SENTINEL_DO_NOT_LEAK"
 
     try:
-        # 1. GET /v2/studio -> HTTP 200 HTML with Studio UI links
+        # 1. GET /v2/studio -> HTTP 200 HTML with Studio UI links, zero innerHTML, and cross-app loopback nav
         s_status, s_hdrs, s_raw = _loopback_http_get(port, "/v2/studio")
         s_ct = s_hdrs.get("content-type", "")
         s_text = s_raw.decode("utf-8", errors="replace")
         s_low = s_text.lower()
         has_doctype_html = "<!doctype html>" in s_low and "<html" in s_low
         has_studio_links = "/v2/published-artifacts" in s_text and "/v2/local-traces" in s_text
+        zero_innerhtml = "innerHTML" not in s_text
+        has_nav_root_dashboard = (
+            'id="nav_root_dashboard"' in s_text
+            and "http://127.0.0.1:8080/dashboard" in s_text
+        )
+        has_nav_search_silo_studio = (
+            'id="nav_search_silo_studio"' in s_text
+            and "http://127.0.0.1:8081/" in s_text
+        )
+        has_cross_nav_links = has_nav_root_dashboard and has_nav_search_silo_studio
         studio_ok = (
             s_status == 200
             and "text/html" in s_ct.lower()
             and len(s_raw) > 200
             and has_doctype_html
             and has_studio_links
+            and zero_innerhtml
+            and has_cross_nav_links
         )
         studio_info = {
             "ok": studio_ok,
@@ -707,6 +766,10 @@ def verify_waterfall_local_http_endpoints(
             "html_bytes": len(s_raw),
             "has_doctype_html": has_doctype_html,
             "has_studio_links": has_studio_links,
+            "zero_innerhtml": zero_innerhtml,
+            "has_nav_root_dashboard": has_nav_root_dashboard,
+            "has_nav_search_silo_studio": has_nav_search_silo_studio,
+            "has_cross_nav_links": has_cross_nav_links,
         }
         if not studio_ok:
             errors.append(
@@ -1579,6 +1642,39 @@ def run_step3_root_seo_validation(
                 }
                 if not audit_ok:
                     errors.append(f"POST /api/v1/audit/content failed (HTTP {r_audit.status_code})")
+
+                # 3d. Root Dashboard cross-app navigation & zero-innerHTML verification (GET /dashboard)
+                r_dash = client.get("/dashboard")
+                dash_ct = r_dash.headers.get("content-type", "")
+                dash_text = r_dash.text
+                dash_zero_innerhtml = "innerHTML" not in dash_text
+                has_search_silo_link = "127.0.0.1:8081" in dash_text
+                has_waterfall_studio_link = "127.0.0.1:8082/v2/studio" in dash_text
+                has_blueprint_builder_card = 'id="blueprint-builder-card"' in dash_text
+                dash_ok = (
+                    r_dash.status_code == 200
+                    and "text/html" in dash_ct.lower()
+                    and len(dash_text) > 200
+                    and dash_zero_innerhtml
+                    and has_search_silo_link
+                    and has_waterfall_studio_link
+                    and has_blueprint_builder_card
+                )
+                endpoints["dashboard_cross_nav"] = {
+                    "ok": dash_ok,
+                    "endpoint": "/dashboard",
+                    "http_status": r_dash.status_code,
+                    "content_type": dash_ct,
+                    "html_bytes": len(r_dash.content),
+                    "zero_innerhtml": dash_zero_innerhtml,
+                    "has_search_silo_link": has_search_silo_link,
+                    "has_waterfall_studio_link": has_waterfall_studio_link,
+                    "has_blueprint_builder_card": has_blueprint_builder_card,
+                }
+                if not dash_ok:
+                    errors.append(
+                        f"GET /dashboard cross-app navigation check failed (HTTP {r_dash.status_code}, content_type={dash_ct!r})"
+                    )
         except Exception as exc:
             errors.append(f"{type(exc).__name__}: {exc}")
         finally:
@@ -1669,7 +1765,19 @@ def run_local_bridge_e2e(
                 "errors": ["Skipped because Step 2 (Waterfall v2 generation) failed."],
             }
 
-        all_ok = bool(step1["ok"] and step2["ok"] and step3["ok"])
+        silo_nav = step1.get("studio_cross_nav") or {"ok": False, "endpoint": "/"}
+        wf_nav = (step2.get("local_http_endpoints") or {}).get("studio") or {
+            "ok": False,
+            "endpoint": "/v2/studio",
+        }
+        root_nav = (step3.get("endpoints") or {}).get("dashboard_cross_nav") or {
+            "ok": False,
+            "endpoint": "/dashboard",
+        }
+        cross_nav_ok = bool(
+            silo_nav.get("ok") and wf_nav.get("ok") and root_nav.get("ok")
+        )
+        all_ok = bool(step1["ok"] and step2["ok"] and step3["ok"] and cross_nav_ok)
         return {
             "bridge": "local_3app_e2e",
             "status": "ok" if all_ok else "error",
@@ -1682,6 +1790,12 @@ def run_local_bridge_e2e(
             "temp_runtime_cleaned": temp_cleaned,
             "timestamp_utc": _utc_now_iso(),
             "elapsed_ms": round((time.perf_counter() - started) * 1000.0, 2),
+            "cross_app_navigation": {
+                "ok": cross_nav_ok,
+                "root_dashboard": root_nav,
+                "search_silo_studio": silo_nav,
+                "waterfall_studio": wf_nav,
+            },
             "stages": {
                 "step1_search_silo_brief": step1,
                 "step2_waterfall_generate": step2,
@@ -1744,9 +1858,10 @@ def format_bridge_table(report: Mapping[str, Any]) -> str:
             detail = "; ".join(str(e) for e in (st.get("errors") or ["failed"]))
         lines.append(f"{label:<38} | {status:<4} | {elapsed:<8} | {detail}")
     lines.append("-" * 92)
+    cross_nav_ok = bool((report.get("cross_app_navigation") or {}).get("ok"))
     lines.append(
         f"OVERALL: {'ALL 3 BRIDGE STAGES PASSED' if report.get('ok') else 'BRIDGE FAILED'} "
-        f"(total={float(report.get('elapsed_ms') or 0.0):.1f}ms)"
+        f"(cross_nav_ok={cross_nav_ok}, total={float(report.get('elapsed_ms') or 0.0):.1f}ms)"
     )
     return "\n".join(lines)
 

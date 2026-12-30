@@ -99,6 +99,19 @@ class TestLocalBridgeE2E:
         assert brief_file.is_file()
         assert hashlib.sha256(brief_file.read_bytes()).hexdigest() == s1["research_brief_sha256"]
 
+        # Step 1b: Search Silo Studio cross-app navigation (GET /)
+        silo_nav = s1["studio_cross_nav"]
+        assert silo_nav["ok"] is True
+        assert silo_nav["endpoint"] == "/"
+        assert silo_nav["http_status"] == 200
+        assert "text/html" in silo_nav["content_type"].lower()
+        assert silo_nav["html_bytes"] > 200
+        assert silo_nav["zero_innerhtml"] is True
+        assert silo_nav["has_waterfall_studio_link"] is True
+        assert silo_nav["has_btn_open_waterfall"] is True
+        assert silo_nav["has_waterfall_studio_url"] is True
+        assert silo_nav["has_btn_export_brief"] is True
+
         # Re-running Step 1 on the same populated runtime dir must NOT re-seed
         s1_second = bridge.run_step1_search_silo_brief(rt_dir)
         assert s1_second["ok"] is True
@@ -144,6 +157,10 @@ class TestLocalBridgeE2E:
         assert studio_ep["html_bytes"] > 500
         assert studio_ep["has_doctype_html"] is True
         assert studio_ep["has_studio_links"] is True
+        assert studio_ep["zero_innerhtml"] is True
+        assert studio_ep["has_nav_root_dashboard"] is True
+        assert studio_ep["has_nav_search_silo_studio"] is True
+        assert studio_ep["has_cross_nav_links"] is True
 
         traces_ep = http_eps["local_traces"]
         assert traces_ep["ok"] is True
@@ -218,9 +235,29 @@ class TestLocalBridgeE2E:
         assert eps["content_audit"]["grade"]
         assert eps["content_audit"]["word_count"] > 0
 
+        # Step 3d: Root Dashboard cross-app navigation (GET /dashboard)
+        dash_nav = eps["dashboard_cross_nav"]
+        assert dash_nav["ok"] is True
+        assert dash_nav["endpoint"] == "/dashboard"
+        assert dash_nav["http_status"] == 200
+        assert "text/html" in dash_nav["content_type"].lower()
+        assert dash_nav["html_bytes"] > 200
+        assert dash_nav["zero_innerhtml"] is True
+        assert dash_nav["has_search_silo_link"] is True
+        assert dash_nav["has_waterfall_studio_link"] is True
+        assert dash_nav["has_blueprint_builder_card"] is True
+
+        # Top-level aggregated 3-app cross-navigation summary
+        cross_nav = report["cross_app_navigation"]
+        assert cross_nav["ok"] is True
+        assert cross_nav["root_dashboard"]["ok"] is True
+        assert cross_nav["search_silo_studio"]["ok"] is True
+        assert cross_nav["waterfall_studio"]["ok"] is True
+
         # Human-readable formatter sanity check
         table = bridge.format_bridge_table(report)
         assert "ALL 3 BRIDGE STAGES PASSED" in table
+        assert "cross_nav_ok=True" in table
 
     def test_default_temp_runtime_dir_is_cleaned_up(self) -> None:
         report = bridge.run_bridge_e2e()
@@ -281,6 +318,10 @@ class TestLocalBridgeE2E:
         assert report["ok"] is True
         assert report["studio"]["http_status"] == 200
         assert report["studio"]["has_doctype_html"] is True
+        assert report["studio"]["zero_innerhtml"] is True
+        assert report["studio"]["has_nav_root_dashboard"] is True
+        assert report["studio"]["has_nav_search_silo_studio"] is True
+        assert report["studio"]["has_cross_nav_links"] is True
         assert report["local_traces"]["http_status"] == 200
         assert report["local_traces"]["exists"] is True
         assert report["local_traces"]["count"] == 1
@@ -363,6 +404,7 @@ class TestRunLocalStackCrossServiceUrlsAndBridgeCheck:
         }
         assert "bridge_e2e" in report
         assert report["bridge_e2e"]["ok"] is True
+        assert report["bridge_e2e"]["cross_app_navigation"]["ok"] is True
         assert report["bridge_e2e"]["stages"]["step1_search_silo_brief"]["ok"] is True
         assert report["bridge_e2e"]["stages"]["step2_waterfall_generate"]["ok"] is True
         assert report["bridge_e2e"]["stages"]["step3_root_seo_validation"]["ok"] is True
