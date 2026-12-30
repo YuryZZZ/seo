@@ -233,6 +233,23 @@ class TestCheckModeInProcess:
         assert wf["checks"]["system_readiness"]["endpoint_count"] >= 28
         assert wf["checks"]["manifest"]["ok"] is True
         assert wf["checks"]["studio_html"]["ok"] is True
+        sd_check = wf["checks"]["site_discovery"]
+        assert sd_check["ok"] is True
+        assert sd_check["http_status"] == 200
+        assert sd_check["schema_version"] == "site_discovery_v1"
+        assert sd_check["site_type"] == "local_service"
+        assert sd_check["deterministic"] is True
+        assert sd_check["zero_gcp"] is True
+        assert sd_check["zero_network"] is True
+        lg_check = wf["checks"]["local_graphs"]
+        assert lg_check["ok"] is True
+        assert lg_check["http_status"] == 200
+        assert lg_check["all_ready"] is True
+        assert lg_check["graph_count"] >= 2
+        assert {"article_masterpiece", "five_model_council"}.issubset(set(lg_check["graph_ids"]))
+        assert wf["details"]["site_discovery_ok"] is True
+        assert wf["details"]["local_graphs_all_ready"] is True
+        assert wf["details"]["local_graph_count"] >= 2
 
         # Verify table formatter handles check report cleanly
         table = launcher.format_report_table(report)

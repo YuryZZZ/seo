@@ -842,6 +842,79 @@ def check_waterfall_v2(runtime_dir: Path) -> dict[str, Any]:
             if not studio_ok:
                 errors.append(f"/v2/studio failed (HTTP {s_code})")
 
+            sd_payload = {
+                "domain": "local-check.example.org",
+                "site_description": "Emergency boiler repair and Gas Safe heating engineers in Birmingham.",
+                "location": "Birmingham, UK",
+                "evidence_items": [
+                    {
+                        "type": "certification",
+                        "statement": "Gas Safe registered engineers",
+                        "source": "internal-registry",
+                    }
+                ],
+            }
+            sd_code, sd_body = wf_local.dispatch_local_request(
+                server_mod, state_store, "POST", "/v2/site-discovery", body=sd_payload
+            )
+            sd_code_2, sd_body_2 = wf_local.dispatch_local_request(
+                server_mod, state_store, "POST", "/v2/site-discovery", body=sd_payload
+            )
+            sd_deterministic = sd_code == 200 and sd_code_2 == 200 and sd_body == sd_body_2
+            sd_plan = sd_body.get("plan") if isinstance(sd_body, dict) else None
+            sd_ok = (
+                sd_code == 200
+                and isinstance(sd_body, dict)
+                and sd_body.get("status") == "ok"
+                and sd_body.get("schema_version") == "site_discovery_v1"
+                and sd_body.get("zero_gcp") is True
+                and sd_body.get("zero_network") is True
+                and sd_deterministic
+                and isinstance(sd_plan, dict)
+                and bool(sd_plan.get("discovery_questions"))
+            )
+            checks["site_discovery"] = {
+                "ok": sd_ok,
+                "http_status": sd_code,
+                "schema_version": sd_body.get("schema_version") if isinstance(sd_body, dict) else None,
+                "site_type": sd_body.get("site_type") if isinstance(sd_body, dict) else None,
+                "deterministic": sd_deterministic,
+                "zero_gcp": bool(sd_body.get("zero_gcp")) if isinstance(sd_body, dict) else False,
+                "zero_network": bool(sd_body.get("zero_network")) if isinstance(sd_body, dict) else False,
+            }
+            if not sd_ok:
+                errors.append(f"POST /v2/site-discovery failed (HTTP {sd_code})")
+
+            lg_code, lg_body = wf_local.dispatch_local_request(server_mod, state_store, "GET", "/v2/local-graphs")
+            lg_graphs = lg_body.get("graphs") if isinstance(lg_body, dict) else None
+            lg_graph_ids: list[str] = []
+            if isinstance(lg_graphs, list):
+                lg_graph_ids = [
+                    str(g.get("graph_id") or g.get("id"))
+                    for g in lg_graphs
+                    if isinstance(g, dict) and (g.get("graph_id") or g.get("id"))
+                ]
+            elif isinstance(lg_graphs, dict):
+                lg_graph_ids = [str(k) for k in lg_graphs.keys()]
+            lg_graph_count = int(lg_body.get("graph_count") or 0) if isinstance(lg_body, dict) else 0
+            lg_all_ready = bool(lg_body.get("all_ready")) if isinstance(lg_body, dict) else False
+            lg_ok = (
+                lg_code == 200
+                and isinstance(lg_body, dict)
+                and lg_body.get("status") == "ok"
+                and lg_all_ready is True
+                and lg_graph_count >= 2
+            )
+            checks["local_graphs"] = {
+                "ok": lg_ok,
+                "http_status": lg_code,
+                "all_ready": lg_all_ready,
+                "graph_count": lg_graph_count,
+                "graph_ids": lg_graph_ids,
+            }
+            if not lg_ok:
+                errors.append(f"GET /v2/local-graphs failed (HTTP {lg_code}, all_ready={lg_all_ready})")
+
             details = {
                 "entrypoint": str(WATERFALL_LOCAL_SERVER_SCRIPT.relative_to(REPO_ROOT)).replace("\\", "/"),
                 "runtime_mode": h_body.get("runtime_mode"),
@@ -849,6 +922,9 @@ def check_waterfall_v2(runtime_dir: Path) -> dict[str, Any]:
                 "active_fields": h_body.get("active_fields"),
                 "endpoint_count": endpoint_count,
                 "readiness_band": r_body.get("readiness_band"),
+                "site_discovery_ok": sd_ok,
+                "local_graphs_all_ready": lg_all_ready,
+                "local_graph_count": lg_graph_count,
                 "zero_gcp": True,
             }
         except Exception as exc:
