@@ -415,3 +415,197 @@ class TestLocalEvidenceInterviewCliSecurityAndHygiene:
         assert unguarded_urlparse == []
         assert non_strict_json == []
         assert strict_json_count >= 3
+
+
+class _MockCliLLMRouter:
+    """Offline mock standing in for `local_llm_router.LocalLLMRouter` (zero network)."""
+
+    def __init__(
+        self,
+        *,
+        candidates: list[str] | None = None,
+        content: str = "",
+        error: Exception | None = None,
+    ) -> None:
+        self._candidates = list(candidates) if candidates is not None else []
+        self._content = content
+        self._error = error
+        self.calls: list[dict[str, Any]] = []
+
+    def select_candidates(self) -> list[str]:
+        return list(self._candidates)
+
+    def complete(
+        self,
+        messages: list[dict[str, str]],
+        *,
+        model: str | None = None,
+        temperature: float = 0.2,
+    ) -> dict[str, Any]:
+        self.calls.append({"messages": messages, "model": model, "temperature": temperature})
+        if self._error is not None:
+            raise self._error
+        return {"content": self._content, "provider": "mock_local", "model": model or "mock-model"}
+
+
+class TestLocalEvidenceInterviewCliAIQuestions:
+    def test_use_ai_questions_full_ai_and_partial_fill_via_mocked_router(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        site_dir = _create_sample_site_dir(tmp_path)
+
+        # 1. Full AI mode via CLI `--use-ai-questions --llm-model ... --json`
+        ai_json = json.dumps(
+            {
+                "questions": [
+                    {
+                        "category": "credential",
+                        "question": "Which RICS registration year and FCIArb directors back Acme Quantity Surveyors on UK adjudications?",
+                        "why_it_matters": "Proves chartered authority.",
+                    },
+                    {
+                        "category": "case_study",
+                        "question": "Which JCT clause drove Acme's £420,000 28-day adjudication recovery in Manchester?",
+                        "why_it_matters": "Adds technical depth.",
+                    },
+                    {
+                        "category": "process",
+                        "question": "What exact steps happen during Acme's 48-hour fixed-fee adjudication review?",
+                        "why_it_matters": "Shows delivery workflow.",
+                    },
+                    {
+                        "category": "testimonial",
+                        "question": "Can the Manchester M&E subcontractor be cited as a verified adjudication testimonial?",
+                        "why_it_matters": "Adds social proof.",
+                    },
+                    {
+                        "category": "policy",
+                        "question": "What PI cover and conflict-check rules govern Acme's referral notice drafting?",
+                        "why_it_matters": "Establishes regulatory compliance.",
+                    },
+                    {
+                        "category": "pricing",
+                        "question": "What exact dispute thresholds qualify for Acme's £950 review and £3,500 referral fee cap?",
+                        "why_it_matters": "Clarifies transparent pricing.",
+                    },
+                    {
+                        "category": "measurement",
+                        "question": "What percentage of Acme's 180 JCT/NEC adjudications settled within 28 days?",
+                        "why_it_matters": "Supplies audited metrics.",
+                    },
+                ]
+            },
+            allow_nan=False,
+        )
+        full_router = _MockCliLLMRouter(candidates=["ollama/qwen2.5:7b"], content=ai_json)
+
+        import local_llm_router  # noqa: PLC0415
+
+        monkeypatch.setattr(local_llm_router, "LocalLLMRouter", lambda *a, **kw: full_router)
+
+        rc = cli.main(
+            [
+                "--site-url",
+                "https://acme-qs.example.co.uk",
+                "--keyword",
+                "construction contract adjudication",
+                "--local-files",
+                str(site_dir),
+                "--use-ai-questions",
+                "--llm-model",
+                "ollama/qwen2.5:7b",
+                "--json",
+            ]
+        )
+        cap = capsys.readouterr()
+        assert rc == 0, cap.err or cap.out
+        rep = _parse_strict_json(cap.out)
+        assert rep["interview"]["use_ai_questions"] is True
+        assert rep["interview"]["generation_mode"] == "ai"
+        assert rep["interview"]["llm_fallback_reason"] == ""
+        assert len(full_router.calls) == 1
+        assert full_router.calls[0]["model"] == "ollama/qwen2.5:7b"
+        assert all(q["source_mode"] == "ai" for q in rep["interview"]["questions"])
+
+        # 2. Partial AI response -> ai_with_deterministic_fill
+        partial_router = _MockCliLLMRouter(
+            candidates=["deepseek"],
+            content=json.dumps(
+                {
+                    "questions": [
+                        {
+                            "category": "credential",
+                            "question": "Confirm RICS Firm No. 742190 active standing for Acme Quantity Surveyors.",
+                        }
+                    ]
+                },
+                allow_nan=False,
+            ),
+        )
+        res_partial = cli.run_evidence_interview(
+            site_url="https://acme-qs.example.co.uk",
+            keyword="construction contract adjudication",
+            local_files=[str(site_dir)],
+            use_ai_questions=True,
+            llm_router=partial_router,
+        )
+        assert res_partial["interview"]["generation_mode"] == "ai_with_deterministic_fill"
+        assert {q["source_mode"] for q in res_partial["interview"]["questions"]} == {"ai", "deterministic"}
+
+    def test_use_ai_questions_graceful_offline_fallback_and_prohibited_sft_guard(
+        self,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        site_dir = _create_sample_site_dir(tmp_path)
+
+        # 1. No configured local LLM provider -> graceful deterministic fallback
+        empty_router = _MockCliLLMRouter(candidates=[])
+        res_empty = cli.run_evidence_interview(
+            site_url="https://acme-qs.example.co.uk",
+            keyword="construction contract adjudication",
+            local_files=[str(site_dir)],
+            use_ai_questions=True,
+            llm_router=empty_router,
+        )
+        assert res_empty["interview"]["use_ai_questions"] is True
+        assert res_empty["interview"]["generation_mode"] == "deterministic"
+        assert res_empty["interview"]["llm_fallback_reason"] == "no_local_llm_provider_configured"
+        assert len(empty_router.calls) == 0
+        assert res_empty["interview"]["question_count"] >= 3
+
+        # 2. Router raises error -> graceful deterministic fallback with error recorded
+        err_router = _MockCliLLMRouter(
+            candidates=["ollama/qwen2.5:7b"],
+            error=RuntimeError("offline router refused"),
+        )
+        res_err = cli.run_evidence_interview(
+            site_url="https://acme-qs.example.co.uk",
+            keyword="construction contract adjudication",
+            local_files=[str(site_dir)],
+            use_ai_questions=True,
+            llm_router=err_router,
+        )
+        assert res_err["interview"]["generation_mode"] == "deterministic"
+        assert "offline router refused" in res_err["interview"]["llm_fallback_reason"]
+        assert res_err["interview"]["question_count"] >= 3
+
+        # 3. Prohibited LegalAI SFT model rejected cleanly with exit code 2
+        rc_sft = cli.main(
+            [
+                "--site-url",
+                "https://acme-qs.example.co.uk",
+                "--keyword",
+                "construction contract adjudication",
+                "--use-ai-questions",
+                "--llm-model",
+                "legalai-sft-v19.6",
+            ]
+        )
+        cap = capsys.readouterr()
+        assert rc_sft == 2
+        assert "sft" in cap.err.lower()
+

@@ -271,6 +271,61 @@ def _merge_verified_evidence(
     return merged
 
 
+def _build_router_llm_callable(
+    *,
+    llm_router: Any = None,
+    llm_model: str | None = None,
+) -> tuple[Callable[[str], str] | None, str]:
+    """Build an optional `llm_callable` backed by `local_llm_router.LocalLLMRouter`.
+
+    Returns `(callable_or_none, fallback_reason)`. Never raises when no local LLM
+    provider is configured; raises `ValueError` only for invalid/prohibited model names.
+    """
+    _ensure_waterfall_scripts_on_path()
+    import local_llm_router  # noqa: PLC0415
+
+    chosen_model: str | None = None
+    if llm_model is not None:
+        if not isinstance(llm_model, str):
+            raise ValueError("--llm-model must be a string")
+        cleaned = llm_model.strip()
+        if _CTRL_CHAR_RE.search(cleaned):
+            raise ValueError("--llm-model must not contain control characters")
+        if cleaned and cleaned.lower() != "auto":
+            if local_llm_router.is_prohibited_sft_model(cleaned):
+                raise ValueError(
+                    f"Model {cleaned!r} is a LegalAI Gemini SFT model and cannot be routed via local_llm_router"
+                )
+            chosen_model = cleaned
+
+    router = llm_router if llm_router is not None else local_llm_router.LocalLLMRouter()
+    try:
+        candidates = router.select_candidates()
+    except Exception as exc:
+        return None, f"{type(exc).__name__}: {exc}"
+    if not candidates:
+        return None, "no_local_llm_provider_configured"
+
+    def _call(prompt: str) -> str:
+        res = router.complete(
+            [
+                {
+                    "role": "system",
+                    "content": (
+                        "You are a factual SEO/GEO first-party evidence interviewer. "
+                        "Return strictly valid RFC-8259 JSON only."
+                    ),
+                },
+                {"role": "user", "content": prompt},
+            ],
+            model=chosen_model,
+            temperature=0.2,
+        )
+        return str(res.get("content") or "")
+
+    return _call, ""
+
+
 def run_evidence_interview(
     *,
     site_url: str,
@@ -284,6 +339,9 @@ def run_evidence_interview(
     verify_extracted: bool = False,
     vault_dir: str | os.PathLike[str] | None = None,
     export_evidence: str | os.PathLike[str] | None = None,
+    use_ai_questions: bool = False,
+    llm_model: str | None = None,
+    llm_router: Any = None,
     fetcher: Callable[[str, float], tuple[int, Mapping[str, str], str]] | None = None,
     llm_callable: Callable[[str], Any] | None = None,
     input_fn: Callable[[str], str] = input,
@@ -359,14 +417,23 @@ def run_evidence_interview(
     extracted_candidates = list(extraction.get("extracted_evidence") or [])
 
     # 4. Generate tailored, per-website, per-keyword interview questions
+    active_llm_callable = llm_callable
+    router_fallback_reason = ""
+    if active_llm_callable is None and use_ai_questions:
+        active_llm_callable, router_fallback_reason = _build_router_llm_callable(
+            llm_router=llm_router,
+            llm_model=llm_model,
+        )
+
     interview = eie.generate_tailored_questions(
         norm_site_url,
         clean_keyword,
         site_profile,
         extracted_candidates,
         existing_vault_items,
-        llm_callable=llm_callable,
+        llm_callable=active_llm_callable,
     )
+    llm_fallback_reason = str(interview.get("llm_fallback_reason") or router_fallback_reason or "")
     questions = list(interview.get("questions") or [])
     site_type = str(interview.get("site_type") or site_profile.get("site_type") or "general")
     required_categories = list(interview.get("required_categories") or [])
@@ -486,7 +553,9 @@ def run_evidence_interview(
             "verified_extracted_count": len(verified_extracted),
         },
         "interview": {
+            "use_ai_questions": bool(use_ai_questions),
             "generation_mode": interview.get("generation_mode"),
+            "llm_fallback_reason": llm_fallback_reason,
             "question_count": len(questions),
             "answers_collected": len(qa_pairs),
             "questions": questions,
@@ -511,7 +580,7 @@ def format_human_summary(report: Mapping[str, Any]) -> str:
     lines = [
         f"Local Evidence Interview CLI — {report.get('domain')} | keyword={report.get('keyword')!r}",
         f"  site_type={report.get('site_type')} pages={ing.get('pages_ingested')} "
-        f"questions={iv.get('question_count')} answers={iv.get('answers_collected')} "
+        f"questions={iv.get('question_count')} ({iv.get('generation_mode')}) answers={iv.get('answers_collected')} "
         f"verified_evidence={comp.get('evidence_count')}",
         f"  L4-904={gate.get('l4_904_status')} | L6-501={gate.get('l6_501_status')} "
         f"({gate.get('l6_501_score')}) | L6-502={gate.get('l6_502_status')}",
@@ -574,6 +643,19 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Optional output path for canonical verified first_party_evidence.json.",
     )
     parser.add_argument(
+        "--use-ai-questions",
+        action="store_true",
+        help=(
+            "Use local_llm_router to author live AI site-specific follow-up questions "
+            "(gracefully falls back to deterministic site-specific questions if no provider is configured)."
+        ),
+    )
+    parser.add_argument(
+        "--llm-model",
+        default=None,
+        help="Optional model override for --use-ai-questions (e.g. ollama/qwen2.5:7b or deepseek-chat).",
+    )
+    parser.add_argument(
         "--require-ready",
         action="store_true",
         help="Exit 1 if L4-904 readiness gate is not PASS (default exits 0 after discovery/export).",
@@ -602,6 +684,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             verify_extracted=args.verify_extracted,
             vault_dir=args.vault_dir,
             export_evidence=args.export_evidence,
+            use_ai_questions=args.use_ai_questions,
+            llm_model=args.llm_model,
         )
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)

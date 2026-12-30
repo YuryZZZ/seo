@@ -556,3 +556,209 @@ def test_validation_method_guards_and_malformed_inputs(tmp_path: Path) -> None:
     assert rls.dispatch_local_request(smod, store, "GET", "/v2/evidence/vault?site_url=https://a.com&verified_only=maybe")[0] == 400
     assert rls.dispatch_local_request(smod, store, "DELETE", "/v2/evidence/vault?site_url=https://a.com")[0] == 400
     assert rls.dispatch_local_request(smod, store, "DELETE", "/v2/evidence/vault?fingerprint=abc")[0] == 400
+
+
+class _MockLocalLLMRouter:
+    """Offline mock standing in for `local_llm_router.LocalLLMRouter` (zero network calls)."""
+
+    def __init__(
+        self,
+        *,
+        candidates: list[str] | None = None,
+        content: str = "",
+        error: Exception | None = None,
+    ) -> None:
+        self._candidates = list(candidates) if candidates is not None else []
+        self._content = content
+        self._error = error
+        self.calls: list[dict] = []
+
+    def select_candidates(self) -> list[str]:
+        return list(self._candidates)
+
+    def complete(self, messages: list[dict], *, model: str | None = None, temperature: float = 0.2) -> dict:
+        self.calls.append({"messages": messages, "model": model, "temperature": temperature})
+        if self._error is not None:
+            raise self._error
+        return {"content": self._content, "provider": "mock_local", "model": model or "mock-model"}
+
+
+def test_ingest_use_ai_questions_live_router_and_offline_fallback(tmp_path: Path) -> None:
+    store = LocalStateStore(tmp_path / "state")
+    smod = rls.load_local_server_module(store)
+    drop_dir = _write_sample_site_files(tmp_path)
+
+    # 1. Full AI-authored mode (all missing categories covered by mocked local_llm_router)
+    full_ai_payload = json.dumps(
+        {
+            "questions": [
+                {
+                    "category": "credential",
+                    "question": "Which RICS practice registration date and senior chartership credentials back Apex Costs on NEC4 reviews?",
+                    "why_it_matters": "Proves chartered surveyor authority.",
+                    "answer_hint": "Include RICS firm number + senior surveyor names.",
+                },
+                {
+                    "category": "case_study",
+                    "question": "On the Midlands rail depot NEC4 recovery, what contract option and clause unlocked the £1.8m settlement?",
+                    "why_it_matters": "Grounds case study with contractual specificity.",
+                },
+                {
+                    "category": "process",
+                    "question": "What exact stages does Apex Costs follow between Early Warning notice and NEC4 compensation event quotation?",
+                    "why_it_matters": "Shows proprietary workflow.",
+                },
+                {
+                    "category": "testimonial",
+                    "question": "Which Tier-2 civil contractor approved quoting your 4.9/5 rating across 62 NEC4 reviews?",
+                    "why_it_matters": "Verifies social proof.",
+                },
+                {
+                    "category": "policy",
+                    "question": "What PI insurance limit and conflict-of-interest policy apply to Apex Costs NEC4 advisory mandates?",
+                    "why_it_matters": "Confirms commercial compliance.",
+                },
+                {
+                    "category": "measurement",
+                    "question": "Over which years was the 94% non-adjudication settlement rate across 180 UK NEC4 projects audited?",
+                    "why_it_matters": "Verifies metric timeframe.",
+                },
+                {
+                    "category": "pricing",
+                    "question": "What scope is included in Apex Costs fixed-fee NEC4 entitlement reviews versus hourly quantum rates?",
+                    "why_it_matters": "Answers commercial fee questions.",
+                },
+                {
+                    "category": "team",
+                    "question": "How many years of UK NEC4/JCT contract administration experience does the Apex Costs founding team hold?",
+                    "why_it_matters": "Establishes practitioner E-E-A-T.",
+                },
+            ]
+        },
+        allow_nan=False,
+    )
+    full_router = _MockLocalLLMRouter(candidates=["ollama/qwen2.5:7b"], content=full_ai_payload)
+    code_ai, resp_ai = rls.dispatch_local_request(
+        smod,
+        store,
+        "POST",
+        "/v2/evidence/ingest",
+        body={
+            "site_url": "https://apexcosts.co.uk",
+            "keyword": "NEC4 compensation event assessment",
+            "local_paths": [str(drop_dir)],
+            "use_ai_questions": True,
+            "llm_model": "ollama/qwen2.5:7b",
+        },
+        llm_router=full_router,
+    )
+    assert code_ai == 200
+    assert resp_ai["use_ai_questions"] is True
+    assert resp_ai["generation_mode"] == "ai"
+    assert resp_ai["llm_fallback_reason"] == ""
+    assert len(full_router.calls) == 1
+    assert full_router.calls[0]["model"] == "ollama/qwen2.5:7b"
+    assert all(q["source_mode"] == "ai" for q in resp_ai["questions"])
+
+    # 2. Partial AI response -> ai_with_deterministic_fill
+    partial_payload = json.dumps(
+        {
+            "questions": [
+                {
+                    "category": "credential",
+                    "question": "Confirm Apex Costs RICS Firm #081245 renewal date and scope for NEC4 advisory.",
+                    "why_it_matters": "Verifies active RICS status.",
+                }
+            ]
+        },
+        allow_nan=False,
+    )
+    partial_router = _MockLocalLLMRouter(candidates=["deepseek"], content=partial_payload)
+    code_part, resp_part = rls.dispatch_local_request(
+        smod,
+        store,
+        "POST",
+        "/v2/evidence/ingest",
+        body={
+            "site_url": "https://apexcosts.co.uk",
+            "keyword": "NEC4 compensation event assessment",
+            "local_paths": [str(drop_dir)],
+            "use_ai_questions": True,
+        },
+        llm_router=partial_router,
+    )
+    assert code_part == 200
+    assert resp_part["generation_mode"] == "ai_with_deterministic_fill"
+    source_modes = {q["source_mode"] for q in resp_part["questions"]}
+    assert source_modes == {"ai", "deterministic"}
+
+    # 3. No local LLM provider configured -> graceful deterministic fallback (zero network!)
+    empty_router = _MockLocalLLMRouter(candidates=[])
+    code_empty, resp_empty = rls.dispatch_local_request(
+        smod,
+        store,
+        "POST",
+        "/v2/evidence/ingest",
+        body={
+            "site_url": "https://apexcosts.co.uk",
+            "keyword": "NEC4 compensation event assessment",
+            "local_paths": [str(drop_dir)],
+            "use_ai_questions": True,
+        },
+        llm_router=empty_router,
+    )
+    assert code_empty == 200
+    assert resp_empty["use_ai_questions"] is True
+    assert resp_empty["generation_mode"] == "deterministic"
+    assert resp_empty["llm_fallback_reason"] == "no_local_llm_provider_configured"
+    assert len(empty_router.calls) == 0
+    assert len(resp_empty["questions"]) >= 3
+    assert any("Apex Costs" in q["question"] for q in resp_empty["questions"])
+
+    # 4. Router runtime error -> graceful deterministic fallback with error reason recorded
+    failing_router = _MockLocalLLMRouter(
+        candidates=["ollama/qwen2.5:7b"],
+        error=RuntimeError("mocked provider timeout"),
+    )
+    code_err, resp_err = rls.dispatch_local_request(
+        smod,
+        store,
+        "POST",
+        "/v2/evidence/ingest",
+        body={
+            "site_url": "https://apexcosts.co.uk",
+            "keyword": "NEC4 compensation event assessment",
+            "local_paths": [str(drop_dir)],
+            "use_ai_questions": True,
+        },
+        llm_router=failing_router,
+    )
+    assert code_err == 200
+    assert resp_err["generation_mode"] == "deterministic"
+    assert "mocked provider timeout" in resp_err["llm_fallback_reason"]
+    assert len(resp_err["questions"]) >= 3
+
+    # 5. Invalid use_ai_questions type & prohibited SFT model -> 400
+    c_bad_flag, _ = rls.dispatch_local_request(
+        smod,
+        store,
+        "POST",
+        "/v2/evidence/ingest",
+        body={"site_url": "https://apexcosts.co.uk", "use_ai_questions": "yes"},
+    )
+    assert c_bad_flag == 400
+
+    c_bad_sft, r_bad_sft = rls.dispatch_local_request(
+        smod,
+        store,
+        "POST",
+        "/v2/evidence/ingest",
+        body={
+            "site_url": "https://apexcosts.co.uk",
+            "use_ai_questions": True,
+            "llm_model": "legalai-sft-v19.6",
+        },
+    )
+    assert c_bad_sft == 400
+    assert "SFT" in r_bad_sft["error"]
+

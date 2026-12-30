@@ -871,6 +871,30 @@ def handle_evidence_ingest_request(
         }
     timeout_seconds = float(raw_timeout)
 
+    raw_use_ai = body.get("use_ai_questions")
+    if raw_use_ai is None and "use_llm" in body:
+        raw_use_ai = body.get("use_llm")
+    if raw_use_ai is not None and not isinstance(raw_use_ai, bool):
+        return 400, {"status": "error", "error": "Field 'use_ai_questions' must be a boolean."}
+    use_ai_questions = bool(raw_use_ai) if raw_use_ai is not None else False
+
+    raw_ai_model = body.get("llm_model") if body.get("llm_model") is not None else body.get("model")
+    chosen_ai_model: str | None = None
+    if raw_ai_model is not None:
+        if not isinstance(raw_ai_model, str):
+            return 400, {"status": "error", "error": "Field 'llm_model' must be a string."}
+        cleaned_ai_model = raw_ai_model.strip()
+        if cleaned_ai_model and cleaned_ai_model.lower() != "auto":
+            if is_prohibited_sft_model(cleaned_ai_model):
+                return 400, {
+                    "status": "error",
+                    "error": (
+                        f"Model '{cleaned_ai_model}' is a LegalAI Gemini SFT model "
+                        "and cannot be routed via local_llm_router."
+                    ),
+                }
+            chosen_ai_model = cleaned_ai_model
+
     pages: list[dict[str, Any]] = []
     blocked = False
     blocked_reason = ""
@@ -913,15 +937,35 @@ def handle_evidence_ingest_request(
         state_store.save_site_evidence(norm_site_url, new_unverified_to_save, replace=False)
 
     llm_callable = None
-    if body.get("use_llm") is True and llm_router is not None and llm_router.select_candidates():
-        def _router_llm_callable(prompt: str) -> str:
-            res = llm_router.complete(
-                [{"role": "user", "content": prompt}],
-                temperature=0.2,
-            )
-            return str(res.get("content") or "")
+    router_fallback_reason = ""
+    if use_ai_questions:
+        active_router = llm_router or LocalLLMRouter()
+        try:
+            candidates = active_router.select_candidates()
+        except Exception as exc:
+            candidates = []
+            router_fallback_reason = f"{type(exc).__name__}: {exc}"
+        if candidates:
+            def _router_llm_callable(prompt: str) -> str:
+                res = active_router.complete(
+                    [
+                        {
+                            "role": "system",
+                            "content": (
+                                "You are a factual SEO/GEO first-party evidence interviewer. "
+                                "Return strictly valid RFC-8259 JSON only."
+                            ),
+                        },
+                        {"role": "user", "content": prompt},
+                    ],
+                    model=chosen_ai_model,
+                    temperature=0.2,
+                )
+                return str(res.get("content") or "")
 
-        llm_callable = _router_llm_callable
+            llm_callable = _router_llm_callable
+        elif not router_fallback_reason:
+            router_fallback_reason = "no_local_llm_provider_configured"
 
     interview = evidence_interview_engine.generate_tailored_questions(
         site_url=norm_site_url,
@@ -931,6 +975,8 @@ def handle_evidence_ingest_request(
         existing_evidence=verified_existing,
         llm_callable=llm_callable,
     )
+    if router_fallback_reason and not interview.get("llm_fallback_reason"):
+        interview = {**interview, "llm_fallback_reason": router_fallback_reason}
 
     session_keyword = keyword or "(site discovery)"
     session = state_store.save_interview_session(
@@ -960,6 +1006,9 @@ def handle_evidence_ingest_request(
         "crawl_errors": crawl_errors,
         "extracted_evidence": extracted_evidence,
         "existing_evidence": existing_evidence,
+        "use_ai_questions": use_ai_questions,
+        "generation_mode": interview["generation_mode"],
+        "llm_fallback_reason": str(interview.get("llm_fallback_reason") or ""),
         "questions": interview["questions"],
         "interview": interview,
         "session_id": session["session_id"],
