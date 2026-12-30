@@ -1,0 +1,125 @@
+<#
+.SYNOPSIS
+    Windows PowerShell launcher for the Unified Local SEO/GEO Stack (zero GCP / zero paid APIs).
+
+.DESCRIPTION
+    Thin wrapper around scripts/run_local_stack.py for all three local services:
+      1. Root SEO/GEO Framework API     (default http://127.0.0.1:8080)
+      2. Search Silo Studio & API       (default http://127.0.0.1:8081)
+      3. Waterfall Content OS v2 Runner (default http://127.0.0.1:8082)
+
+    Never calls GCP or paid third-party APIs and contains no hardcoded secrets.
+
+.EXAMPLE
+    pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1
+
+.EXAMPLE
+    pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Check -BridgeCheck -Json
+
+.EXAMPLE
+    pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Serve
+
+.EXAMPLE
+    pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Status -Json
+#>
+[CmdletBinding()]
+param(
+    [ValidateSet('Check', 'Serve', 'Status')]
+    [string]$Mode = 'Check',
+
+    [switch]$BridgeCheck,
+
+    [switch]$Json,
+
+    [ValidateNotNullOrEmpty()]
+    [string]$HostAddress = '127.0.0.1',
+
+    [ValidateRange(1, 65535)]
+    [int]$RootPort = 8080,
+
+    [ValidateRange(1, 65535)]
+    [int]$SearchSiloPort = 8081,
+
+    [ValidateRange(1, 65535)]
+    [int]$WaterfallPort = 8082,
+
+    [string]$RuntimeDir = ''
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+$scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$repoRoot = Split-Path -Parent $scriptDir
+$launcherScript = Join-Path $scriptDir 'run_local_stack.py'
+
+if (-not (Test-Path -LiteralPath $launcherScript -PathType Leaf)) {
+    throw "Local stack launcher script not found: $launcherScript"
+}
+
+$pythonCmd = Get-Command -Name 'python' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+$pythonExe = $null
+$pythonPrefixArgs = @()
+
+if ($null -ne $pythonCmd) {
+    $pythonExe = $pythonCmd.Source
+} else {
+    $venvPython = Join-Path $repoRoot '.venv\Scripts\python.exe'
+    if (Test-Path -LiteralPath $venvPython -PathType Leaf) {
+        $pythonExe = $venvPython
+    } else {
+        $pyLauncher = Get-Command -Name 'py' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($null -ne $pyLauncher) {
+            $pythonExe = $pyLauncher.Source
+            $pythonPrefixArgs = @('-3')
+        }
+    }
+}
+
+if ([string]::IsNullOrWhiteSpace($pythonExe)) {
+    throw 'Python interpreter not found on PATH (or .venv\Scripts\python.exe). Install Python 3.11+ and retry.'
+}
+
+$modeFlag = switch ($Mode) {
+    'Check'  { '--check' }
+    'Serve'  { '--serve' }
+    'Status' { '--status' }
+}
+
+$cliArgs = New-Object System.Collections.Generic.List[string]
+foreach ($prefixArg in $pythonPrefixArgs) {
+    [void]$cliArgs.Add($prefixArg)
+}
+[void]$cliArgs.Add($launcherScript)
+[void]$cliArgs.Add($modeFlag)
+
+if ($BridgeCheck.IsPresent) {
+    [void]$cliArgs.Add('--bridge-check')
+}
+if ($Json.IsPresent) {
+    [void]$cliArgs.Add('--json')
+}
+
+[void]$cliArgs.Add('--host')
+[void]$cliArgs.Add($HostAddress.Trim())
+[void]$cliArgs.Add('--root-port')
+[void]$cliArgs.Add($RootPort.ToString())
+[void]$cliArgs.Add('--search-silo-port')
+[void]$cliArgs.Add($SearchSiloPort.ToString())
+[void]$cliArgs.Add('--waterfall-port')
+[void]$cliArgs.Add($WaterfallPort.ToString())
+
+if (-not [string]::IsNullOrWhiteSpace($RuntimeDir)) {
+    [void]$cliArgs.Add('--runtime-dir')
+    [void]$cliArgs.Add($RuntimeDir)
+}
+
+Push-Location -LiteralPath $repoRoot
+try {
+    & $pythonExe @($cliArgs.ToArray())
+    $exitCode = if ($null -ne $LASTEXITCODE) { [int]$LASTEXITCODE } else { 0 }
+} finally {
+    Pop-Location
+}
+
+exit $exitCode

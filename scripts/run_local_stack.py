@@ -32,7 +32,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from typing import Any, Iterator, Mapping
+from typing import Any, Iterator, Mapping, Sequence
 import urllib.error
 import urllib.request
 
@@ -982,26 +982,210 @@ def run_status(config: StackConfig) -> dict[str, Any]:
     }
 
 
-def _terminate_children(procs: list[tuple[ServiceSpec, subprocess.Popen[Any]]], grace_seconds: float = 5.0) -> None:
-    """Terminate all running child processes gracefully, escalating to kill on timeout."""
-    for _spec, proc in procs:
-        if proc.poll() is None:
+def _subprocess_creation_kwargs() -> dict[str, Any]:
+    """Return platform-safe subprocess.Popen kwargs for clean process lifecycle teardown."""
+    if os.name == "nt":
+        flag = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        return {"creationflags": flag} if flag else {}
+    return {"start_new_session": True}
+
+
+def _normalize_proc_entries(
+    procs: Mapping[str, subprocess.Popen[Any]]
+    | Sequence[tuple[ServiceSpec | str, subprocess.Popen[Any]]]
+    | Sequence[subprocess.Popen[Any]]
+    | None,
+) -> list[tuple[str, subprocess.Popen[Any]]]:
+    """Normalize supported process collections into an ordered list of `(key, Popen)` pairs."""
+    if procs is None:
+        return []
+    if isinstance(procs, Mapping):
+        return [(str(key), proc) for key, proc in procs.items()]
+    entries: list[tuple[str, subprocess.Popen[Any]]] = []
+    for idx, item in enumerate(procs):
+        if isinstance(item, tuple) and len(item) == 2:
+            raw_key, proc = item
+            key = raw_key.key if isinstance(raw_key, ServiceSpec) else str(raw_key)
+            entries.append((key, proc))
+        elif hasattr(item, "poll"):
+            pid = getattr(item, "pid", None)
+            entries.append((f"pid_{pid}" if pid is not None else f"proc_{idx}", item))
+        else:
+            raise TypeError(f"Unsupported process entry at index {idx}: {type(item).__name__}")
+    return entries
+
+
+def wait_for_stack_ready(
+    specs: Sequence[ServiceSpec],
+    *,
+    timeout: float = 60.0,
+    poll_interval: float = 0.5,
+    procs: Mapping[str, subprocess.Popen[Any]]
+    | Sequence[tuple[ServiceSpec | str, subprocess.Popen[Any]]]
+    | Sequence[subprocess.Popen[Any]]
+    | None = None,
+) -> dict[str, Any]:
+    """Poll `probe_service_health()` until all target specs report UP, a child exits, or timeout expires."""
+    started = time.monotonic()
+    timeout_s = max(0.0, float(timeout))
+    interval_s = max(0.02, float(poll_interval))
+    deadline = started + timeout_s
+    spec_list = list(specs)
+    proc_entries = _normalize_proc_entries(procs)
+    last_probes: dict[str, dict[str, Any]] = {}
+
+    def _exited_map() -> dict[str, int]:
+        exited: dict[str, int] = {}
+        for key, proc in proc_entries:
+            rc = proc.poll()
+            if rc is not None:
+                exited[key] = rc
+        return exited
+
+    if not spec_list:
+        return {
+            "ready": True,
+            "timed_out": False,
+            "reason": "ready",
+            "exited_processes": {},
+            "elapsed_s": round(time.monotonic() - started, 3),
+            "services": last_probes,
+        }
+
+    while True:
+        exited = _exited_map()
+        if exited:
+            return {
+                "ready": False,
+                "timed_out": False,
+                "reason": "process_exited",
+                "exited_processes": exited,
+                "elapsed_s": round(time.monotonic() - started, 3),
+                "services": last_probes,
+            }
+
+        all_up = True
+        for spec in spec_list:
+            exited = _exited_map()
+            if exited:
+                return {
+                    "ready": False,
+                    "timed_out": False,
+                    "reason": "process_exited",
+                    "exited_processes": exited,
+                    "elapsed_s": round(time.monotonic() - started, 3),
+                    "services": last_probes,
+                }
+            remaining = max(0.1, deadline - time.monotonic())
+            probe_timeout = min(1.0, remaining)
+            probe = probe_service_health(spec, timeout=probe_timeout)
+            last_probes[spec.key] = probe
+            if not probe.get("up"):
+                all_up = False
+
+        exited = _exited_map()
+        if exited:
+            return {
+                "ready": False,
+                "timed_out": False,
+                "reason": "process_exited",
+                "exited_processes": exited,
+                "elapsed_s": round(time.monotonic() - started, 3),
+                "services": last_probes,
+            }
+
+        if all_up:
+            return {
+                "ready": True,
+                "timed_out": False,
+                "reason": "ready",
+                "exited_processes": {},
+                "elapsed_s": round(time.monotonic() - started, 3),
+                "services": last_probes,
+            }
+
+        now = time.monotonic()
+        if now >= deadline:
+            return {
+                "ready": False,
+                "timed_out": True,
+                "reason": "timeout",
+                "exited_processes": _exited_map(),
+                "elapsed_s": round(now - started, 3),
+                "services": last_probes,
+            }
+
+        sleep_s = min(interval_s, max(0.0, deadline - now))
+        if sleep_s > 0:
+            time.sleep(sleep_s)
+
+
+def _signal_process_tree(proc: subprocess.Popen[Any], *, force: bool) -> None:
+    """Send a gentle terminate or hard kill to a process (and POSIX process group if leader)."""
+    if proc.poll() is not None:
+        return
+    if os.name != "nt":
+        pid = getattr(proc, "pid", None)
+        if isinstance(pid, int) and pid > 0 and hasattr(os, "getpgid") and hasattr(os, "killpg"):
             try:
-                proc.terminate()
-            except OSError:
+                if os.getpgid(pid) == pid:
+                    os.killpg(pid, signal.SIGKILL if force else signal.SIGTERM)
+                    return
+            except (ProcessLookupError, PermissionError, OSError):
                 pass
-    deadline = time.monotonic() + grace_seconds
-    for _spec, proc in procs:
+    try:
+        if force:
+            proc.kill()
+        else:
+            proc.terminate()
+    except OSError:
+        pass
+
+
+def terminate_processes(
+    procs: Mapping[str, subprocess.Popen[Any]]
+    | Sequence[tuple[ServiceSpec | str, subprocess.Popen[Any]]]
+    | Sequence[subprocess.Popen[Any]],
+    *,
+    grace_seconds: float = 5.0,
+) -> dict[str, int | None]:
+    """Cleanly terminate spawned local server processes on Windows and POSIX.
+
+    Sends a gentle terminate signal first, waits up to `grace_seconds` for clean
+    shutdown, and escalates to `kill()` only for processes still alive.
+    Returns a mapping of process key -> final exit code (`proc.poll()`).
+    """
+    entries = _normalize_proc_entries(procs)
+    for _key, proc in entries:
         if proc.poll() is None:
-            remaining = max(0.05, deadline - time.monotonic())
+            _signal_process_tree(proc, force=False)
+
+    deadline = time.monotonic() + max(0.0, float(grace_seconds))
+    for _key, proc in entries:
+        if proc.poll() is None:
+            remaining = max(0.0, deadline - time.monotonic())
             try:
                 proc.wait(timeout=remaining)
-            except subprocess.TimeoutExpired:
-                try:
-                    proc.kill()
-                    proc.wait(timeout=2.0)
-                except OSError:
-                    pass
+            except (subprocess.TimeoutExpired, OSError):
+                pass
+
+    for _key, proc in entries:
+        if proc.poll() is None:
+            _signal_process_tree(proc, force=True)
+            try:
+                proc.wait(timeout=2.0)
+            except (subprocess.TimeoutExpired, OSError):
+                pass
+
+    return {key: proc.poll() for key, proc in entries}
+
+
+def _terminate_children(
+    procs: list[tuple[ServiceSpec, subprocess.Popen[Any]]],
+    grace_seconds: float = 5.0,
+) -> dict[str, int | None]:
+    """Terminate all running child processes gracefully, escalating to kill on timeout."""
+    return terminate_processes(procs, grace_seconds=grace_seconds)
 
 
 def run_serve(config: StackConfig) -> int:
@@ -1034,12 +1218,14 @@ def run_serve(config: StackConfig) -> int:
 
     procs: list[tuple[ServiceSpec, subprocess.Popen[Any]]] = []
     exit_code = 0
+    popen_kwargs = _subprocess_creation_kwargs()
     try:
         for spec in specs:
             proc = subprocess.Popen(
                 list(spec.command),
                 cwd=str(spec.cwd),
                 env=spec.env,
+                **popen_kwargs,
             )
             procs.append((spec, proc))
 
@@ -1061,7 +1247,7 @@ def run_serve(config: StackConfig) -> int:
         stop_requested = True
     finally:
         print("\n[local-stack] Stopping all local services...", flush=True)
-        _terminate_children(procs)
+        terminate_processes(procs)
         signal.signal(signal.SIGINT, prev_sigint)
         if prev_sigterm is not None and hasattr(signal, "SIGTERM"):
             signal.signal(signal.SIGTERM, prev_sigterm)
