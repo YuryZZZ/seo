@@ -3,6 +3,7 @@ FastAPI router for Core Web Vitals (CWV) & Real-User Experience (CrUX) Diagnosti
 """
 
 import logging
+import math
 from fastapi import APIRouter, HTTPException, status
 
 from src.api.cwv_engine import CWVEngine
@@ -27,6 +28,18 @@ router = cwv_router
 )
 async def diagnose_cwv(request: CWVDiagnosticRequest) -> CWVDiagnosticResponse:
     """Diagnose Core Web Vitals and identify performance bottlenecks."""
+    for field_name, val in (
+        ("lcp_ms", request.lcp_ms),
+        ("inp_ms", request.inp_ms),
+        ("cls", request.cls),
+        ("fcp_ms", request.fcp_ms),
+        ("ttfb_ms", request.ttfb_ms),
+    ):
+        if val is not None and not math.isfinite(val):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"{field_name} must be a finite numeric value.",
+            )
     try:
         return CWVEngine.diagnose(request)
     except HTTPException:
