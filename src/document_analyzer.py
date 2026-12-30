@@ -2,7 +2,7 @@ import logging
 import re
 from typing import Dict, List, Optional, Any
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from collections import Counter
 from enum import Enum
 
@@ -51,7 +51,7 @@ class DocumentAnalysis:
     topics: List[str]
     citation_blocks: List[CitationBlock]
     information_gain: str
-    timestamp: str = field(default_factory=lambda: datetime.utcnow().isoformat())
+    timestamp: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 class DocumentAnalyzer:
     def __init__(self, api_keys: Optional[Dict[str, str]] = None):

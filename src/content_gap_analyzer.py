@@ -2,7 +2,7 @@ import logging
 import json
 from typing import List, Dict, Any, Optional
 from dataclasses import dataclass, asdict
-from datetime import datetime
+from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 
@@ -236,7 +236,7 @@ class ContentGapAnalyzer:
         
         report = {
             "keyword": keyword,
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
             "total_gaps_identified": len(prioritized),
             "top_opportunities": [asdict(g) for g in prioritized[:5]],
             "recommendations": recommendations[:10],  # Top 10 recommendations

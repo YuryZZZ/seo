@@ -4,7 +4,7 @@ Provides abstract base class for all section automators
 """
 from abc import ABC, abstractmethod
 from typing import Dict, Any, List, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 import json
 
 
@@ -14,7 +14,7 @@ class BaseAutomator(ABC):
     def __init__(self, config: Optional[Dict[str, Any]] = None):
         self.config = config or {}
         self.section_id = self.__class__.__name__.replace('Automator', '')
-        self.created_at = datetime.utcnow()
+        self.created_at = datetime.now(timezone.utc)
         
     @abstractmethod
     def process(self, payload: Dict[str, Any]) -> Dict[str, Any]:
@@ -53,7 +53,7 @@ class BaseAutomator(ABC):
     
     def log(self, message: str, level: str = 'INFO'):
         """Log a message with timestamp"""
-        timestamp = datetime.utcnow().isoformat()
+        timestamp = datetime.now(timezone.utc).isoformat()
         print(f"[{timestamp}] [{self.section_id}] [{level}] {message}")
 
 
@@ -124,8 +124,8 @@ class RowPayloadTemplate:
             'anchor_texts': [],
             
             # Metadata
-            'created_at': datetime.utcnow().isoformat(),
-            'updated_at': datetime.utcnow().isoformat(),
+            'created_at': datetime.now(timezone.utc).isoformat(),
+            'updated_at': datetime.now(timezone.utc).isoformat(),
             'processing_status': 'pending',
             'errors': []
         }

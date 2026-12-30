@@ -3,7 +3,7 @@ import re
 import json
 from typing import Dict, List, Optional, Any, Set
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from urllib.parse import urljoin, urlparse
 
 logger = logging.getLogger(__name__)
@@ -198,7 +198,7 @@ class TechnicalSEOAuditor:
         
         report = {
             "site_url": self.site_url,
-            "audit_timestamp": datetime.utcnow().isoformat(),
+            "audit_timestamp": datetime.now(timezone.utc).isoformat(),
             "summary": {
                 "total_pages_crawled": total_pages,
                 "broken_links_found": len(self.broken_links),

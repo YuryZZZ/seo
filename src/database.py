@@ -1,6 +1,6 @@
 import json
 import logging
-from datetime import datetime, date
+from datetime import datetime, date, timezone
 from typing import Dict, Any, List, Optional
 from sqlalchemy import (
     create_engine, Column, Integer, String, Text, DateTime, Date, 
@@ -11,6 +11,12 @@ from sqlalchemy.exc import SQLAlchemyError
 
 # Configure logger
 logger = logging.getLogger(__name__)
+
+
+def _utc_now() -> datetime:
+    """Return a timezone-aware UTC datetime for SQLAlchemy column defaults."""
+    return datetime.now(timezone.utc)
+
 
 # Base declarative class
 Base = declarative_base()
@@ -34,8 +40,8 @@ class ContentModel(Base):
     # Workflow status (e.g., pending, generated, published, failed)
     status = Column(String(50), default="pending", index=True)
     
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=_utc_now)
+    updated_at = Column(DateTime, default=_utc_now, onupdate=_utc_now)
 
     # Relationships
     research = relationship("ResearchModel", back_populates="content", uselist=False, cascade="all, delete-orphan")
@@ -55,7 +61,7 @@ class ResearchModel(Base):
     paa_extraction = Column(JSON, default=list)
     competitor_missing_gaps = Column(JSON, default=list)
     
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=_utc_now)
 
     # Relationship back to content
     content = relationship("ContentModel", back_populates="research")
@@ -72,7 +78,7 @@ class EntityModel(Base):
     about_schema_urls = Column(JSON, default=list)
     mentions_schema_urls = Column(JSON, default=list)
     
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=_utc_now)
 
     # Relationship back to content
     content = relationship("ContentModel", back_populates="entities")
@@ -91,8 +97,8 @@ class SyndicationModel(Base):
     response = Column(JSON, default=dict)
     published_url = Column(String(1024))
     
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=_utc_now)
+    updated_at = Column(DateTime, default=_utc_now, onupdate=_utc_now)
 
     # Relationship back to content
     content = relationship("ContentModel", back_populates="syndication")
@@ -111,7 +117,7 @@ class AnalyticsModel(Base):
     ctr = Column(Float, default=0.0)
     position = Column(Float, default=0.0)
     
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=_utc_now)
 
     # Relationship back to content
     content = relationship("ContentModel", back_populates="analytics")

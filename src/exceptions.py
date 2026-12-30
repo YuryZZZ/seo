@@ -469,7 +469,7 @@ def format_error_for_logging(error: Exception) -> Dict[str, Any]:
         "error_code": "PY000",
         "message": str(error),
         "details": {},
-        "timestamp": datetime.utcnow().isoformat(),
+        "timestamp": datetime.now(timezone.utc).isoformat(),
         "category": get_error_category(error),
         "is_retryable": is_retryable_error(error),
         "retryable": is_retryable_error(error)

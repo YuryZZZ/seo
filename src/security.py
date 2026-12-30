@@ -3,13 +3,14 @@ Security utilities for Leonardo AI API client.
 Provides encryption, secure storage, and audit logging.
 """
 import os
+import re
 import hashlib
 import hmac
 import base64
 import json
 import logging
 from typing import Dict, Any, Optional, Tuple
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import secrets
 import string
 
@@ -163,10 +164,14 @@ class RequestSigner:
             Dictionary with signature headers
         """
         if timestamp is None:
-            timestamp = datetime.utcnow()
+            timestamp = datetime.now(timezone.utc)
+        elif timestamp.tzinfo is None:
+            timestamp = timestamp.replace(tzinfo=timezone.utc)
+        else:
+            timestamp = timestamp.astimezone(timezone.utc)
         
         # Create signature payload
-        timestamp_str = timestamp.isoformat() + 'Z'
+        timestamp_str = timestamp.isoformat().replace('+00:00', 'Z')
         body_str = json.dumps(body, sort_keys=True) if body else ''
         
         payload = f"{method}\n{path}\n{timestamp_str}\n{body_str}"
@@ -212,9 +217,11 @@ class RequestSigner:
         try:
             # Parse timestamp
             req_time = datetime.fromisoformat(timestamp.replace('Z', '+00:00'))
+            if req_time.tzinfo is None:
+                req_time = req_time.replace(tzinfo=timezone.utc)
             
             # Check timestamp freshness
-            age = (datetime.utcnow() - req_time).total_seconds()
+            age = (datetime.now(timezone.utc) - req_time).total_seconds()
             if age > max_age_seconds:
                 logger.warning(f"Request too old: {age} seconds")
                 return False
@@ -248,8 +255,12 @@ class RequestSigner:
     
     def _clean_old_nonces(self, max_age_minutes: int = 10) -> None:
         """Clean up old nonces."""
-        cutoff = datetime.utcnow() - timedelta(minutes=max_age_minutes)
-        old_nonces = [n for n, t in self._nonces.items() if t < cutoff]
+        cutoff = datetime.now(timezone.utc) - timedelta(minutes=max_age_minutes)
+        old_nonces = [
+            n
+            for n, t in self._nonces.items()
+            if (t if t.tzinfo is not None else t.replace(tzinfo=timezone.utc)) < cutoff
+        ]
         for nonce in old_nonces:
             del self._nonces[nonce]
 
@@ -297,7 +308,7 @@ class AuditLogger:
         
         # Create audit record
         record = {
-            'timestamp': datetime.utcnow().isoformat() + 'Z',
+            'timestamp': datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
             'event_type': event_type,
             'message': safe_message,
             'user': user,

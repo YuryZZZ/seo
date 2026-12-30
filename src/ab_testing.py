@@ -1,7 +1,7 @@
 import math
 import logging
 from typing import Dict, List, Any, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +33,7 @@ class SEOTestCase:
         self.impressions_b = 0
         self.clicks_b = 0
         
-        self.start_date = datetime.utcnow().isoformat()
+        self.start_date = datetime.now(timezone.utc).isoformat()
         self.end_date: Optional[str] = None
 
     def update_metrics(self, impressions_a: int, clicks_a: int, impressions_b: int, clicks_b: int) -> None:
@@ -242,7 +242,7 @@ class RollbackMechanism:
         
         if stats["is_significant"] and stats["relative_difference"] <= self.rollback_threshold:
             test.status = "rolled_back"
-            test.end_date = datetime.utcnow().isoformat()
+            test.end_date = datetime.now(timezone.utc).isoformat()
             rollback_triggered = True
             message = (
                 f"ROLLBACK TRIGGERED: Variant B had a statistically significant "
