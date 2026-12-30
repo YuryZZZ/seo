@@ -108,8 +108,8 @@ def test_start_local_seo_stack_ps1_declares_all_modes_and_doctor_delegation() ->
 @pytest.mark.parametrize(
     ("mode", "expected_profile", "expected_min_steps"),
     [
-        ("TestFast", "fast", 6),
-        ("TestFull", "full", 10),
+        ("TestFast", "fast", 7),
+        ("TestFull", "full", 11),
     ],
 )
 def test_start_local_seo_stack_ps1_test_modes_delegate_to_run_local_test_suite(
@@ -144,6 +144,7 @@ def test_start_local_seo_stack_ps1_test_modes_delegate_to_run_local_test_suite(
     assert payload["status"] == "dry_run"
     assert payload["zero_gcp"] is True
     assert payload["total_steps"] >= expected_min_steps
+    assert "repo_master_ast_gates" in [s["id"] for s in payload["steps"]]
 
 
 def test_readme_documents_test_fast_test_full_and_run_local_test_suite() -> None:

@@ -189,6 +189,22 @@ def build_steps(
             profiles=("fast", "full"),
         ),
         SuiteStep(
+            step_id="repo_master_ast_gates",
+            app="cross-app",
+            description="Repo-wide AST gates (zero unguarded urlparse, zero utcnow/422, local scripts)",
+            command=(
+                py,
+                "-m",
+                "pytest",
+                "tests/test_src_zero_unguarded_urlparse_gate.py",
+                "tests/test_zero_deprecation_antipatterns_gate.py",
+                "tests/test_local_scripts_zero_utcnow_gate.py",
+                "-q",
+            ),
+            cwd=repo_root,
+            profiles=("fast", "full"),
+        ),
+        SuiteStep(
             step_id="waterfall_contracts_validate",
             app="waterfall-contracts",
             description="Validate waterfall column contracts against v4.8 audit spec",
