@@ -8,6 +8,7 @@ aggregating field RUM web vitals distributions, and assessing Google Page Experi
 from __future__ import annotations
 
 import logging
+import math
 from typing import Any, Dict
 from fastapi import APIRouter, HTTPException, Response, status
 
@@ -32,6 +33,22 @@ router = APIRouter(
 )
 
 
+def _ensure_finite_floats(value: Any, label: str) -> None:
+    """Reject NaN/Infinity floats anywhere in CWV RUM payloads with HTTP 422."""
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"{label} numeric fields must be finite numbers.",
+            )
+    elif isinstance(value, dict):
+        for v in value.values():
+            _ensure_finite_floats(v, label)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            _ensure_finite_floats(item, label)
+
+
 @router.post(
     "/audit-interaction",
     response_model=SingleInteractionAuditResponse,
@@ -46,6 +63,7 @@ async def audit_single_interaction_endpoint(
     request: SingleInteractionAuditRequest,
 ) -> SingleInteractionAuditResponse:
     """Audit single user interaction sample with subpart decomposition and LoAF attribution."""
+    _ensure_finite_floats(request.model_dump(), "Interaction audit")
     try:
         return CwvRumEngine.audit_single_interaction(request)
     except HTTPException:
@@ -72,6 +90,7 @@ async def audit_rum_corpus_endpoint(
     request: RumAuditRequest,
 ) -> RumAuditResponse:
     """Audit multi-session RUM interaction dataset for CrUX-aligned INP health."""
+    _ensure_finite_floats(request.model_dump(), "RUM corpus audit")
     try:
         return CwvRumEngine.audit_rum_corpus(request)
     except HTTPException:
@@ -104,6 +123,7 @@ async def audit_loaf_endpoint(
     request: LoafAuditRequest,
 ) -> LoafAuditResponse:
     """Diagnose a collection of Long Animation Frame entries."""
+    _ensure_finite_floats(request.model_dump(), "LoAF audit")
     try:
         return CwvRumEngine.diagnose_loaf_frames(request)
     except HTTPException:
@@ -130,6 +150,7 @@ async def aggregate_rum_beacons_endpoint(
     request: RumAggregationRequest,
 ) -> RumAggregationResponse:
     """Aggregate raw CWV metric beacons and assess Google Page Experience status."""
+    _ensure_finite_floats(request.model_dump(), "RUM beacon aggregation")
     try:
         return CwvRumEngine.aggregate_cwv_beacons(request)
     except HTTPException:

@@ -1,4 +1,5 @@
-from fastapi import APIRouter, HTTPException, Query, Body
+import math
+from fastapi import APIRouter, HTTPException, Query, Body, status
 from typing import Dict, Any, Optional
 from pydantic import BaseModel, Field
 
@@ -36,6 +37,11 @@ class UpdateMetricsSchema(BaseModel):
 @router.post("", status_code=201)
 async def create_ab_test(payload: CreateABTestSchema = Body(...)):
     """Creates a new edge-rewritten SEO A/B test and outputs a Cloudflare Worker script."""
+    if not math.isfinite(payload.traffic_split) or not (0.0 <= payload.traffic_split <= 1.0):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="traffic_split must be a finite number between 0.0 and 1.0.",
+        )
     test_id = payload.test_id
     if test_id in _ab_tests_store:
         raise HTTPException(status_code=400, detail=f"A/B test with id {test_id} already exists")
@@ -98,6 +104,11 @@ async def update_ab_test_metrics(test_id: str, payload: UpdateMetricsSchema = Bo
 @router.post("/{test_id}/evaluate")
 async def evaluate_ab_test(test_id: str, rollback_threshold: float = Query(-0.15, description="Relative CTR drop to trigger rollback")):
     """Performs statistical checks and initiates automated rollback if thresholds are violated."""
+    if not math.isfinite(rollback_threshold):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="rollback_threshold must be a finite number.",
+        )
     if test_id not in _ab_tests_store:
         raise HTTPException(status_code=404, detail="A/B test not found")
 
