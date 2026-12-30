@@ -1,0 +1,2697 @@
+#!/usr/bin/env python3
+"""
+Local PC Content Studio Web UI for Enterprise Waterfall v2.
+
+Zero-dependency, single-page HTML5/CSS/JS studio served by the local Python
+runner (`GET /v2/studio`) or exported as a standalone static HTML file via CLI.
+
+Public API:
+    render_studio_html(api_base: str = "") -> str
+
+CLI:
+    python scripts/local_studio_ui.py --write-html preview_studio.html [--api-base http://127.0.0.1:8088]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+STUDIO_VERSION = "2.4.0"
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+_FIELD_LIBRARY_PATH = _REPO_ROOT / "data" / "imports" / "enterprise_v2" / "field_library_v2.json"
+
+
+def _load_column_spec_catalog() -> list[dict[str, object]]:
+    """Load compact active 60-column spec metadata (depends_on, capability_tier, required keys)."""
+    if not _FIELD_LIBRARY_PATH.exists():
+        return []
+    try:
+        raw = json.loads(_FIELD_LIBRARY_PATH.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    fields = raw.get("fields") if isinstance(raw, dict) else (raw if isinstance(raw, list) else [])
+    specs: list[dict[str, object]] = []
+    for fdef in fields:
+        if not isinstance(fdef, dict) or not fdef.get("is_active", True):
+            continue
+        ec = fdef.get("execution_config") if isinstance(fdef.get("execution_config"), dict) else {}
+        schema = fdef.get("value_json_schema") if isinstance(fdef.get("value_json_schema"), dict) else {}
+        req_keys = schema.get("required") if isinstance(schema.get("required"), list) else []
+        prop_keys = list((schema.get("properties") or {}).keys()) if isinstance(schema.get("properties"), dict) else []
+        specs.append(
+            {
+                "field_id": str(fdef.get("field_id") or ""),
+                "field_name": str(fdef.get("field_name") or ""),
+                "waterfall_level": int(fdef.get("waterfall_level") or 0),
+                "capability_tier": str(ec.get("capability_tier") or ec.get("model_alias") or "extractor_tier"),
+                "depends_on": [str(d) for d in (fdef.get("depends_on") or [])],
+                "required_schema_keys": [str(k) for k in req_keys],
+                "schema_property_keys": [str(k) for k in prop_keys[:24]],
+            }
+        )
+    return specs
+
+CONTENT_TYPE_PROFILES: tuple[tuple[str, str], ...] = (
+    ("informational_blog", "Informational Blog"),
+    ("landing_page_sales", "Landing Page / Sales"),
+    ("main_service_page", "Main Service / Core Offering Page"),
+    ("technical_deep_dive", "Technical Deep Dive"),
+)
+
+_HTML_TEMPLATE = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waterfall v2 — Local PC Content Studio</title>
+<style>
+:root {
+  --bg: #0b0f17;
+  --bg-elev: #121826;
+  --bg-card: #161e2e;
+  --bg-input: #0e1420;
+  --border: #253047;
+  --border-focus: #4f8cff;
+  --text: #e6edf7;
+  --text-muted: #93a4bd;
+  --text-dim: #6b7c97;
+  --accent: #4f8cff;
+  --accent-hover: #3b7bff;
+  --accent-soft: rgba(79, 140, 255, 0.14);
+  --ok: #22c55e;
+  --ok-soft: rgba(34, 197, 94, 0.15);
+  --warn: #f59e0b;
+  --warn-soft: rgba(245, 158, 11, 0.15);
+  --err: #ef4444;
+  --err-soft: rgba(239, 68, 68, 0.15);
+  --radius: 10px;
+  --radius-sm: 6px;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.5;
+  min-height: 100vh;
+}
+header.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  background: rgba(11, 15, 23, 0.94);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(8px);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.brand-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #4f8cff, #7c3aed);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 13px;
+  color: #fff;
+  letter-spacing: 0.02em;
+}
+.brand h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.brand .sub {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.topbar-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  color: var(--text-muted);
+}
+.pill.ok { color: var(--ok); border-color: rgba(34, 197, 94, 0.35); background: var(--ok-soft); }
+.pill.warn { color: var(--warn); border-color: rgba(245, 158, 11, 0.35); background: var(--warn-soft); }
+.pill.err { color: var(--err); border-color: rgba(239, 68, 68, 0.35); background: var(--err-soft); }
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.api-base-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 3px 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.api-base-wrap input {
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  width: 170px;
+  outline: none;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 370px minmax(0, 1fr);
+  min-height: calc(100vh - 57px);
+}
+@media (max-width: 980px) {
+  .layout { grid-template-columns: 1fr; }
+}
+aside.sidebar {
+  background: var(--bg-elev);
+  border-right: 1px solid var(--border);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+main.workspace {
+  padding: 18px 22px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.section-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+  margin: 0 0 6px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.field input[type="text"],
+.field input[type="url"],
+.field select,
+.field textarea {
+  width: 100%;
+  background: var(--bg-input);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+.field textarea {
+  resize: vertical;
+  min-height: 68px;
+}
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  border-color: var(--border-focus);
+}
+
+.toggles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 4px 0 6px;
+}
+.toggle-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text);
+  user-select: none;
+}
+.toggle-box input {
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+.btn-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.btn-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+button.btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+button.btn:hover:not(:disabled) {
+  border-color: #3d4f73;
+  background: #1c273b;
+}
+button.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+button.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+button.btn.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+button.btn.sm {
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+.status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.status-msg {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.status-msg strong { color: var(--text); }
+.download-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+}
+.tab-btn {
+  appearance: none;
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tab-btn:hover { color: var(--text); background: var(--bg-elev); }
+.tab-btn.active {
+  color: #fff;
+  background: var(--accent-soft);
+  border-color: rgba(79, 140, 255, 0.45);
+}
+
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
+  margin-bottom: 12px;
+}
+.card h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.metric {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+.metric .k {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+}
+.metric .v {
+  font-size: 18px;
+  font-weight: 700;
+  margin-top: 3px;
+}
+
+.preview-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+iframe.article-frame {
+  width: 100%;
+  min-height: 620px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #ffffff;
+}
+pre.code-box {
+  margin: 0;
+  padding: 12px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: #cfe0ff;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow: auto;
+  max-height: 540px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.stage-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.stage-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.stage-pill.active {
+  background: var(--accent-soft);
+  color: #fff;
+  border-color: var(--accent);
+}
+.search-input {
+  margin-left: auto;
+  background: var(--bg-input);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  font-size: 12px;
+  min-width: 210px;
+  outline: none;
+}
+.col-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+details.col-item {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+}
+details.col-item summary {
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.tag {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 11px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+.tag.lvl { color: #93c5fd; border-color: rgba(79, 140, 255, 0.4); }
+
+.score-bar-row {
+  display: grid;
+  grid-template-columns: 200px 1fr 56px;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+.bar-track {
+  height: 8px;
+  background: var(--bg-input);
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #4f8cff, #22c55e);
+  border-radius: 999px;
+}
+
+.cms-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.empty-state {
+  padding: 36px 20px;
+  text-align: center;
+  color: var(--text-muted);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+}
+.provider-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 20px;
+  background: var(--bg-elev);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.provider-bar-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.provider-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.file-drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  margin-bottom: 10px;
+}
+.inline-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.bundle-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.metrics-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.metrics-strip .strip-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.metrics-strip .strip-k {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+}
+.metrics-strip .strip-v {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.spec-drawer {
+  background: var(--bg-card);
+  border: 1px solid rgba(79, 140, 255, 0.45);
+  border-radius: var(--radius);
+  padding: 14px;
+  margin-bottom: 12px;
+}
+.spec-drawer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.spec-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.tier-select {
+  background: var(--bg-input);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  font-size: 12px;
+  outline: none;
+}
+table.timing-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  font-size: 12px;
+  margin-bottom: 10px;
+}
+table.timing-table th,
+table.timing-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+table.timing-table th {
+  color: var(--text-dim);
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  background: var(--bg-elev);
+}
+.artifact-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+a.artifact-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--accent);
+  text-decoration: none;
+  font-size: 11px;
+  font-weight: 600;
+}
+a.artifact-link:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.artifact-file-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+.artifact-file-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.trace-path-note {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  margin: 0 0 8px;
+  word-break: break-all;
+}
+details.trace-payload-details summary {
+  cursor: pointer;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 11px;
+  word-break: break-word;
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">W2</div>
+    <div>
+      <h1>Waterfall v2 — Local PC Content Studio</h1>
+      <div class="sub">Zero-dependency 60-column article generator &amp; CMS pack compiler</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <label class="api-base-wrap" title="Optional base URL when opened as a static HTML file">
+      <span>API</span>
+      <input id="api_base_input" type="text" placeholder="(same origin)" aria-label="API Base URL">
+    </label>
+    <span id="local_config_badge" class="pill" title="Redacted local runtime config (GET /v2/local-config)"><span class="dot"></span>Config: idle</span>
+    <span id="readiness_badge" class="pill"><span class="dot"></span>Readiness: idle</span>
+    <button type="button" class="btn sm" id="btn_system_readiness" aria-label="Check System Readiness">System Readiness</button>
+    <button type="button" class="btn sm" id="btn_wiring_audit" aria-label="Run 60-Column Wiring Audit">Column Wiring Audit</button>
+  </div>
+</header>
+
+<section id="provider_status_bar" class="provider-bar" aria-label="Live Provider Status Bar">
+  <div class="provider-bar-left">
+    <span class="section-title" style="margin:0;">Live Provider Status</span>
+    <div id="provider_chips" class="provider-chips">
+      <span class="pill">Checking local providers...</span>
+    </div>
+  </div>
+  <div class="download-group">
+    <span id="provider_bar_readiness" class="pill">System Readiness: pending</span>
+    <button type="button" class="btn sm" id="btn_refresh_providers" aria-label="Refresh Local Providers and System Readiness">Refresh Providers</button>
+  </div>
+</section>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div>
+      <div class="section-title">Article Brief (Subject-Independent)</div>
+      <form id="brief_form">
+        <div class="field">
+          <label for="keyword">Primary Keyword *</label>
+          <input id="keyword" name="keyword" type="text" required placeholder="e.g. distributed database sharding strategies">
+        </div>
+        <div class="field">
+          <label for="location">Target Market / Location</label>
+          <input id="location" name="location" type="text" placeholder="e.g. Global / United States">
+        </div>
+        <div class="field">
+          <label for="site_base_url">Site Base URL</label>
+          <input id="site_base_url" name="site_base_url" type="url" placeholder="https://www.yoursite.org">
+        </div>
+        <div class="field">
+          <label for="content_type_profile">Content Type Profile</label>
+          <select id="content_type_profile" name="content_type_profile">
+__CONTENT_TYPE_OPTIONS__
+          </select>
+        </div>
+        <div class="field">
+          <label for="overall_site_description">Overall Site Description</label>
+          <textarea id="overall_site_description" name="overall_site_description" placeholder="Describe your publication, brand authority, audience, and editorial positioning..."></textarea>
+        </div>
+        <div class="field">
+          <label for="page_topics_and_outcome">Page Topics &amp; Desired Outcome</label>
+          <textarea id="page_topics_and_outcome" name="page_topics_and_outcome" placeholder="Key subtopics, evidence/frameworks to cover, and desired reader action..."></textarea>
+        </div>
+
+        <div class="toggles">
+          <label class="toggle-box" for="dry_run">
+            <input id="dry_run" name="dry_run" type="checkbox" checked>
+            <span>Dry Run (offline)</span>
+          </label>
+          <label class="toggle-box" for="defer_media">
+            <input id="defer_media" name="defer_media" type="checkbox" checked>
+            <span>Defer Media (L5)</span>
+          </label>
+        </div>
+
+        <div class="btn-stack">
+          <button type="submit" class="btn primary" id="btn_generate" aria-label="Generate Masterpiece Article (Ctrl+Enter)" title="Shortcut: Ctrl+Enter">Generate Masterpiece (Ctrl+Enter)</button>
+          <div class="btn-row">
+            <button type="button" class="btn" id="btn_pre_publish_gate" aria-label="Run Pre-Publish Gate">Pre-Publish Gate</button>
+            <button type="button" class="btn" id="btn_compile_cms" aria-label="Compile CMS Export Pack">Compile CMS Pack</button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <div class="card" style="margin-bottom:0;">
+      <h3>Local Server Diagnostics</h3>
+      <div id="readiness_summary" class="status-msg">Click <strong>System Readiness</strong> or <strong>Column Wiring Audit</strong> to inspect the local runner.</div>
+    </div>
+  </aside>
+
+  <main class="workspace">
+    <div class="status-bar">
+      <div id="status_message" class="status-msg">Ready. Fill in any subject brief and click <strong>Generate Masterpiece</strong>.</div>
+      <div class="download-group">
+        <button type="button" class="btn sm" id="btn_dl_json" aria-label="Download Masterpiece JSON" disabled>Download JSON</button>
+        <button type="button" class="btn sm" id="btn_dl_html" aria-label="Download Rendered SSR HTML" disabled>Download HTML</button>
+        <button type="button" class="btn sm" id="btn_dl_md" aria-label="Download Article Markdown" disabled>Download Markdown</button>
+      </div>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Studio Output Views">
+      <button type="button" class="tab-btn active" data-tab="preview" role="tab" aria-selected="true" aria-label="Rendered Article Preview Tab">Rendered Article Preview</button>
+      <button type="button" class="tab-btn" data-tab="waterfall" role="tab" aria-selected="false" aria-label="60-Column Waterfall Inspector Tab">60-Column Waterfall Inspector (L1–L7)</button>
+      <button type="button" class="tab-btn" data-tab="seo" role="tab" aria-selected="false" aria-label="SEO Head and JSON-LD Tab">SEO Head &amp; JSON-LD</button>
+      <button type="button" class="tab-btn" data-tab="gate" role="tab" aria-selected="false" aria-label="Pre-Publish Gate and Scores Tab">Pre-Publish Gate &amp; Scores</button>
+      <button type="button" class="tab-btn" data-tab="cms" role="tab" aria-selected="false" aria-label="CMS Export Tab">CMS Export (WordPress / Webflow / Shopify / Next.js)</button>
+      <button type="button" class="tab-btn" data-tab="batch" role="tab" aria-selected="false" aria-label="CSV and Excel Batch Runner Tab">CSV / Excel Batch Runner</button>
+      <button type="button" class="tab-btn" data-tab="library" role="tab" aria-selected="false" aria-label="Saved Local Articles Library and Traces Tab">Saved Local Articles Library &amp; Traces</button>
+      <button type="button" class="tab-btn" data-tab="graphs" role="tab" aria-selected="false" aria-label="Local Graphs Tab">Local Graphs</button>
+    </nav>
+
+    <section id="panel_preview" class="tab-panel active" role="tabpanel">
+      <div class="preview-toolbar">
+        <div class="download-group">
+          <button type="button" class="btn sm primary" id="btn_mode_html" aria-label="Show Rendered SSR HTML">Rendered SSR HTML</button>
+          <button type="button" class="btn sm" id="btn_mode_md" aria-label="Show Markdown Source">Markdown Source</button>
+          <button type="button" class="btn sm" id="btn_mode_raw_html" aria-label="Show Raw HTML Source">Raw HTML Source</button>
+        </div>
+        <span id="preview_stats" class="pill">No article generated yet</span>
+      </div>
+      <div id="article_metrics_strip" class="metrics-strip" aria-label="Live Article Metrics Strip">
+        <div class="strip-item">
+          <span class="strip-k">Word Count</span>
+          <span class="strip-v" id="metric_word_count">—</span>
+        </div>
+        <div class="strip-item">
+          <span class="strip-k">Reading Time</span>
+          <span class="strip-v" id="metric_reading_time">—</span>
+        </div>
+        <div class="strip-item">
+          <span class="strip-k">H1 / H2 / H3 Outline Check</span>
+          <span class="strip-v" id="metric_outline_check">—</span>
+        </div>
+        <div class="strip-item">
+          <span class="strip-k">JSON-LD Types</span>
+          <span class="strip-v" id="metric_jsonld_types"><span class="tag">None yet</span></span>
+        </div>
+      </div>
+      <div id="preview_empty" class="empty-state">
+        Run <strong>Generate Masterpiece</strong> to inspect the rendered SSR HTML article and Markdown deliverable.
+      </div>
+      <iframe id="article_iframe" class="article-frame" sandbox="allow-same-origin" title="Rendered Article Preview" style="display:none;"></iframe>
+      <pre id="article_source" class="code-box" style="display:none;"></pre>
+    </section>
+
+    <section id="panel_waterfall" class="tab-panel" role="tabpanel">
+      <div class="stage-pills" id="stage_filter_bar">
+        <button type="button" class="stage-pill active" data-stage="ALL" aria-label="Show All Waterfall Stages">All Stages</button>
+        <button type="button" class="stage-pill" data-stage="L1" aria-label="Filter Stage L1 Columns">L1</button>
+        <button type="button" class="stage-pill" data-stage="L2" aria-label="Filter Stage L2 Columns">L2</button>
+        <button type="button" class="stage-pill" data-stage="L3" aria-label="Filter Stage L3 Columns">L3</button>
+        <button type="button" class="stage-pill" data-stage="L4" aria-label="Filter Stage L4 Columns">L4</button>
+        <button type="button" class="stage-pill" data-stage="L5" aria-label="Filter Stage L5 Columns">L5</button>
+        <button type="button" class="stage-pill" data-stage="L6" aria-label="Filter Stage L6 Columns">L6</button>
+        <button type="button" class="stage-pill" data-stage="L7" aria-label="Filter Stage L7 Columns">L7</button>
+        <select id="col_tier_filter" class="tier-select" aria-label="Filter by capability tier">
+          <option value="ALL">All Capability Tiers</option>
+          <option value="reasoning_tier">reasoning_tier</option>
+          <option value="writer_tier">writer_tier</option>
+          <option value="extractor_tier">extractor_tier</option>
+          <option value="judge_tier">judge_tier</option>
+          <option value="deterministic_tool_tier">deterministic_tool_tier</option>
+        </select>
+        <input id="col_search" class="search-input" type="text" placeholder="Filter by column ID, name, or schema key..." aria-label="Search 60 waterfall columns">
+      </div>
+      <div id="waterfall_summary" class="metrics-grid"></div>
+      <div id="spec_explorer_drawer" class="spec-drawer" aria-label="60-Column Spec Explorer Detail Drawer">
+        <div class="spec-drawer-head">
+          <div>
+            <span class="section-title" style="margin:0;">60-Column Spec Explorer</span>
+            <div id="spec_selected_title" style="font-size:14px;font-weight:700;margin-top:2px;">Select any column below to inspect depends_on, capability_tier, and required JSON Schema keys.</div>
+          </div>
+          <button type="button" class="btn sm" id="btn_close_spec_drawer" aria-label="Clear Column Spec Selection">Clear Selection</button>
+        </div>
+        <div class="metrics-grid" style="margin-bottom:10px;">
+          <div class="metric">
+            <div class="k">Capability Tier</div>
+            <div class="v" id="spec_capability_tier" style="font-size:13px;">—</div>
+          </div>
+          <div class="metric">
+            <div class="k">Upstream Dependencies (depends_on)</div>
+            <div id="spec_depends_on" class="spec-chip-list"><span class="tag">None</span></div>
+          </div>
+          <div class="metric">
+            <div class="k">Required JSON Schema Keys</div>
+            <div id="spec_required_keys" class="spec-chip-list"><span class="tag">None</span></div>
+          </div>
+        </div>
+        <pre id="spec_detail_json" class="code-box" style="max-height:220px;">Click "Inspect Spec" on any L1–L7 column card to view its full contract and live output.</pre>
+      </div>
+      <div id="waterfall_columns" class="col-list">
+        <div class="empty-state">Generate an article or run <strong>Column Wiring Audit</strong> to inspect all L1–L7 columns.</div>
+      </div>
+    </section>
+
+    <section id="panel_seo" class="tab-panel" role="tabpanel">
+      <div id="seo_meta_cards" class="metrics-grid"></div>
+      <div class="card">
+        <h3>Extracted &lt;head&gt; Meta &amp; Link Tags</h3>
+        <pre id="seo_head_code" class="code-box">Generate an article to inspect SEO head tags.</pre>
+      </div>
+      <div class="card">
+        <h3>Extracted JSON-LD @graph</h3>
+        <pre id="seo_jsonld_code" class="code-box">Generate an article to inspect JSON-LD structured data.</pre>
+      </div>
+    </section>
+
+    <section id="panel_gate" class="tab-panel" role="tabpanel">
+      <div id="score_metrics" class="metrics-grid"></div>
+      <div class="card">
+        <h3>Masterpiece Sub-Scores</h3>
+        <div id="score_bars" class="status-msg">Generate an article to view composite and sub-scores.</div>
+      </div>
+      <div class="card">
+        <h3>Pre-Publish Gate Report</h3>
+        <pre id="gate_json" class="code-box">Click "Pre-Publish Gate" after generating an article to run the full HTML/prose/schema publish gate.</pre>
+      </div>
+      <div class="card">
+        <h3>Human Review Approval (POST /v2/approve-human-review)</h3>
+        <div class="inline-form-grid">
+          <div class="field" style="margin-bottom:0;">
+            <label for="review_approved_by">Approved By *</label>
+            <input id="review_approved_by" name="review_approved_by" type="text" placeholder="e.g. editorial-reviewer@domain.org">
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="review_target_ref">Target Reference (Slug / Bundle)</label>
+            <input id="review_target_ref" name="review_target_ref" type="text" placeholder="Auto-filled from keyword or Saved Library">
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="review_notes">Review Notes</label>
+            <input id="review_notes" name="review_notes" type="text" placeholder="Verified claims, links, and schema compliance">
+          </div>
+        </div>
+        <div class="preview-toolbar" style="margin-top:8px;">
+          <label class="toggle-box" for="review_checklist_verified">
+            <input id="review_checklist_verified" name="review_checklist_verified" type="checkbox" checked>
+            <span>Editorial checklist verified</span>
+          </label>
+          <button type="button" class="btn primary sm" id="btn_approve_human_review" aria-label="Approve Human Review">Approve Human Review</button>
+        </div>
+        <pre id="approval_receipt_json" class="code-box">No human review approval recorded in this session yet.</pre>
+      </div>
+    </section>
+
+    <section id="panel_cms" class="tab-panel" role="tabpanel">
+      <div class="card" id="cms_release_pack_card" aria-label="Release Pack Preview Summary">
+        <div class="spec-drawer-head" style="margin-bottom:8px;">
+          <h3 style="margin:0;">Release Pack Preview (Draft-Safe Local Artifacts)</h3>
+          <span id="cms_release_pack_badge" class="pill">Draft-Safe • Zero Auto-Publish</span>
+        </div>
+        <div id="cms_release_pack_list" class="metrics-grid" style="margin-bottom:0;">
+          <div class="metric"><div class="k">WordPress</div><div class="v" style="font-size:12px;">wordpress_post.json</div></div>
+          <div class="metric"><div class="k">Webflow</div><div class="v" style="font-size:12px;">webflow_item.json</div></div>
+          <div class="metric"><div class="k">Shopify</div><div class="v" style="font-size:12px;">shopify_article.json</div></div>
+          <div class="metric"><div class="k">Next.js</div><div class="v" style="font-size:12px;">nextjs_page.mdx</div></div>
+          <div class="metric"><div class="k">Sitemap</div><div class="v" style="font-size:12px;">sitemap.xml</div></div>
+          <div class="metric"><div class="k">Robots</div><div class="v" style="font-size:12px;">robots.txt</div></div>
+          <div class="metric"><div class="k">2026 GEO</div><div class="v" style="font-size:12px;">llms.txt</div></div>
+        </div>
+      </div>
+      <div class="cms-subtabs" id="cms_target_tabs">
+        <button type="button" class="stage-pill active" data-cms="wordpress_rest_v2" aria-label="Select WordPress CMS Payload">WordPress</button>
+        <button type="button" class="stage-pill" data-cms="webflow_cms_v2" aria-label="Select Webflow CMS Payload">Webflow</button>
+        <button type="button" class="stage-pill" data-cms="shopify_os2" aria-label="Select Shopify CMS Payload">Shopify</button>
+        <button type="button" class="stage-pill" data-cms="nextjs_app_router" aria-label="Select Next.js CMS Payload">Next.js</button>
+        <button type="button" class="btn sm" id="btn_copy_cms" aria-label="Copy Active CMS Payload" style="margin-left:auto;">Copy Active CMS Payload</button>
+      </div>
+      <pre id="cms_json" class="code-box">Click "Compile CMS Pack" after generating an article to compile draft-safe WordPress, Webflow, Shopify, and Next.js payloads.</pre>
+    </section>
+
+    <section id="panel_batch" class="tab-panel" role="tabpanel">
+      <div class="card">
+        <h3>CSV / Excel (.xlsx) Batch Upload &amp; Runner</h3>
+        <div class="file-drop">
+          <div>
+            <label for="batch_file_input" style="font-weight:600;display:block;margin-bottom:4px;">Upload .csv or .xlsx Workbook</label>
+            <input id="batch_file_input" name="batch_file_input" type="file" accept=".csv,.xlsx">
+            <span id="batch_file_status" class="status-msg" style="margin-left:8px;">No file selected (or paste CSV below).</span>
+          </div>
+          <button type="button" class="btn sm" id="btn_load_sample_csv" aria-label="Load Sample 2-Row CSV">Load Sample 2-Row CSV</button>
+        </div>
+        <div class="field">
+          <label for="batch_csv_text">CSV Rows (optional if uploading .xlsx)</label>
+          <textarea id="batch_csv_text" name="batch_csv_text" style="min-height:110px;font-family:var(--mono);font-size:12px;" placeholder="content_type_profile,keyword,location,site_base_url,overall_site_description,page_topics_and_outcome"></textarea>
+        </div>
+        <div class="preview-toolbar">
+          <div class="download-group">
+            <label class="toggle-box" for="batch_dry_run">
+              <input id="batch_dry_run" name="batch_dry_run" type="checkbox" checked>
+              <span>Batch Dry Run</span>
+            </label>
+            <label class="toggle-box" for="batch_defer_media">
+              <input id="batch_defer_media" name="batch_defer_media" type="checkbox" checked>
+              <span>Defer Media</span>
+            </label>
+            <label class="api-base-wrap" for="batch_max_rows">
+              <span>Max Rows</span>
+              <input id="batch_max_rows" name="batch_max_rows" type="text" value="25" style="width:48px;">
+            </label>
+          </div>
+          <div class="download-group">
+            <button type="button" class="btn primary sm" id="btn_run_batch" aria-label="Run CSV or Excel Batch">Run CSV / Excel Batch</button>
+            <button type="button" class="btn sm" id="btn_dl_batch_csv" aria-label="Download 63-Column CSV Export" disabled>Download 63-Col CSV</button>
+            <button type="button" class="btn sm" id="btn_dl_batch_xlsx" aria-label="Download 63-Column XLSX Export" disabled>Download 63-Col XLSX</button>
+            <button type="button" class="btn sm" id="btn_dl_batch_json" aria-label="Download Batch Summary JSON" disabled>Download Batch JSON</button>
+          </div>
+        </div>
+      </div>
+      <div id="batch_metrics" class="metrics-grid"></div>
+      <div class="card">
+        <h3>Batch Execution Summary (63-Column Export)</h3>
+        <pre id="batch_result_json" class="code-box">Upload a .csv or .xlsx file (or load the sample CSV) and click "Run CSV / Excel Batch".</pre>
+      </div>
+    </section>
+
+    <section id="panel_library" class="tab-panel" role="tabpanel">
+      <div class="preview-toolbar">
+        <div class="download-group">
+          <button type="button" class="btn primary sm" id="btn_refresh_library" aria-label="Refresh Saved Local Articles Library">Refresh Saved Local Library</button>
+          <button type="button" class="btn sm" id="btn_library_open_review" aria-label="Open Human Review Approval Form">Open Human Review Approval</button>
+        </div>
+        <span id="library_source_badge" class="pill">Source: not loaded</span>
+      </div>
+      <div id="library_metrics" class="metrics-grid"></div>
+      <div id="published_artifacts_card" class="card">
+        <h3>Published Artifacts &amp; Local Traces — Published Artifacts (Preview &amp; Download)</h3>
+        <div id="library_bundles" class="col-list" style="margin-bottom:12px;">
+          <div class="empty-state">Click <strong>Refresh Saved Local Library</strong> to list saved local article bundles from <code>GET /v2/published-artifacts</code>.</div>
+        </div>
+        <table id="published_artifacts_table" class="timing-table" aria-label="Published Artifacts Table">
+          <thead>
+            <tr>
+              <th>Artifact Path</th>
+              <th>Kind / Bucket</th>
+              <th>Size</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="published_artifacts_body">
+            <tr><td colspan="4" style="color:var(--text-muted);">Refresh Saved Local Library to inspect individual artifact Preview &amp; Download links from <code>GET /v2/published-artifacts</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div id="local_traces_card" class="card">
+        <div class="preview-toolbar">
+          <div class="download-group">
+            <h3 style="margin:0;margin-right:8px;align-self:center;">Offline Langfuse Traces (Local Traces)</h3>
+            <button type="button" class="btn primary sm" id="btn_refresh_local_traces" aria-label="Refresh Offline Langfuse Traces">Refresh Local Traces</button>
+            <label class="api-base-wrap" for="local_traces_limit">
+              <span>Limit</span>
+              <select id="local_traces_limit" name="local_traces_limit" class="tier-select" style="border:none;padding:2px 4px;" aria-label="Local Traces Limit">
+                <option value="20">20</option>
+                <option value="50" selected>50</option>
+                <option value="100">100</option>
+                <option value="200">200</option>
+              </select>
+            </label>
+          </div>
+          <span id="local_traces_badge" class="pill">Traces: not loaded</span>
+        </div>
+        <div id="local_traces_path" class="trace-path-note">Trace file: (not loaded yet)</div>
+        <table id="local_traces_table" class="timing-table" aria-label="Offline Langfuse Traces Table">
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Path / Event Type</th>
+              <th>Payload Summary</th>
+            </tr>
+          </thead>
+          <tbody id="local_traces_body">
+            <tr><td colspan="3" style="color:var(--text-muted);">Click <strong>Refresh Local Traces</strong> to inspect persisted offline traces from <code>GET /v2/local/traces?limit=50</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="panel_graphs" class="tab-panel" role="tabpanel">
+      <div class="card">
+        <h3>Local Langflow DAG Runner (Zero-Cloud In-Process Execution)</h3>
+        <div class="preview-toolbar">
+          <div class="download-group">
+            <button type="button" class="btn sm" id="btn_list_local_graphs" aria-label="Refresh Local Langflow Graphs">Refresh Local Graphs</button>
+            <button type="button" class="btn primary sm" id="btn_run_article_graph" aria-label="Run 6-Node Article Masterpiece Graph">Run Article Graph (6-Node DAG)</button>
+          </div>
+          <span id="graph_promotion_verdict" class="pill">Promotion Verdict: not run</span>
+        </div>
+        <div class="inline-form-grid" style="margin-top:8px;">
+          <div class="field" style="margin-bottom:0;">
+            <label for="graph_council_field_id">Council Target Field ID</label>
+            <select id="graph_council_field_id" name="graph_council_field_id">
+              <option value="L2-101" selected>L2-101</option>
+            </select>
+          </div>
+          <div class="field" style="margin-bottom:0;justify-content:flex-end;">
+            <label class="toggle-box" for="graph_dry_run">
+              <input id="graph_dry_run" name="graph_dry_run" type="checkbox" checked>
+              <span>Graph Dry Run (offline)</span>
+            </label>
+          </div>
+          <div class="field" style="margin-bottom:0;justify-content:flex-end;">
+            <button type="button" class="btn primary sm" id="btn_run_council_graph" aria-label="Run 5-Model Council Graph">Run 5-Model Council Graph</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="graphs_inventory_grid" class="metrics-grid"></div>
+
+      <div class="card">
+        <h3>Per-Node Execution Timings</h3>
+        <table id="graph_timings_table" class="timing-table">
+          <thead>
+            <tr>
+              <th>Node ID</th>
+              <th>Status</th>
+              <th>Elapsed (ms)</th>
+            </tr>
+          </thead>
+          <tbody id="graph_timings_body">
+            <tr><td colspan="3" style="color:var(--text-muted);">Run the Article Graph or 5-Model Council Graph to view per-node timings.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h3>Local Graph Result Payload</h3>
+        <pre id="graph_result_json" class="code-box">Click "Refresh Local Graphs", "Run Article Graph", or "Run 5-Model Council Graph".</pre>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const DEFAULT_API_BASE = __API_BASE_JSON__;
+  const COLUMN_SPEC_CATALOG = __COLUMN_SPECS_JSON__;
+  const SPEC_BY_ID = {};
+  (Array.isArray(COLUMN_SPEC_CATALOG) ? COLUMN_SPEC_CATALOG : []).forEach((s) => {
+    if (s && s.field_id) SPEC_BY_ID[s.field_id] = s;
+  });
+
+  const state = {
+    lastMasterpiece: null,
+    lastGate: null,
+    lastCmsPack: null,
+    lastWiringAudit: null,
+    lastReadiness: null,
+    lastLocalProviders: null,
+    lastBatchResult: null,
+    batchXlsxBase64: "",
+    batchFilename: "",
+    lastLibrary: null,
+    lastLocalTraces: null,
+    lastApproval: null,
+    previewMode: "html",
+    activeStage: "ALL",
+    activeTier: "ALL",
+    selectedSpecCol: "",
+    activeCmsTarget: "wordpress_rest_v2"
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const apiBaseInput = $("api_base_input");
+  apiBaseInput.value = DEFAULT_API_BASE;
+
+  function apiUrl(path) {
+    const base = (apiBaseInput.value || "").trim().replace(/\\/+$/, "");
+    return base ? base + path : path;
+  }
+
+  function setStatus(htmlMsg) {
+    $("status_message").innerHTML = htmlMsg;
+  }
+
+  function escHtml(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  async function apiFetch(path, options) {
+    const res = await fetch(apiUrl(path), options);
+    const text = await res.text();
+    let data = {};
+    try { data = text ? JSON.parse(text) : {}; } catch (_) { data = { raw_text: text }; }
+    if (!res.ok) {
+      const errMsg = data.error || data.message || ("HTTP " + res.status);
+      throw new Error(errMsg);
+    }
+    return data;
+  }
+
+  function collectBriefPayload() {
+    const profile = $("content_type_profile").value;
+    return {
+      keyword: $("keyword").value.trim(),
+      location: $("location").value.trim(),
+      site_base_url: $("site_base_url").value.trim(),
+      overall_site_description: $("overall_site_description").value.trim(),
+      page_topics_and_outcome: $("page_topics_and_outcome").value.trim(),
+      content_type_profile: profile,
+      content_type: profile,
+      dry_run: $("dry_run").checked,
+      defer_media: $("defer_media").checked,
+      include_pipeline_result: true
+    };
+  }
+
+  function slugify(str) {
+    return (str || "article").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64) || "article";
+  }
+
+  function triggerDownload(filename, content, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  // Tab switching
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.getAttribute("data-tab");
+      document.querySelectorAll(".tab-btn").forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      document.querySelectorAll(".tab-panel").forEach((p) => {
+        p.classList.toggle("active", p.id === "panel_" + target);
+      });
+      if (target === "library") {
+        if (!state.lastLibrary) runLoadLibrary();
+        if (!state.lastLocalTraces) runLoadLocalTraces(true);
+      }
+    });
+  });
+
+  function collectJsonLdTypes(node, acc) {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      node.forEach((item) => collectJsonLdTypes(item, acc));
+      return;
+    }
+    if (node["@type"]) {
+      const t = node["@type"];
+      if (Array.isArray(t)) {
+        t.forEach((x) => { if (x) acc.add(String(x)); });
+      } else {
+        acc.add(String(t));
+      }
+    }
+    if (Array.isArray(node["@graph"])) {
+      node["@graph"].forEach((item) => collectJsonLdTypes(item, acc));
+    }
+  }
+
+  function renderArticleMetricsStrip(htmlStr, mdStr) {
+    const words = mdStr
+      ? mdStr.trim().split(/\\s+/).filter(Boolean).length
+      : (htmlStr ? htmlStr.replace(/<[^>]+>/g, " ").trim().split(/\\s+/).filter(Boolean).length : 0);
+    const readMins = words ? Math.max(1, Math.ceil(words / 220)) : 0;
+
+    $("metric_word_count").textContent = words ? words.toLocaleString() + " words" : "—";
+    $("metric_reading_time").textContent = readMins ? readMins + " min read" : "—";
+
+    if (!htmlStr) {
+      $("metric_outline_check").textContent = "—";
+      $("metric_jsonld_types").innerHTML = '<span class="tag">None yet</span>';
+      return;
+    }
+
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(htmlStr, "text/html");
+    const h1Count = doc.querySelectorAll("h1").length;
+    const h2Count = doc.querySelectorAll("h2").length;
+    const h3Count = doc.querySelectorAll("h3").length;
+    const outlineOk = h1Count === 1 && h2Count >= 1;
+    const outlineCls = outlineOk ? "ok" : "warn";
+    $("metric_outline_check").innerHTML =
+      '<span class="pill ' + outlineCls + '">H1: ' + h1Count + " • H2: " + h2Count + " • H3: " + h3Count + (outlineOk ? " (OK)" : " (Check)") + "</span>";
+
+    const typeSet = new Set();
+    Array.from(doc.querySelectorAll('script[type="application/ld+json"]')).forEach((s) => {
+      try {
+        collectJsonLdTypes(JSON.parse(s.textContent || "{}"), typeSet);
+      } catch (_) {}
+    });
+    const types = Array.from(typeSet);
+    $("metric_jsonld_types").innerHTML = types.length
+      ? types.map((t) => '<span class="pill ok">' + escHtml(t) + "</span>").join("")
+      : '<span class="pill warn">No JSON-LD @type</span>';
+  }
+
+  // Preview mode switching
+  function renderPreview() {
+    const mp = state.lastMasterpiece;
+    const deliv = (mp && mp.deliverables) || {};
+    const htmlStr = deliv.masterpiece_page_ssr_html || "";
+    const mdStr = deliv.masterpiece_page_md || "";
+    const hasData = Boolean(htmlStr || mdStr);
+
+    $("preview_empty").style.display = hasData ? "none" : "block";
+    $("btn_dl_json").disabled = !mp;
+    $("btn_dl_html").disabled = !htmlStr;
+    $("btn_dl_md").disabled = !mdStr;
+
+    renderArticleMetricsStrip(htmlStr, mdStr);
+
+    if (!hasData) {
+      $("article_iframe").style.display = "none";
+      $("article_source").style.display = "none";
+      return;
+    }
+
+    const words = mdStr ? mdStr.trim().split(/\\s+/).filter(Boolean).length : 0;
+    $("preview_stats").textContent = words + " words | HTML " + htmlStr.length + " chars";
+
+    $("btn_mode_html").classList.toggle("primary", state.previewMode === "html");
+    $("btn_mode_md").classList.toggle("primary", state.previewMode === "md");
+    $("btn_mode_raw_html").classList.toggle("primary", state.previewMode === "raw_html");
+
+    if (state.previewMode === "html") {
+      $("article_iframe").style.display = "block";
+      $("article_source").style.display = "none";
+      $("article_iframe").srcdoc = htmlStr;
+    } else {
+      $("article_iframe").style.display = "none";
+      $("article_source").style.display = "block";
+      $("article_source").textContent = state.previewMode === "md" ? mdStr : htmlStr;
+    }
+  }
+
+  $("btn_mode_html").addEventListener("click", () => { state.previewMode = "html"; renderPreview(); });
+  $("btn_mode_md").addEventListener("click", () => { state.previewMode = "md"; renderPreview(); });
+  $("btn_mode_raw_html").addEventListener("click", () => { state.previewMode = "raw_html"; renderPreview(); });
+
+  // SEO Head & JSON-LD extractor
+  function renderSeoTab() {
+    const htmlStr = (state.lastMasterpiece && state.lastMasterpiece.deliverables && state.lastMasterpiece.deliverables.masterpiece_page_ssr_html) || "";
+    if (!htmlStr) return;
+
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(htmlStr, "text/html");
+    const title = (doc.querySelector("title") && doc.querySelector("title").textContent) || "(none)";
+    const desc = (doc.querySelector('meta[name="description"]') && doc.querySelector('meta[name="description"]').getAttribute("content")) || "(none)";
+    const canonical = (doc.querySelector('link[rel="canonical"]') && doc.querySelector('link[rel="canonical"]').getAttribute("href")) || "(none)";
+    const ldScripts = Array.from(doc.querySelectorAll('script[type="application/ld+json"]'));
+
+    $("seo_meta_cards").innerHTML = [
+      { k: "Title", v: title },
+      { k: "Canonical", v: canonical },
+      { k: "JSON-LD Scripts", v: String(ldScripts.length) },
+      { k: "Meta Description Len", v: String(desc === "(none)" ? 0 : desc.length) + " chars" }
+    ].map((m) => '<div class="metric"><div class="k">' + escHtml(m.k) + '</div><div class="v" style="font-size:13px;word-break:break-word;">' + escHtml(m.v) + "</div></div>").join("");
+
+    const headNodes = Array.from(doc.head.querySelectorAll("title, meta, link"));
+    $("seo_head_code").textContent = headNodes.map((n) => n.outerHTML).join("\\n") || "(no head tags found)";
+
+    const parsedLd = ldScripts.map((s) => {
+      try { return JSON.parse(s.textContent || "{}"); }
+      catch (_) { return { raw: s.textContent || "" }; }
+    });
+    $("seo_jsonld_code").textContent = parsedLd.length
+      ? JSON.stringify(parsedLd.length === 1 ? parsedLd[0] : parsedLd, null, 2)
+      : "(no application/ld+json blocks found)";
+  }
+
+  // 60-Column Waterfall Inspector (L1-L7) & Spec Explorer Drawer
+  function getMergedColumnMeta(fid, auditMap) {
+    const spec = SPEC_BY_ID[fid] || {};
+    const audit = (auditMap && auditMap[fid]) || {};
+    return {
+      field_id: fid,
+      field_name: audit.field_name || spec.field_name || "",
+      waterfall_level: audit.waterfall_level || spec.waterfall_level || 0,
+      capability_tier: audit.capability_tier || spec.capability_tier || "",
+      depends_on: Array.isArray(spec.depends_on) ? spec.depends_on : (Array.isArray(audit.depends_on) ? audit.depends_on : []),
+      required_schema_keys: Array.isArray(spec.required_schema_keys) ? spec.required_schema_keys : [],
+      schema_property_keys: Array.isArray(spec.schema_property_keys) ? spec.schema_property_keys : [],
+      audit: audit
+    };
+  }
+
+  function renderSpecDrawer(fid) {
+    state.selectedSpecCol = fid || "";
+    if (!fid) {
+      $("spec_selected_title").textContent = "Select any column below to inspect depends_on, capability_tier, and required JSON Schema keys.";
+      $("spec_capability_tier").textContent = "—";
+      $("spec_depends_on").innerHTML = '<span class="tag">None</span>';
+      $("spec_required_keys").innerHTML = '<span class="tag">None</span>';
+      $("spec_detail_json").textContent = 'Click "Inspect Spec" on any L1–L7 column card to view its full contract and live output.';
+      return;
+    }
+    const fields = (state.lastMasterpiece && state.lastMasterpiece.pipeline_result && state.lastMasterpiece.pipeline_result.fields) || {};
+    const auditCols = (state.lastWiringAudit && state.lastWiringAudit.columns) || [];
+    const auditMap = {};
+    auditCols.forEach((c) => { if (c && c.field_id) auditMap[c.field_id] = c; });
+    const meta = getMergedColumnMeta(fid, auditMap);
+
+    $("spec_selected_title").textContent = fid + (meta.field_name ? " — " + meta.field_name : "");
+    $("spec_capability_tier").innerHTML = meta.capability_tier
+      ? '<span class="pill ok">' + escHtml(meta.capability_tier) + "</span>"
+      : "—";
+
+    const deps = meta.depends_on || [];
+    $("spec_depends_on").innerHTML = deps.length
+      ? deps.map((d) => '<button type="button" class="stage-pill" data-jump-col="' + escHtml(d) + '">' + escHtml(d) + "</button>").join("")
+      : '<span class="tag">Wave 0 / Root (no upstream depends_on)</span>';
+
+    $("spec_depends_on").querySelectorAll("[data-jump-col]").forEach((btn) => {
+      btn.addEventListener("click", () => renderSpecDrawer(btn.getAttribute("data-jump-col") || ""));
+    });
+
+    const reqKeys = meta.required_schema_keys || [];
+    $("spec_required_keys").innerHTML = reqKeys.length
+      ? reqKeys.map((k) => '<span class="tag lvl">' + escHtml(k) + "</span>").join("")
+      : '<span class="tag">No required keys declared</span>';
+
+    const detailObj = {
+      field_id: fid,
+      field_name: meta.field_name,
+      capability_tier: meta.capability_tier,
+      depends_on: deps,
+      required_schema_keys: reqKeys,
+      schema_property_keys: meta.schema_property_keys,
+      live_output: fields[fid] !== undefined ? fields[fid] : null
+    };
+    $("spec_detail_json").textContent = JSON.stringify(detailObj, null, 2);
+  }
+
+  function renderWaterfallTab() {
+    const fields = (state.lastMasterpiece && state.lastMasterpiece.pipeline_result && state.lastMasterpiece.pipeline_result.fields) || {};
+    const auditCols = (state.lastWiringAudit && state.lastWiringAudit.columns) || [];
+    const auditMap = {};
+    auditCols.forEach((c) => { if (c && c.field_id) auditMap[c.field_id] = c; });
+
+    const allIds = Array.from(new Set(
+      Object.keys(SPEC_BY_ID).concat(Object.keys(fields)).concat(Object.keys(auditMap))
+    )).sort();
+    const stageCounts = { L1: 0, L2: 0, L3: 0, L4: 0, L5: 0, L6: 0, L7: 0 };
+    allIds.forEach((fid) => {
+      const m = /^L([1-7])/.exec(fid);
+      if (m) stageCounts["L" + m[1]] += 1;
+    });
+
+    $("waterfall_summary").innerHTML = Object.keys(stageCounts).map((lvl) =>
+      '<div class="metric"><div class="k">Stage ' + lvl + '</div><div class="v">' + stageCounts[lvl] + "</div></div>"
+    ).join("");
+
+    const q = ($("col_search").value || "").trim().toLowerCase();
+    const filtered = allIds.filter((fid) => {
+      if (state.activeStage !== "ALL" && !fid.startsWith(state.activeStage + "-")) return false;
+      const meta = getMergedColumnMeta(fid, auditMap);
+      if (state.activeTier !== "ALL" && meta.capability_tier !== state.activeTier) return false;
+      if (!q) return true;
+      const hay = [
+        fid,
+        meta.field_name,
+        meta.capability_tier,
+        (meta.depends_on || []).join(" "),
+        (meta.required_schema_keys || []).join(" ")
+      ].join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+
+    if (!filtered.length) {
+      $("waterfall_columns").innerHTML = '<div class="empty-state">No columns match the current stage/tier/search filter.</div>';
+      return;
+    }
+
+    $("waterfall_columns").innerHTML = filtered.map((fid) => {
+      const val = fields[fid];
+      const meta = getMergedColumnMeta(fid, auditMap);
+      const lvl = fid.split("-")[0] || "L?";
+      const name = meta.field_name || "";
+      const tier = meta.capability_tier || "";
+      const depCount = (meta.depends_on || []).length;
+      const reqCount = (meta.required_schema_keys || []).length;
+      const bodyObj = val !== undefined ? val : meta;
+      const bodyStr = typeof bodyObj === "string" ? bodyObj : JSON.stringify(bodyObj, null, 2);
+      return (
+        '<details class="col-item">' +
+          "<summary>" +
+            '<span class="tag lvl">' + escHtml(lvl) + "</span>" +
+            '<span class="tag">' + escHtml(fid) + "</span>" +
+            "<span>" + escHtml(name || (val !== undefined ? "Generated Output" : "Column Spec")) + "</span>" +
+            '<span class="tag">deps: ' + depCount + "</span>" +
+            '<span class="tag">req: ' + reqCount + "</span>" +
+            (tier ? '<span class="tag">' + escHtml(tier) + "</span>" : "") +
+            '<button type="button" class="btn sm" data-inspect-col="' + escHtml(fid) + '" style="margin-left:auto;">Inspect Spec</button>' +
+          "</summary>" +
+          '<pre class="code-box" style="margin-top:8px;">' + escHtml(bodyStr) + "</pre>" +
+        "</details>"
+      );
+    }).join("");
+
+    $("waterfall_columns").querySelectorAll("[data-inspect-col]").forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        renderSpecDrawer(btn.getAttribute("data-inspect-col") || "");
+      });
+    });
+
+    if (state.selectedSpecCol) {
+      renderSpecDrawer(state.selectedSpecCol);
+    }
+  }
+
+  document.querySelectorAll("#stage_filter_bar .stage-pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      state.activeStage = pill.getAttribute("data-stage") || "ALL";
+      document.querySelectorAll("#stage_filter_bar .stage-pill").forEach((p) => p.classList.toggle("active", p === pill));
+      renderWaterfallTab();
+    });
+  });
+  $("col_tier_filter").addEventListener("change", () => {
+    state.activeTier = $("col_tier_filter").value || "ALL";
+    renderWaterfallTab();
+  });
+  $("col_search").addEventListener("input", renderWaterfallTab);
+  $("btn_close_spec_drawer").addEventListener("click", () => renderSpecDrawer(""));
+
+  // Pre-Publish Gate & Scores
+  function renderScoresAndGate() {
+    const ms = (state.lastMasterpiece && state.lastMasterpiece.masterpiece_score) || null;
+    if (ms) {
+      const comp = ms.composite_score != null ? Number(ms.composite_score).toFixed(1) : "—";
+      const tier = ms.tier || "—";
+      const missing = Array.isArray(ms.missing_required_fields) ? ms.missing_required_fields.length : 0;
+      const gateVerdict = (state.lastGate && state.lastGate.gate && (state.lastGate.gate.publish_verdict || state.lastGate.gate.status)) || "Not run";
+      $("score_metrics").innerHTML = [
+        { k: "Composite Score", v: comp },
+        { k: "Masterpiece Tier", v: tier },
+        { k: "Missing Required", v: String(missing) },
+        { k: "Pre-Publish Gate", v: String(gateVerdict) }
+      ].map((m) => '<div class="metric"><div class="k">' + escHtml(m.k) + '</div><div class="v">' + escHtml(m.v) + "</div></div>").join("");
+
+      const subs = ms.sub_scores || {};
+      const keys = Object.keys(subs);
+      $("score_bars").innerHTML = keys.length ? keys.map((k) => {
+        const num = Math.max(0, Math.min(100, Number(subs[k]) || 0));
+        return (
+          '<div class="score-bar-row">' +
+            "<span>" + escHtml(k) + "</span>" +
+            '<div class="bar-track"><div class="bar-fill" style="width:' + num + '%;"></div></div>' +
+            '<span style="text-align:right;font-family:var(--mono);">' + num.toFixed(1) + "</span>" +
+          "</div>"
+        );
+      }).join("") : "No sub-scores reported.";
+    }
+    if (state.lastGate) {
+      $("gate_json").textContent = JSON.stringify(state.lastGate, null, 2);
+    }
+  }
+
+  // CMS Export tab
+  function getActiveCmsPayload() {
+    if (!state.lastCmsPack) return null;
+    const pack = state.lastCmsPack.cms_import_pack || state.lastCmsPack;
+    if (pack.payloads && pack.payloads[state.activeCmsTarget]) return pack.payloads[state.activeCmsTarget];
+    if (pack[state.activeCmsTarget]) return pack[state.activeCmsTarget];
+    return pack;
+  }
+
+  function renderCmsTab() {
+    const payload = getActiveCmsPayload();
+    if (!payload) return;
+    $("cms_json").textContent = JSON.stringify(payload, null, 2);
+    const badge = $("cms_release_pack_badge");
+    if (badge) {
+      badge.className = "pill ok";
+      badge.innerHTML = '<span class="dot"></span>Compiled • Draft-Safe • 7 Release Files Ready';
+    }
+  }
+
+  document.querySelectorAll("#cms_target_tabs .stage-pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      state.activeCmsTarget = pill.getAttribute("data-cms") || "wordpress_rest_v2";
+      document.querySelectorAll("#cms_target_tabs .stage-pill").forEach((p) => p.classList.toggle("active", p === pill));
+      renderCmsTab();
+    });
+  });
+
+  $("btn_copy_cms").addEventListener("click", async () => {
+    const text = $("cms_json").textContent || "";
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus("Copied <strong>" + escHtml(state.activeCmsTarget) + "</strong> CMS payload to clipboard.");
+    } catch (_) {
+      setStatus("Clipboard copy unavailable in this browser context; select and copy from the JSON box.");
+    }
+  });
+
+  // Downloads
+  $("btn_dl_json").addEventListener("click", () => {
+    if (!state.lastMasterpiece) return;
+    const slug = slugify($("keyword").value);
+    triggerDownload(slug + "-masterpiece.json", JSON.stringify(state.lastMasterpiece, null, 2), "application/json;charset=utf-8");
+  });
+  $("btn_dl_html").addEventListener("click", () => {
+    const htmlStr = (state.lastMasterpiece && state.lastMasterpiece.deliverables && state.lastMasterpiece.deliverables.masterpiece_page_ssr_html) || "";
+    if (!htmlStr) return;
+    triggerDownload(slugify($("keyword").value) + ".html", htmlStr, "text/html;charset=utf-8");
+  });
+  $("btn_dl_md").addEventListener("click", () => {
+    const mdStr = (state.lastMasterpiece && state.lastMasterpiece.deliverables && state.lastMasterpiece.deliverables.masterpiece_page_md) || "";
+    if (!mdStr) return;
+    triggerDownload(slugify($("keyword").value) + ".md", mdStr, "text/markdown;charset=utf-8");
+  });
+
+  function activateTab(target) {
+    document.querySelectorAll(".tab-btn").forEach((b) => {
+      const active = b.getAttribute("data-tab") === target;
+      b.classList.toggle("active", active);
+      b.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    document.querySelectorAll(".tab-panel").forEach((p) => {
+      p.classList.toggle("active", p.id === "panel_" + target);
+    });
+  }
+
+  function triggerBase64Download(filename, b64Data, mimeType) {
+    const bin = atob(b64Data);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    const blob = new Blob([bytes], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function renderLocalProviders(data) {
+    const chipsEl = $("provider_chips");
+    if (!data || typeof data !== "object") {
+      chipsEl.innerHTML = '<span class="pill warn">Providers unavailable</span>';
+      return;
+    }
+    const rawList = Array.isArray(data.providers)
+      ? data.providers
+      : (data.providers && typeof data.providers === "object"
+          ? Object.keys(data.providers).map((name) => Object.assign({ name }, data.providers[name]))
+          : (Array.isArray(data.configured_providers)
+              ? data.configured_providers.map((name) => ({ name, configured: true }))
+              : []));
+    if (!rawList.length) {
+      chipsEl.innerHTML = '<span class="pill warn">Offline / Dry-Run Only (0 external LLM keys)</span>';
+      return;
+    }
+    chipsEl.innerHTML = rawList.map((p) => {
+      const name = typeof p === "string" ? p : (p.name || p.provider || p.id || "provider");
+      const configured = typeof p === "string" ? true : Boolean(p.configured !== false && p.available !== false && p.enabled !== false);
+      const circuitOpen = Boolean(p && p.circuit_open);
+      const cls = circuitOpen ? "err" : (configured ? "ok" : "");
+      const suffix = circuitOpen ? " (cooldown)" : (configured ? " ready" : " unset");
+      return '<span class="pill ' + cls + '"><span class="dot"></span>' + escHtml(name + suffix) + "</span>";
+    }).join("");
+  }
+
+  // API Actions
+  async function runLocalProviders(silent) {
+    try {
+      const data = await apiFetch("/v2/local-providers", { method: "GET" });
+      state.lastLocalProviders = data;
+      renderLocalProviders(data);
+      if (!silent) {
+        setStatus("Local provider status refreshed via <strong>GET /v2/local-providers</strong>.");
+      }
+    } catch (err) {
+      $("provider_chips").innerHTML = '<span class="pill warn">Local providers endpoint unavailable</span>';
+      if (!silent) {
+        setStatus("Local providers check failed: <strong>" + escHtml(err.message) + "</strong>");
+      }
+    }
+  }
+
+  async function runSystemReadiness(silent) {
+    if (!silent) setStatus("Checking <strong>GET /v2/system-readiness</strong>...");
+    try {
+      const data = await apiFetch("/v2/system-readiness", { method: "GET" });
+      state.lastReadiness = data;
+      const band = data.readiness_band || "UNKNOWN";
+      const badge = $("readiness_badge");
+      badge.className = "pill " + (band === "PRODUCTION_READY" ? "ok" : "warn");
+      badge.innerHTML = '<span class="dot"></span>' + escHtml(band) + " (" + escHtml(data.active_columns || 0) + " cols)";
+      const barBadge = $("provider_bar_readiness");
+      barBadge.className = "pill " + (band === "PRODUCTION_READY" ? "ok" : "warn");
+      barBadge.innerHTML = '<span class="dot"></span>Readiness: ' + escHtml(band) + " • " + escHtml(data.active_columns || 0) + " cols";
+      $("readiness_summary").innerHTML =
+        "<strong>v" + escHtml(data.architecture_version || "4.8") + "</strong> | " +
+        escHtml(data.active_columns || 0) + " active cols | " +
+        escHtml(data.endpoint_count || 0) + " endpoints | Wiring: <strong>" +
+        (data.wiring_audit_passed ? "PASS" : "CHECK") + "</strong>";
+      if (!silent) setStatus("System readiness loaded: <strong>" + escHtml(band) + "</strong>.");
+    } catch (err) {
+      $("readiness_badge").className = "pill err";
+      $("readiness_badge").innerHTML = '<span class="dot"></span>Offline';
+      $("provider_bar_readiness").className = "pill err";
+      $("provider_bar_readiness").innerHTML = '<span class="dot"></span>Readiness: Offline';
+      if (!silent) setStatus("System readiness error: <strong>" + escHtml(err.message) + "</strong>");
+    }
+  }
+
+  async function refreshProviderStatusBar(silent) {
+    await Promise.all([runLocalProviders(silent), runSystemReadiness(silent)]);
+  }
+
+  async function runWiringAudit() {
+    setStatus("Running <strong>GET /v2/column-wiring-audit</strong>...");
+    try {
+      const data = await apiFetch("/v2/column-wiring-audit", { method: "GET" });
+      state.lastWiringAudit = data;
+      renderWaterfallTab();
+      const count = Array.isArray(data.columns) ? data.columns.length : (data.active_columns || 0);
+      setStatus("Column wiring audit complete: <strong>" + count + " columns</strong> inspected (passed=" + Boolean(data.audit_passed) + ").");
+    } catch (err) {
+      setStatus("Column wiring audit failed: <strong>" + escHtml(err.message) + "</strong>");
+    }
+  }
+
+  async function runGenerateMasterpiece(ev) {
+    if (ev) ev.preventDefault();
+    const payload = collectBriefPayload();
+    if (!payload.keyword) {
+      setStatus("Please enter a <strong>Primary Keyword</strong> before generating.");
+      return;
+    }
+    $("btn_generate").disabled = true;
+    setStatus("Running <strong>POST /v2/generate-masterpiece</strong> (" + (payload.dry_run ? "dry_run" : "live") + ")...");
+    try {
+      const data = await apiFetch("/v2/generate-masterpiece", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      state.lastMasterpiece = data;
+      if (!$("review_target_ref").value.trim()) {
+        $("review_target_ref").value = slugify(payload.keyword);
+      }
+      renderPreview();
+      renderWaterfallTab();
+      renderSeoTab();
+      renderScoresAndGate();
+      const score = data.masterpiece_score && data.masterpiece_score.composite_score != null
+        ? Number(data.masterpiece_score.composite_score).toFixed(1)
+        : "n/a";
+      setStatus("Masterpiece generated: status=<strong>" + escHtml(data.pipeline_status || data.status) + "</strong>, score=<strong>" + escHtml(score) + "</strong>.");
+    } catch (err) {
+      setStatus("Generation failed: <strong>" + escHtml(err.message) + "</strong>");
+    } finally {
+      $("btn_generate").disabled = false;
+    }
+  }
+
+  async function runPrePublishGate() {
+    const deliv = state.lastMasterpiece && state.lastMasterpiece.deliverables;
+    if (!deliv || !deliv.masterpiece_page_ssr_html || !deliv.masterpiece_page_md) {
+      setStatus("Generate an article first before running <strong>POST /v2/pre-publish-gate</strong>.");
+      return;
+    }
+    $("btn_pre_publish_gate").disabled = true;
+    setStatus("Running <strong>POST /v2/pre-publish-gate</strong>...");
+    try {
+      const gateBody = {
+        html_text: deliv.masterpiece_page_ssr_html,
+        markdown_text: deliv.masterpiece_page_md,
+        primary_keyword: $("keyword").value.trim(),
+        media_pack: deliv.media_and_voice_production_pack || null
+      };
+      if (state.lastApproval && state.lastApproval.approval_id) {
+        gateBody.approval_id = state.lastApproval.approval_id;
+        gateBody.target_ref = state.lastApproval.target_ref || $("review_target_ref").value.trim();
+        if (state.lastApproval.content_sha256) {
+          gateBody.content_sha256 = state.lastApproval.content_sha256;
+        }
+        if (state.lastApproval.human_review) {
+          gateBody.human_review = state.lastApproval.human_review;
+        }
+      }
+      const data = await apiFetch("/v2/pre-publish-gate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(gateBody)
+      });
+      state.lastGate = data;
+      renderScoresAndGate();
+      setStatus("Pre-publish gate completed.");
+    } catch (err) {
+      setStatus("Pre-publish gate failed: <strong>" + escHtml(err.message) + "</strong>");
+    } finally {
+      $("btn_pre_publish_gate").disabled = false;
+    }
+  }
+
+  async function runApproveHumanReview() {
+    const approvedBy = ($("review_approved_by").value || "").trim();
+    if (!approvedBy) {
+      setStatus("Enter an <strong>Approved By</strong> reviewer name before approving.");
+      activateTab("gate");
+      $("review_approved_by").focus();
+      return;
+    }
+    const deliv = (state.lastMasterpiece && state.lastMasterpiece.deliverables) || {};
+    const targetRef = ($("review_target_ref").value || "").trim() || slugify($("keyword").value);
+    const body = {
+      approved_by: approvedBy,
+      target_ref: targetRef,
+      notes: ($("review_notes").value || "").trim(),
+      checklist_verified: Boolean($("review_checklist_verified").checked)
+    };
+    if (deliv.masterpiece_page_ssr_html || deliv.masterpiece_page_md) {
+      body.html_text = deliv.masterpiece_page_ssr_html || "";
+      body.markdown_text = deliv.masterpiece_page_md || "";
+    }
+    $("btn_approve_human_review").disabled = true;
+    setStatus("Recording approval via <strong>POST /v2/approve-human-review</strong>...");
+    try {
+      const data = await apiFetch("/v2/approve-human-review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      state.lastApproval = data;
+      $("approval_receipt_json").textContent = JSON.stringify(data, null, 2);
+      setStatus("Human review approved: id=<strong>" + escHtml(data.approval_id || "recorded") + "</strong>.");
+    } catch (err) {
+      setStatus("Human review approval failed: <strong>" + escHtml(err.message) + "</strong>");
+    } finally {
+      $("btn_approve_human_review").disabled = false;
+    }
+  }
+
+  async function runCompileCmsPack() {
+    const pr = state.lastMasterpiece && state.lastMasterpiece.pipeline_result;
+    if (!pr) {
+      setStatus("Generate an article first before running <strong>POST /v2/compile-cms-pack</strong>.");
+      return;
+    }
+    $("btn_compile_cms").disabled = true;
+    setStatus("Compiling CMS pack via <strong>POST /v2/compile-cms-pack</strong>...");
+    try {
+      const data = await apiFetch("/v2/compile-cms-pack", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          row_context: pr,
+          targets: ["wordpress_rest_v2", "webflow_cms_v2", "shopify_os2", "nextjs_app_router"]
+        })
+      });
+      state.lastCmsPack = data;
+      renderCmsTab();
+      setStatus("CMS export pack compiled for WordPress, Webflow, Shopify, and Next.js.");
+    } catch (err) {
+      setStatus("CMS pack compilation failed: <strong>" + escHtml(err.message) + "</strong>");
+    } finally {
+      $("btn_compile_cms").disabled = false;
+    }
+  }
+
+  // CSV / Excel Batch Upload & Runner
+  $("batch_file_input").addEventListener("change", (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    state.batchXlsxBase64 = "";
+    state.batchFilename = file ? file.name : "";
+    if (!file) {
+      $("batch_file_status").textContent = "No file selected (or paste CSV below).";
+      return;
+    }
+    const lower = file.name.toLowerCase();
+    const reader = new FileReader();
+    if (lower.endsWith(".xlsx")) {
+      reader.onload = () => {
+        const result = String(reader.result || "");
+        const commaIdx = result.indexOf(",");
+        state.batchXlsxBase64 = commaIdx >= 0 ? result.slice(commaIdx + 1) : result;
+        $("batch_file_status").textContent = "Loaded XLSX workbook: " + file.name + " (" + file.size + " bytes)";
+      };
+      reader.readAsDataURL(file);
+    } else {
+      reader.onload = () => {
+        $("batch_csv_text").value = String(reader.result || "");
+        $("batch_file_status").textContent = "Loaded CSV file: " + file.name + " (" + file.size + " bytes)";
+      };
+      reader.readAsText(file, "utf-8");
+    }
+  });
+
+  $("btn_load_sample_csv").addEventListener("click", () => {
+    state.batchXlsxBase64 = "";
+    state.batchFilename = "sample_batch.csv";
+    $("batch_csv_text").value = [
+      "content_type_profile,keyword,location,site_base_url,overall_site_description,page_topics_and_outcome",
+      "informational_blog,distributed consensus algorithms,Global,https://www.editorial-platform.org,Independent systems engineering publication,Compare Raft and Paxos trade-offs for engineering leaders",
+      "technical_deep_dive,zero-trust network architecture,Global,https://www.editorial-platform.org,Independent systems engineering publication,Detail identity-aware micro-segmentation and rollout milestones"
+    ].join("\\n");
+    $("batch_file_status").textContent = "Loaded subject-independent 2-row sample CSV.";
+  });
+
+  async function runExcelBatch() {
+    const csvText = ($("batch_csv_text").value || "").trim();
+    const xlsxB64 = (state.batchXlsxBase64 || "").trim();
+    if (!csvText && !xlsxB64) {
+      setStatus("Upload a .csv/.xlsx file or paste CSV rows before running <strong>POST /v2/run-excel-batch</strong>.");
+      return;
+    }
+    $("btn_run_batch").disabled = true;
+    setStatus("Running <strong>POST /v2/run-excel-batch</strong>...");
+    try {
+      const reqBody = {
+        dry_run: Boolean($("batch_dry_run").checked),
+        defer_media: Boolean($("batch_defer_media").checked),
+        max_rows: Math.max(1, parseInt($("batch_max_rows").value || "25", 10) || 25),
+        compile_deliverables_per_row: true
+      };
+      if (xlsxB64) {
+        reqBody.xlsx_base64 = xlsxB64;
+      } else {
+        reqBody.csv_text = csvText;
+      }
+      const data = await apiFetch("/v2/run-excel-batch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(reqBody)
+      });
+      state.lastBatchResult = data;
+      const colCount = data.column_count || 63;
+      $("batch_metrics").innerHTML = [
+        { k: "Rows Processed", v: String(data.row_count || 0) },
+        { k: "Passed Rows", v: String(data.passed_row_count || 0) },
+        { k: "Failed Rows", v: String(data.failed_row_count || 0) },
+        { k: "Export Columns", v: String(colCount) }
+      ].map((m) => '<div class="metric"><div class="k">' + escHtml(m.k) + '</div><div class="v">' + escHtml(m.v) + "</div></div>").join("");
+
+      $("btn_dl_batch_csv").disabled = !data.exported_csv;
+      $("btn_dl_batch_xlsx").disabled = !data.exported_xlsx_base64;
+      $("btn_dl_batch_json").disabled = false;
+
+      const summaryCopy = Object.assign({}, data);
+      if (summaryCopy.exported_xlsx_base64) {
+        summaryCopy.exported_xlsx_base64 = "[" + summaryCopy.exported_xlsx_base64.length + " base64 chars — click Download 63-Col XLSX]";
+      }
+      if (summaryCopy.exported_csv && summaryCopy.exported_csv.length > 2400) {
+        summaryCopy.exported_csv = summaryCopy.exported_csv.slice(0, 2400) + "\\n... [truncated preview — click Download 63-Col CSV]";
+      }
+      $("batch_result_json").textContent = JSON.stringify(summaryCopy, null, 2);
+      setStatus("Batch completed: <strong>" + escHtml(data.row_count || 0) + " rows</strong> exported across <strong>" + escHtml(colCount) + " columns</strong>.");
+    } catch (err) {
+      setStatus("CSV / Excel batch failed: <strong>" + escHtml(err.message) + "</strong>");
+    } finally {
+      $("btn_run_batch").disabled = false;
+    }
+  }
+
+  $("btn_dl_batch_csv").addEventListener("click", () => {
+    const csvOut = state.lastBatchResult && state.lastBatchResult.exported_csv;
+    if (!csvOut) return;
+    const cols = (state.lastBatchResult && state.lastBatchResult.column_count) || 63;
+    triggerDownload("waterfall_batch_" + cols + "col.csv", csvOut, "text/csv;charset=utf-8");
+  });
+
+  $("btn_dl_batch_xlsx").addEventListener("click", () => {
+    const b64 = state.lastBatchResult && state.lastBatchResult.exported_xlsx_base64;
+    if (!b64) return;
+    const cols = (state.lastBatchResult && state.lastBatchResult.column_count) || 63;
+    triggerBase64Download(
+      "waterfall_batch_" + cols + "col.xlsx",
+      b64,
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    );
+  });
+
+  $("btn_dl_batch_json").addEventListener("click", () => {
+    if (!state.lastBatchResult) return;
+    triggerDownload("waterfall_batch_summary.json", JSON.stringify(state.lastBatchResult, null, 2), "application/json;charset=utf-8");
+  });
+
+  // Saved Local Articles Library & Published Artifacts Browser (GET /v2/published-artifacts + /v2/published-artifacts/file)
+  function buildArtifactFileUrl(name, bucket, download) {
+    let url = "/v2/published-artifacts/file?name=" + encodeURIComponent(String(name || ""));
+    if (bucket && bucket !== "local-output") {
+      url += "&bucket=" + encodeURIComponent(String(bucket));
+    }
+    if (download) {
+      url += "&download=1";
+    }
+    return apiUrl(url);
+  }
+
+  function createArtifactActionLinks(name, bucket) {
+    const wrap = document.createElement("span");
+    wrap.className = "artifact-actions";
+
+    const previewLink = document.createElement("a");
+    previewLink.className = "artifact-link";
+    previewLink.href = buildArtifactFileUrl(name, bucket, false);
+    previewLink.target = "_blank";
+    previewLink.rel = "noopener noreferrer";
+    previewLink.textContent = "Preview";
+
+    const downloadLink = document.createElement("a");
+    downloadLink.className = "artifact-link";
+    downloadLink.href = buildArtifactFileUrl(name, bucket, true);
+    downloadLink.setAttribute("download", "");
+    downloadLink.rel = "noopener noreferrer";
+    downloadLink.textContent = "Download";
+
+    wrap.appendChild(previewLink);
+    wrap.appendChild(downloadLink);
+    return wrap;
+  }
+
+  function renderPublishedArtifactsTable(data) {
+    const tbody = $("published_artifacts_body");
+    if (!tbody) return;
+    tbody.textContent = "";
+
+    let artifacts = Array.isArray(data && data.artifacts) ? data.artifacts : [];
+    if (!artifacts.length && Array.isArray(data && data.bundles)) {
+      const derived = [];
+      data.bundles.forEach((b) => {
+        const prefix = String((b && b.bundle_prefix) || "");
+        const files = Array.isArray(b && b.files) ? b.files : [];
+        files.forEach((fname) => {
+          const fullName = prefix && prefix !== "(root)" ? (prefix + "/" + fname) : String(fname);
+          derived.push({ name: fullName, bucket: (data && data.bucket) || "", kind: "artifact", size: "" });
+        });
+      });
+      artifacts = derived;
+    }
+
+    if (!artifacts.length) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 4;
+      td.style.color = "var(--text-muted)";
+      td.textContent = "No published artifacts found yet. Generate an article or run a batch, then refresh.";
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+
+    artifacts.forEach((item) => {
+      const name = String((item && item.name) || "");
+      const bucket = String((item && item.bucket) || "");
+      const kind = String((item && item.kind) || "artifact");
+      const sizeText = item && item.size !== undefined && item.size !== "" ? (String(item.size) + " B") : "—";
+
+      const tr = document.createElement("tr");
+
+      const tdName = document.createElement("td");
+      tdName.style.fontFamily = "var(--mono)";
+      tdName.style.wordBreak = "break-all";
+      tdName.textContent = name;
+
+      const tdKind = document.createElement("td");
+      tdKind.textContent = bucket ? (kind + " (" + bucket + ")") : kind;
+
+      const tdSize = document.createElement("td");
+      tdSize.style.fontFamily = "var(--mono)";
+      tdSize.textContent = sizeText;
+
+      const tdActions = document.createElement("td");
+      if (name) {
+        tdActions.appendChild(createArtifactActionLinks(name, bucket));
+      } else {
+        tdActions.textContent = "—";
+      }
+
+      tr.appendChild(tdName);
+      tr.appendChild(tdKind);
+      tr.appendChild(tdSize);
+      tr.appendChild(tdActions);
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderLibrary(data) {
+    const bundles = Array.isArray(data && data.bundles) ? data.bundles : [];
+    const artifacts = Array.isArray(data && data.artifacts) ? data.artifacts : [];
+    const artifactBucketByName = {};
+    artifacts.forEach((item) => {
+      if (item && item.name) {
+        artifactBucketByName[String(item.name)] = String(item.bucket || "");
+      }
+    });
+    const source = String((data && data.source) || "local");
+    $("library_source_badge").textContent = "Source: " + source;
+
+    const metricsEl = $("library_metrics");
+    metricsEl.textContent = "";
+    [
+      { k: "Saved Bundles", v: String((data && data.bundle_count) != null ? data.bundle_count : bundles.length) },
+      { k: "Total Objects", v: String((data && data.total_objects) || 0) },
+      { k: "Total Bytes", v: String((data && data.total_bytes) || 0) },
+      { k: "Storage Source", v: source }
+    ].forEach((m) => {
+      const card = document.createElement("div");
+      card.className = "metric";
+      const kEl = document.createElement("div");
+      kEl.className = "k";
+      kEl.textContent = m.k;
+      const vEl = document.createElement("div");
+      vEl.className = "v";
+      vEl.style.fontSize = "15px";
+      vEl.textContent = m.v;
+      card.appendChild(kEl);
+      card.appendChild(vEl);
+      metricsEl.appendChild(card);
+    });
+
+    const bundlesEl = $("library_bundles");
+    bundlesEl.textContent = "";
+    if (!bundles.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty-state";
+      empty.textContent = "No saved local article bundles found yet. Generate an article or run a batch, then refresh.";
+      bundlesEl.appendChild(empty);
+      renderPublishedArtifactsTable(data);
+      return;
+    }
+
+    bundles.forEach((b) => {
+      const prefix = String((b && b.bundle_prefix) || "(root)");
+      const files = Array.isArray(b && b.files) ? b.files : [];
+
+      const details = document.createElement("details");
+      details.className = "col-item";
+
+      const summary = document.createElement("summary");
+
+      const countTag = document.createElement("span");
+      countTag.className = "tag lvl";
+      countTag.textContent = String((b && b.object_count) || files.length) + " files";
+
+      const prefixSpan = document.createElement("span");
+      prefixSpan.textContent = prefix;
+
+      const bytesTag = document.createElement("span");
+      bytesTag.className = "tag";
+      bytesTag.textContent = String((b && b.total_bytes) || 0) + " bytes";
+
+      const selectBtn = document.createElement("button");
+      selectBtn.type = "button";
+      selectBtn.className = "btn sm";
+      selectBtn.style.marginLeft = "auto";
+      selectBtn.setAttribute("data-select-bundle", prefix);
+      selectBtn.setAttribute("aria-label", "Select bundle " + prefix + " for Human Review");
+      selectBtn.textContent = "Select for Human Review";
+      selectBtn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        $("review_target_ref").value = prefix;
+        activateTab("gate");
+        setStatus("Selected saved bundle <strong>" + escHtml(prefix) + "</strong> for human review approval.");
+      });
+
+      summary.appendChild(countTag);
+      summary.appendChild(prefixSpan);
+      summary.appendChild(bytesTag);
+      summary.appendChild(selectBtn);
+      details.appendChild(summary);
+
+      const fileList = document.createElement("div");
+      fileList.className = "artifact-file-list";
+      if (!files.length) {
+        const emptyRow = document.createElement("div");
+        emptyRow.className = "artifact-file-row";
+        emptyRow.textContent = "(no file entries)";
+        fileList.appendChild(emptyRow);
+      } else {
+        files.forEach((fname) => {
+          const fnameStr = String(fname || "");
+          const fullName = prefix && prefix !== "(root)" ? (prefix + "/" + fnameStr) : fnameStr;
+          const bucket = artifactBucketByName[fullName] || "";
+
+          const row = document.createElement("div");
+          row.className = "artifact-file-row";
+
+          const nameSpan = document.createElement("span");
+          nameSpan.style.wordBreak = "break-all";
+          nameSpan.textContent = fnameStr;
+
+          row.appendChild(nameSpan);
+          row.appendChild(createArtifactActionLinks(fullName, bucket));
+          fileList.appendChild(row);
+        });
+      }
+      details.appendChild(fileList);
+      bundlesEl.appendChild(details);
+    });
+
+    renderPublishedArtifactsTable(data);
+  }
+
+  async function runLoadLibrary() {
+    $("btn_refresh_library").disabled = true;
+    setStatus("Loading saved local articles via <strong>GET /v2/published-artifacts</strong>...");
+    try {
+      const data = await apiFetch("/v2/published-artifacts", { method: "GET" });
+      state.lastLibrary = data;
+      renderLibrary(data);
+      setStatus("Saved local articles library loaded (" + escHtml(data.bundle_count || 0) + " bundles).");
+    } catch (err) {
+      setStatus("Saved articles library failed: <strong>" + escHtml(err.message) + "</strong>");
+    } finally {
+      $("btn_refresh_library").disabled = false;
+    }
+  }
+
+  // Offline Langfuse Traces Viewer (GET /v2/local/traces?limit=50)
+  function extractTraceEventType(ev) {
+    const path = String((ev && ev.path) || "");
+    const payload = (ev && ev.payload && typeof ev.payload === "object") ? ev.payload : null;
+    if (payload && Array.isArray(payload.batch) && payload.batch.length) {
+      const types = payload.batch
+        .map((item) => (item && item.type ? String(item.type) : ""))
+        .filter(Boolean);
+      const uniqueTypes = Array.from(new Set(types));
+      if (uniqueTypes.length) {
+        return (path ? path + " • " : "") + uniqueTypes.join(", ");
+      }
+    }
+    if (path === "/api/public/scores" && payload && payload.name) {
+      return path + " • score";
+    }
+    return path || String((ev && ev.mode) || "event");
+  }
+
+  function summarizeTracePayload(ev) {
+    const payload = ev && ev.payload;
+    if (!payload || typeof payload !== "object") {
+      return payload == null ? "(empty payload)" : String(payload).slice(0, 180);
+    }
+    if (Array.isArray(payload.batch) && payload.batch.length) {
+      const parts = payload.batch.slice(0, 3).map((item) => {
+        const b = (item && item.body && typeof item.body === "object") ? item.body : {};
+        const typ = String((item && item.type) || "event");
+        const nm = b.name ? String(b.name) : (b.id ? String(b.id) : "");
+        const mdl = b.model ? " [" + String(b.model) + "]" : "";
+        return typ + (nm ? ": " + nm : "") + mdl;
+      });
+      if (payload.batch.length > 3) {
+        parts.push("+" + (payload.batch.length - 3) + " more");
+      }
+      return parts.join(" | ").slice(0, 200);
+    }
+    if (ev && ev.path === "/api/public/scores") {
+      const scoreName = payload.name != null ? String(payload.name) : "score";
+      const scoreVal = payload.value != null ? String(payload.value) : "n/a";
+      const comment = payload.comment ? " — " + String(payload.comment) : "";
+      return (scoreName + "=" + scoreVal + comment).slice(0, 200);
+    }
+    try {
+      const compact = JSON.stringify(payload);
+      return compact.length > 180 ? compact.slice(0, 177) + "..." : compact;
+    } catch (_) {
+      return "(unserializable payload)";
+    }
+  }
+
+  function renderLocalTraces(data) {
+    const badge = $("local_traces_badge");
+    const pathEl = $("local_traces_path");
+    const tbody = $("local_traces_body");
+    if (!tbody) return;
+
+    const traces = Array.isArray(data && data.events)
+      ? data.events
+      : (Array.isArray(data && data.traces) ? data.traces : []);
+    const tracePath = String((data && (data.trace_file || data.trace_path)) || "(none)");
+    const count = (data && data.total_returned != null)
+      ? Number(data.total_returned)
+      : ((data && data.count != null) ? Number(data.count) : traces.length);
+    const exists = (data && data.exists != null) ? Boolean(data.exists) : (count > 0);
+
+    if (badge) {
+      badge.className = "pill " + (count > 0 ? "ok" : (exists ? "warn" : ""));
+      badge.textContent = "Traces: " + count + (exists ? " (local_jsonl)" : " (no file yet)");
+    }
+    if (pathEl) {
+      pathEl.textContent = "Trace file: " + tracePath;
+    }
+
+    tbody.textContent = "";
+    if (!traces.length) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 3;
+      td.style.color = "var(--text-muted)";
+      td.textContent = exists
+        ? "Trace file exists but contains 0 events."
+        : "No offline trace file found yet. Run Generate Masterpiece (dry_run) and refresh.";
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+
+    traces.slice().reverse().forEach((ev) => {
+      const tr = document.createElement("tr");
+
+      const tdTime = document.createElement("td");
+      tdTime.style.fontFamily = "var(--mono)";
+      tdTime.style.whiteSpace = "nowrap";
+      tdTime.textContent = String((ev && ev.timestamp) || "—");
+
+      const tdType = document.createElement("td");
+      tdType.style.fontFamily = "var(--mono)";
+      tdType.textContent = extractTraceEventType(ev);
+
+      const tdPayload = document.createElement("td");
+      const details = document.createElement("details");
+      details.className = "trace-payload-details";
+
+      const summary = document.createElement("summary");
+      summary.textContent = summarizeTracePayload(ev);
+
+      const pre = document.createElement("pre");
+      pre.className = "code-box";
+      pre.style.marginTop = "6px";
+      pre.style.maxHeight = "220px";
+      try {
+        pre.textContent = JSON.stringify(ev, null, 2);
+      } catch (_) {
+        pre.textContent = String(ev);
+      }
+
+      details.appendChild(summary);
+      details.appendChild(pre);
+      tdPayload.appendChild(details);
+
+      tr.appendChild(tdTime);
+      tr.appendChild(tdType);
+      tr.appendChild(tdPayload);
+      tbody.appendChild(tr);
+    });
+  }
+
+  async function runLoadLocalTraces(silent) {
+    const btn = $("btn_refresh_local_traces");
+    if (btn) btn.disabled = true;
+    const limitSel = $("local_traces_limit");
+    const parsedLimit = limitSel ? parseInt(limitSel.value || "50", 10) : 50;
+    const limit = Number.isFinite(parsedLimit) && parsedLimit >= 1 && parsedLimit <= 200 ? parsedLimit : 50;
+    const endpoint = limit === 50
+      ? "/v2/local/traces?limit=50"
+      : ("/v2/local/traces?limit=" + encodeURIComponent(String(limit)));
+    const fallbackEndpoint = limit === 50
+      ? "/v2/local-traces?limit=50"
+      : ("/v2/local-traces?limit=" + encodeURIComponent(String(limit)));
+    if (!silent) {
+      setStatus("Loading offline Langfuse traces via <strong>GET " + escHtml(endpoint) + "</strong>...");
+    }
+    try {
+      let data;
+      try {
+        data = await apiFetch(endpoint, { method: "GET" });
+      } catch (_primaryErr) {
+        data = await apiFetch(fallbackEndpoint, { method: "GET" });
+      }
+      state.lastLocalTraces = data;
+      renderLocalTraces(data);
+      const loadedCount = data.total_returned != null ? data.total_returned : (data.count || 0);
+      if (!silent) {
+        setStatus("Offline Langfuse traces loaded (" + escHtml(loadedCount) + " events).");
+      }
+    } catch (err) {
+      const badge = $("local_traces_badge");
+      if (badge) {
+        badge.className = "pill err";
+        badge.textContent = "Traces: error";
+      }
+      if (!silent) {
+        setStatus("Offline traces load failed: <strong>" + escHtml(err.message) + "</strong>");
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  // Local Runtime Config (GET /v2/local-config)
+  async function runLocalConfig(silent) {
+    const badge = $("local_config_badge");
+    try {
+      const data = await apiFetch("/v2/local-config", { method: "GET" });
+      const port = data.port || data.WATERFALL_LOCAL_PORT || (data.runtime && data.runtime.port) || "";
+      const envFiles = Array.isArray(data.loaded_env_files) ? data.loaded_env_files.length : 0;
+      const configuredProviders = data.configured_provider_count != null
+        ? data.configured_provider_count
+        : (data.providers && data.providers.configured_count != null ? data.providers.configured_count : null);
+      const parts = [];
+      if (port) parts.push(":" + port);
+      if (configuredProviders != null) parts.push(configuredProviders + " keys");
+      if (envFiles) parts.push(envFiles + " .env");
+      badge.className = "pill ok";
+      badge.innerHTML = '<span class="dot"></span>Local Config' + (parts.length ? " (" + escHtml(parts.join(" • ")) + ")" : ": ready");
+      if (!silent) {
+        setStatus("Local runtime config loaded via <strong>GET /v2/local-config</strong>.");
+      }
+    } catch (_err) {
+      badge.className = "pill";
+      badge.innerHTML = '<span class="dot"></span>Config: local';
+    }
+  }
+
+  // Local Graphs Tab (GET /v2/local-graphs, POST /v2/local-graphs/run-article, POST /v2/local-graphs/run-council)
+  function populateCouncilFieldOptions() {
+    const sel = $("graph_council_field_id");
+    if (!sel || !Array.isArray(COLUMN_SPEC_CATALOG) || !COLUMN_SPEC_CATALOG.length) return;
+    const prev = sel.value || "L2-101";
+    sel.innerHTML = COLUMN_SPEC_CATALOG.map((col) => {
+      const fid = String(col.field_id || "");
+      const name = String(col.field_name || "");
+      const selected = fid === prev ? " selected" : "";
+      return '<option value="' + escHtml(fid) + '"' + selected + ">" + escHtml(fid + (name ? " — " + name : "")) + "</option>";
+    }).join("");
+  }
+
+  function renderGraphInventory(data) {
+    const grid = $("graphs_inventory_grid");
+    const graphsRaw = (data && data.graphs) || data || [];
+    const list = Array.isArray(graphsRaw)
+      ? graphsRaw
+      : (typeof graphsRaw === "object"
+          ? Object.keys(graphsRaw).map((k) => Object.assign({ graph_id: k }, graphsRaw[k]))
+          : []);
+    if (!list.length) {
+      grid.innerHTML = '<div class="metric"><div class="k">Local Graphs</div><div class="v" style="font-size:14px;">None discovered</div></div>';
+      return;
+    }
+    grid.innerHTML = list.map((g) => {
+      const title = g.name || g.graph_id || g.id || "Graph";
+      const nodes = g.node_count != null ? g.node_count : (Array.isArray(g.nodes) ? g.nodes.length : "—");
+      const edges = g.edge_count != null ? g.edge_count : (Array.isArray(g.edges) ? g.edges.length : "—");
+      const status = g.exists === false ? "MISSING" : (g.status || "READY");
+      return (
+        '<div class="metric">' +
+          '<div class="k">' + escHtml(String(title)) + "</div>" +
+          '<div class="v" style="font-size:14px;">' + escHtml(String(nodes)) + " nodes • " + escHtml(String(edges)) + " edges (" + escHtml(String(status)) + ")</div>" +
+        "</div>"
+      );
+    }).join("");
+  }
+
+  function renderGraphTimings(data) {
+    const tbody = $("graph_timings_body");
+    const rawTimings =
+      (data && (data.node_timings || data.timings || data.nodes || (data.execution_report && data.execution_report.nodes))) || [];
+    const rows = Array.isArray(rawTimings)
+      ? rawTimings
+      : (rawTimings && typeof rawTimings === "object"
+          ? Object.keys(rawTimings).map((k) => Object.assign({ node_id: k }, typeof rawTimings[k] === "object" ? rawTimings[k] : { elapsed_ms: rawTimings[k] }))
+          : []);
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="3" style="color:var(--text-muted);">No per-node timings returned.</td></tr>';
+    } else {
+      tbody.innerHTML = rows.map((r) => {
+        const nid = r.node_id || r.id || r.name || "node";
+        const st = r.status || (r.ok === false ? "ERROR" : "OK");
+        const ms = r.elapsed_ms != null ? Number(r.elapsed_ms).toFixed(2) : (r.duration_ms != null ? Number(r.duration_ms).toFixed(2) : "—");
+        return (
+          "<tr>" +
+            '<td style="font-family:var(--mono);">' + escHtml(String(nid)) + "</td>" +
+            "<td>" + escHtml(String(st)) + "</td>" +
+            '<td style="font-family:var(--mono);">' + escHtml(String(ms)) + "</td>" +
+          "</tr>"
+        );
+      }).join("");
+    }
+
+    const verdictObj = (data && (data.promotion_verdict || (data.result && data.result.promotion_verdict))) || null;
+    const verdictBadge = $("graph_promotion_verdict");
+    if (verdictObj && typeof verdictObj === "object") {
+      const promoted = Boolean(verdictObj.promoted);
+      const label = verdictObj.promotion_label || (promoted ? "PROMOTED" : "HELD");
+      const score = verdictObj.selfcheck_score != null ? " • score " + verdictObj.selfcheck_score : "";
+      verdictBadge.className = "pill " + (promoted ? "ok" : "warn");
+      verdictBadge.innerHTML = '<span class="dot"></span>Verdict: ' + escHtml(String(label) + score);
+    } else if (data && data.status) {
+      verdictBadge.className = "pill ok";
+      verdictBadge.innerHTML = '<span class="dot"></span>Run Status: ' + escHtml(String(data.status));
+    }
+  }
+
+  async function runListLocalGraphs(silent) {
+    if (!silent) setStatus("Loading local Langflow graphs via <strong>GET /v2/local-graphs</strong>...");
+    try {
+      const data = await apiFetch("/v2/local-graphs", { method: "GET" });
+      renderGraphInventory(data);
+      $("graph_result_json").textContent = JSON.stringify(data, null, 2);
+      if (!silent) setStatus("Local Langflow graphs inventory loaded.");
+    } catch (err) {
+      if (!silent) setStatus("Local graphs list failed: <strong>" + escHtml(err.message) + "</strong>");
+    }
+  }
+
+  async function runArticleGraph() {
+    const brief = collectBriefPayload();
+    if (!brief.keyword) {
+      setStatus("Enter a <strong>Primary Keyword</strong> in the Article Brief before running the Article Graph.");
+      return;
+    }
+    $("btn_run_article_graph").disabled = true;
+    setStatus("Running 6-node Article Graph via <strong>POST /v2/local-graphs/run-article</strong>...");
+    try {
+      const body = Object.assign({}, brief, { dry_run: Boolean($("graph_dry_run").checked) });
+      const data = await apiFetch("/v2/local-graphs/run-article", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      renderGraphTimings(data);
+      $("graph_result_json").textContent = JSON.stringify(data, null, 2);
+      setStatus("Article Graph completed via <strong>POST /v2/local-graphs/run-article</strong>.");
+    } catch (err) {
+      setStatus("Article Graph run failed: <strong>" + escHtml(err.message) + "</strong>");
+    } finally {
+      $("btn_run_article_graph").disabled = false;
+    }
+  }
+
+  async function runCouncilGraph() {
+    const fieldId = ($("graph_council_field_id").value || "L2-101").trim();
+    $("btn_run_council_graph").disabled = true;
+    setStatus("Running 5-Model Council Graph for <strong>" + escHtml(fieldId) + "</strong> via <strong>POST /v2/local-graphs/run-council</strong>...");
+    try {
+      const data = await apiFetch("/v2/local-graphs/run-council", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          field_id: fieldId,
+          dry_run: Boolean($("graph_dry_run").checked)
+        })
+      });
+      renderGraphTimings(data);
+      $("graph_result_json").textContent = JSON.stringify(data, null, 2);
+      setStatus("Council Graph completed for <strong>" + escHtml(fieldId) + "</strong>.");
+    } catch (err) {
+      setStatus("Council Graph run failed: <strong>" + escHtml(err.message) + "</strong>");
+    } finally {
+      $("btn_run_council_graph").disabled = false;
+    }
+  }
+
+  $("brief_form").addEventListener("submit", runGenerateMasterpiece);
+  $("brief_form").addEventListener("keydown", (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") {
+      ev.preventDefault();
+      runGenerateMasterpiece(ev);
+    }
+  });
+  $("btn_system_readiness").addEventListener("click", () => runSystemReadiness(false));
+  $("btn_refresh_providers").addEventListener("click", () => { refreshProviderStatusBar(false); runLocalConfig(false); });
+  $("btn_wiring_audit").addEventListener("click", runWiringAudit);
+  $("btn_pre_publish_gate").addEventListener("click", runPrePublishGate);
+  $("btn_approve_human_review").addEventListener("click", runApproveHumanReview);
+  $("btn_compile_cms").addEventListener("click", runCompileCmsPack);
+  $("btn_run_batch").addEventListener("click", runExcelBatch);
+  $("btn_refresh_library").addEventListener("click", runLoadLibrary);
+  $("btn_library_open_review").addEventListener("click", () => activateTab("gate"));
+  $("btn_refresh_local_traces").addEventListener("click", () => runLoadLocalTraces(false));
+  $("local_traces_limit").addEventListener("change", () => runLoadLocalTraces(false));
+  $("btn_list_local_graphs").addEventListener("click", () => runListLocalGraphs(false));
+  $("btn_run_article_graph").addEventListener("click", runArticleGraph);
+  $("btn_run_council_graph").addEventListener("click", runCouncilGraph);
+
+  // Auto-populate Live Provider Status Bar, Local Config, Council Field Selector & 60-Column Spec Explorer
+  populateCouncilFieldOptions();
+  renderWaterfallTab();
+  refreshProviderStatusBar(true);
+  runLocalConfig(true);
+})();
+</script>
+</body>
+</html>
+"""
+
+
+def render_studio_html(api_base: str = "") -> str:
+    """Render the zero-dependency Local PC Content Studio single-page HTML5 app.
+
+    Args:
+        api_base: Optional API origin prefix (e.g. ``"http://127.0.0.1:8088"``).
+            When empty (default), API calls target the same origin serving ``/v2/studio``.
+
+    Returns:
+        Complete, self-contained dark-mode HTML5 document string with zero
+        external CDN dependencies.
+    """
+    clean_base = (api_base or "").strip().rstrip("/")
+    # Escape "</" so arbitrary strings can never break out of <script>.
+    api_base_json = json.dumps(clean_base).replace("</", "<\\/")
+    column_specs_json = json.dumps(_load_column_spec_catalog(), ensure_ascii=False).replace("</", "<\\/")
+    options_html = "\n".join(
+        f'            <option value="{value}">{label}</option>'
+        for value, label in CONTENT_TYPE_PROFILES
+    )
+    return (
+        _HTML_TEMPLATE.replace("__CONTENT_TYPE_OPTIONS__", options_html)
+        .replace("__API_BASE_JSON__", api_base_json)
+        .replace("__COLUMN_SPECS_JSON__", column_specs_json)
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Render or export the Local PC Content Studio HTML5 UI."
+    )
+    parser.add_argument(
+        "--write-html",
+        type=str,
+        default="",
+        help="Write the standalone studio HTML file to this path for offline inspection.",
+    )
+    parser.add_argument(
+        "--api-base",
+        type=str,
+        default="",
+        help="Optional API base URL to bake into the exported HTML (e.g. http://127.0.0.1:8088).",
+    )
+    args = parser.parse_args(argv)
+    html_doc = render_studio_html(api_base=args.api_base)
+    if args.write_html:
+        out_path = Path(args.write_html)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(html_doc, encoding="utf-8")
+        print(f"Wrote {len(html_doc)} bytes to {out_path}")
+        return 0
+    print(html_doc)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

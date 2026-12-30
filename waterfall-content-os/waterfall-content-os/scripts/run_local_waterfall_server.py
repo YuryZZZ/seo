@@ -16,6 +16,7 @@ import importlib.util
 import inspect
 import json
 import os
+import re
 import sys
 import urllib.parse
 import uuid
@@ -29,13 +30,94 @@ APP_ROOT = SCRIPT_DIR.parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from local_env_loader import get_redacted_local_config, load_local_env_files  # noqa: E402
+from langfuse_client_v2 import load_local_traces  # noqa: E402
+from local_env_loader import (  # noqa: E402
+    KNOWN_SECRET_VARS,
+    get_redacted_local_config,
+    is_secret_key,
+    load_local_env_files,
+)
 from local_llm_router import LocalLLMRouter  # noqa: E402
 from local_state_store import DEFAULT_STATE_DIR, LocalStateStore  # noqa: E402
 
 _STUDIO_CACHE: dict[str, tuple[int, Any]] = {}
 _GRAPHS_CACHE: dict[str, tuple[int, Any]] = {}
 _LOCALHOST_ORIGINS = frozenset({"localhost", "127.0.0.1", "::1"})
+_TRACE_SECRET_FIELD_EXACT = frozenset(
+    {
+        "api_key",
+        "apikey",
+        "x-api-key",
+        "x_api_key",
+        "secret",
+        "secret_key",
+        "secretkey",
+        "public_key",
+        "publickey",
+        "private_key",
+        "privatekey",
+        "access_token",
+        "refresh_token",
+        "auth_token",
+        "bearer_token",
+        "id_token",
+        "password",
+        "passwd",
+        "authorization",
+        "cookie",
+        "set-cookie",
+        "client_secret",
+        "webhook_secret",
+    }
+)
+_TRACE_SECRET_FIELD_SUFFIXES = (
+    "_api_key",
+    "_secret_key",
+    "_secret",
+    "_password",
+    "_passwd",
+    "_access_token",
+    "_refresh_token",
+    "_auth_token",
+    "_bearer_token",
+    "_private_key",
+    "_public_key",
+)
+_TRACE_SECRET_ENV_NAMES_LOWER = frozenset(k.lower() for k in KNOWN_SECRET_VARS)
+_TRACE_BEARER_RE = re.compile(r"(?i)\b(Bearer)\s+[A-Za-z0-9._\-~+/=]{6,}")
+_TRACE_BASIC_RE = re.compile(r"(?i)\b(Basic)\s+[A-Za-z0-9+/=]{8,}")
+_TRACE_KEY_PATTERN_RE = re.compile(
+    r"\b(?:sk-(?:proj-|or-v1-|ant-|lf-|deepseek-|qwen-|proxy-)?|pk-lf-|AIza)[A-Za-z0-9_\-]{8,}\b"
+)
+_TRACE_SECRET_KEY_SUBSTRINGS: tuple[str, ...] = (
+    "api_key",
+    "apikey",
+    "secret",
+    "token",
+    "password",
+    "passwd",
+    "authorization",
+    "credential",
+    "private_key",
+    "bearer",
+)
+_TRACE_NON_SECRET_TOKEN_KEYS: frozenset[str] = frozenset(
+    {
+        "tokens",
+        "max_tokens",
+        "prompt_tokens",
+        "completion_tokens",
+        "total_tokens",
+        "input_tokens",
+        "output_tokens",
+        "cached_tokens",
+        "reasoning_tokens",
+        "thinking_tokens",
+        "token_count",
+        "token_usage",
+        "estimated_tokens",
+    }
+)
 
 
 def _load_module_from_path(module_name: str, path: Path) -> Any:
@@ -106,6 +188,7 @@ code{{background:#0d1117;padding:2px 6px;border-radius:4px}}
     <a href="{base}/v2/column-wiring-audit">60-Column Wiring Audit</a>
     <a href="{base}/v2/dashboard">Control Center Dashboard</a>
     <a href="{base}/v2/published-artifacts">Local Artifacts</a>
+    <a href="{base}/v2/local-traces">Local Traces</a>
   </p>
 </div>
 </body>
@@ -188,6 +271,22 @@ def wire_local_state_store(server_mod: Any, state_store: LocalStateStore) -> Non
     assemble_mod.upload_deliverable_bundle_to_gcs = _local_upload_deliverable_bundle_to_gcs
     server_mod._LOCAL_STATE_STORE = state_store
 
+    stage_runner = getattr(server_mod, "STAGE_RUNNER", None)
+    if stage_runner is not None and callable(getattr(stage_runner, "_get_langfuse_client", None)):
+        orig_get_langfuse_client = stage_runner._get_langfuse_client
+
+        def _local_get_langfuse_client(dry_run: bool) -> Any:
+            client = orig_get_langfuse_client(dry_run)
+            if (
+                client is not None
+                and getattr(client, "local_trace_path", None) is None
+                and getattr(client, "dry_run", False)
+            ):
+                client.local_trace_path = _resolve_local_traces_path(state_store)
+            return client
+
+        stage_runner._get_langfuse_client = _local_get_langfuse_client
+
 
 def make_local_router_executor(stage_runner_mod: Any, llm_router: LocalLLMRouter) -> Any:
     """Build a `STAGE_RUNNER` executor callable backed by `LocalLLMRouter`."""
@@ -267,6 +366,103 @@ def _sanitize_content_disposition_filename(filename: str) -> str:
     return cleaned or "artifact"
 
 
+def _resolve_local_traces_path(state_store: LocalStateStore) -> Path:
+    """Resolve the offline Langfuse JSONL path from env override or `<state_store.root_dir>/traces/`."""
+    env_val = os.getenv("WATERFALL_LOCAL_TRACES_FILE", "").strip()
+    if env_val:
+        return Path(env_val).expanduser()
+    return (state_store.root_dir / "traces" / "langfuse_local_traces.jsonl").resolve()
+
+
+def _is_secret_trace_key(key: str) -> bool:
+    low = str(key or "").strip().lower().replace("-", "_")
+    if not low:
+        return False
+    if low in _TRACE_NON_SECRET_TOKEN_KEYS or low.endswith("_tokens"):
+        return False
+    return any(tok in low for tok in _TRACE_SECRET_KEY_SUBSTRINGS)
+
+
+def _redact_trace_secrets(value: Any) -> Any:
+    """Recursively redact secret-looking keys from offline trace payloads."""
+    if isinstance(value, dict):
+        out: dict[str, Any] = {}
+        for k, v in value.items():
+            key_str = str(k)
+            if _is_secret_trace_key(key_str):
+                out[key_str] = "[REDACTED]"
+            else:
+                out[key_str] = _redact_trace_secrets(v)
+        return out
+    if isinstance(value, list):
+        return [_redact_trace_secrets(item) for item in value]
+    if isinstance(value, tuple):
+        return [_redact_trace_secrets(item) for item in value]
+    return value
+
+
+def _resolve_local_traces_file(state_store: LocalStateStore) -> Path:
+    """Resolve the offline Langfuse JSONL trace file path."""
+    env_val = os.getenv("WATERFALL_LOCAL_TRACES_FILE", "").strip()
+    if env_val:
+        return Path(env_val).expanduser()
+    primary = state_store.root_dir / "traces" / "langfuse_traces.jsonl"
+    if primary.is_file():
+        return primary
+    alt = state_store.root_dir / "traces" / "langfuse_local_traces.jsonl"
+    if alt.is_file():
+        return alt
+    return primary
+
+
+def _collect_env_secret_values() -> tuple[str, ...]:
+    """Collect configured non-empty secret env values so trace outputs never echo them."""
+    vals: set[str] = set()
+    for key, raw_val in os.environ.items():
+        if key in KNOWN_SECRET_VARS or is_secret_key(key):
+            cleaned = str(raw_val or "").strip()
+            if len(cleaned) >= 8:
+                vals.add(cleaned)
+    return tuple(sorted(vals, key=len, reverse=True))
+
+
+def _is_trace_secret_field(key: str) -> bool:
+    low = str(key or "").strip().lower()
+    if not low:
+        return False
+    if low in _TRACE_SECRET_FIELD_EXACT or low in _TRACE_SECRET_ENV_NAMES_LOWER:
+        return True
+    return any(low.endswith(sfx) for sfx in _TRACE_SECRET_FIELD_SUFFIXES)
+
+
+def _redact_trace_string(text: str, secret_values: tuple[str, ...]) -> str:
+    out = text
+    for sec in secret_values:
+        if sec in out:
+            out = out.replace(sec, "[REDACTED]")
+    out = _TRACE_BEARER_RE.sub(r"\1 [REDACTED]", out)
+    out = _TRACE_BASIC_RE.sub(r"\1 [REDACTED]", out)
+    out = _TRACE_KEY_PATTERN_RE.sub("[REDACTED]", out)
+    return out
+
+
+def _redact_trace_payload(value: Any, secret_values: tuple[str, ...]) -> Any:
+    if isinstance(value, str):
+        return _redact_trace_string(value, secret_values)
+    if isinstance(value, list):
+        return [_redact_trace_payload(item, secret_values) for item in value]
+    if isinstance(value, dict):
+        cleaned: dict[str, Any] = {}
+        for k, v in value.items():
+            sk = str(k)
+            if _is_trace_secret_field(sk):
+                cleaned[sk] = "[REDACTED]" if v not in (None, "") else v
+            else:
+                cleaned[sk] = _redact_trace_payload(v, secret_values)
+        return cleaned
+    return value
+
+
 def _cors_origin_for(headers: dict[str, str] | None) -> str | None:
     """Allow CORS strictly for localhost origins (and `null` for local file:// Studio HTML)."""
     if not headers:
@@ -328,6 +524,81 @@ def dispatch_local_request(
             llm_router=router,
             state_dir=state_store.root_dir,
         )
+
+    if clean_path == "/v2/local/traces":
+        if method != "GET":
+            return 405, {
+                "status": "error",
+                "error": "GET /v2/local/traces is read-only.",
+            }
+        raw_qs = urllib.parse.parse_qs(split.query, keep_blank_values=True)
+        if "limit" in raw_qs:
+            raw_limit = str(raw_qs["limit"][-1]).strip()
+            try:
+                limit = int(raw_limit)
+            except (TypeError, ValueError):
+                return 400, {
+                    "status": "error",
+                    "error": "Query parameter 'limit' must be an integer between 1 and 200.",
+                }
+            if limit < 1 or limit > 200:
+                return 400, {
+                    "status": "error",
+                    "error": "Query parameter 'limit' must be between 1 and 200.",
+                }
+        else:
+            limit = 50
+        trace_file = _resolve_local_traces_file(state_store)
+        raw_events = load_local_traces(path=trace_file, limit=limit)
+        secret_values = _collect_env_secret_values()
+        safe_events = [_redact_trace_payload(ev, secret_values) for ev in raw_events]
+        return 200, {
+            "status": "ok",
+            "source": "local_jsonl",
+            "read_only": True,
+            "trace_file": str(trace_file),
+            "exists": trace_file.is_file(),
+            "limit": limit,
+            "total_returned": len(safe_events),
+            "events": safe_events,
+        }
+
+    if clean_path == "/v2/local-traces":
+        if method != "GET":
+            return 405, {
+                "status": "error",
+                "error": "GET /v2/local-traces is read-only.",
+            }
+        raw_qs = urllib.parse.parse_qs(split.query, keep_blank_values=True)
+        if "limit" in raw_qs:
+            raw_limit = str(raw_qs["limit"][-1]).strip()
+            if not raw_limit:
+                return 400, {
+                    "status": "error",
+                    "error": "Invalid 'limit' query parameter: must be an integer.",
+                }
+            try:
+                parsed_limit = int(raw_limit)
+            except ValueError:
+                return 400, {
+                    "status": "error",
+                    "error": f"Invalid 'limit' query parameter: {raw_limit!r} (must be an integer).",
+                }
+            limit = max(1, min(500, parsed_limit))
+        else:
+            limit = 50
+        trace_path = _resolve_local_traces_path(state_store)
+        exists = trace_path.is_file()
+        raw_events = load_local_traces(trace_path, limit=limit) if exists else []
+        redacted_events = _redact_trace_secrets(raw_events)
+        return 200, {
+            "status": "ok",
+            "source": "local_jsonl",
+            "trace_path": str(trace_path),
+            "exists": exists,
+            "count": len(redacted_events),
+            "traces": redacted_events,
+        }
 
     if clean_path == "/v2/local-graphs" or clean_path.startswith("/v2/local-graphs/"):
         graphs_mod = _try_load_local_graphs_module()
