@@ -14,7 +14,7 @@
 0 tokens (0 in dynamic_prompt, 0 in system_instruction) across 0 columns
 
 ## Data flow
-277 contracted outputs; 193 unread with all downstream contracted; 0 unread with downstream pending; 6 dangling reads
+282 contracted outputs; 198 unread with all downstream contracted; 0 unread with downstream pending; 0 dangling reads
   unread (suspicious): L1-000.research_brief_path (L1)
   unread (suspicious): L1-000.research_brief_sha256 (L1)
   unread (suspicious): L1-904.source_notes (L1)
@@ -140,6 +140,9 @@
   unread (suspicious): L5-912.music_bed (L5)
   unread (suspicious): L5-912.voiceover_ducking (L5)
   unread (suspicious): L5-912.confidence (L5)
+  unread (suspicious): L5-912.integrated_loudness_lufs (L5)
+  unread (suspicious): L5-912.true_peak_dbtp (L5)
+  unread (suspicious): L5-912.sidechain_ducking_db (L5)
   unread (suspicious): L5-913.summary (L5)
   unread (suspicious): L5-913.chapters (L5)
   unread (suspicious): L5-913.video_object_json_ld (L5)
@@ -152,6 +155,18 @@
   unread (suspicious): L6-501.factual_grounding_score (L6)
   unread (suspicious): L6-501.contradictions_found (L6)
   unread (suspicious): L6-501.confidence (L6)
+  unread (suspicious): L6-515.summary (L6)
+  unread (suspicious): L6-515.items (L6)
+  unread (suspicious): L6-515.total_assets (L6)
+  unread (suspicious): L6-515.execution_tool (L6)
+  unread (suspicious): L6-515.confidence (L6)
+  unread (suspicious): L6-515.media_status (L6)
+  unread (suspicious): L6-901.summary (L6)
+  unread (suspicious): L6-901.json_ld_graph_present (L6)
+  unread (suspicious): L6-901.prose_unique_tokens (L6)
+  unread (suspicious): L6-901.html_unique_tokens (L6)
+  unread (suspicious): L6-901.execution_tool (L6)
+  unread (suspicious): L6-901.confidence (L6)
   unread (suspicious): L6-502.summary (L6)
   unread (suspicious): L6-502.items (L6)
   unread (suspicious): L6-502.canonical_url (L6)
@@ -162,17 +177,7 @@
   unread (suspicious): L6-502.confidence (L6)
   unread (suspicious): L6-502.open_graph (L6)
   unread (suspicious): L6-502.blocking_reasons (L6)
-  unread (suspicious): L6-515.summary (L6)
-  unread (suspicious): L6-515.items (L6)
-  unread (suspicious): L6-515.total_assets (L6)
-  unread (suspicious): L6-515.execution_tool (L6)
-  unread (suspicious): L6-515.confidence (L6)
-  unread (suspicious): L6-901.summary (L6)
-  unread (suspicious): L6-901.json_ld_graph_present (L6)
-  unread (suspicious): L6-901.prose_unique_tokens (L6)
-  unread (suspicious): L6-901.html_unique_tokens (L6)
-  unread (suspicious): L6-901.execution_tool (L6)
-  unread (suspicious): L6-901.confidence (L6)
+  unread (suspicious): L6-502.media_status (L6)
   unread (suspicious): L6-902.summary (L6)
   unread (suspicious): L6-902.items (L6)
   unread (suspicious): L6-902.telemetry_status (L6)
@@ -212,31 +217,20 @@
 ## Fan-in (more than 10 reads)
 | field_id | reads |
 |---|---|
-| L6-502 | 15 |
+| L6-502 | 17 |
 | L2-901 | 12 |
 | L3-901 | 11 |
+| L4-910 | 11 |
 
 ## Lint warnings
 | code | count |
 |---|---|
-| W1 | 3 |
-| W2 | 1 |
+| W1 | 0 |
+| W2 | 0 |
 | W3 | 0 |
-| W4 | 3 |
-| W5 | 23 |
-| W6 | 7 |
-
-### W1
-| field_id | message |
-|---|---|
-| L2-901 | required read research_brief.own.search_console can be null or empty in a normal run |
-| L2-901 | required read research_brief.ai_citations can be null or empty in a normal run |
-| L2-904 | required read research_brief.benchmark can be null or empty in a normal run |
-
-### W2
-| field_id | message |
-|---|---|
-| L5-908 | rule mentions L4-901.value, which is not among this column's reads |
+| W4 | 4 |
+| W5 | 24 |
+| W6 | 0 |
 
 ### W4
 | field_id | message |
@@ -244,6 +238,7 @@
 | L2-102 | competitor_gaps is an array of plain strings; fact-like items probably need objects with source_ref |
 | L2-102 | proof_opportunities is an array of plain strings; fact-like items probably need objects with source_ref |
 | L3-901 | items[].proof_candidates is an array of plain strings; fact-like items probably need objects with source_ref |
+| L4-910 | json_ld.@graph[].citation is an array of plain strings; fact-like items probably need objects with source_ref |
 
 ### W5
 | field_id | message |
@@ -252,6 +247,7 @@
 | L1-902 | array items has object items without a source_ref property |
 | L4-909 | array items has object items without a source_ref property |
 | L4-910 | array json_ld.@graph has object items without a source_ref property |
+| L4-910 | array json_ld.@graph[].itemListElement has object items without a source_ref property |
 | L5-901 | array items has object items without a source_ref property |
 | L5-902 | array items has object items without a source_ref property |
 | L5-904 | array items has object items without a source_ref property |
@@ -271,14 +267,3 @@
 | L6-903 | array items has object items without a source_ref property |
 | L6-904 | array items has object items without a source_ref property |
 | L7-612 | array items has object items without a source_ref property |
-
-### W6
-| field_id | message |
-|---|---|
-| L2-902 | required integer items[].priority cannot be empty, which blocks the INSUFFICIENT_INPUT state |
-| L5-907 | required integer items[].beat_order cannot be empty, which blocks the INSUFFICIENT_INPUT state |
-| L5-908 | required integer items[].order cannot be empty, which blocks the INSUFFICIENT_INPUT state |
-| L5-908 | required integer items[].source_beat_order cannot be empty, which blocks the INSUFFICIENT_INPUT state |
-| L5-909 | required integer items[].order cannot be empty, which blocks the INSUFFICIENT_INPUT state |
-| L5-913 | required integer items[].index cannot be empty, which blocks the INSUFFICIENT_INPUT state |
-| L5-913 | required integer chapters[].index cannot be empty, which blocks the INSUFFICIENT_INPUT state |

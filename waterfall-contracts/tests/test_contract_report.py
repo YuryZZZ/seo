@@ -17,7 +17,16 @@ sys.dont_write_bytecode = True  # keep the workspace free of __pycache__
 WORKSPACE = Path(__file__).resolve().parent.parent
 SCRIPT = WORKSPACE / "scripts" / "contract_report.py"
 REAL_SPEC = WORKSPACE / "spec" / "spec.json"
+if not REAL_SPEC.exists():  # in the repo the spec lives one folder up
+    for _candidate in (
+        WORKSPACE.parent / "full_enterprise_waterfall_v4_8_audit_clean.json",
+        WORKSPACE.parent / "full_enterprise_waterfall_v4_8_17_complete_review.json",
+    ):
+        if _candidate.exists():
+            REAL_SPEC = _candidate
+            break
 REAL_CONTRACTS = WORKSPACE / "contracts"
+REAL_BRIEF = WORKSPACE / "spec" / "BRIEF_FIELDS.md"
 
 _spec = importlib.util.spec_from_file_location("contract_report", SCRIPT)
 cr = importlib.util.module_from_spec(_spec)
@@ -259,7 +268,10 @@ class CliTests(unittest.TestCase):
 
     @unittest.skipUnless(REAL_SPEC.exists() and REAL_CONTRACTS.is_dir(), "real workspace not present")
     def test_real_workspace_runs(self):
-        code, out, _ = self._run(["--spec", str(REAL_SPEC), "--contracts", str(REAL_CONTRACTS), "--json"])
+        argv = ["--spec", str(REAL_SPEC), "--contracts", str(REAL_CONTRACTS), "--json"]
+        if REAL_BRIEF.is_file():
+            argv += ["--brief", str(REAL_BRIEF)]
+        code, out, _ = self._run(argv)
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(out)["coverage"]["overall"]["in_spec"], 60)
 

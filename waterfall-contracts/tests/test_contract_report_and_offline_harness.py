@@ -108,6 +108,7 @@ class ContractReportFixTests(unittest.TestCase):
         self.assertEqual(report["coverage"]["overall"]["in_spec"], 60)
         self.assertEqual(report["coverage"]["overall"]["with_contract"], 60)
         self.assertEqual(report["data_flow"]["dangling_reads"], [])
+        self.assertEqual(report["warning_counts"]["W1"], 0)
         self.assertEqual(report["warning_counts"]["W2"], 0)
         self.assertEqual(report["warning_counts"]["W6"], 0)
 

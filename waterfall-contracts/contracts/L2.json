@@ -350,7 +350,7 @@
         },
         {
           "ref": "research_brief.own.search_console",
-          "required": true,
+          "required": false,
           "why": "clicks, impressions and average position for the site on this keyword"
         },
         {
@@ -360,7 +360,7 @@
         },
         {
           "ref": "research_brief.ai_citations",
-          "required": true,
+          "required": false,
           "why": "per engine, whether the site is cited with a link and which domains are cited"
         },
         {
@@ -872,7 +872,7 @@
         },
         {
           "ref": "research_brief.benchmark",
-          "required": true,
+          "required": false,
           "why": "the only brief object of competitor measurements; device conversion values can come only from here"
         },
         {
