@@ -31,8 +31,16 @@ def audit_news_article_endpoint(payload: NewsArticleAuditRequest) -> NewsSEOAudi
     """Evaluates freshness, dateline, headline clickbait, Discover visuals, E-E-A-T, and paywall compliance."""
     try:
         return _engine.audit_news_seo(payload)
-    except Exception as exc:
+    except HTTPException:
+        raise
+    except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except Exception as exc:
+        logger.error("News SEO audit failed: %s", exc, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to audit news article.",
+        )
 
 
 @router.post(
@@ -45,8 +53,16 @@ def generate_news_schema_endpoint(payload: NewsSchemaGenerateRequest) -> NewsSch
     """Synthesizes compliant Schema.org NewsArticle JSON-LD with author, publisher, dateline, and paywall."""
     try:
         return _engine.generate_news_schema(payload)
-    except Exception as exc:
+    except HTTPException:
+        raise
+    except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except Exception as exc:
+        logger.error("News schema generation failed: %s", exc, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to generate news schema.",
+        )
 
 
 @router.post(
@@ -59,8 +75,16 @@ def generate_liveblog_schema_endpoint(payload: LiveBlogGenerateRequest) -> LiveB
     """Synthesizes compliant Schema.org LiveBlogPosting JSON-LD with live updates array."""
     try:
         return _engine.generate_liveblog_schema(payload)
-    except Exception as exc:
+    except HTTPException:
+        raise
+    except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except Exception as exc:
+        logger.error("LiveBlog schema generation failed: %s", exc, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to generate liveblog schema.",
+        )
 
 
 @router.get(

@@ -33,8 +33,16 @@ def audit_podcast_episode_endpoint(payload: PodcastEpisodeAuditRequest) -> Podca
     """Evaluates audio enclosure, square artwork, spoken transcript depth, metadata and directory eligibility."""
     try:
         return _engine.audit_episode(payload)
-    except Exception as exc:
+    except HTTPException:
+        raise
+    except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except Exception as exc:
+        logger.error("Podcast episode audit failed: %s", exc, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to audit podcast episode.",
+        )
 
 
 @router.post(
@@ -47,8 +55,16 @@ def check_podcast_rss_endpoint(payload: PodcastRSSCheckRequest) -> PodcastRSSChe
     """Validates RSS 2.0 XML, itunes:* & podcast:* tags, GUID uniqueness, duration parsing, artwork, and distribution eligibility."""
     try:
         return _engine.audit_rss_feed(payload)
-    except Exception as exc:
+    except HTTPException:
+        raise
+    except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except Exception as exc:
+        logger.error("Podcast RSS check failed: %s", exc, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to audit podcast RSS feed.",
+        )
 
 
 @router.post(
@@ -61,6 +77,8 @@ def generate_podcast_schema_endpoint(payload: PodcastSchemaGenerateRequest) -> P
     """Synthesizes compliant Schema.org PodcastEpisode JSON-LD with associatedMedia AudioObject and series details."""
     try:
         return _engine.generate_schema(payload)
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
@@ -75,6 +93,8 @@ def generate_podcast_webvtt_endpoint(payload: PodcastWebVTTGenerateRequest) -> P
     """Synthesizes W3C WebVTT transcript cues for audio player synchronization and speech indexing."""
     try:
         return _engine.generate_webvtt(payload)
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 

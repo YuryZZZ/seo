@@ -2,8 +2,9 @@
 
 import time
 import logging
+import math
 from typing import Dict, List, Any, Optional
-from fastapi import APIRouter, HTTPException, Path
+from fastapi import APIRouter, HTTPException, Path, status
 
 from src.api.schemas import (
     OrchestrationPhaseInfo,
@@ -199,6 +200,21 @@ async def get_orchestrator_agents() -> OrchestratorAgentsResponse:
     )
 
 
+def _ensure_finite_payload(value: Any, field_name: str) -> None:
+    """Reject non-finite float values (NaN/Infinity) anywhere in arbitrary JSON payloads."""
+    if isinstance(value, float) and not math.isfinite(value):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"{field_name} must contain only finite numeric values.",
+        )
+    if isinstance(value, dict):
+        for item in value.values():
+            _ensure_finite_payload(item, field_name)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            _ensure_finite_payload(item, field_name)
+
+
 @router.post("/phase/{phase_id}", response_model=PhaseRunResponse)
 async def execute_orchestration_phase(
     phase_id: int = Path(..., description="Target phase ID (0-9)"),
@@ -208,8 +224,9 @@ async def execute_orchestration_phase(
     if phase_id < 0 or phase_id > 9:
         raise HTTPException(status_code=400, detail=f"Invalid phase_id: {phase_id}. Must be between 0 and 9.")
 
-    orch = _get_orchestrator()
     task_data = request.task_data if request else {}
+    _ensure_finite_payload(task_data, "task_data")
+    orch = _get_orchestrator()
     run_fields = request.run_field_automations if request else True
 
     phase_meta = next((m for m in PHASE_METADATA if m["phase_id"] == phase_id), None)
@@ -239,6 +256,8 @@ async def execute_orchestration_phase(
 @router.post("/pipeline", response_model=PipelineRunResponse)
 async def execute_pipeline(request: PipelineRunRequest) -> PipelineRunResponse:
     """Execute the complete 10-phase pipeline or a targeted subset of phases."""
+    _ensure_finite_payload(request.images, "images")
+    _ensure_finite_payload(request.videos, "videos")
     orch = _get_orchestrator()
 
     # Determine phases to execute
