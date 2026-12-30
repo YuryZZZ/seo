@@ -9,7 +9,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Any, Optional, Set
-from datetime import datetime
+from datetime import datetime, timezone
 import uuid
 
 from .database import (
@@ -46,7 +46,7 @@ class KeywordResearcher:
             parent_topic_id=topic_id,
             parent_service_id=service_id,
             priority=priority,
-            created_at=datetime.utcnow().isoformat()
+            created_at=datetime.now(timezone.utc).isoformat()
         )
         self.db.add_keyword(kw)
         return kw
@@ -112,7 +112,7 @@ class KeywordResearcher:
             "top_results": [],
             "questions": self._generate_questions(keyword.keyword),
             "related_searches": [],
-            "researched_at": datetime.utcnow().isoformat()
+            "researched_at": datetime.now(timezone.utc).isoformat()
         }
     
     def _generate_questions(self, keyword: str) -> List[str]:
@@ -145,7 +145,7 @@ class TopicResearcher:
             topic_name=name,
             description=description,
             parent_topic_id=parent_id,
-            created_at=datetime.utcnow().isoformat()
+            created_at=datetime.now(timezone.utc).isoformat()
         )
         self.db.add_topic(topic)
         return topic
@@ -209,7 +209,7 @@ class ServiceResearcher:
             service_name=name,
             description=description,
             parent_service_id=parent_id,
-            created_at=datetime.utcnow().isoformat()
+            created_at=datetime.now(timezone.utc).isoformat()
         )
         self.db.add_service(service)
         return service

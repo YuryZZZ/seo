@@ -2,10 +2,15 @@
 Thread-safe metrics collection with history and aggregation.
 """
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, List, Any, Optional
 from collections import deque
 import threading
+
+
+def _utc_now() -> datetime:
+    """Return a timezone-aware UTC datetime for dataclass defaults."""
+    return datetime.now(timezone.utc)
 
 
 @dataclass
@@ -13,7 +18,7 @@ class Metric:
     """Represents a single metric data point."""
     name: str
     value: float
-    timestamp: datetime = field(default_factory=datetime.utcnow)
+    timestamp: datetime = field(default_factory=_utc_now)
     tags: Dict[str, str] = field(default_factory=dict)
 
 

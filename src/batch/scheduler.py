@@ -1,15 +1,21 @@
 import heapq
 from typing import Dict, Any, Optional, List
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 import asyncio
+
+
+def _utc_now() -> datetime:
+    """Return a timezone-aware UTC datetime for dataclass defaults."""
+    return datetime.now(timezone.utc)
+
 
 @dataclass(order=True)
 class ScheduledJob:
     priority: int
     article: Dict[str, Any] = field(compare=False)
     job_id: str = field(compare=False)
-    created_at: datetime = field(default_factory=datetime.utcnow, compare=False)
+    created_at: datetime = field(default_factory=_utc_now, compare=False)
 
 class Scheduler:
     def __init__(self):

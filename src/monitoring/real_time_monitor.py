@@ -2,13 +2,18 @@
 Provides event-driven monitoring with alerts and subscriber support.
 """
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, List, Callable, Any, Optional
 import asyncio
 import threading
 import uuid
 
 from .metrics_collector import MetricsCollector
+
+
+def _utc_now() -> datetime:
+    """Return a timezone-aware UTC datetime for dataclass defaults."""
+    return datetime.now(timezone.utc)
 
 
 @dataclass
@@ -18,7 +23,7 @@ class Alert:
     alert_type: str
     severity: str  # info, warning, critical
     message: str
-    timestamp: datetime = field(default_factory=datetime.utcnow)
+    timestamp: datetime = field(default_factory=_utc_now)
     metadata: Dict[str, Any] = field(default_factory=dict)
 
 
@@ -67,7 +72,7 @@ class RealTimeMonitor:
         event = {
             'type': event_type,
             'data': data,
-            'timestamp': datetime.utcnow().isoformat()
+            'timestamp': datetime.now(timezone.utc).isoformat()
         }
         with self._lock:
             subscribers = list(self._subscribers)

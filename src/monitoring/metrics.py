@@ -5,16 +5,21 @@ Thread-safe implementation with counters, gauges, and histograms.
 
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Any
-from datetime import datetime
+from datetime import datetime, timezone
 import threading
 import time
+
+
+def _utc_now() -> datetime:
+    """Return a timezone-aware UTC datetime for dataclass defaults."""
+    return datetime.now(timezone.utc)
 
 
 @dataclass
 class MetricValue:
     """Represents a single metric observation with timestamp and labels."""
     value: float
-    timestamp: datetime = field(default_factory=datetime.utcnow)
+    timestamp: datetime = field(default_factory=_utc_now)
     labels: Dict[str, str] = field(default_factory=dict)
 
 

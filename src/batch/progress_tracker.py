@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from typing import Dict, List
-from datetime import datetime
+from datetime import datetime, timezone
 
 @dataclass
 class ProgressTracker:
@@ -14,7 +14,7 @@ class ProgressTracker:
         self.total = total
         self.completed = 0
         self.failed = 0
-        self.start_time = datetime.utcnow()
+        self.start_time = datetime.now(timezone.utc)
         self.results = []
     
     def update(self, result: Dict):
@@ -30,7 +30,15 @@ class ProgressTracker:
         return (self.completed + self.failed) / self.total * 100
     
     def get_estimates(self) -> Dict:
-        elapsed = (datetime.utcnow() - self.start_time).total_seconds() if self.start_time else 0
+        if self.start_time:
+            start_utc = (
+                self.start_time.astimezone(timezone.utc)
+                if self.start_time.tzinfo is not None
+                else self.start_time.replace(tzinfo=timezone.utc)
+            )
+            elapsed = (datetime.now(timezone.utc) - start_utc).total_seconds()
+        else:
+            elapsed = 0
         processed = self.completed + self.failed
         if processed == 0:
             return {'elapsed': elapsed, 'remaining': 0, 'eta': 0}

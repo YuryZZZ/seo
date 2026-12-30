@@ -9,7 +9,7 @@ import sqlite3
 import os
 from dataclasses import dataclass, field
 from typing import Dict, List, Any, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 import uuid
 
 
@@ -157,8 +157,8 @@ class SEOGEDatabase:
                  kw.parent_topic_id,kw.parent_service_id,json.dumps(kw.serp_features),
                  json.dumps(kw.competitors),json.dumps(kw.questions),json.dumps(kw.related_keywords),
                  kw.content_status,kw.content_id,kw.priority,
-                 kw.created_at or datetime.utcnow().isoformat(),
-                 kw.updated_at or datetime.utcnow().isoformat()))
+                 kw.created_at or datetime.now(timezone.utc).isoformat(),
+                 kw.updated_at or datetime.now(timezone.utc).isoformat()))
             c.commit()
             return True
         except Exception as e:
@@ -233,7 +233,7 @@ class SEOGEDatabase:
                 (t.topic_id,t.topic_name,t.description,t.parent_topic_id,
                  json.dumps(t.subtopics),json.dumps(t.keywords),json.dumps(t.services),
                  t.pillar_content_id,json.dumps(t.cluster_links),t.coverage_percentage,
-                 t.created_at or datetime.utcnow().isoformat()))
+                 t.created_at or datetime.now(timezone.utc).isoformat()))
             c.commit()
             return True
         finally:
@@ -269,7 +269,7 @@ class SEOGEDatabase:
                 VALUES(?,?,?,?,?,?,?,?,?)""",
                 (s.service_id,s.service_name,s.description,s.parent_service_id,
                  json.dumps(s.subservices),json.dumps(s.keywords),s.landing_page_id,
-                 json.dumps(s.conversion_goals),s.created_at or datetime.utcnow().isoformat()))
+                 json.dumps(s.conversion_goals),s.created_at or datetime.now(timezone.utc).isoformat()))
             c.commit()
             return True
         finally:
@@ -307,7 +307,7 @@ class SEOGEDatabase:
                  ct.status,ct.word_count,ct.meta_title,ct.meta_description,ct.final_markdown,
                  ct.json_ld_schema,json.dumps(ct.quality_scores),json.dumps(ct.internal_links),
                  json.dumps(ct.external_links),ct.published_url,
-                 ct.created_at or datetime.utcnow().isoformat(),ct.published_at))
+                 ct.created_at or datetime.now(timezone.utc).isoformat(),ct.published_at))
             c.commit()
             return True
         finally:
@@ -339,7 +339,7 @@ class SEOGEDatabase:
         c = self._conn()
         try:
             data = {
-                "export_date": datetime.utcnow().isoformat(),
+                "export_date": datetime.now(timezone.utc).isoformat(),
                 "keywords": [dict(r) for r in c.execute("SELECT * FROM keywords")],
                 "topics": [dict(r) for r in c.execute("SELECT * FROM topics")],
                 "services": [dict(r) for r in c.execute("SELECT * FROM services")],

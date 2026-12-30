@@ -14,7 +14,7 @@ import json
 import sqlite3
 import os
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, List, Any, Optional
 from dataclasses import dataclass, field, asdict
 from enum import Enum
@@ -229,7 +229,7 @@ class LoggingEngine:
     
     def _setup_python_logging(self):
         """Setup Python logging to also write to files."""
-        log_file = os.path.join(self.log_dir, f"system_{datetime.utcnow().strftime('%Y%m%d')}.log")
+        log_file = os.path.join(self.log_dir, f"system_{datetime.now(timezone.utc).strftime('%Y%m%d')}.log")
         
         self.logger = logging.getLogger('seo_geo_system')
         self.logger.setLevel(logging.DEBUG)
@@ -261,7 +261,7 @@ class LoggingEngine:
             agent: str = None, file_path: str = None) -> str:
         """Log an entry."""
         log_id = f"log_{uuid.uuid4().hex[:12]}"
-        timestamp = datetime.utcnow().isoformat()
+        timestamp = datetime.now(timezone.utc).isoformat()
         
         conn = self._get_conn()
         try:
@@ -342,7 +342,7 @@ class LoggingEngine:
                 UPDATE runs 
                 SET completed_at = ?, status = ?, summary = ?
                 WHERE run_id = ?
-            """, (datetime.utcnow().isoformat(), status, 
+            """, (datetime.now(timezone.utc).isoformat(), status, 
                   json.dumps(summary or {}), run_id))
             conn.commit()
         finally:
@@ -437,7 +437,7 @@ class LoggingEngine:
                 UPDATE improvements 
                 SET status = 'verified', verified_at = ?, verified_by = ?
                 WHERE improvement_id = ?
-            """, (datetime.utcnow().isoformat(), verified_by, improvement_id))
+            """, (datetime.now(timezone.utc).isoformat(), verified_by, improvement_id))
             conn.commit()
         finally:
             conn.close()
@@ -567,7 +567,7 @@ class LoggingEngine:
                 UPDATE errors 
                 SET resolved = 1, resolved_at = ?, resolution = ?
                 WHERE error_id = ?
-            """, (datetime.utcnow().isoformat(), resolution, error_id))
+            """, (datetime.now(timezone.utc).isoformat(), resolution, error_id))
             conn.commit()
         finally:
             conn.close()
@@ -710,7 +710,7 @@ class LoggingEngine:
     def export_logs(self, filepath: str, run_id: str = None) -> bool:
         """Export logs to JSON."""
         data = {
-            'export_date': datetime.utcnow().isoformat(),
+            'export_date': datetime.now(timezone.utc).isoformat(),
             'logs': self.get_logs(run_id=run_id, limit=10000),
             'improvements': self.get_improvements(),
             'developments': self.get_developments(),
