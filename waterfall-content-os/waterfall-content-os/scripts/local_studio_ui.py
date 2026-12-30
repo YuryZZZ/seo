@@ -820,6 +820,12 @@ __CONTENT_TYPE_OPTIONS__
           </select>
         </div>
         <div class="field">
+          <label for="llm_model">FastAPI Frontier Model Set</label>
+          <select id="llm_model" name="llm_model" aria-label="Select FastAPI Frontier Model">
+            <option value="auto">Auto — Full FastAPI Frontier Failover Set</option>
+          </select>
+        </div>
+        <div class="field">
           <label for="overall_site_description">Overall Site Description</label>
           <textarea id="overall_site_description" name="overall_site_description" placeholder="Describe your publication, brand authority, audience, and editorial positioning..."></textarea>
         </div>
@@ -1392,7 +1398,9 @@ __CONTENT_TYPE_OPTIONS__
 
   function collectBriefPayload() {
     const profile = $("content_type_profile").value;
-    return {
+    const modelEl = $("llm_model");
+    const chosenModel = modelEl ? String(modelEl.value || "auto").trim() : "auto";
+    const payload = {
       keyword: $("keyword").value.trim(),
       location: $("location").value.trim(),
       site_base_url: $("site_base_url").value.trim(),
@@ -1404,6 +1412,10 @@ __CONTENT_TYPE_OPTIONS__
       defer_media: $("defer_media").checked,
       include_pipeline_result: true
     };
+    if (chosenModel && chosenModel.toLowerCase() !== "auto") {
+      payload.llm_model = chosenModel;
+    }
+    return payload;
   }
 
   function slugify(str) {
@@ -1784,7 +1796,12 @@ __CONTENT_TYPE_OPTIONS__
       const comp = ms.composite_score != null ? Number(ms.composite_score).toFixed(1) : "—";
       const tier = ms.tier || "—";
       const missing = Array.isArray(ms.missing_required_fields) ? ms.missing_required_fields.length : 0;
-      const gateVerdict = (state.lastGate && state.lastGate.gate && (state.lastGate.gate.publish_verdict || state.lastGate.gate.status)) || "Not run";
+      const g = (state.lastGate && (state.lastGate.gate || state.lastGate)) || null;
+      let gateVerdict = "Not run";
+      if (g && (g.publish_verdict || g.publish_status || g.gate_band || g.status)) {
+        const label = g.publish_verdict || g.publish_status || g.gate_band || g.status;
+        gateVerdict = g.composite_gate_score != null ? String(label) + " (" + g.composite_gate_score + ")" : String(label);
+      }
       const scoreMetricsFrag = document.createDocumentFragment();
       [
         { k: "Composite Score", v: comp },
@@ -1986,8 +2003,59 @@ __CONTENT_TYPE_OPTIONS__
     }
   }
 
+  function renderLocalModels(data) {
+    const sel = $("llm_model");
+    if (!sel || !data || typeof data !== "object" || !Array.isArray(data.models)) {
+      return;
+    }
+    const prevVal = sel.value || "auto";
+    const frag = document.createDocumentFragment();
+    const autoOpt = document.createElement("option");
+    autoOpt.value = "auto";
+    const readyCnt = Number(data.ready_models || 0);
+    const totalCnt = Number(data.total_models || data.models.length);
+    autoOpt.textContent = "Auto — Full FastAPI Frontier Set (" + readyCnt + "/" + totalCnt + " ready)";
+    frag.appendChild(autoOpt);
+
+    const byProvider = {};
+    data.models.forEach((m) => {
+      const grp = String(m.provider_label || m.provider || "Other");
+      if (!byProvider[grp]) byProvider[grp] = [];
+      byProvider[grp].push(m);
+    });
+    Object.keys(byProvider).forEach((grpName) => {
+      const optgroup = document.createElement("optgroup");
+      optgroup.label = grpName;
+      byProvider[grpName].forEach((m) => {
+        const opt = document.createElement("option");
+        opt.value = String(m.id || "");
+        const tag = m.available ? ("ready via " + String(m.route_via || m.provider)) : "unset";
+        const outK = m.native_max_output ? (Math.round(Number(m.native_max_output) / 1000) + "k out") : "";
+        opt.textContent = String(m.id || "") + " (" + tag + (outK ? ", " + outK : "") + ")";
+        optgroup.appendChild(opt);
+      });
+      frag.appendChild(optgroup);
+    });
+    sel.replaceChildren(frag);
+    if (Array.from(sel.options).some((o) => o.value === prevVal)) {
+      sel.value = prevVal;
+    }
+  }
+
+  async function runLocalModels(silent) {
+    try {
+      const data = await apiFetch("/v2/local-models", { method: "GET" });
+      state.lastLocalModels = data;
+      renderLocalModels(data);
+    } catch (err) {
+      if (!silent) {
+        setStatus("Local FastAPI model catalog check failed: <strong>" + escHtml(err.message) + "</strong>");
+      }
+    }
+  }
+
   async function refreshProviderStatusBar(silent) {
-    await Promise.all([runLocalProviders(silent), runSystemReadiness(silent)]);
+    await Promise.all([runLocalProviders(silent), runLocalModels(silent), runSystemReadiness(silent)]);
   }
 
   async function runWiringAudit() {
@@ -2129,6 +2197,7 @@ __CONTENT_TYPE_OPTIONS__
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           row_context: pr,
+          site_base_url: $("site_base_url").value.trim() || undefined,
           targets: ["wordpress_rest_v2", "webflow_cms_v2", "shopify_os2", "nextjs_app_router"]
         })
       });

@@ -19,6 +19,7 @@ import math
 import os
 import re
 import sys
+import threading
 import urllib.parse
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -38,12 +39,13 @@ from local_env_loader import (  # noqa: E402
     is_secret_key,
     load_local_env_files,
 )
-from local_llm_router import LocalLLMRouter  # noqa: E402
+from local_llm_router import LocalLLMRouter, is_prohibited_sft_model  # noqa: E402
 from local_state_store import DEFAULT_STATE_DIR, LocalStateStore  # noqa: E402
 import site_discovery  # noqa: E402
 
 _STUDIO_CACHE: dict[str, tuple[int, Any]] = {}
 _GRAPHS_CACHE: dict[str, tuple[int, Any]] = {}
+_REQUEST_MODEL_STATE = threading.local()
 _LOCALHOST_ORIGINS = frozenset({"localhost", "127.0.0.1", "::1"})
 _TRACE_SECRET_FIELD_EXACT = frozenset(
     {
@@ -308,12 +310,17 @@ def make_local_router_executor(stage_runner_mod: Any, llm_router: LocalLLMRouter
             else json.dumps(rendered_si, ensure_ascii=False, allow_nan=False)
         )
         temperature = float(model_cfg.get("temperature") if model_cfg.get("temperature") is not None else 0.2)
-        max_tokens = max(int(model_cfg.get("max_tokens") or 2048), 2048)
+        raw_max_tokens = model_cfg.get("max_tokens")
+        max_tokens = int(raw_max_tokens) if raw_max_tokens is not None and int(raw_max_tokens) >= 16_384 else None
+        override_model = getattr(_REQUEST_MODEL_STATE, "llm_model", None)
+        cfg_model = str(model_cfg.get("primary") or model_cfg.get("model") or "").strip() or None
+        chosen_model = override_model or cfg_model
         result = llm_router.complete(
             [
                 {"role": "system", "content": system_content},
                 {"role": "user", "content": rendered_prompt},
             ],
+            model=chosen_model,
             temperature=temperature,
             max_tokens=max_tokens,
         )
@@ -771,6 +778,15 @@ def dispatch_local_request(
         router = llm_router or LocalLLMRouter()
         return 200, router.get_provider_status()
 
+    if clean_path == "/v2/local-models":
+        if method != "GET":
+            return 405, {
+                "status": "error",
+                "error": "GET /v2/local-models is read-only.",
+            }
+        router = llm_router or LocalLLMRouter()
+        return 200, router.get_model_catalog()
+
     if clean_path == "/v2/local-config":
         if method != "GET":
             return 405, {
@@ -947,7 +963,27 @@ def dispatch_local_request(
             "body_bytes": data,
         }
 
-    code, resp = server_mod.dispatch_request(method, path, body=body, headers=headers)
+    req_llm_model: str | None = None
+    if isinstance(body, dict):
+        raw_req_model = body.get("llm_model") if body.get("llm_model") is not None else body.get("model")
+        if raw_req_model is not None:
+            if not isinstance(raw_req_model, str):
+                return 400, {"status": "error", "error": "'llm_model' must be a string."}
+            cleaned_model = raw_req_model.strip()
+            if cleaned_model and cleaned_model.lower() != "auto":
+                if is_prohibited_sft_model(cleaned_model):
+                    return 400, {
+                        "status": "error",
+                        "error": f"Model '{cleaned_model}' is a LegalAI Gemini SFT model and cannot be routed via FastAPI/local router.",
+                    }
+                req_llm_model = cleaned_model
+
+    prev_model = getattr(_REQUEST_MODEL_STATE, "llm_model", None)
+    _REQUEST_MODEL_STATE.llm_model = req_llm_model
+    try:
+        code, resp = server_mod.dispatch_request(method, path, body=body, headers=headers)
+    finally:
+        _REQUEST_MODEL_STATE.llm_model = prev_model
 
     if method == "GET" and clean_path in ("/", "/health") and code == 200 and isinstance(resp, dict):
         resp = {

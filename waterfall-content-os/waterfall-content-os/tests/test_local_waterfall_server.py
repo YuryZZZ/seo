@@ -388,7 +388,7 @@ class TestLocalWaterfallHTTPServer(unittest.TestCase):
         body = json.loads(raw.decode("utf-8"))
         self.assertEqual(body["status"], "ok")
         self.assertTrue(body["read_only"])
-        self.assertEqual(body["total_providers"], 9)
+        self.assertEqual(body["total_providers"], 10)
         provider_ids = {p["id"] for p in body["providers"]}
         self.assertEqual(
             provider_ids,
@@ -399,6 +399,7 @@ class TestLocalWaterfallHTTPServer(unittest.TestCase):
                 "anthropic",
                 "deepseek",
                 "gemini",
+                "moonshot",
                 "zai",
                 "qwen",
                 "ollama",
@@ -436,7 +437,7 @@ class TestLocalWaterfallHTTPServer(unittest.TestCase):
         self.assertEqual(body["secrets"]["LANGFUSE_SECRET_KEY"], {"set": True})
         self.assertIn("WATERFALL_LOCAL_STATE_DIR", body)
         self.assertIn("WATERFALL_LOCAL_PORT", body)
-        self.assertEqual(body["providers"]["total_providers"], 9)
+        self.assertEqual(body["providers"]["total_providers"], 10)
 
         post_code, _phdrs, _praw = self._http_request("POST", "/v2/local-config", {})
         self.assertEqual(post_code, 405)
@@ -506,6 +507,7 @@ class TestLocalLLMRouter(unittest.TestCase):
             "ANTHROPIC_API_KEY": "sk-ant-supersecret-444444",
             "DEEPSEEK_API_KEY": "sk-deepseek-supersecret-555555",
             "GEMINI_API_KEY": "AIzaSySuperSecretGeminiKey666666",
+            "MOONSHOT_API_KEY": "sk-moonshot-supersecret-999999",
             "ZAI_API_KEY": "zai-supersecret-token-777777",
             "QWEN_API_KEY": "sk-qwen-supersecret-888888",
             "OLLAMA_BASE_URL": "http://127.0.0.1:11434/v1",
@@ -514,9 +516,9 @@ class TestLocalLLMRouter(unittest.TestCase):
         status = router.get_provider_status()
         self.assertEqual(status["status"], "ok")
         self.assertTrue(status["read_only"])
-        self.assertEqual(status["total_providers"], 9)
-        self.assertEqual(status["configured_count"], 9)
-        self.assertEqual(status["healthy_count"], 9)
+        self.assertEqual(status["total_providers"], 10)
+        self.assertEqual(status["configured_count"], 10)
+        self.assertEqual(status["healthy_count"], 10)
         serialized = json.dumps(status)
         for secret in (
             "sk-proxy-supersecret-111111",
@@ -525,6 +527,7 @@ class TestLocalLLMRouter(unittest.TestCase):
             "sk-ant-supersecret-444444",
             "sk-deepseek-supersecret-555555",
             "AIzaSySuperSecretGeminiKey666666",
+            "sk-moonshot-supersecret-999999",
             "zai-supersecret-token-777777",
             "sk-qwen-supersecret-888888",
         ):
@@ -752,7 +755,7 @@ class TestLocalEnvLoader(unittest.TestCase):
         self.assertEqual(cfg["secrets"]["OPENAI_API_KEY"], {"set": True})
         self.assertEqual(cfg["secrets"]["DEEPSEEK_API_KEY"], {"set": True})
         self.assertEqual(cfg["secrets"]["ANTHROPIC_API_KEY"], {"set": False})
-        self.assertEqual(cfg["providers"]["total_providers"], 9)
+        self.assertEqual(cfg["providers"]["total_providers"], 10)
         self.assertGreaterEqual(cfg["providers"]["configured_count"], 2)
 
     def test_wire_local_llm_router_injects_executor_for_live_dry_run_false(self) -> None:

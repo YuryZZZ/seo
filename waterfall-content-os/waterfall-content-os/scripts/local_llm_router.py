@@ -42,6 +42,111 @@ _SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
 )
 
 _DEFAULT_OLLAMA_BASE_URL = "http://127.0.0.1:11434/v1"
+_THINK_BLOCK_RE = re.compile(r"<think>.*?</think>", re.DOTALL)
+_MIN_UNTHROTTLED_PROXY_TOKENS = 16_384
+
+_PROHIBITED_SFT_EXACT: frozenset[str] = frozenset(
+    {
+        "v15",
+        "v17",
+        "v18",
+        "v19.6",
+        "v19.7",
+        "dual_19",
+        "av1",
+        "av15",
+        "av17",
+        "av18",
+        "avc",
+        "council",
+    }
+)
+
+
+@dataclass(frozen=True)
+class FastAPIModelSpec:
+    id: str
+    provider: str
+    provider_label: str
+    context_window: int
+    native_max_output: int
+    tier: str  # "canonical" | "fast_variant" | "waterfall_v2"
+    role: str
+
+
+# Full external untuned FastAPI frontier model catalog (excludes LegalAI Gemini SFT models).
+FASTAPI_MODEL_CATALOG: tuple[FastAPIModelSpec, ...] = (
+    # Anthropic (3)
+    FastAPIModelSpec("claude-opus-5-5", "anthropic", "Anthropic", 1_000_000, 128_000, "canonical", "Flagship reasoning & authority drafting"),
+    FastAPIModelSpec("claude-fable-5-1", "anthropic", "Anthropic", 1_000_000, 128_000, "canonical", "Long-form narrative & editorial precision"),
+    FastAPIModelSpec("claude-sonnet-5-5", "anthropic", "Anthropic", 1_000_000, 128_000, "canonical", "Balanced architecture & structured prose"),
+    # OpenAI (5)
+    FastAPIModelSpec("gpt-6-astra", "openai", "OpenAI", 1_050_000, 128_000, "canonical", "Flagship synthesis & strategic direction"),
+    FastAPIModelSpec("gpt-6.1-sol", "openai", "OpenAI", 1_050_000, 128_000, "fast_variant", "Fast frontier flagship variant"),
+    FastAPIModelSpec("gpt-5.6-sol", "openai", "OpenAI", 1_050_000, 128_000, "canonical", "High-precision technical & compliance drafting"),
+    FastAPIModelSpec("gpt-5.6-terra", "openai", "OpenAI", 1_050_000, 128_000, "canonical", "Impartial audit & quality evaluation"),
+    FastAPIModelSpec("gpt-5.6-luna", "openai", "OpenAI", 1_050_000, 128_000, "canonical", "Forensic reconciliation & data verification"),
+    # Google Gemini (3)
+    FastAPIModelSpec("gemini-4-argon", "gemini", "Google Gemini", 1_048_576, 65_536, "canonical", "Deep technical & structural engineering"),
+    FastAPIModelSpec("gemini-3.1-pro", "gemini", "Google Gemini", 1_048_576, 65_536, "canonical", "Regulatory & standards compliance"),
+    FastAPIModelSpec("gemini-3.8-flash", "gemini", "Google Gemini", 1_048_576, 65_536, "canonical", "Rapid evidence grounding & extraction"),
+    # DeepSeek (2)
+    FastAPIModelSpec("deepseek-v4-pro", "deepseek", "DeepSeek", 1_000_000, 384_000, "canonical", "Deep analytical & long-output reasoning"),
+    FastAPIModelSpec("deepseek-v4.1-flash", "deepseek", "DeepSeek", 1_000_000, 384_000, "fast_variant", "Fast high-output DeepSeek variant"),
+    # Moonshot / Kimi (2)
+    FastAPIModelSpec("kimi-k3", "moonshot", "Moonshot (Kimi)", 1_048_576, 1_048_576, "canonical", "Ultra-long context & tactical synthesis"),
+    FastAPIModelSpec("kimi-k2.7-code-highspeed", "moonshot", "Moonshot (Kimi)", 262_144, 262_144, "canonical", "High-speed structured verification"),
+    # Z.AI / Zhipu GLM (3)
+    FastAPIModelSpec("glm-5.4", "zai", "Z.AI (GLM)", 1_048_576, 131_072, "waterfall_v2", "Waterfall v2 primary reasoning/writer GLM"),
+    FastAPIModelSpec("glm-5.3", "zai", "Z.AI (GLM)", 1_048_576, 131_072, "canonical", "Editorial register & executive polish"),
+    FastAPIModelSpec("glm-5.3-flash", "zai", "Z.AI (GLM)", 1_048_576, 131_072, "fast_variant", "Fast GLM extraction & validation"),
+    # Qwen / DashScope (3)
+    FastAPIModelSpec("qwen3.8-max-token-plan", "qwen", "Qwen (DashScope)", 1_000_000, 131_072, "waterfall_v2", "Waterfall v2 Qwen max reasoning & writing"),
+    FastAPIModelSpec("qwen3.8-flash-token-plan", "qwen", "Qwen (DashScope)", 1_000_000, 131_072, "waterfall_v2", "Waterfall v2 fast JSON/schema extraction"),
+    FastAPIModelSpec("qwen3.6-plus-token-plan", "qwen", "Qwen (DashScope)", 1_000_000, 131_072, "waterfall_v2", "Waterfall v2 balanced Qwen fallback"),
+)
+
+FASTAPI_MODELS_BY_ID: dict[str, FastAPIModelSpec] = {m.id: m for m in FASTAPI_MODEL_CATALOG}
+
+
+def is_prohibited_sft_model(model_id: str | None) -> bool:
+    """Return True if `model_id` names a LegalAI Gemini SFT checkpoint that must bypass FastAPI/local router."""
+    low = str(model_id or "").strip().lower()
+    if not low:
+        return False
+    if low in _PROHIBITED_SFT_EXACT:
+        return True
+    if low.startswith("legalai-") or low.startswith("legalai_"):
+        return True
+    return False
+
+
+def resolve_provider_for_model(model_id: str | None) -> str | None:
+    """Infer the owning direct provider ID for a canonical FastAPI or vendor model ID."""
+    raw = str(model_id or "").strip()
+    if not raw:
+        return None
+    spec = FASTAPI_MODELS_BY_ID.get(raw)
+    if spec is not None:
+        return spec.provider
+    low = raw.lower()
+    if low.startswith("claude-"):
+        return "anthropic"
+    if low.startswith(("gpt-", "o3", "o4")):
+        return "openai"
+    if low.startswith(("gemini-", "google/gemini-")):
+        return "gemini"
+    if low.startswith("deepseek-"):
+        return "deepseek"
+    if low.startswith(("kimi-", "moonshot-")):
+        return "moonshot"
+    if low.startswith("glm-"):
+        return "zai"
+    if low.startswith("qwen"):
+        return "qwen"
+    if "/" in raw:
+        return "openrouter"
+    return None
 
 
 @dataclass(frozen=True)
@@ -65,7 +170,7 @@ PROVIDER_SPECS: tuple[ProviderSpec, ...] = (
         name="Stateless LLM Proxy",
         env_var="STATELESS_LLM_PROXY_URL",
         default_base_url="",
-        default_model="deepseek-chat",
+        default_model="gpt-6-astra",
         wire_format="openai",
         requires_api_key=False,
         is_local=False,
@@ -78,7 +183,7 @@ PROVIDER_SPECS: tuple[ProviderSpec, ...] = (
         name="OpenRouter",
         env_var="OPENROUTER_API_KEY",
         default_base_url="https://openrouter.ai/api/v1",
-        default_model="deepseek/deepseek-chat",
+        default_model="deepseek/deepseek-v4-pro",
         wire_format="openai",
         requires_api_key=True,
         base_url_env="OPENROUTER_BASE_URL",
@@ -89,7 +194,7 @@ PROVIDER_SPECS: tuple[ProviderSpec, ...] = (
         name="OpenAI",
         env_var="OPENAI_API_KEY",
         default_base_url="https://api.openai.com/v1",
-        default_model="gpt-4o-mini",
+        default_model="gpt-6-astra",
         wire_format="openai",
         requires_api_key=True,
         base_url_env="OPENAI_BASE_URL",
@@ -100,7 +205,7 @@ PROVIDER_SPECS: tuple[ProviderSpec, ...] = (
         name="Anthropic",
         env_var="ANTHROPIC_API_KEY",
         default_base_url="https://api.anthropic.com/v1",
-        default_model="claude-3-5-sonnet-latest",
+        default_model="claude-opus-5-5",
         wire_format="anthropic",
         requires_api_key=True,
         base_url_env="ANTHROPIC_BASE_URL",
@@ -111,7 +216,7 @@ PROVIDER_SPECS: tuple[ProviderSpec, ...] = (
         name="DeepSeek",
         env_var="DEEPSEEK_API_KEY",
         default_base_url="https://api.deepseek.com/v1",
-        default_model="deepseek-chat",
+        default_model="deepseek-v4-pro",
         wire_format="openai",
         requires_api_key=True,
         base_url_env="DEEPSEEK_BASE_URL",
@@ -122,18 +227,30 @@ PROVIDER_SPECS: tuple[ProviderSpec, ...] = (
         name="Google Gemini",
         env_var="GEMINI_API_KEY",
         default_base_url="https://generativelanguage.googleapis.com/v1beta/openai",
-        default_model="gemini-2.5-flash",
+        default_model="gemini-4-argon",
         wire_format="openai",
         requires_api_key=True,
         base_url_env="GEMINI_BASE_URL",
         model_env="GEMINI_MODEL",
     ),
     ProviderSpec(
+        id="moonshot",
+        name="Moonshot (Kimi)",
+        env_var="MOONSHOT_API_KEY",
+        default_base_url="https://api.moonshot.ai/v1",
+        default_model="kimi-k3",
+        wire_format="openai",
+        requires_api_key=True,
+        base_url_env="MOONSHOT_BASE_URL",
+        model_env="MOONSHOT_MODEL",
+        alias_env_vars=("KIMI_API_KEY",),
+    ),
+    ProviderSpec(
         id="zai",
         name="Z.AI (GLM)",
         env_var="ZAI_API_KEY",
         default_base_url="https://api.z.ai/api/paas/v4",
-        default_model="glm-4.5",
+        default_model="glm-5.3",
         wire_format="openai",
         requires_api_key=True,
         base_url_env="ZAI_BASE_URL",
@@ -144,12 +261,12 @@ PROVIDER_SPECS: tuple[ProviderSpec, ...] = (
         name="Qwen (DashScope)",
         env_var="QWEN_API_KEY",
         default_base_url="https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
-        default_model="qwen-plus",
+        default_model="qwen3.8-max-token-plan",
         wire_format="openai",
         requires_api_key=True,
         base_url_env="QWEN_BASE_URL",
         model_env="QWEN_MODEL",
-        alias_env_vars=("DASHSCOPE_API_KEY",),
+        alias_env_vars=("DASHSCOPE_API_KEY", "QWEN_TOKEN_PLAN_API_KEY"),
     ),
     ProviderSpec(
         id="ollama",
@@ -402,6 +519,7 @@ class LocalLLMRouter:
                     }
                 )
 
+        catalog = self.get_model_catalog()
         return {
             "status": "ok",
             "read_only": True,
@@ -411,7 +529,61 @@ class LocalLLMRouter:
             "active_provider": active_provider,
             "failure_threshold": self.failure_threshold,
             "cooldown_seconds": self.cooldown_seconds,
+            "fastapi_models_total": catalog["total_models"],
+            "fastapi_models_ready": catalog["ready_models"],
             "providers": providers_out,
+        }
+
+    def get_model_catalog(self) -> dict[str, Any]:
+        """Return the full external FastAPI frontier model catalog with live route availability (zero secrets)."""
+        with self._lock:
+            proxy_spec = PROVIDER_SPECS_BY_ID["stateless_llm_proxy"]
+            proxy_ready = self._is_configured(proxy_spec) and self._circuit_state_unlocked("stateless_llm_proxy")["circuit_state"] == "closed"
+            provider_ready_map: dict[str, bool] = {}
+            for spec in PROVIDER_SPECS:
+                provider_ready_map[spec.id] = (
+                    self._is_configured(spec)
+                    and self._circuit_state_unlocked(spec.id)["circuit_state"] == "closed"
+                )
+
+        models_out: list[dict[str, Any]] = []
+        ready_count = 0
+        for m in FASTAPI_MODEL_CATALOG:
+            direct_ready = provider_ready_map.get(m.provider, False)
+            if proxy_ready:
+                route_via = "stateless_llm_proxy"
+                available = True
+            elif direct_ready:
+                route_via = m.provider
+                available = True
+            else:
+                route_via = None
+                available = False
+            if available:
+                ready_count += 1
+            models_out.append(
+                {
+                    "id": m.id,
+                    "provider": m.provider,
+                    "provider_label": m.provider_label,
+                    "context_window": m.context_window,
+                    "native_max_output": m.native_max_output,
+                    "tier": m.tier,
+                    "role": m.role,
+                    "available": available,
+                    "route_via": route_via,
+                }
+            )
+
+        return {
+            "status": "ok",
+            "read_only": True,
+            "catalog_name": "fastapi_frontier_full",
+            "sft_models_excluded": True,
+            "proxy_ready": proxy_ready,
+            "total_models": len(models_out),
+            "ready_models": ready_count,
+            "models": models_out,
         }
 
     # ------------------------------------------------------------------
@@ -424,17 +596,33 @@ class LocalLLMRouter:
         *,
         model: str | None,
         temperature: float,
-        max_tokens: int,
+        max_tokens: int | None,
     ) -> tuple[str, dict[str, str], dict[str, Any]]:
         base_url = self._resolve_base_url(spec)
         if not base_url:
             raise ValueError(f"Provider {spec.id!r} has no configured base_url")
         chosen_model = str(model or self._resolve_model(spec)).strip()
+        if is_prohibited_sft_model(chosen_model):
+            raise ValueError(
+                f"Model {chosen_model!r} is a LegalAI Gemini SFT model and must NOT be routed through FastAPI/local_llm_router."
+            )
         api_key = self._resolve_api_key(spec)
 
         temp_val = float(temperature)
         if not math.isfinite(temp_val):
             raise ValueError(f"temperature must be finite, got {temperature!r}")
+
+        # Provider wire quirks (Kimi/Moonshot requires temperature=1.0 on reasoning models).
+        if spec.id == "moonshot" or chosen_model.lower().startswith("kimi-"):
+            temp_val = 1.0
+
+        # Direct Qwen DashScope wire ID strips `-token-plan` suffix when not routing via proxy.
+        wire_model = chosen_model
+        if spec.id == "qwen" and wire_model.lower().endswith("-token-plan"):
+            wire_model = wire_model[:-11]
+
+        model_meta = FASTAPI_MODELS_BY_ID.get(chosen_model)
+
         if spec.wire_format == "anthropic":
             url = f"{base_url}/messages"
             headers = {
@@ -448,9 +636,12 @@ class LocalLLMRouter:
                 for m in messages
                 if m.get("role") != "system"
             ]
+            ant_max = int(max_tokens) if max_tokens is not None and int(max_tokens) > 0 else (
+                model_meta.native_max_output if model_meta else 16_384
+            )
             payload: dict[str, Any] = {
-                "model": chosen_model,
-                "max_tokens": int(max_tokens),
+                "model": wire_model,
+                "max_tokens": ant_max,
                 "temperature": temp_val,
                 "messages": non_system or [{"role": "user", "content": ""}],
             }
@@ -463,11 +654,15 @@ class LocalLLMRouter:
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"
         payload = {
-            "model": chosen_model,
+            "model": wire_model,
             "messages": messages,
             "temperature": temp_val,
-            "max_tokens": int(max_tokens),
         }
+        # Zero artificial token throttling: omit low/unset max_tokens on stateless_llm_proxy
+        # (and when unset on direct OpenAI-compatible endpoints) so native ceiling applies.
+        if max_tokens is not None and int(max_tokens) > 0:
+            if not (spec.id == "stateless_llm_proxy" and int(max_tokens) < _MIN_UNTHROTTLED_PROXY_TOKENS):
+                payload["max_tokens"] = int(max_tokens)
         return url, headers, payload
 
     @staticmethod
@@ -491,30 +686,54 @@ class LocalLLMRouter:
     def _extract_content(spec: ProviderSpec, response_data: dict[str, Any]) -> str:
         if not isinstance(response_data, dict):
             return ""
+        raw_text = ""
         if spec.wire_format == "anthropic":
             blocks = response_data.get("content") or []
             if isinstance(blocks, list):
                 texts = [str(b.get("text") or "") for b in blocks if isinstance(b, dict) and b.get("type") == "text"]
-                return "\n".join(t for t in texts if t).strip()
-        choices = response_data.get("choices") or []
-        if isinstance(choices, list) and choices:
-            first = choices[0] if isinstance(choices[0], dict) else {}
-            msg = first.get("message") if isinstance(first.get("message"), dict) else {}
-            if isinstance(msg.get("content"), str):
-                return msg["content"]
-            if isinstance(first.get("text"), str):
-                return first["text"]
-        if isinstance(response_data.get("content"), str):
-            return response_data["content"]
-        return ""
+                raw_text = "\n".join(t for t in texts if t).strip()
+        if not raw_text:
+            choices = response_data.get("choices") or []
+            if isinstance(choices, list) and choices:
+                first = choices[0] if isinstance(choices[0], dict) else {}
+                msg = first.get("message") if isinstance(first.get("message"), dict) else {}
+                if isinstance(msg.get("content"), str):
+                    raw_text = msg["content"]
+                elif isinstance(first.get("text"), str):
+                    raw_text = first["text"]
+        if not raw_text and isinstance(response_data.get("content"), str):
+            raw_text = response_data["content"]
+        if raw_text and "<think>" in raw_text:
+            stripped = _THINK_BLOCK_RE.sub("", raw_text).strip()
+            if stripped:
+                return stripped
+        return raw_text
 
-    def select_candidates(self, *, preferred_provider: str | None = None) -> list[ProviderSpec]:
+    def select_candidates(
+        self,
+        *,
+        preferred_provider: str | None = None,
+        model: str | None = None,
+    ) -> list[ProviderSpec]:
         ordered: list[ProviderSpec] = []
         seen: set[str] = set()
+        inferred_provider = resolve_provider_for_model(model) if model else None
+        # When a specific FastAPI frontier model is requested:
+        # 1) Prefer explicit `preferred_provider` if given.
+        # 2) Else prefer `stateless_llm_proxy` if configured/healthy, then the model's owning direct provider.
+        priority_hints: list[str] = []
         if preferred_provider and preferred_provider in PROVIDER_SPECS_BY_ID:
-            spec = PROVIDER_SPECS_BY_ID[preferred_provider]
-            # Allow explicit ollama even if env var isn't set (uses default 127.0.0.1:11434/v1)
-            if (self._is_configured(spec) or spec.id == "ollama") and not self.is_circuit_open(spec.id):
+            priority_hints.append(preferred_provider)
+        elif inferred_provider:
+            priority_hints.append("stateless_llm_proxy")
+            if inferred_provider in PROVIDER_SPECS_BY_ID:
+                priority_hints.append(inferred_provider)
+
+        for pid in priority_hints:
+            if pid in seen:
+                continue
+            spec = PROVIDER_SPECS_BY_ID[pid]
+            if (self._is_configured(spec) or (pid == "ollama" and preferred_provider == "ollama")) and not self.is_circuit_open(spec.id):
                 ordered.append(spec)
                 seen.add(spec.id)
         for pid in self._priority_order:
@@ -533,7 +752,7 @@ class LocalLLMRouter:
         model: str | None = None,
         provider: str | None = None,
         temperature: float = 0.2,
-        max_tokens: int = 2048,
+        max_tokens: int | None = None,
         timeout: float = 30.0,
         transport: Callable[[ProviderSpec, str, dict[str, str], dict[str, Any], float], dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
@@ -541,7 +760,11 @@ class LocalLLMRouter:
         Execute a chat completion with automatic failover across configured, healthy providers.
         Never exposes API keys/tokens in returned payloads or exceptions.
         """
-        candidates = self.select_candidates(preferred_provider=provider)
+        if model and is_prohibited_sft_model(model):
+            raise ValueError(
+                f"Model {model!r} is a LegalAI Gemini SFT model and must NOT be routed through FastAPI/local_llm_router."
+            )
+        candidates = self.select_candidates(preferred_provider=provider, model=model)
         if not candidates:
             raise AllProvidersFailedError(
                 "No configured and healthy local LLM providers available.",
@@ -551,9 +774,17 @@ class LocalLLMRouter:
         call_fn = transport or self._default_transport
         secrets = self._collect_all_secrets()
         attempts: list[dict[str, Any]] = []
+        inferred_owner = resolve_provider_for_model(model) if model else None
 
         for spec in candidates:
-            chosen_model = model if (provider and spec.id == provider and model) else None
+            if model and (
+                (provider and spec.id == provider)
+                or spec.id == "stateless_llm_proxy"
+                or (inferred_owner and spec.id == inferred_owner)
+            ):
+                chosen_model = model
+            else:
+                chosen_model = None
             try:
                 url, headers, payload = self._build_request(
                     spec,
