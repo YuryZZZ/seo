@@ -41,6 +41,7 @@ NotConfigured.
 from __future__ import annotations
 
 import base64
+import math
 from typing import Any
 
 from ..errors import ProviderError
@@ -49,6 +50,22 @@ from .base import Provider
 
 API_BASE = "https://api.dataforseo.com/v3/"
 OK_STATUS = 20000
+
+
+def _finite_metric(value: Any) -> int | float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    try:
+        num = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not math.isfinite(num):
+        return None
+    return int(num) if num.is_integer() else num
 
 
 class DataForSeoBacklinks(Provider):
@@ -64,7 +81,9 @@ class DataForSeoBacklinks(Provider):
 
     @staticmethod
     def _target(domain: str) -> str:
-        target = (domain or "").strip()
+        if not isinstance(domain, str):
+            raise ValueError("domain must be a non-empty string")
+        target = domain.strip()
         if not target:
             raise ValueError("domain must be a non-empty string")
         return target
@@ -81,13 +100,16 @@ class DataForSeoBacklinks(Provider):
         if top != OK_STATUS:
             raise ProviderError(self.name, None,
                                 f"DataForSEO status {top}: {data.get('status_message')}")
-        for item in data.get("tasks") or []:
+        tasks = data.get("tasks")
+        for item in (tasks if isinstance(tasks, list) else []):
+            if not isinstance(item, dict):
+                continue
             code = item.get("status_code")
             if code != OK_STATUS:
                 raise ProviderError(self.name, None,
                                     f"DataForSEO task status {code}: {item.get('status_message')}")
-            results = item.get("result") or []
-            if results and results[0]:
+            results = item.get("result")
+            if isinstance(results, list) and results and isinstance(results[0], dict):
                 return results[0]
         return None
 
@@ -97,12 +119,12 @@ class DataForSeoBacklinks(Provider):
         row = self._post("backlinks/summary/live", {"target": target}) or {}
         return {
             "domain": target,
-            "backlinks": row.get("backlinks"),
-            "referring_domains": row.get("referring_domains"),
-            "referring_main_domains": row.get("referring_main_domains"),
-            "rank": row.get("rank"),
-            "spam_score": row.get("backlinks_spam_score"),
-            "broken_backlinks": row.get("broken_backlinks"),
+            "backlinks": _finite_metric(row.get("backlinks")),
+            "referring_domains": _finite_metric(row.get("referring_domains")),
+            "referring_main_domains": _finite_metric(row.get("referring_main_domains")),
+            "rank": _finite_metric(row.get("rank")),
+            "spam_score": _finite_metric(row.get("backlinks_spam_score")),
+            "broken_backlinks": _finite_metric(row.get("broken_backlinks")),
             "first_seen": row.get("first_seen"),
             "source": self.name,
         }
@@ -120,17 +142,21 @@ class DataForSeoBacklinks(Provider):
 
     def referring_domains(self, domain: str, limit: int = 100) -> list[dict[str, Any]]:
         self.require()
-        if not 1 <= limit <= 1000:
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
             raise ValueError("limit must be between 1 and 1000")
         target = self._target(domain)
         result = self._post("backlinks/referring_domains/live",
                             {"target": target, "limit": limit}) or {}
+        raw_items = result.get("items")
+        items = raw_items if isinstance(raw_items, list) else []
         out: list[dict[str, Any]] = []
-        for item in (result.get("items") or [])[:limit]:
+        for item in items[:limit]:
+            if not isinstance(item, dict):
+                continue
             out.append({
                 "domain": item.get("domain"),
-                "rank": item.get("rank"),
-                "backlinks": item.get("backlinks"),
+                "rank": _finite_metric(item.get("rank")),
+                "backlinks": _finite_metric(item.get("backlinks")),
                 "first_seen": item.get("first_seen"),
             })
         return out
