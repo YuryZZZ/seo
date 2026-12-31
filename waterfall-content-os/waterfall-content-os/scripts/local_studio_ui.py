@@ -851,6 +851,8 @@ __CONTENT_TYPE_OPTIONS__
             <button type="button" class="btn" id="btn_pre_publish_gate" aria-label="Run Pre-Publish Gate">Pre-Publish Gate</button>
             <button type="button" class="btn" id="btn_compile_cms" aria-label="Compile CMS Export Pack">Compile CMS Pack</button>
           </div>
+          <button type="button" class="btn" id="btn_fetch_silo_brief" aria-label="Fetch Live Research Brief from Search Silo :8081">Fetch Silo Brief (:8081)</button>
+          <div class="muted" id="silo_brief_status" style="font-size:11px;">Search Silo (:8081): not attached</div>
         </div>
       </form>
     </div>
@@ -1039,6 +1041,34 @@ __CONTENT_TYPE_OPTIONS__
         <button type="button" class="btn sm" id="btn_copy_cms" aria-label="Copy Active CMS Payload" style="margin-left:auto;">Copy Active CMS Payload</button>
       </div>
       <pre id="cms_json" class="code-box">Click "Compile CMS Pack" after generating an article to compile draft-safe WordPress, Webflow, Shopify, and Next.js payloads.</pre>
+      <div class="card" id="cms_push_card" style="margin-top:12px;" aria-label="Draft-Only CMS Push Connector">
+        <div class="spec-drawer-head" style="margin-bottom:8px;">
+          <h3 style="margin:0;">Draft-Only CMS Push Connector (POST /v2/push-cms-draft)</h3>
+          <span id="cms_push_badge" class="pill ok">Draft-Locked • Dry-Run Default</span>
+        </div>
+        <div class="metrics-grid" style="margin-bottom:8px;">
+          <div class="field" style="margin:0;">
+            <label for="cms_push_endpoint">Target CMS Base URL (or Next.js Subfolder)</label>
+            <input id="cms_push_endpoint" type="text" placeholder="https://your-site.com (or subfolder name for Next.js)">
+          </div>
+          <div class="field" style="margin:0;">
+            <label for="cms_push_token">Auth Token / App Password (never stored)</label>
+            <input id="cms_push_token" type="password" autocomplete="off" placeholder="Optional for Dry-Run Preview; required for live draft push">
+          </div>
+          <div class="field" style="margin:0;">
+            <label for="cms_push_extra_id">WP Username / Webflow Collection ID / Shopify Blog ID</label>
+            <input id="cms_push_extra_id" type="text" placeholder="Optional: WP user, collection_id, or blog_id">
+          </div>
+        </div>
+        <div class="preview-toolbar" style="margin-bottom:8px;">
+          <label class="toggle-box" for="cms_push_dry_run">
+            <input id="cms_push_dry_run" type="checkbox" checked>
+            <span>Dry-Run Preview (no remote push)</span>
+          </label>
+          <button type="button" class="btn primary sm" id="btn_push_cms_draft" aria-label="Preview or Push Draft to Active CMS">Preview / Push Draft to Active CMS</button>
+        </div>
+        <pre id="cms_push_result_json" class="code-box" style="max-height:220px;">Compile a CMS pack above, enter your target URL (or Next.js folder), and click "Preview / Push Draft to Active CMS".</pre>
+      </div>
     </section>
 
     <section id="panel_batch" class="tab-panel" role="tabpanel">
@@ -1489,6 +1519,12 @@ __CONTENT_TYPE_OPTIONS__
     };
     if (chosenModel && chosenModel.toLowerCase() !== "auto") {
       payload.llm_model = chosenModel;
+    }
+    if (state.lastSiloBrief && state.lastSiloBrief.research_brief_path) {
+      payload.research_brief_path = state.lastSiloBrief.research_brief_path;
+      if (state.lastSiloBrief.research_brief_sha256) {
+        payload.research_brief_sha256 = state.lastSiloBrief.research_brief_sha256;
+      }
     }
     const vaultToggle = $("use_vault_evidence_toggle");
     if (vaultToggle && vaultToggle.checked) {
@@ -2268,6 +2304,35 @@ __CONTENT_TYPE_OPTIONS__
     }
   }
 
+  async function runFetchSiloBrief() {
+    const keyword = $("keyword").value.trim();
+    const siteBaseUrl = $("site_base_url").value.trim();
+    if (!keyword || !siteBaseUrl) {
+      setStatus("Enter both <strong>Primary Keyword</strong> and <strong>Site Base URL</strong> to query Search Silo (:8081).");
+      return;
+    }
+    $("btn_fetch_silo_brief").disabled = true;
+    $("silo_brief_status").textContent = "Search Silo (:8081): fetching brief...";
+    setStatus("Querying Search Silo (:8081) via <strong>POST /v2/silo/brief</strong>...");
+    try {
+      const data = await apiFetch("/v2/silo/brief", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ own_domain: siteBaseUrl, keyword: keyword, top_n: 10 })
+      });
+      state.lastSiloBrief = data;
+      const comps = data.competitor_count != null ? data.competitor_count : 0;
+      const shaShort = String(data.research_brief_sha256 || "").slice(0, 12);
+      $("silo_brief_status").textContent = "Search Silo (:8081): attached (" + comps + " competitors, sha=" + shaShort + ")";
+      setStatus("Search Silo brief attached: <strong>" + escHtml(data.own_domain || siteBaseUrl) + "</strong> (" + comps + " competitors).");
+    } catch (err) {
+      $("silo_brief_status").textContent = "Search Silo (:8081): error (" + err.message + ")";
+      setStatus("Search Silo brief failed: <strong>" + escHtml(err.message) + "</strong>");
+    } finally {
+      $("btn_fetch_silo_brief").disabled = false;
+    }
+  }
+
   async function runCompileCmsPack() {
     const pr = state.lastMasterpiece && state.lastMasterpiece.pipeline_result;
     if (!pr) {
@@ -2294,6 +2359,53 @@ __CONTENT_TYPE_OPTIONS__
     } finally {
       $("btn_compile_cms").disabled = false;
     }
+  }
+
+  async function runPushCmsDraft() {
+    const activePayload = getActiveCmsPayload();
+    if (!activePayload) {
+      setStatus("Compile a CMS pack first before running <strong>POST /v2/push-cms-draft</strong>.");
+      return;
+    }
+    const target = state.activeCmsTarget || "wordpress_rest_v2";
+    const endpointInput = ($("cms_push_endpoint").value || "").trim();
+    const tokenInput = ($("cms_push_token").value || "").trim();
+    const extraId = ($("cms_push_extra_id").value || "").trim();
+    const dryRun = Boolean($("cms_push_dry_run").checked);
+    const reqBody = {
+      target: target,
+      payload: activePayload,
+      dry_run: dryRun,
+      slug: (state.lastCmsPack && state.lastCmsPack.cms_import_pack && state.lastCmsPack.cms_import_pack.slug) || slugify($("keyword").value)
+    };
+    if (target === "nextjs_app_router") {
+      if (endpointInput) reqBody.output_dir = endpointInput;
+    } else {
+      reqBody.endpoint_url = endpointInput || ($("site_base_url").value || "").trim();
+      if (tokenInput) reqBody.auth_token = tokenInput;
+      if (target === "wordpress_rest_v2" && extraId) reqBody.auth_username = extraId;
+      if (target === "webflow_cms_v2" && extraId) reqBody.collection_id = extraId;
+      if (target === "shopify_os2" && extraId) reqBody.blog_id = extraId;
+    }
+    $("btn_push_cms_draft").disabled = true;
+    setStatus("Running <strong>POST /v2/push-cms-draft</strong> (" + escHtml(target) + ", dry_run=" + String(dryRun) + ")...");
+    try {
+      const data = await apiFetch("/v2/push-cms-draft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(reqBody)
+      });
+      $("cms_push_result_json").textContent = JSON.stringify(data, null, 2);
+      setStatus("CMS draft push (" + escHtml(data.mode || "ok") + ") succeeded for <strong>" + escHtml(target) + "</strong> (draft_locked=true).");
+    } catch (err) {
+      $("cms_push_result_json").textContent = JSON.stringify({ status: "error", error: err.message }, null, 2);
+      setStatus("CMS draft push failed: <strong>" + escHtml(err.message) + "</strong>");
+    } finally {
+      $("btn_push_cms_draft").disabled = false;
+    }
+  }
+  if ($("btn_push_cms_draft")) {
+    $("btn_push_cms_draft").addEventListener("click", runPushCmsDraft);
   }
 
   // CSV / Excel Batch Upload & Runner
@@ -3726,6 +3838,7 @@ __CONTENT_TYPE_OPTIONS__
   $("btn_refresh_providers").addEventListener("click", () => { refreshProviderStatusBar(false); runLocalConfig(false); });
   $("btn_wiring_audit").addEventListener("click", runWiringAudit);
   $("btn_pre_publish_gate").addEventListener("click", runPrePublishGate);
+  $("btn_fetch_silo_brief").addEventListener("click", runFetchSiloBrief);
   $("btn_approve_human_review").addEventListener("click", runApproveHumanReview);
   $("btn_compile_cms").addEventListener("click", runCompileCmsPack);
   $("btn_run_batch").addEventListener("click", runExcelBatch);

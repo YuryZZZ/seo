@@ -43,6 +43,7 @@ from local_llm_router import LocalLLMRouter, is_prohibited_sft_model  # noqa: E4
 from local_state_store import DEFAULT_STATE_DIR, LocalStateStore  # noqa: E402
 import evidence_interview_engine  # noqa: E402
 import l4_904_evidence_gate  # noqa: E402
+import local_cms_pusher  # noqa: E402
 import site_discovery  # noqa: E402
 import site_evidence_crawler  # noqa: E402
 
@@ -1360,6 +1361,49 @@ def dispatch_local_request(
         router = llm_router or LocalLLMRouter()
         return 200, router.get_model_catalog()
 
+    if clean_path == "/v2/push-cms-draft":
+        if method != "POST":
+            return 405, {
+                "status": "error",
+                "error": "POST /v2/push-cms-draft requires POST.",
+            }
+        req_body = body if isinstance(body, dict) else {}
+        target = str(req_body.get("target") or "").strip()
+        cms_payload = req_body.get("payload")
+        if not isinstance(cms_payload, dict):
+            return 400, {"status": "error", "error": "Field 'payload' must be a non-empty CMS payload object."}
+        raw_dry = req_body.get("dry_run", True)
+        if isinstance(raw_dry, bool):
+            dry_run = raw_dry
+        elif isinstance(raw_dry, str) and raw_dry.strip().lower() in ("true", "1", "yes"):
+            dry_run = True
+        elif isinstance(raw_dry, str) and raw_dry.strip().lower() in ("false", "0", "no"):
+            dry_run = False
+        else:
+            return 400, {"status": "error", "error": "Field 'dry_run' must be a boolean."}
+        raw_allow_local = req_body.get("allow_local_http", False)
+        allow_local_http = bool(raw_allow_local) if isinstance(raw_allow_local, bool) else False
+        try:
+            push_res = local_cms_pusher.push_cms_draft(
+                target,
+                cms_payload,
+                endpoint_url=str(req_body.get("endpoint_url") or ""),
+                output_dir=str(req_body.get("output_dir") or ""),
+                slug=str(req_body.get("slug") or ""),
+                auth_token=str(req_body.get("auth_token") or ""),
+                auth_username=str(req_body.get("auth_username") or ""),
+                collection_id=str(req_body.get("collection_id") or ""),
+                blog_id=str(req_body.get("blog_id") or ""),
+                dry_run=dry_run,
+                allow_local_http=allow_local_http,
+                allowed_output_root=state_store.root_dir / "cms_exports",
+            )
+        except local_cms_pusher.CMSPushValidationError as exc:
+            return 400, {"status": "error", "error": str(exc)}
+        except RuntimeError as exc:
+            return 502, {"status": "error", "error": str(exc)}
+        return 200, push_res
+
     if clean_path == "/v2/local-config":
         if method != "GET":
             return 405, {
@@ -1458,6 +1502,18 @@ def dispatch_local_request(
                 "endpoint": clean_path,
             }
         return dispatcher(method, path, body)
+
+    if clean_path == "/v2/silo" or clean_path.startswith("/v2/silo/"):
+        try:
+            import local_search_silo_bridge as silo_mod
+        except Exception as exc:
+            return 501, {
+                "status": "not_implemented",
+                "error": f"Search Silo bridge unavailable: {exc}",
+                "endpoint": clean_path,
+            }
+        silo_state_dir = getattr(state_store, "state_dir", None) or getattr(state_store, "root", None)
+        return silo_mod.dispatch_silo_request(method, path, body, state_dir=silo_state_dir)
 
     if clean_path == "/v2/site-discovery":
         if method != "POST":

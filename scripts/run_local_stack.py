@@ -108,6 +108,30 @@ BLOCKED_CLOUD_AND_PAID_ENV_VARS: tuple[str, ...] = (
     "GCS_BRIEF_UPLOAD",
 )
 
+# LLM provider keys preserved only when `--live-llm` is explicitly enabled in `--serve` mode.
+LIVE_LLM_ENV_VARS: frozenset[str] = frozenset(
+    {
+        "STATELESS_LLM_PROXY_URL",
+        "STATELESS_LLM_PROXY_API_KEY",
+        "LLM_PROXY_API_KEY",
+        "OPENAI_API_KEY",
+        "ANTHROPIC_API_KEY",
+        "GEMINI_API_KEY",
+        "GOOGLE_API_KEY",
+        "DEEPSEEK_API_KEY",
+        "MOONSHOT_API_KEY",
+        "KIMI_API_KEY",
+        "ZAI_API_KEY",
+        "QWEN_API_KEY",
+        "DASHSCOPE_API_KEY",
+        "QWEN_TOKEN_PLAN_API_KEY",
+        "OPENROUTER_API_KEY",
+        "OLLAMA_BASE_URL",
+        "OLLAMA_MODEL",
+        "OLLAMA_ENABLED",
+    }
+)
+
 # Secret env keys whose values must never be printed or returned in reports.
 _SECRET_ENV_KEYS: frozenset[str] = frozenset(
     {
@@ -130,6 +154,8 @@ class StackConfig:
     timeout: float
     json_output: bool
     bridge_check: bool = False
+    live_llm: bool = False
+    llm_proxy_url: str = ""
 
 
 @dataclass(frozen=True)
@@ -248,6 +274,18 @@ def build_parser(env: Mapping[str, str] | None = None) -> argparse.ArgumentParse
         default=DEFAULT_STATUS_TIMEOUT,
         help=f"HTTP probe timeout in seconds for --status (default: {DEFAULT_STATUS_TIMEOUT}).",
     )
+    parser.add_argument(
+        "--live-llm",
+        dest="live_llm",
+        action="store_true",
+        help="Preserve local LLM provider keys & optional FastAPI proxy URL for Waterfall v2 in --serve mode.",
+    )
+    parser.add_argument(
+        "--llm-proxy-url",
+        dest="llm_proxy_url",
+        default="",
+        help="Optional Stateless FastAPI LLM Proxy base URL (e.g. https://stateless-llm-proxy-.../v1) for --serve --live-llm.",
+    )
     return parser
 
 
@@ -289,6 +327,8 @@ def parse_args(argv: list[str] | None = None, *, env: Mapping[str, str] | None =
         timeout=float(ns.timeout),
         json_output=bool(ns.json_output),
         bridge_check=bool(ns.bridge_check),
+        live_llm=bool(ns.live_llm),
+        llm_proxy_url=str(ns.llm_proxy_url or "").strip(),
     )
 
 
@@ -303,10 +343,15 @@ def build_local_env(
     root_port: int = DEFAULT_ROOT_PORT,
     search_silo_port: int = DEFAULT_SEARCH_SILO_PORT,
     waterfall_port: int = DEFAULT_WATERFALL_PORT,
+    live_llm: bool = False,
+    llm_proxy_url: str = "",
 ) -> dict[str, str]:
-    """Build a zero-GCP, zero-paid-API environment dictionary for a local service."""
+    """Build a zero-GCP, zero-paid-API environment dictionary for a local service (or preserve LLM keys when live_llm=True)."""
     env = dict(base_env if base_env is not None else os.environ)
+    keep_live_llm = bool(live_llm and service_key == "waterfall_v2_runner")
     for blocked in BLOCKED_CLOUD_AND_PAID_ENV_VARS:
+        if keep_live_llm and blocked in LIVE_LLM_ENV_VARS:
+            continue
         env.pop(blocked, None)
 
     env["LOCAL_STACK_MODE"] = "1"
@@ -342,7 +387,12 @@ def build_local_env(
         env["WATERFALL_LOCAL_HOST"] = host
         env["WATERFALL_LOCAL_PORT"] = str(waterfall_port)
         env["WATERFALL_LOCAL_STATE_DIR"] = str(wf_data)
-        env["WATERFALL_OFFLINE_LOCAL"] = "1"
+        if keep_live_llm:
+            env.pop("WATERFALL_OFFLINE_LOCAL", None)
+            if llm_proxy_url:
+                env["STATELESS_LLM_PROXY_URL"] = llm_proxy_url.strip()
+        else:
+            env["WATERFALL_OFFLINE_LOCAL"] = "1"
         env["WATERFALL_BRIEF_BASE_DIR"] = str(runtime_dir / "search_silo" / "briefs")
         env["PYTHONPATH"] = _prepend_pythonpath(env.get("PYTHONPATH"), [WATERFALL_SCRIPTS_DIR, WATERFALL_APP_DIR])
     else:
@@ -402,6 +452,8 @@ def build_service_specs(
         root_port=config.root_port,
         search_silo_port=config.search_silo_port,
         waterfall_port=config.waterfall_port,
+        live_llm=config.live_llm,
+        llm_proxy_url=config.llm_proxy_url,
     )
 
     return [

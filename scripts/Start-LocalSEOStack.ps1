@@ -118,7 +118,11 @@ param(
     [ValidateRange(1, 65535)]
     [int]$WaterfallPort = 8082,
 
-    [string]$RuntimeDir = ''
+    [string]$RuntimeDir = '',
+
+    [switch]$LiveLlm,
+
+    [string]$LlmProxyUrl = ''
 )
 
 Set-StrictMode -Version Latest
@@ -393,6 +397,13 @@ if ($Mode -eq 'Doctor') {
     if (-not [string]::IsNullOrWhiteSpace($RuntimeDir)) {
         [void]$cliArgs.Add('--runtime-dir')
         [void]$cliArgs.Add($RuntimeDir)
+    }
+    if ($LiveLlm.IsPresent) {
+        [void]$cliArgs.Add('--live-llm')
+    }
+    if (-not [string]::IsNullOrWhiteSpace($LlmProxyUrl)) {
+        [void]$cliArgs.Add('--llm-proxy-url')
+        [void]$cliArgs.Add($LlmProxyUrl)
     }
 }
 
