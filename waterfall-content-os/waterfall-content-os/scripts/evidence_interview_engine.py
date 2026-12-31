@@ -23,9 +23,11 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import re
 import sys
+import time
 from typing import Any, Callable
 from urllib.parse import urlparse
 
@@ -716,6 +718,58 @@ def _parse_llm_questions_response(raw_response: Any) -> list[dict[str, Any]]:
     return normalized
 
 
+_INTERVIEW_PROMPT_CACHE: dict[tuple[str, str], tuple[float, str]] = {}
+_INTERVIEW_PROMPT_CACHE_TTL_S = 60.0
+_DEFAULT_INTERVIEW_PROMPT_PREFIX = (
+    "Generate concise, site-specific first-party evidence interview questions as JSON "
+    '{"questions": [{"category": "...", "question": "...", "why_it_matters": "...", "answer_hint": "..."}]}.\n'
+    "Rules: tailor every question to the exact brand, domain, services, locations, and target keyword below; "
+    "cover every category in missing_categories; never fabricate facts or statistics."
+)
+_INTERVIEW_EVOLVED_PROMPT_NAME = "waterfall_v2.EVIDENCE.interview_qgen.turn_0_initial.evolved"
+
+
+def _maybe_load_evolved_interview_prompt() -> str:
+    """Return promoted Langfuse prompt prefix for evidence interview qgen when configured."""
+    if str(os.environ.get("WATERFALL_DISABLE_EVOLVED_PROMPTS", "")).strip().lower() in ("1", "true", "yes"):
+        return _DEFAULT_INTERVIEW_PROMPT_PREFIX
+    host = (os.environ.get("LANGFUSE_HOST") or os.environ.get("SEO_LANGFUSE_HOST") or "").strip()
+    pub = (os.environ.get("LANGFUSE_PUBLIC_KEY") or os.environ.get("SEO_LANGFUSE_PUBLIC_KEY") or "").strip()
+    sec = (os.environ.get("LANGFUSE_SECRET_KEY") or os.environ.get("SEO_LANGFUSE_SECRET_KEY") or "").strip()
+    if not (host and pub and sec):
+        return _DEFAULT_INTERVIEW_PROMPT_PREFIX
+    label = (os.environ.get("WATERFALL_EVOLVED_PROMPT_LABEL") or "production").strip() or "production"
+    cache_key = (host, label)
+    now = time.monotonic()
+    cached = _INTERVIEW_PROMPT_CACHE.get(cache_key)
+    if cached is not None and (now - cached[0]) < _INTERVIEW_PROMPT_CACHE_TTL_S:
+        return cached[1]
+    resolved = _DEFAULT_INTERVIEW_PROMPT_PREFIX
+    try:
+        import importlib.util
+
+        lf_path = Path(__file__).resolve().parent / "langfuse_client_v2.py"
+        if lf_path.exists():
+            spec = importlib.util.spec_from_file_location("wf2_ev_lf_prompt", str(lf_path))
+            if spec and spec.loader:
+                lf_mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(lf_mod)
+                lf_client = lf_mod.LangfuseClientV2(dry_run=False)
+                resp = lf_client.get_prompt(_INTERVIEW_EVOLVED_PROMPT_NAME, label=label)
+                if isinstance(resp, dict) and resp.get("ok"):
+                    data = resp.get("data") if isinstance(resp.get("data"), dict) else {}
+                    raw_p = data.get("prompt")
+                    parsed = json.loads(raw_p, parse_constant=_reject_non_finite_constant) if isinstance(raw_p, str) else raw_p
+                    if isinstance(parsed, dict):
+                        dp = parsed.get("dynamic_prompt")
+                        if isinstance(dp, str) and dp.strip():
+                            resolved = dp.strip()
+    except Exception:
+        resolved = _DEFAULT_INTERVIEW_PROMPT_PREFIX
+    _INTERVIEW_PROMPT_CACHE[cache_key] = (now, resolved)
+    return resolved
+
+
 def generate_tailored_questions(
     site_url: str,
     keyword: str,
@@ -822,11 +876,9 @@ def generate_tailored_questions(
             "missing_categories": target_categories,
             "unverified_categories_detected": sorted(unverified_by_cat.keys()),
         }
+        prompt_prefix = _maybe_load_evolved_interview_prompt()
         prompt = (
-            "Generate concise, site-specific first-party evidence interview questions as JSON "
-            '{"questions": [{"category": "...", "question": "...", "why_it_matters": "...", "answer_hint": "..."}]}.\n'
-            "Rules: tailor every question to the exact brand, domain, services, locations, and target keyword below; "
-            "cover every category in missing_categories; never fabricate facts or statistics.\n"
+            f"{prompt_prefix}\n"
             f"CONTEXT:\n{json.dumps(prompt_payload, ensure_ascii=False, allow_nan=False)}"
         )
         try:
