@@ -1595,17 +1595,22 @@ def run_skeleton_evolution_cycle(
 
         # 3. 5-Agent Approval Gate on evolved field_def
         evolved_fdef = evo["evolved_field_def"]
+        approval_res: dict[str, Any] | None = None
         if approval_mod is not None and five_agents and approval_lf_client is not None:
-            approval_res = approval_mod.run_approval_for_column(
-                evolved_fdef,
-                fields_by_id,
-                five_agents,
-                approval_lf_client,
-                dry_run=dry_run,
-                min_approval_score=min_approval_score,
-            )
-        else:
-            # Deterministic fallback if approval module unavailable
+            try:
+                approval_res = approval_mod.run_approval_for_column(
+                    evolved_fdef,
+                    fields_by_id,
+                    five_agents,
+                    approval_lf_client,
+                    dry_run=dry_run,
+                    min_approval_score=min_approval_score,
+                )
+            except Exception as exc:  # noqa: BLE001
+                approval_res = None
+                evo["approval_live_fallback_reason"] = f"{type(exc).__name__}: {str(exc)[:180]}"
+        if approval_res is None:
+            # Deterministic fallback if approval module unavailable or live providers depleted
             a3_ok = len(integrity["missing_row_refs_dp"]) == 0 and len(integrity["missing_row_refs_si"]) == 0
             score = 0.96 if (integrity["passed"] and a3_ok) else 0.45
             approval_res = {

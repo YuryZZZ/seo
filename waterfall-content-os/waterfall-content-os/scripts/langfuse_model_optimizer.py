@@ -26,6 +26,7 @@ import math
 import os
 import re
 import statistics
+import sys
 import time
 import urllib.error
 import urllib.parse
@@ -203,14 +204,13 @@ def _merge_prior_gcs_routing_overrides(
     for fid, cur_ov in current_overrides.items():
         if not isinstance(cur_ov, dict):
             continue
-        if cur_ov.get("decision_source") != "prior_baseline":
-            continue
         prev_ov = prior_overrides.get(fid)
         if not isinstance(prev_ov, dict):
             continue
         prev_src = str(prev_ov.get("decision_source") or "")
-        if prev_src and prev_src != "prior_baseline":
-            updated = dict(cur_ov)
+        updated = dict(cur_ov)
+        changed = False
+        if cur_ov.get("decision_source") == "prior_baseline" and prev_src and prev_src != "prior_baseline":
             for key in (
                 "primary_model",
                 "fallback_model",
@@ -222,6 +222,20 @@ def _merge_prior_gcs_routing_overrides(
                 if key in prev_ov and prev_ov[key] is not None:
                     updated[key] = prev_ov[key]
             updated["decision_source"] = f"{prev_src}+gcs_persisted"
+            changed = True
+        # Always preserve prior turn_overrides keys that were not freshly recomputed
+        prev_turns = prev_ov.get("turn_overrides")
+        if isinstance(prev_turns, dict) and prev_turns:
+            cur_turns = dict(updated.get("turn_overrides") or {})
+            turn_merged = False
+            for t_key, t_val in prev_turns.items():
+                if t_key not in cur_turns and isinstance(t_val, dict):
+                    cur_turns[t_key] = t_val
+                    turn_merged = True
+            if turn_merged:
+                updated["turn_overrides"] = cur_turns
+                changed = True
+        if changed:
             current_overrides[fid] = updated
             merged_count += 1
     return merged_count
@@ -274,8 +288,18 @@ def _provider_family(model_id: str) -> str:
         return "happyhorse"
     if m.startswith(("fish-audio-", "s2.1-", "drama-")):
         return "fish_audio"
-    if m.startswith("gemini-"):
+    if m.startswith(("gemini-", "google/gemini-")):
         return "google"
+    if m.startswith("claude-"):
+        return "anthropic"
+    if m.startswith("deepseek-"):
+        return "deepseek"
+    if m.startswith(("kimi-", "moonshot-")):
+        return "moonshot"
+    if m.startswith("minimax-"):
+        return "minimax"
+    if m.startswith(("gpt-", "o3", "o4")):
+        return "openai"
     return "other"
 
 
@@ -300,6 +324,96 @@ def _resolve_tier_name(raw_tier: str | None, routing_config: dict[str, Any]) -> 
 # ---------------------------------------------------------------------------
 # Circuit-Breaker / Depleted-Model Awareness (Wave #5B)
 # ---------------------------------------------------------------------------
+
+_OPT_PROHIBITED_SFT_EXACT: frozenset[str] = frozenset(
+    {"v15", "v17", "v18", "v19.6", "v19.7", "dual_19", "av1", "av15", "av17", "av18", "avc"}
+)
+_OPT_TURN_TYPE_ALIASES: dict[str, str] = {
+    "turn_0_initial": "initial_draft",
+    "initial_draft": "initial_draft",
+    "turn_1_repair": "self_healing_repair",
+    "turn_2_repair": "self_healing_repair",
+    "self_healing_repair": "self_healing_repair",
+    "council_independent_draft": "council_r1_draft",
+    "council_r1_draft": "council_r1_draft",
+    "council_cross_critique": "council_r2_critique",
+    "council_r2_critique": "council_r2_critique",
+    "council_synthesis_and_score": "council_r3_synthesis",
+    "council_r3_synthesis": "council_r3_synthesis",
+    "evidence_interview_qgen": "evidence_interview_qgen",
+}
+_DEFAULT_LIVE_VERTEX_MODELS: tuple[str, ...] = (
+    "gemini-3.1-pro-preview",
+    "gemini-3-flash-preview",
+    "gemini-2.5-flash",
+)
+
+
+def _normalize_turn_type_opt(raw_turn: str | None) -> str:
+    val = str(raw_turn or "").strip().lower()
+    if not val:
+        return ""
+    if val in _OPT_TURN_TYPE_ALIASES:
+        return _OPT_TURN_TYPE_ALIASES[val]
+    if re.fullmatch(r"turn_\d+_repair", val):
+        return "self_healing_repair"
+    return val
+
+
+def _runtime_fallback_models_for_tier(tier_name: str) -> list[str]:
+    """Read configured tier/emergency fallback models from env (excluding deterministic & SFT)."""
+    env_keys: list[str] = []
+    if tier_name == "writer_tier":
+        env_keys.extend(["WATERFALL_WRITER_FALLBACK_MODELS", "WATERFALL_REASONING_FALLBACK_MODELS"])
+    elif tier_name == "judge_tier":
+        env_keys.extend(["WATERFALL_JUDGE_FALLBACK_MODELS", "WATERFALL_REASONING_FALLBACK_MODELS"])
+    elif tier_name == "reasoning_tier":
+        env_keys.append("WATERFALL_REASONING_FALLBACK_MODELS")
+    elif tier_name == "extractor_tier":
+        env_keys.append("WATERFALL_EXTRACTOR_FALLBACK_MODELS")
+    env_keys.append("WATERFALL_EMERGENCY_FALLBACK_MODELS")
+
+    out: list[str] = []
+    for k in env_keys:
+        raw = str(os.environ.get(k) or "").strip()
+        if not raw:
+            continue
+        for tok in raw.split(","):
+            mid = tok.strip()
+            low = mid.lower()
+            if (
+                not mid
+                or mid == "python_stdlib_tool"
+                or low in _OPT_PROHIBITED_SFT_EXACT
+                or low.startswith(("legalai-", "legalai_"))
+                or mid in out
+            ):
+                continue
+            out.append(mid)
+    for vm in _DEFAULT_LIVE_VERTEX_MODELS:
+        if vm not in out:
+            out.append(vm)
+    return out
+
+
+def _active_in_memory_depleted_models() -> set[str]:
+    """Read live depleted model IDs from already-loaded stage runner modules without importing."""
+    active: set[str] = set()
+    now_mono = time.monotonic()
+    for mod_name in ("wf2_stage_runner", "run_enterprise_waterfall_7stage"):
+        mod = sys.modules.get(mod_name)
+        if mod is None:
+            continue
+        dep_map = getattr(mod, "_DEPLETED_MODELS_UNTIL", None)
+        if isinstance(dep_map, dict):
+            for mid, until_ts in list(dep_map.items()):
+                try:
+                    if float(until_ts) > now_mono:
+                        active.add(str(mid))
+                except (TypeError, ValueError):
+                    pass
+    return active
+
 
 def get_depleted_models() -> set[str]:
     """Return set of currently depleted model IDs from environment.
@@ -1060,9 +1174,9 @@ def optimize_routing_from_langfuse(
     mix_presets = routing_config.get("council_mix_presets") or {}
     tiers = routing_config.get("tiers") or routing_config.get("aliases") or {}
 
-    # Circuit-breaker: resolve depleted models (Wave #5B)
+    # Circuit-breaker: resolve depleted models (Wave #5B + live in-memory stage-runner map)
     if depleted_models is None:
-        depleted_models = get_depleted_models()
+        depleted_models = get_depleted_models() | _active_in_memory_depleted_models()
     depleted_set: set[str] = set(depleted_models)  # defensive copy
     _depleted_excluded_tracker: list[str] = []  # track what was excluded for telemetry
 
@@ -1082,8 +1196,9 @@ def optimize_routing_from_langfuse(
         if tid:
             trace_scores[str(tid)][sname].append(sval)
 
-    # Buckets: (field_id, model_id), (tier_name, model_id), (field_id, mix_id), (field_id, render_model)
+    # Buckets: (field_id, model_id), (field_id, turn_type, model_id), (tier_name, model_id), (field_id, mix_id), (field_id, render_model)
     raw_field_model: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    raw_field_turn_model: dict[tuple[str, str, str], list[dict[str, Any]]] = defaultdict(list)
     raw_tier_model: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     raw_field_mix: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     raw_field_render: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
@@ -1157,6 +1272,10 @@ def optimize_routing_from_langfuse(
         raw_global_model[model_id].append(sample)
         if fid:
             raw_field_model[(fid, model_id)].append(sample)
+            obs_turn = _normalize_turn_type_opt(str(meta.get("turn_type") or ""))
+            if not obs_turn:
+                obs_turn = "self_healing_repair" if is_repair else "initial_draft"
+            raw_field_turn_model[(fid, obs_turn, model_id)].append(sample)
         if tier_name:
             raw_tier_model[(tier_name, model_id)].append(sample)
 
@@ -1234,6 +1353,10 @@ def optimize_routing_from_langfuse(
         cap_tier, cap_spec, render_tier, render_spec = _resolve_field_tiers(fdef, routing_config)
         modality = str(render_spec.get("modality") or cap_spec.get("modality") or ec.get("modality") or "text")
         cands = [c for c in (cap_spec.get("candidate_pool") or [cap_spec.get("primary"), cap_spec.get("fallback")]) if c]
+        # Dynamically include healthy runtime/Vertex fallback models that have live Langfuse telemetry
+        for rc in _runtime_fallback_models_for_tier(cap_tier):
+            if rc not in cands and raw_global_model.get(rc):
+                cands.append(rc)
 
         # Circuit-breaker: rank only active (non-depleted) candidates; keep full pool for fallback safety
         active_cands = [c for c in cands if c not in depleted_set]
@@ -1420,6 +1543,32 @@ def optimize_routing_from_langfuse(
             "selection_reason": selection_reason,
             "council_deliberation": council_override,
         }
+        # Per-turn telemetry-driven routing overrides (initial_draft, self_healing_repair, council_r1..r3, etc.)
+        turn_overrides_f: dict[str, dict[str, Any]] = {}
+        turns_seen = sorted({t for (tf, t, _tm) in raw_field_turn_model.keys() if tf == fid})
+        for t_name in turns_seen:
+            tot_ft = sum(len(raw_field_turn_model.get((fid, t_name, m), [])) for m in rank_cands)
+            ranked_ft: list[dict[str, Any]] = []
+            for m in rank_cands:
+                slist_t = raw_field_turn_model.get((fid, t_name, m), [])
+                if len(slist_t) >= min_samples:
+                    st_t = _summarize(slist_t)
+                    st_t["model_id"] = m
+                    st_t["ucb_utility"] = _ucb_utility(st_t, tot_ft, c=ucb_c)
+                    ranked_ft.append(st_t)
+            if ranked_ft:
+                ranked_ft.sort(key=lambda x: (x["ucb_utility"], x["samples"]), reverse=True)
+                t_primary = ranked_ft[0]["model_id"]
+                t_fb = next((r["model_id"] for r in ranked_ft[1:] if r["model_id"] != t_primary), best_fallback)
+                turn_overrides_f[t_name] = {
+                    "primary_model": t_primary,
+                    "fallback_model": t_fb,
+                    "samples": ranked_ft[0]["samples"],
+                    "ucb_utility": ranked_ft[0]["ucb_utility"],
+                    "decision_source": f"turn_langfuse_telemetry:{t_name}",
+                }
+        if turn_overrides_f:
+            override_entry["turn_overrides"] = turn_overrides_f
         if render_info:
             override_entry.update(render_info)
         field_overrides[fid] = override_entry
@@ -1464,6 +1613,7 @@ def optimize_routing_from_langfuse(
                     "scene_render_mix": ov.get("scene_render_mix"),
                     "council_mix_id": (ov.get("council_deliberation") or {}).get("council_mix_id"),
                     "council_enabled": (ov.get("council_deliberation") or {}).get("enabled", False),
+                    "turn_overrides": ov.get("turn_overrides"),
                 }
                 for fid, ov in field_overrides.items()
             },

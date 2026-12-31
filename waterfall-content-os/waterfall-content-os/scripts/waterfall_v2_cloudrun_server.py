@@ -1804,6 +1804,7 @@ def dispatch_request(
     path: str,
     body: dict[str, Any] | None = None,
     headers: dict[str, str] | None = None,
+    query: dict[str, Any] | None = None,
 ) -> tuple[int, dict[str, Any]]:
     """Pure request dispatcher (directly unit-testable without opening sockets)."""
     if body is not None and not isinstance(body, dict):
@@ -1814,7 +1815,12 @@ def dispatch_request(
     except ValueError:
         return 400, {"status": "error", "error": "Malformed request path."}
     clean_path = split.path.rstrip("/") or "/"
-    query = {k: v[-1] for k, v in urllib.parse.parse_qs(split.query).items() if v}
+    parsed_query = {k: v[-1] for k, v in urllib.parse.parse_qs(split.query).items() if v}
+    if isinstance(query, dict):
+        for qk, qv in query.items():
+            if qv is not None:
+                parsed_query[str(qk)] = str(qv)
+    query = parsed_query
 
     if clean_path == "/v2/evidence/ingest":
         if method != "POST":
@@ -2477,6 +2483,84 @@ def dispatch_request(
             return 400, {"error": str(exc)}
         if isinstance(res, dict) and "status" not in res:
             res = {"status": "ok", **res}
+        return 200, res
+
+    if method == "POST" and clean_path == "/v2/langfuse/experiments/run":
+        exp_mod = _try_load_sibling("wf2_langfuse_exp", "langfuse_experiment_runner.py")
+        if exp_mod is None or not hasattr(exp_mod, "run_langfuse_step_turn_experiment"):
+            return 503, {"error": "langfuse_experiment_runner.py is not available"}
+        try:
+            runs_raw = payload.get("runs_per_arm", 2)
+            if isinstance(runs_raw, bool):
+                raise ValueError("runs_per_arm must be an integer between 1 and 10.")
+            runs_per_arm = int(runs_raw)
+            if runs_per_arm < 1 or runs_per_arm > 10:
+                raise ValueError(f"runs_per_arm must be between 1 and 10, got {runs_per_arm}.")
+
+            raw_turns = payload.get("turn_types")
+            norm_turns: list[str] | None = None
+            if raw_turns is not None:
+                if not isinstance(raw_turns, list):
+                    raise ValueError("turn_types must be a list of strings.")
+                supported = set(getattr(exp_mod, "SUPPORTED_TURN_TYPES", ()))
+                norm_fn = getattr(exp_mod, "_normalize_turn_type", lambda x: str(x or "").strip())
+                norm_turns = []
+                for t in raw_turns:
+                    nt = norm_fn(str(t or ""))
+                    if not nt or (supported and nt not in supported):
+                        raise ValueError(f"Unsupported turn_type: {t!r}.")
+                    if nt not in norm_turns:
+                        norm_turns.append(nt)
+
+            raw_models = payload.get("models")
+            if raw_models is not None:
+                if not isinstance(raw_models, list):
+                    raise ValueError("models must be a list of strings.")
+                is_proh = getattr(exp_mod, "_is_prohibited_model", lambda _m: False)
+                if raw_models and all(is_proh(str(m or "")) for m in raw_models):
+                    raise ValueError("All requested models are prohibited SFT models.")
+
+            dry_run_val = bool(payload.get("dry_run", True))
+            res = exp_mod.run_langfuse_step_turn_experiment(
+                field_ids=payload.get("field_ids"),
+                stage_levels=payload.get("stage_levels"),
+                turn_types=norm_turns,
+                models=raw_models,
+                variant_names=payload.get("variant_names"),
+                runs_per_arm=runs_per_arm,
+                max_fields=int(payload.get("max_fields", 4)),
+                max_models=int(payload.get("max_models", 3)),
+                content_type=str(payload.get("content_type") or "informational_blog"),
+                scenarios=payload.get("scenarios") if isinstance(payload.get("scenarios"), list) else None,
+                dry_run=dry_run_val,
+                promote_winners=bool(payload.get("promote_winners", False)),
+                persist_to_langfuse=bool(payload.get("persist_to_langfuse", True)),
+                persist_to_gcs=payload.get("persist_to_gcs"),
+                gcs_bucket=payload.get("gcs_bucket"),
+                gcs_prefix=payload.get("gcs_prefix"),
+                timeout_s=int(payload.get("timeout_s", 90)),
+                experiment_id=payload.get("experiment_id"),
+            )
+        except (TypeError, ValueError) as exc:
+            return 400, {"error": str(exc)}
+        return 200, res
+
+    if method == "GET" and clean_path == "/v2/langfuse/experiments/compare":
+        exp_mod = _try_load_sibling("wf2_langfuse_exp", "langfuse_experiment_runner.py")
+        if exp_mod is None or not hasattr(exp_mod, "get_experiment_comparison_summary"):
+            return 503, {"error": "langfuse_experiment_runner.py is not available"}
+        try:
+            max_recent = int(query.get("max_recent") or 10)
+        except (TypeError, ValueError):
+            max_recent = 10
+        res = exp_mod.get_experiment_comparison_summary(
+            experiment_id=query.get("experiment_id") or None,
+            field_id=query.get("field_id") or None,
+            turn_type=query.get("turn_type") or None,
+            max_recent=max_recent,
+            gcs_bucket=query.get("gcs_bucket") or None,
+            gcs_prefix=query.get("gcs_prefix") or None,
+        )
         return 200, res
 
     if method == "POST" and clean_path == "/v2/jobs/start":

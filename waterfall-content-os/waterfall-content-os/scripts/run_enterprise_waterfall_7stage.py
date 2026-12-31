@@ -251,8 +251,35 @@ def _get_langfuse_client(dry_run: bool) -> Any:
     return mod.LangfuseClientV2(dry_run=dry_run)
 
 
-_EVOLVED_PROMPT_CACHE: dict[tuple[str, str, str], tuple[float, dict[str, Any] | None]] = {}
+_EVOLVED_PROMPT_CACHE: dict[tuple[str, str, str, str], tuple[float, dict[str, Any] | None]] = {}
 _EVOLVED_PROMPT_CACHE_LOCK = threading.Lock()
+
+_TURN_TYPE_ALIASES: dict[str, str] = {
+    "turn_0_initial": "initial_draft",
+    "initial_draft": "initial_draft",
+    "turn_1_repair": "self_healing_repair",
+    "turn_2_repair": "self_healing_repair",
+    "self_healing_repair": "self_healing_repair",
+    "council_independent_draft": "council_r1_draft",
+    "council_r1_draft": "council_r1_draft",
+    "council_cross_critique": "council_r2_critique",
+    "council_r2_critique": "council_r2_critique",
+    "council_synthesis_and_score": "council_r3_synthesis",
+    "council_r3_synthesis": "council_r3_synthesis",
+    "evidence_interview_qgen": "evidence_interview_qgen",
+}
+
+
+def _normalize_turn_type(turn_type: str | None) -> str:
+    """Map legacy/alias turn names to canonical Waterfall turn identifiers."""
+    raw = str(turn_type or "").strip().lower()
+    if not raw:
+        return ""
+    if raw in _TURN_TYPE_ALIASES:
+        return _TURN_TYPE_ALIASES[raw]
+    if re.fullmatch(r"turn_\d+_repair", raw):
+        return "self_healing_repair"
+    return raw
 
 
 def _load_evolved_prompt_payload(
@@ -260,13 +287,15 @@ def _load_evolved_prompt_payload(
     field_def: dict[str, Any],
     *,
     label: str = "production",
+    turn_type: str | None = None,
 ) -> dict[str, Any] | None:
-    """Return the approved Langfuse ``.evolved`` prompt for a live field, if any.
+    """Return the approved Langfuse ``.evolved`` prompt for a live field (or specific turn), if any.
 
-    The scheduled self-improvement loop writes evolved skeletons to Langfuse
-    under ``waterfall_v2.<fid>.<field_name>.evolved``.  This is the read side of
-    that loop: only labels such as ``production`` are eligible, and any fetch or
-    decode failure falls back to the static field-library prompt.
+    The scheduled self-improvement loop and Langfuse experiment promoter write evolved
+    skeletons to Langfuse under ``waterfall_v2.<fid>.<field_name>.evolved`` (step-level)
+    and optionally ``waterfall_v2.<fid>.<field_name>.<turn_type>.evolved`` (turn-level).
+    When ``turn_type`` is provided, turn-specific prompts take precedence over step-level
+    prompts, falling back cleanly to the static field-library prompt on any miss/error.
     """
     if lf_client is None or getattr(lf_client, "dry_run", True):
         return None
@@ -283,56 +312,64 @@ def _load_evolved_prompt_payload(
     fname = str(field_def.get("field_name") or "").strip()
     if not fid or not fname:
         return None
+    clean_turn = _normalize_turn_type(turn_type)
     label = str(os.environ.get("WATERFALL_EVOLVED_PROMPT_LABEL", label) or label).strip() or "production"
     try:
         ttl_s = max(0.0, float(os.environ.get("WATERFALL_EVOLVED_PROMPT_TTL_S", "60")))
     except (TypeError, ValueError):
         ttl_s = 60.0
     host = str(getattr(lf_client, "host", "") or "")
-    cache_key = (host, fid, label)
+    cache_key = (host, fid, label, clean_turn)
     now = time.monotonic()
     with _EVOLVED_PROMPT_CACHE_LOCK:
         cached = _EVOLVED_PROMPT_CACHE.get(cache_key)
         if cached is not None and ttl_s > 0 and now - cached[0] < ttl_s:
             return cached[1]
 
-    prompt_name = f"waterfall_v2.{fid}.{fname}.evolved"
+    candidate_prompt_names: list[str] = []
+    if clean_turn:
+        candidate_prompt_names.append(f"waterfall_v2.{fid}.{fname}.{clean_turn}.evolved")
+    candidate_prompt_names.append(f"waterfall_v2.{fid}.{fname}.evolved")
+
     payload: dict[str, Any] | None = None
-    try:
-        resp = lf_client.get_prompt(prompt_name, label=label)
-    except Exception:
-        resp = None
-    if isinstance(resp, dict) and resp.get("ok"):
-        data = resp.get("data") if isinstance(resp.get("data"), dict) else {}
-        raw_prompt = data.get("prompt")
-        parsed: Any = raw_prompt
-        if isinstance(raw_prompt, str):
-            try:
-                parsed = json.loads(raw_prompt)
-            except Exception:
-                parsed = None
-        if isinstance(parsed, dict):
-            payload_field_id = str(parsed.get("field_id") or fid)
-            si = parsed.get("system_instruction")
-            dp = parsed.get("dynamic_prompt")
-            integrity = parsed.get("integrity_verification")
-            integrity_ok = not (
-                isinstance(integrity, dict) and integrity.get("passed") is False
-            )
-            if (
-                payload_field_id == fid
-                and integrity_ok
-                and isinstance(si, dict)
-                and isinstance(dp, str)
-                and dp.strip()
-            ):
-                payload = {
-                    "prompt_name": prompt_name,
-                    "version": data.get("version"),
-                    "labels": data.get("labels") or [],
-                    "system_instruction": si,
-                    "dynamic_prompt": dp,
-                }
+    for prompt_name in candidate_prompt_names:
+        try:
+            resp = lf_client.get_prompt(prompt_name, label=label)
+        except Exception:
+            resp = None
+        if isinstance(resp, dict) and resp.get("ok"):
+            data = resp.get("data") if isinstance(resp.get("data"), dict) else {}
+            raw_prompt = data.get("prompt")
+            parsed: Any = raw_prompt
+            if isinstance(raw_prompt, str):
+                try:
+                    parsed = json.loads(raw_prompt)
+                except Exception:
+                    parsed = None
+            if isinstance(parsed, dict):
+                payload_field_id = str(parsed.get("field_id") or fid)
+                si = parsed.get("system_instruction")
+                dp = parsed.get("dynamic_prompt")
+                integrity = parsed.get("integrity_verification")
+                integrity_ok = not (
+                    isinstance(integrity, dict) and integrity.get("passed") is False
+                )
+                if (
+                    payload_field_id == fid
+                    and integrity_ok
+                    and isinstance(si, dict)
+                    and isinstance(dp, str)
+                    and dp.strip()
+                ):
+                    payload = {
+                        "prompt_name": prompt_name,
+                        "turn_type": clean_turn or "step_default",
+                        "version": data.get("version"),
+                        "labels": data.get("labels") or [],
+                        "system_instruction": si,
+                        "dynamic_prompt": dp,
+                    }
+                    break
     with _EVOLVED_PROMPT_CACHE_LOCK:
         _EVOLVED_PROMPT_CACHE[cache_key] = (now, payload)
     return payload
@@ -612,6 +649,7 @@ def resolve_model_config(
     routing_config: dict[str, Any] | None = None,
     *,
     adaptive_policy: dict[str, Any] | None = None,
+    turn_type: str | None = None,
 ) -> dict[str, Any]:
     """
     Resolve a field's abstract `capability_tier` (or legacy `model_alias`),
@@ -751,6 +789,25 @@ def resolve_model_config(
                     if rm_key in ("render_model", "fallback_render_model") and allowed_render_cands and str(ov[rm_key]) not in allowed_render_cands:
                         continue
                     resolved[rm_key] = ov[rm_key]
+            clean_turn = _normalize_turn_type(turn_type)
+            turn_overrides = ov.get("turn_overrides")
+            if clean_turn and isinstance(turn_overrides, dict):
+                t_ov = turn_overrides.get(clean_turn)
+                if not isinstance(t_ov, dict) and turn_type:
+                    t_ov = turn_overrides.get(str(turn_type).strip())
+                if isinstance(t_ov, dict):
+                    if t_ov.get("primary_model"):
+                        resolved["primary_model"] = t_ov["primary_model"]
+                    if t_ov.get("fallback_model"):
+                        resolved["fallback_model"] = t_ov["fallback_model"]
+                    if t_ov.get("temperature") is not None:
+                        resolved["temperature"] = float(t_ov["temperature"])
+                    if isinstance(t_ov.get("thinking"), dict):
+                        resolved["thinking"] = dict(t_ov["thinking"])
+                    resolved["turn_type"] = clean_turn
+                    resolved["decision_source"] = str(
+                        t_ov.get("decision_source") or f"langfuse_turn_override:{clean_turn}"
+                    )
 
     return resolved
 
@@ -4986,6 +5043,9 @@ def _get_emergency_fallback_models(capability_tier: str | None = None) -> list[s
 
 
 DEFAULT_SELFCHECK_MODELS: tuple[str, ...] = (
+    "gemini-3.1-pro-preview",
+    "gemini-3-flash-preview",
+    "gemini-2.5-flash",
     "qwen3.8-max-token-plan",
     "qwen3.8-flash-token-plan",
     "claude-sonnet-5-6",
@@ -5033,7 +5093,7 @@ def run_provider_selfcheck(
                 {
                     "model": mid,
                     "temperature": 0.0,
-                    "max_tokens": 32,
+                    "max_tokens": 256 if mid.lower().startswith(("gemini-", "google/")) else 32,
                     "messages": [{"role": "user", "content": "Reply OK"}],
                 },
                 timeout_s=timeout_s,
@@ -5526,6 +5586,7 @@ def _invoke_proxy_model(
     timeout_retry_count = 0
     thinking_stripped = False
     sampling_stripped = False
+    response_format_stripped = False
 
     while True:
         if is_direct_mode:
@@ -5577,6 +5638,23 @@ def _invoke_proxy_model(
                 cur_payload.pop("temperature", None)
                 cur_payload.pop("top_p", None)
                 sampling_stripped = True
+                continue
+            if (
+                not response_format_stripped
+                and exc.code == 400
+                and "response_format" in cur_payload
+                and str(cur_payload.get("model") or "").lower().startswith(("google/", "gemini-"))
+                and "response_format" in err_lower
+            ):
+                cur_payload.pop("response_format", None)
+                msgs = list(cur_payload.get("messages") or [])
+                json_rule = "CRITICAL OUTPUT RULE: Return ONLY raw valid JSON (starting with '{' and ending with '}')."
+                if msgs and isinstance(msgs[0], dict) and msgs[0].get("role") == "system":
+                    msgs[0] = {**msgs[0], "content": f"{msgs[0].get('content', '')}\n\n{json_rule}".strip()}
+                else:
+                    msgs.insert(0, {"role": "system", "content": json_rule})
+                cur_payload["messages"] = msgs
+                response_format_stripped = True
                 continue
             if _is_billing_depletion_error(exc.code, err_body):
                 depleted_mid = requested_model_id or str(cur_payload.get("model") or "").strip()
@@ -5852,6 +5930,7 @@ def execute_council_deliberation(
         top_p: float | None = None,
     ) -> Any:
         used_model = model_id
+        t_turn0 = time.perf_counter()
         if llm_call_fn is not None:
             payload = {
                 "model": model_id,
@@ -5927,6 +6006,7 @@ def execute_council_deliberation(
                     last_exc = exc
             if last_exc is not None:
                 raise last_exc
+        turn_latency_ms = round((time.perf_counter() - t_turn0) * 1000.0, 2)
         if langfuse_client is not None and trace_id:
             langfuse_client.log_generation(
                 trace_id,
@@ -5939,7 +6019,15 @@ def execute_council_deliberation(
                 system_instruction=turn_system,
                 dynamic_prompt=turn_prompt,
                 output=raw_out,
-                metadata={"field_id": fid, "field_name": fname, "trace_user_id": LANGFUSE_TRACE_USER_ID, **turn_meta},
+                latency_ms=turn_latency_ms,
+                metadata={
+                    "field_id": fid,
+                    "field_name": fname,
+                    "trace_user_id": LANGFUSE_TRACE_USER_ID,
+                    "turn_type": _normalize_turn_type(f"council_{turn_meta.get('phase', 'turn')}"),
+                    "latency_ms": turn_latency_ms,
+                    **turn_meta,
+                },
             )
         return raw_out
 
@@ -6094,8 +6182,12 @@ def make_http_llm_executor(
         if active_candidates:
             candidates = active_candidates
         thinking_enabled = bool((model_cfg.get("thinking") or {}).get("enabled", False))
-        st_ctx_by_id, st_ctx_by_name = _state_context_maps(state)
-        rendered_si = render_system_instruction(field_def, st_ctx_by_name, st_ctx_by_id)
+        override_si = model_cfg.get("_override_rendered_system_instruction")
+        if override_si is not None:
+            rendered_si = override_si
+        else:
+            st_ctx_by_id, st_ctx_by_name = _state_context_maps(state)
+            rendered_si = render_system_instruction(field_def, st_ctx_by_name, st_ctx_by_id)
         last_exc: Exception | None = None
         content: Any = None
         for cand_idx, cand_m in enumerate(candidates):
@@ -6132,6 +6224,7 @@ def make_http_llm_executor(
                     max_timeout_retries=0 if (cand_idx + 1 < len(candidates)) else 1,
                     run_id=state.get("run_id"),
                 )
+                model_cfg["_actual_model_used"] = cand_m
                 last_exc = None
                 break
             except DirectBudgetExceededError:
@@ -6539,6 +6632,7 @@ def execute_field_with_self_healing(
     rules: dict[str, Any],
     max_repair_attempts: int = 2,
     on_attempt: Callable[[int, dict[str, Any], str, Any, dict[str, Any]], None] | None = None,
+    repair_turn_resolver: Callable[[int, list[str]], tuple[dict[str, Any] | None, str | None]] | None = None,
 ) -> dict[str, Any]:
     """
     Generate a field value and self-heal on validation failure.
@@ -6566,14 +6660,28 @@ def execute_field_with_self_healing(
 
     while True:
         attempt += 1
+        t_attempt0 = time.perf_counter()
         value = call_fn(field_def, cfg, prompt, state)
+        attempt_latency_ms = round((time.perf_counter() - t_attempt0) * 1000.0, 2)
+        if isinstance(cfg, dict):
+            cfg["_last_attempt_latency_ms"] = attempt_latency_ms
         val_result = validate_field_output(field_def, value, rules)
+        val_result["attempt_latency_ms"] = attempt_latency_ms
         all_failures = _all_validation_failures(val_result)
+        actual_model = (
+            cfg.get("_actual_model_used")
+            or cfg.get("primary_model")
+            or cfg.get("model_id")
+            if isinstance(cfg, dict)
+            else None
+        )
         history.append(
             {
                 "attempt": attempt,
-                "model": cfg.get("primary_model") or cfg.get("model_id"),
+                "turn_type": "initial_draft" if attempt == 1 else "self_healing_repair",
+                "model": actual_model,
                 "passed": bool(val_result["passed"]),
+                "latency_ms": attempt_latency_ms,
                 "errors": all_failures,
             }
         )
@@ -6581,18 +6689,35 @@ def execute_field_with_self_healing(
             on_attempt(attempt, cfg, prompt, value, val_result)
         if val_result["passed"] or attempt > repairs:
             break
-        # Prepare repair attempt: explicit error + hard_failure feedback + fallback model.
+        # Prepare repair attempt: explicit error + hard_failure feedback + turn-aware override or fallback model.
+        formatted_errs = _format_validation_errors(all_failures)
+        rep_cfg: dict[str, Any] | None = None
+        rep_base_prompt: str | None = None
+        if repair_turn_resolver is not None:
+            try:
+                rep_cfg, rep_base_prompt = repair_turn_resolver(attempt, formatted_errs)
+            except Exception:
+                rep_cfg, rep_base_prompt = None, None
         prompt = build_repair_prompt(
-            rendered_prompt, attempt, _format_validation_errors(all_failures), output_type
+            rep_base_prompt or rendered_prompt, attempt, formatted_errs, output_type
         )
-        fallback = model_cfg.get("fallback_model")
-        orig_primary = model_cfg.get("primary_model")
-        cfg = dict(model_cfg)
-        if fallback:
-            cfg["primary_model"] = fallback
-            if orig_primary and orig_primary != fallback:
-                cfg["fallback_model"] = orig_primary
-            cfg["repair_model_switched"] = True
+        if isinstance(rep_cfg, dict):
+            cfg = dict(rep_cfg)
+            cfg.pop("_actual_model_used", None)
+            cfg.pop("_last_attempt_latency_ms", None)
+            if cfg.get("primary_model") != model_cfg.get("primary_model"):
+                cfg["repair_model_switched"] = True
+        else:
+            fallback = model_cfg.get("fallback_model")
+            orig_primary = model_cfg.get("primary_model")
+            cfg = dict(model_cfg)
+            cfg.pop("_actual_model_used", None)
+            cfg.pop("_last_attempt_latency_ms", None)
+            if fallback:
+                cfg["primary_model"] = fallback
+                if orig_primary and orig_primary != fallback:
+                    cfg["fallback_model"] = orig_primary
+                cfg["repair_model_switched"] = True
 
     return {
         "value": value,
@@ -6966,18 +7091,25 @@ def run_stage(
             obs_id = base_obs_id if attempt == 1 else f"{base_obs_id}-repair{attempt - 1}"
             lf_cfg = cfg.get("langfuse", {})
             c_mix_id = (cfg.get("council_deliberation") or {}).get("council_mix_id")
+            attempt_lat = cfg.get("_last_attempt_latency_ms")
+            if attempt_lat is None:
+                attempt_lat = vres.get("attempt_latency_ms")
+            if attempt_lat is None:
+                attempt_lat = field_latencies_ms.get(fid)
+            turn_type_label = "initial_draft" if attempt == 1 else "self_healing_repair"
+            actual_model_logged = cfg.get("_actual_model_used") or cfg.get("primary_model") or cfg.get("model_id", "unknown")
             lf_safe.log_generation(
                 trace_id,
                 obs_id,
                 lf_cfg.get("trace_name", f"waterfall_v2.L{stage_level}.{fid}"),
                 parent_observation_id=parent_span,
-                model=cfg.get("primary_model") or cfg.get("model_id", "unknown"),
+                model=actual_model_logged,
                 temperature=float(cfg["temperature"]),
                 thinking=cfg.get("thinking", {}),
-                system_instruction=job.get("rendered_system_instruction") or fdef.get("system_instruction", {}),
+                system_instruction=cfg.get("_override_rendered_system_instruction") or job.get("rendered_system_instruction") or fdef.get("system_instruction", {}),
                 dynamic_prompt=prompt,
                 output=value,
-                latency_ms=field_latencies_ms.get(fid),
+                latency_ms=attempt_lat,
                 render_model=cfg.get("render_model"),
                 modality=cfg.get("modality"),
                 council_mix_id=c_mix_id,
@@ -6990,7 +7122,10 @@ def run_stage(
                     "execution_mode": exec_modes.get(fid, "unknown"),
                     "tags": lf_cfg.get("tags", []),
                     "attempt": attempt,
+                    "turn_index": attempt - 1,
+                    "turn_type": turn_type_label,
                     "is_repair": attempt > 1,
+                    "latency_ms": attempt_lat,
                     "scene_render_mix": cfg.get("scene_render_mix"),
                 },
             )
@@ -7002,6 +7137,30 @@ def run_stage(
                     observation_id=obs_id,
                     comment="PASS" if vres["passed"] else "; ".join(_format_validation_errors(_all_validation_failures(vres))),
                 )
+
+        def _resolve_repair_turn(_failed_attempt: int, _errs: list[str]) -> tuple[dict[str, Any] | None, str | None]:
+            rep_cfg = resolve_model_config(
+                fdef,
+                bundle["routing"],
+                adaptive_policy=eff_adaptive_policy,
+                turn_type="self_healing_repair",
+            )
+            rep_prompt_out: str | None = None
+            if (
+                (not dry_run)
+                and lf_client is not None
+                and not getattr(lf_client, "dry_run", True)
+                and fdef.get("field_mode") not in ("input", "deterministic_tool")
+            ):
+                rep_ev = _load_evolved_prompt_payload(lf_client, fdef, turn_type="self_healing_repair")
+                if rep_ev is not None:
+                    rep_fdef = dict(fdef)
+                    rep_fdef["system_instruction"] = rep_ev["system_instruction"]
+                    rep_fdef["dynamic_prompt"] = rep_ev["dynamic_prompt"]
+                    st_c_id, st_c_name = _state_context_maps(state)
+                    rep_cfg["_override_rendered_system_instruction"] = render_system_instruction(rep_fdef, st_c_name, st_c_id)
+                    rep_prompt_out = render_dynamic_prompt(rep_fdef, st_c_name, st_c_id)
+            return rep_cfg, rep_prompt_out
 
         t_f0 = time.perf_counter()
         tok = _ACTIVE_RUN_ID_VAR.set(run_budget_id)
@@ -7015,6 +7174,7 @@ def run_stage(
                 rules=bundle["rules"],
                 max_repair_attempts=eff_repairs,
                 on_attempt=_on_attempt,
+                repair_turn_resolver=_resolve_repair_turn,
             )
         finally:
             _ACTIVE_RUN_ID_VAR.reset(tok)
@@ -7046,7 +7206,7 @@ def run_stage(
                     and not getattr(lf_client, "dry_run", True)
                     and fdef.get("field_mode") not in ("input", "deterministic_tool")
                 ):
-                    evolved_prompt = _load_evolved_prompt_payload(lf_client, fdef)
+                    evolved_prompt = _load_evolved_prompt_payload(lf_client, fdef, turn_type="turn_0_initial")
                     if evolved_prompt is not None:
                         fdef = dict(fdef)
                         fdef["system_instruction"] = evolved_prompt["system_instruction"]
@@ -7060,7 +7220,12 @@ def run_stage(
                     if dep_id not in ctx_by_id:
                         missing_upstream_deps.append({"field_id": fid, "missing_dep": dep_id})
 
-                model_cfg = resolve_model_config(fdef, bundle["routing"], adaptive_policy=eff_adaptive_policy)
+                model_cfg = resolve_model_config(
+                    fdef,
+                    bundle["routing"],
+                    adaptive_policy=eff_adaptive_policy,
+                    turn_type="turn_0_initial",
+                )
                 model_usage[model_cfg["model_alias"]] += 1
                 council_enabled, council_trigger_reason = _should_trigger_council(
                     fdef,
