@@ -1200,6 +1200,12 @@ def _intake(payload: dict[str, Any]) -> dict[str, Any]:
     if isinstance(payload.get("initial_inputs"), dict):
         merged_inputs.update(payload["initial_inputs"])
 
+    raw_site_url = str(pick("site_base_url", "site_url", "L1-007", default="")).strip()
+    if raw_site_url:
+        merged_inputs.setdefault("site_base_url", raw_site_url)
+        merged_inputs.setdefault("site_url", raw_site_url)
+        merged_inputs.setdefault("L1-007", raw_site_url)
+
     return {
         "content_type": parsed["content_type"],
         "webpage_kind": str(

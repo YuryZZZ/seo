@@ -333,3 +333,116 @@ def test_json_truncation_repair_escalates_away_from_8k_model_to_high_output_appr
     assert seen_cfgs[1]["max_tokens"] >= 32768
     assert "truncated or had a syntax error" in seen_prompts[1]
     assert "escape all double quotes inside strings" in seen_prompts[1]
+
+
+def test_generate_masterpiece_forwards_top_level_site_base_url_to_l1_007_and_l6_502() -> None:
+    code, resp = srv.dispatch_request(
+        "POST",
+        "/v2/generate-masterpiece",
+        {
+            "webpage_kind": "Main Service & Pricing Page",
+            "content_type": "main_service_page",
+            "keyword": "uk construction adjudication advisory",
+            "location": "United Kingdom",
+            "site_base_url": "https://costs-and-contracts-demo.co.uk",
+            "site_description": "Specialist UK construction contract advisory and adjudication support.",
+            "topic": "JCT and NEC contract audits and adjudication representation",
+            "desired_outcome": "request a confidential contract review",
+            "source_text": "Quote-driven fixed-scope reviews across three tiers.",
+            "dry_run": True,
+            "defer_media": False,
+            "fill_all_columns": True,
+            "include_pipeline_result": True,
+        },
+    )
+    assert code == 200
+    fields = resp["pipeline_result"]["fields"]
+    assert fields["L1-007"] == "https://costs-and-contracts-demo.co.uk"
+    assert fields["L6-502"]["canonical_url"].startswith("https://costs-and-contracts-demo.co.uk/")
+    assert fields["L6-502"]["publish_status"] == "AWAITING_HUMAN_REVIEW"
+
+
+def test_l4_render_prompt_includes_zero_duplication_and_prior_headings() -> None:
+    bundle = wf.load_enterprise_bundle()
+    st = wf.init_pipeline_state(
+        content_type="main_service_page",
+        webpage_kind="Main Service & Pricing Page",
+        keyword="uk construction adjudication",
+        location="United Kingdom",
+        site_description="Specialist UK construction advisory.",
+        source_text="Fixed-scope contract review and adjudication representation.",
+        fill_all_columns=True,
+        formula_mode=True,
+    )
+    st["_formula_brief_mode"] = True
+    st["_formula_evidence_mode"] = True
+    st["fields"]["L4-904"] = {
+        "value": (
+            "## Part 4: Proof\n\n"
+            "### The commercial case for reviewing\n\nSome proof text.\n\n"
+            "### Worked example\n\nIllustrative scenario.\n"
+        )
+    }
+    prompt_904 = wf.render_dynamic_prompt(bundle["fields_by_id"]["L4-904"], st)
+    assert "buyer decision criteria" in prompt_904
+    assert "Self-verification checklist" in prompt_904
+    assert "verification checklists" not in prompt_904
+
+    prompt_905 = wf.render_dynamic_prompt(bundle["fields_by_id"]["L4-905"], st)
+    assert "PART CONTINUATION & ZERO-DUPLICATION RULE" in prompt_905
+    assert "ALREADY COVERED HEADINGS IN EARLIER PARTS" in prompt_905
+    assert "The commercial case for reviewing" in prompt_905
+
+
+def test_l4_self_healing_catches_prior_part_duplication_and_process_leakage() -> None:
+    bundle = wf.load_enterprise_bundle()
+    l4_905 = bundle["fields_by_id"]["L4-905"]
+    st = wf.init_pipeline_state(
+        content_type="main_service_page",
+        keyword="uk construction adjudication",
+        location="United Kingdom",
+        fill_all_columns=True,
+    )
+    filler_para = (
+        "Contract teams reviewing payment notices under JCT and NEC forms benefit from checking "
+        "every milestone date, pay less notice window, and substantiation schedule before issuing "
+        "or responding to a statutory adjudication referral. "
+    ) * 14
+    mock_904 = (
+        "## Part 4: Commercial Proof and Worked Scenarios\n\n"
+        "### Alpha Subsection\n\n"
+        f"{filler_para}\n\n"
+        "### Beta Subsection\n\n"
+        f"{filler_para}\n"
+    )
+    assert len(mock_904.split()) >= 650
+    st["fields"]["L4-904"] = {"value": mock_904}
+
+    calls: list[int] = []
+
+    def _fake_call(
+        fdef: dict[str, Any],
+        cfg: dict[str, Any],
+        prompt: str,
+        state: dict[str, Any],
+    ) -> Any:
+        calls.append(1)
+        if len(calls) == 1:
+            return f"{mock_904}\n\n### Self-verification checklist\n- checked\n"
+        return wf.synthesize_dry_run_value(fdef, state, prompt)
+
+    outcome = wf.execute_field_with_self_healing(
+        l4_905,
+        {"primary_model": "deepseek-chat", "fallback_model": "claude-sonnet-5-6"},
+        "Write Part 5.",
+        st,
+        call_fn=_fake_call,
+        rules=bundle["rules"],
+        max_repair_attempts=2,
+    )
+    assert outcome["validation"]["passed"] is True
+    assert outcome["repaired"] is True
+    assert outcome["attempts_used"] == 2
+    err_blob = " ".join(str(e) for e in outcome["attempt_history"][0]["errors"])
+    assert "VAL_L4_PROCESS_LEAKAGE" in err_blob
+    assert "VAL_L4_PRIOR_PART_DUPLICATION" in err_blob

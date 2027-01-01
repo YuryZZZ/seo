@@ -2729,10 +2729,12 @@ def render_dynamic_prompt(
                 extras.append(
                     "FORMULA MODE PROOF & METHODOLOGY GROUNDING: Write the complete 800-1,200+ word Part 4 "
                     "proof, methodology, worked decision/cost/value walkthroughs (clearly labeled as illustrative "
-                    "scenarios using the user's stated inputs), verification checklists, and risk-mitigation proof "
+                    "scenarios using the user's stated inputs), buyer decision criteria, and risk-mitigation proof "
                     "strictly grounded in the provided information and upstream columns. Do NOT emit "
-                    "`INSUFFICIENT_EVIDENCE`. NEVER fabricate fake client names, testimonials, awards, or unstated "
-                    "historical metrics."
+                    "`INSUFFICIENT_EVIDENCE`. Do NOT write a 'When NOT to Use' section here (that belongs strictly "
+                    "in Part 5 / L4-905), and NEVER output internal QA or meta-process blocks (such as "
+                    "'Self-verification checklist', 'Editorial notes', or 'Audit checklist') in reader-facing body "
+                    "copy. NEVER fabricate fake client names, testimonials, awards, or unstated historical metrics."
                 )
             elif fid_cur == "L4-910":
                 extras.append(
@@ -2758,6 +2760,34 @@ def render_dynamic_prompt(
                     "SITE DISCOVERY PLAN (metadata only; never fabricate answers):\n"
                     f"{discovery_block}"
                 )
+
+    if fid_cur in ("L4-901", "L4-902", "L4-903", "L4-904", "L4-905", "L4-906"):
+        l4_order = ("L4-901", "L4-902", "L4-903", "L4-904", "L4-905", "L4-906")
+        cur_idx = l4_order.index(fid_cur)
+        prior_headings: list[str] = []
+        for prev_id in l4_order[:cur_idx]:
+            prev_val = context_by_id.get(prev_id)
+            prev_txt = str(prev_val.get("value") or "") if isinstance(prev_val, dict) else str(prev_val or "")
+            if prev_txt:
+                for hm in re.finditer(r"(?m)^#{2,3}\s+(.+?)\s*$", prev_txt):
+                    h_clean = hm.group(1).strip()
+                    if h_clean and h_clean not in prior_headings:
+                        prior_headings.append(h_clean)
+        prior_line = (
+            f" ALREADY COVERED HEADINGS IN EARLIER PARTS (DO NOT REPEAT OR REWRITE): {'; '.join(prior_headings[:24])}."
+            if prior_headings
+            else ""
+        )
+        extras.append(
+            "PART CONTINUATION & ZERO-DUPLICATION RULE: The six L4 parts are concatenated in sequence to form "
+            "one continuous webpage. Write ONLY THIS PART's new, unique sections — NEVER copy, reprint, paraphrase, "
+            "or repeat headings, subsections, tables, worked examples, or paragraphs from earlier L4 parts (treat "
+            "any upstream L4 part text in this prompt strictly as read-only context so your opening sentence "
+            "transitions cleanly from its final paragraph). Write strictly reader-facing editorial copy; NEVER "
+            "include internal QA, meta-process, or prompt-audit sections (such as 'Self-verification checklist', "
+            "'Verification checklist', 'Editorial checklist', 'Quality checklist', 'Audit notes', or 'Prompt "
+            f"compliance') anywhere in the output.{prior_line}"
+        )
 
     # Consistent Visual & Illustration Style Lock across all L5 visual/video fields
     if fid_cur in ("L5-902", "L5-903", "L5-904", "L5-905", "L5-906", "L5-908", "L5-909", "L5-913", "L5-914"):
@@ -4544,7 +4574,7 @@ def execute_deterministic_tool_node(
             blocking_reasons: list[dict[str, str]] = [
                 {"source_ref": "gate_audit", "reason": g} for g in gate_findings
             ]
-            if isinstance(l6_501.get("status"), str) and l6_501["status"] not in ("OK", ""):
+            if isinstance(l6_501.get("status"), str) and l6_501["status"] not in ("OK", "PASS", ""):
                 blocking_reasons.append({"source_ref": "L6-501.status", "reason": f"quality status {l6_501['status']}"})
             if isinstance(l6_901.get("status"), str) and l6_901["status"] not in ("OK", ""):
                 blocking_reasons.append({"source_ref": "L6-901.status", "reason": f"SSR status {l6_901['status']}"})
@@ -7090,6 +7120,76 @@ HIGH_OUTPUT_JSON_REPAIR_MODELS: tuple[str, ...] = (
 )
 
 
+_L4_PART_PREDECESSOR = {
+    "L4-902": "L4-901",
+    "L4-903": "L4-902",
+    "L4-904": "L4-903",
+    "L4-905": "L4-904",
+    "L4-906": "L4-905",
+}
+_L4_PROCESS_LEAKAGE_RE = re.compile(
+    r"(?mi)^#{1,4}\s+(?:self[-\s]*verification\s+checklist|verification\s+checklist|"
+    r"editorial\s+(?:checklist|notes)|quality\s+(?:checklist|audit\s+notes)|"
+    r"audit\s+checklist|prompt\s+compliance|internal\s+qa)\b"
+)
+
+
+def _check_l4_duplication_and_process_leakage(
+    field_def: dict[str, Any],
+    value: Any,
+    state: dict[str, Any],
+    val_result: dict[str, Any],
+) -> None:
+    """Flag meta-process headings or verbatim prior-part duplication in L4-901..L4-906 for self-healing repair."""
+    fid = str(field_def.get("field_id") or "")
+    if fid not in ("L4-901", "L4-902", "L4-903", "L4-904", "L4-905", "L4-906"):
+        return
+    txt = str(value.get("value") or "") if isinstance(value, dict) else str(value or "")
+    if not txt.strip():
+        return
+    errs = val_result.setdefault("errors", [])
+    added = False
+    m_leak = _L4_PROCESS_LEAKAGE_RE.search(txt)
+    if m_leak:
+        errs.append(
+            f"VAL_L4_PROCESS_LEAKAGE: Remove internal QA/meta-process section "
+            f"({m_leak.group(0).strip()!r}) from reader-facing body copy."
+        )
+        added = True
+    prev_fid = _L4_PART_PREDECESSOR.get(fid)
+    if prev_fid:
+        fields_map = state.get("fields") if isinstance(state, dict) else None
+        prev_raw = fields_map.get(prev_fid) if isinstance(fields_map, dict) else None
+        prev_txt = str(prev_raw.get("value") or "") if isinstance(prev_raw, dict) else str(prev_raw or "")
+        if prev_txt.strip():
+            prev_norm = re.sub(r"\s+", " ", prev_txt).strip().lower()
+            cur_norm = re.sub(r"\s+", " ", txt).strip().lower()
+            if len(prev_norm) >= 260 and prev_norm[:260] in cur_norm:
+                errs.append(
+                    f"VAL_L4_PRIOR_PART_DUPLICATION: Do NOT reprint or copy opening text from earlier "
+                    f"part {prev_fid}; write ONLY new unique sections for {fid}."
+                )
+                added = True
+            else:
+                prev_h3 = {
+                    re.sub(r"\s+", " ", m.group(1)).strip().lower()
+                    for m in re.finditer(r"(?m)^###\s+(.+?)\s*$", prev_txt)
+                }
+                cur_h3 = {
+                    re.sub(r"\s+", " ", m.group(1)).strip().lower()
+                    for m in re.finditer(r"(?m)^###\s+(.+?)\s*$", txt)
+                }
+                dup_h3 = sorted(prev_h3 & cur_h3)
+                if len(dup_h3) >= 2:
+                    errs.append(
+                        f"VAL_L4_PRIOR_PART_DUPLICATION: Repeated H3 headings from {prev_fid} "
+                        f"({dup_h3[:4]}); write ONLY new unique sections for {fid}."
+                    )
+                    added = True
+    if added:
+        val_result["passed"] = False
+
+
 def build_repair_prompt(
     rendered_prompt: str,
     failed_attempt: int,
@@ -7162,6 +7262,7 @@ def execute_field_with_self_healing(
         if isinstance(cfg, dict):
             cfg["_last_attempt_latency_ms"] = attempt_latency_ms
         val_result = validate_field_output(field_def, value, rules)
+        _check_l4_duplication_and_process_leakage(field_def, value, state, val_result)
         val_result["attempt_latency_ms"] = attempt_latency_ms
         all_failures = _all_validation_failures(val_result)
         actual_model = (
