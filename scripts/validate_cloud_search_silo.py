@@ -5,6 +5,7 @@ Fetches `seo-silo-api-token` in memory via gcloud Secret Manager (never printed)
 """
 from __future__ import annotations
 
+import gzip
 import json
 import os
 import subprocess
@@ -44,13 +45,15 @@ def _fetch_api_token(project: str) -> str:
 
 
 def _http_get_json(url: str, token: str | None = None, timeout: int = 120) -> tuple[int, dict]:
-    headers = {"Accept": "application/json"}
+    headers = {"Accept": "application/json", "Accept-Encoding": "gzip"}
     if token:
         headers["X-Silo-Token"] = token
     req = urllib.request.Request(url, headers=headers, method="GET")
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        raw = resp.read().decode("utf-8")
-        return resp.status, json.loads(raw)
+        raw_bytes = resp.read()
+        if (resp.headers.get("Content-Encoding") or "").lower() == "gzip":
+            raw_bytes = gzip.decompress(raw_bytes)
+        return resp.status, json.loads(raw_bytes.decode("utf-8"))
 
 
 def main() -> int:

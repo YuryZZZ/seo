@@ -23,6 +23,7 @@ from typing import Annotated, Any, Optional
 
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
@@ -98,6 +99,7 @@ def _configure_cors(target_app: FastAPI) -> bool:
 
 app = FastAPI(title="search-silo", version="0.2.0")
 _configure_cors(app)
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 reg = Registry()
 cloud_vault.install_token_sources()
 
