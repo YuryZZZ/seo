@@ -821,6 +821,16 @@ __CONTENT_TYPE_OPTIONS__
           </select>
         </div>
         <div class="field">
+          <label for="webpage_kind">Webpage Kind (Any Page Type)</label>
+          <input id="webpage_kind" name="webpage_kind" type="text" placeholder="Any webpage kind (e.g. Pricing Page, Homepage, About Us, Product Page, Case Study, Comparison, Location Page)">
+        </div>
+        <div class="field" style="margin-bottom:6px;">
+          <label class="toggle-box" for="fill_all_columns">
+            <input id="fill_all_columns" name="fill_all_columns" type="checkbox" checked>
+            <span>Fill all 60/60 formula columns</span>
+          </label>
+        </div>
+        <div class="field">
           <label for="llm_model">FastAPI Frontier Model Set</label>
           <select id="llm_model" name="llm_model" aria-label="Select FastAPI Frontier Model">
             <option value="auto">Auto — Full FastAPI Frontier Failover Set</option>
@@ -1578,6 +1588,8 @@ __CONTENT_TYPE_OPTIONS__
     const profile = $("content_type_profile").value;
     const modelEl = $("llm_model");
     const chosenModel = modelEl ? String(modelEl.value || "auto").trim() : "auto";
+    const wpKindEl = $("webpage_kind");
+    const fillAllEl = $("fill_all_columns");
     const payload = {
       keyword: $("keyword").value.trim(),
       location: $("location").value.trim(),
@@ -1586,6 +1598,9 @@ __CONTENT_TYPE_OPTIONS__
       page_topics_and_outcome: $("page_topics_and_outcome").value.trim(),
       content_type_profile: profile,
       content_type: profile,
+      webpage_kind: wpKindEl ? wpKindEl.value.trim() : "",
+      fill_all_columns: fillAllEl ? fillAllEl.checked : true,
+      include_excel_export: true,
       dry_run: $("dry_run").checked,
       defer_media: $("defer_media").checked,
       include_pipeline_result: true

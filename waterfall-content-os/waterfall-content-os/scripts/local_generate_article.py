@@ -417,16 +417,17 @@ def generate_single_article(
     excel_row: Any = None,
     evidence_file: str | Path | None = None,
     first_party_evidence: Any = None,
+    webpage_kind: str = "",
+    fill_all_columns: bool = False,
+    auto_crawl_site: bool = False,
+    write_excel_export: bool | None = None,
 ) -> dict[str, Any]:
     """
     Execute the 7-stage Enterprise Waterfall pipeline for a single subject,
     compile publish-ready deliverables + CMS import pack + HTML SEO audit +
-    Masterpiece score, and write all 7 structured files to `output_dir`.
+    Masterpiece score, and write all 7 structured files to `output_dir`
+    (plus 63-column `webpage_63col.xlsx` + `webpage_63col.csv` when `fill_all_columns` or `write_excel_export` is enabled).
     """
-    if archetype not in SUPPORTED_ARCHETYPES:
-        raise ValueError(
-            f"Unsupported archetype '{archetype}'. Choose from: {SUPPORTED_ARCHETYPES}"
-        )
     if cms_target not in CMS_TARGET_MAP:
         raise ValueError(
             f"Unsupported cms_target '{cms_target}'. Choose from: {tuple(CMS_TARGET_MAP.keys())}"
@@ -438,6 +439,12 @@ def generate_single_article(
     runner = get_stage_runner()
     assembler = get_deliverable_assembler()
     scorer = get_masterpiece_scorer()
+
+    wp_profile = runner.resolve_webpage_profile(webpage_kind or archetype)
+    resolved_archetype = wp_profile["canonical_archetype"]
+    resolved_webpage_kind = wp_profile["webpage_kind"]
+    eff_defer_media = False if (fill_all_columns and defer_media is None) else bool(defer_media)
+    eff_write_excel = bool(fill_all_columns) if write_excel_export is None else bool(write_excel_export)
 
     topic, desired_outcome = parse_topics_outcome(topics_outcome)
     initial_inputs: dict[str, Any] = dict(extra_initial_inputs or {})
@@ -468,11 +475,11 @@ def generate_single_article(
         initial_inputs["first_party_evidence"] = canonical_evidence
 
     # Fetch stage manifest for traceability
-    manifest = runner.get_stage_manifest(archetype)
+    manifest = runner.get_stage_manifest(resolved_archetype)
 
     # 1. Execute 60-column L1-L7 Waterfall pipeline
     pipeline_result = runner.run_pipeline(
-        content_type=archetype,
+        content_type=resolved_archetype,
         keyword=keyword.strip(),
         location=(location or "Global").strip(),
         analysis_date=analysis_date,
@@ -487,7 +494,10 @@ def generate_single_article(
         site_description=(site_description or "").strip(),
         excel_base_brief=excel_base_brief,
         excel_row=excel_row,
-        defer_media=defer_media,
+        defer_media=eff_defer_media,
+        webpage_kind=resolved_webpage_kind,
+        fill_all_columns=bool(fill_all_columns),
+        auto_crawl_site=bool(auto_crawl_site),
     )
 
     # 1b. Deterministically inject normalized first-party evidence into L1-000 & L4-904
@@ -662,6 +672,23 @@ def generate_single_article(
     _write_json_tracked(
         target_dir, "audit_and_score.json", audit_and_score, written_files
     )
+    excel_fill_count: int | None = None
+    if eff_write_excel:
+        batch_runner = get_excel_batch_runner()
+        excel_exp = batch_runner.build_single_row_excel_export(pipeline_result)
+        excel_fill_count = int(excel_exp["filled_column_count"])
+        _write_text_tracked(target_dir, "webpage_63col.csv", excel_exp["exported_csv"], written_files)
+        xlsx_bytes = base64.b64decode(excel_exp["exported_xlsx_base64"].encode("ascii"))
+        xlsx_path = target_dir / "webpage_63col.xlsx"
+        xlsx_path.write_bytes(xlsx_bytes)
+        written_files.append(
+            {
+                "name": "webpage_63col.xlsx",
+                "path": str(xlsx_path),
+                "bytes": len(xlsx_bytes),
+                "sha256": hashlib.sha256(xlsx_bytes).hexdigest(),
+            }
+        )
 
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
     summary_obj: dict[str, Any] = {
@@ -670,9 +697,12 @@ def generate_single_article(
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "status": pipeline_result.get("status", "UNKNOWN"),
         "dry_run": bool(dry_run),
-        "defer_media": bool(defer_media),
+        "defer_media": bool(eff_defer_media),
+        "fill_all_columns": bool(fill_all_columns),
+        "webpage_kind": pipeline_result.get("webpage_kind", resolved_webpage_kind),
+        "filled_column_count": excel_fill_count if excel_fill_count is not None else len(fields),
         "media_status": pipeline_result.get("media_status"),
-        "archetype": pipeline_result.get("content_type", archetype),
+        "archetype": pipeline_result.get("content_type", resolved_archetype),
         "keyword": pipeline_result.get("keyword", keyword),
         "location": pipeline_result.get("location", location),
         "site_base_url": clean_base_url,
@@ -959,9 +989,31 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--archetype",
-        choices=SUPPORTED_ARCHETYPES,
         default="informational_blog",
-        help="Content archetype profile (default: informational_blog).",
+        help="Any webpage kind or content archetype profile (default: informational_blog).",
+    )
+    parser.add_argument(
+        "--webpage-kind",
+        default="",
+        help="Explicit webpage kind (e.g. homepage, pricing_page, about_page, product_page, comparison_page, or freeform).",
+    )
+    parser.add_argument(
+        "--fill-all-columns",
+        action="store_true",
+        default=False,
+        help="Fill all 60/60 active formula columns regardless of webpage kind and export webpage_63col.xlsx/.csv.",
+    )
+    parser.add_argument(
+        "--auto-crawl-site",
+        action="store_true",
+        default=False,
+        help="Attempt polite 403-resilient crawl of --site-url to supplement provided brief facts.",
+    )
+    parser.add_argument(
+        "--write-excel-export",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Write webpage_63col.xlsx and webpage_63col.csv alongside HTML/MD deliverables (defaults to True when --fill-all-columns is set).",
     )
     parser.add_argument(
         "--batch-csv",
@@ -1063,11 +1115,15 @@ def main(argv: list[str] | None = None) -> int:
                 archetype=args.archetype,
                 output_dir=args.output_dir,
                 dry_run=args.dry_run,
-                defer_media=args.defer_media,
+                defer_media=(False if (args.fill_all_columns and "--defer-media" not in (argv if argv is not None else sys.argv[1:])) else args.defer_media),
                 cms_target=args.cms_target,
                 analysis_date=args.analysis_date,
                 executor=executor,
                 evidence_file=args.evidence_file,
+                webpage_kind=args.webpage_kind,
+                fill_all_columns=args.fill_all_columns,
+                auto_crawl_site=args.auto_crawl_site,
+                write_excel_export=args.write_excel_export,
             )
     except (OSError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)

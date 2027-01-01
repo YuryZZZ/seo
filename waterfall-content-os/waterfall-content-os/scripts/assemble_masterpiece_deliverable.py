@@ -1129,8 +1129,11 @@ def resolve_pipeline_state(obj: dict[str, Any]) -> dict[str, Any]:
     fields = obj.get("fields")
     if not isinstance(fields, dict):
         fields = {k: v for k, v in obj.items() if re.match(r"^L[1-7]-\d+$", str(k))}
+    l1_000_raw = fields.get("L1-000") if isinstance(fields.get("L1-000"), dict) else {}
+    ct_val = obj.get("content_type") or _to_text(fields.get("L1-901")) or "unknown"
     meta = {
-        "content_type": obj.get("content_type") or _to_text(fields.get("L1-901")) or "unknown",
+        "content_type": ct_val,
+        "webpage_kind": obj.get("webpage_kind") or _to_text(l1_000_raw.get("webpage_kind")) or ct_val,
         "keyword": obj.get("keyword") or _to_text(fields.get("L1-001")),
         "location": obj.get("location") or _to_text(fields.get("L1-002")),
         "analysis_date": obj.get("analysis_date") or "",
@@ -1781,6 +1784,7 @@ def _build_document(state: dict[str, Any], site_base_url: str | None, score: dic
         "slug": slug,
         "canonical": canonical,
         "content_type": state["content_type"],
+        "webpage_kind": state.get("webpage_kind", state["content_type"]),
         "is_editorial": is_editorial,
         "keyword": keyword,
         "location": location,
@@ -1856,6 +1860,7 @@ def render_markdown(doc: dict[str, Any]) -> str:
         f"slug: {_yaml_scalar(doc['slug'])}",
         f"canonical_url: {_yaml_scalar(doc['canonical'])}",
         f"content_type: {_yaml_scalar(doc['content_type'])}",
+        f"webpage_kind: {_yaml_scalar(doc.get('webpage_kind', doc['content_type']))}",
         f"keyword: {_yaml_scalar(doc['keyword'])}",
         f"location: {_yaml_scalar(doc['location'])}",
         f"masterpiece_composite_score: {_yaml_scalar(score)}",
@@ -2302,6 +2307,7 @@ def build_media_and_voice_pack(state: dict[str, Any]) -> dict[str, Any]:
         "pack": "media_and_voice_production_pack",
         "assembler_version": ASSEMBLER_VERSION,
         "content_type": state["content_type"],
+        "webpage_kind": state.get("webpage_kind", state["content_type"]),
         "keyword": state["keyword"],
         "location": state["location"],
         "assets": assets,
@@ -2367,6 +2373,7 @@ def build_agentic_commerce_and_paid_pack(state: dict[str, Any], ssr_parity: floa
         "pack": "agentic_commerce_and_paid_pack",
         "assembler_version": ASSEMBLER_VERSION,
         "content_type": state["content_type"],
+        "webpage_kind": state.get("webpage_kind", state["content_type"]),
         "keyword": state["keyword"],
         "location": state["location"],
         "assets": assets,
@@ -2442,6 +2449,7 @@ def compile_deliverables(pipeline_result_or_state: dict[str, Any], site_base_url
     summary = {
         "assembler_version": ASSEMBLER_VERSION,
         "content_type": state["content_type"],
+        "webpage_kind": state.get("webpage_kind", state["content_type"]),
         "keyword": state["keyword"],
         "location": state["location"],
         "slug": doc["slug"],

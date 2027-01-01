@@ -1246,6 +1246,49 @@ def _build_export_row(
     return row_cells
 
 
+def build_single_row_excel_export(
+    pipeline_result: dict[str, Any],
+    *,
+    sheet_name: str = "Waterfall_v3",
+    intake: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Export one completed pipeline result as a full 63-column (60 active + 3 summary) CSV + base64 OOXML `.xlsx`."""
+    runner = _get_stage_runner()
+    bundle = runner.load_enterprise_bundle()
+    active_fields, headers = get_active_export_columns(bundle)
+    eff_intake = dict(intake or {})
+    if not eff_intake:
+        eff_intake = {
+            "content_type": pipeline_result.get("content_type", ""),
+            "webpage_kind": pipeline_result.get("webpage_kind", pipeline_result.get("content_type", "")),
+            "keyword": pipeline_result.get("keyword", ""),
+            "location": pipeline_result.get("location", "Global"),
+        }
+    row_cells = _build_export_row(pipeline_result, active_fields, intake=eff_intake)
+    table = [headers, row_cells]
+    fields_map = pipeline_result.get("fields") if isinstance(pipeline_result.get("fields"), dict) else {}
+    empty_column_ids = [
+        str(f["field_id"])
+        for f, cell in zip(active_fields, row_cells[: len(active_fields)])
+        if not str(cell).strip() or fields_map.get(f["field_id"]) in (None, "", [], {})
+    ]
+    filled_count = len(active_fields) - len(empty_column_ids)
+    row_dict = {hdr: cell for hdr, cell in zip(headers, row_cells)}
+    exported_csv = write_csv_text(table, include_bom=True)
+    exported_xlsx_bytes = write_xlsx_workbook(table, sheet_name=sheet_name)
+    exported_xlsx_base64 = base64.b64encode(exported_xlsx_bytes).decode("ascii")
+    return {
+        "columns": headers,
+        "active_field_count": len(active_fields),
+        "column_count": len(headers),
+        "filled_column_count": filled_count,
+        "empty_column_ids": empty_column_ids,
+        "row_dict": row_dict,
+        "exported_csv": exported_csv,
+        "exported_xlsx_base64": exported_xlsx_base64,
+    }
+
+
 def run_excel_batch(
     *,
     csv_text: str | None = None,
@@ -1273,6 +1316,11 @@ def run_excel_batch(
     gcs_prefix: str | None = None,
     defer_media: bool = False,
     media_only: bool = False,
+    fill_all_columns: bool = True,
+    formula_mode: bool | None = None,
+    strict_research_gate: bool | None = None,
+    enforce_evidence_gate: bool | None = None,
+    auto_crawl_site: bool = False,
 ) -> dict[str, Any]:
     """
     Execute the 7-stage Enterprise Waterfall v3 pipeline across every parsed intake row
@@ -1372,6 +1420,12 @@ def run_excel_batch(
                 use_adaptive_routing=use_adaptive_routing,
                 defer_media=defer_media,
                 media_only=media_only,
+                webpage_kind=str(intake.get("webpage_kind") or ""),
+                fill_all_columns=bool(fill_all_columns),
+                formula_mode=formula_mode,
+                strict_research_gate=strict_research_gate,
+                enforce_evidence_gate=enforce_evidence_gate,
+                auto_crawl_site=bool(auto_crawl_site),
             )
             elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
             row_status = str(res.get("status", "FAIL"))
@@ -1388,10 +1442,16 @@ def run_excel_batch(
                 res_fields = res.get("fields") or {}
                 has_l5 = any(k.startswith("L5-") for k in res_fields if res_fields[k] not in (None, ""))
                 row_media_status = "INLINE_WITH_PIPELINE" if has_l5 else "NOT_APPLICABLE"
+            row_fields_map = res.get("fields") or {}
+            row_filled_count = sum(
+                1 for fdef in active_fields if row_fields_map.get(fdef["field_id"]) not in (None, "", [], {})
+            )
             row_summary: dict[str, Any] = {
                 "row_index": idx,
                 "intake_mode": intake["intake_mode"],
                 "content_type": res["content_type"],
+                "webpage_kind": res.get("webpage_kind", intake.get("webpage_kind", res["content_type"])),
+                "filled_column_count": row_filled_count,
                 "keyword": res["keyword"],
                 "location": res["location"],
                 "site_description": intake["site_description"],
@@ -1682,11 +1742,11 @@ def build_timeout_safe_wave_plan(
     bundle: dict[str, Any] | None = None,
     defer_media: bool = False,
     media_only: bool = False,
+    fill_all_columns: bool = False,
 ) -> list[dict[str, Any]]:
     """
     Build a deterministic, topologically ordered, Cloud-Run-timeout-safe sub-wave plan
-    for any of the 4 Enterprise Waterfall v3 archetypes (`landing_page_sales`,
-    `main_service_page`, `informational_blog`, `technical_deep_dive`).
+    for any Enterprise Waterfall v3 archetype (or any custom webpage kind when `fill_all_columns=True`).
 
     Supports two-phase execution:
       - `defer_media=True`: omits Stage L5 (media/voice/video) for fast content-first generation.
@@ -1698,7 +1758,9 @@ def build_timeout_safe_wave_plan(
     if bundle is None:
         bundle = runner.load_enterprise_bundle()
     templates = bundle.get("templates") or {}
-    if archetype_id not in templates:
+    if fill_all_columns:
+        archetype_id = runner.normalize_content_type_alias(archetype_id)
+    elif archetype_id not in templates:
         raise ValueError(
             f"Unsupported archetype_id '{archetype_id}'. Supported: {sorted(templates.keys())}"
         )
@@ -1709,7 +1771,9 @@ def build_timeout_safe_wave_plan(
 
     stage_levels = [5] if media_only else ([s for s in range(1, 8) if s != 5] if defer_media else list(range(1, 8)))
     for stage_level in stage_levels:
-        raw_fields = runner.get_template_stage_fields(archetype_id, stage_level, bundle)
+        raw_fields = runner.get_template_stage_fields(
+            archetype_id, stage_level, bundle, fill_all_columns=bool(fill_all_columns)
+        )
         if not raw_fields:
             continue
         _ordered, stage_topo_waves = runner.topological_sort_stage(raw_fields)
@@ -1783,6 +1847,7 @@ def run_row_via_waves(
     skip_completed: bool = True,
     defer_media: bool = False,
     media_only: bool = False,
+    fill_all_columns: bool = False,
 ) -> dict[str, Any]:
     """
     Execute a single intake row wave-by-wave using `build_timeout_safe_wave_plan(...)`.
@@ -1823,16 +1888,20 @@ def run_row_via_waves(
             site_description=intake["site_description"],
             excel_base_brief=row_excel_brief,
             excel_row=row_excel_multi,
+            webpage_kind=str(intake.get("webpage_kind") or ""),
+            fill_all_columns=bool(fill_all_columns),
         )
 
     state["defer_media"] = bool(defer_media)
     state["media_only"] = bool(media_only)
+    state["fill_all_columns"] = bool(fill_all_columns)
     plan = build_timeout_safe_wave_plan(
         archetype_id,
         max_llm_cols_per_wave=max_llm_cols_per_wave,
         bundle=bundle,
         defer_media=defer_media,
         media_only=media_only,
+        fill_all_columns=bool(fill_all_columns),
     )
     wave_reports: list[dict[str, Any]] = []
     halted_wave: str | None = None
@@ -1853,6 +1922,7 @@ def run_row_via_waves(
             use_adaptive_routing=use_adaptive_routing,
             field_ids=wave["field_ids"],
             skip_completed=skip_completed,
+            fill_all_columns=bool(fill_all_columns),
         )
         rep = dict(res.get("stage_report") or {})
         rep["wave_id"] = wave["wave_id"]

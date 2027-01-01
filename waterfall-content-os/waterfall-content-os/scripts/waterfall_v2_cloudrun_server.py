@@ -871,16 +871,22 @@ def _build_server_wave_plan(
     *,
     defer_media: bool = False,
     media_only: bool = False,
+    fill_all_columns: bool = False,
 ) -> list[dict[str, Any]]:
     """Build a deterministic topological sub-wave plan (<=max_llm_cols_per_wave LLM cols per wave)."""
     excel_mod = _try_load_sibling("wf2_excel_batch", "excel_batch_runner.py")
     if excel_mod is not None and hasattr(excel_mod, "build_timeout_safe_wave_plan"):
-        return excel_mod.build_timeout_safe_wave_plan(
-            archetype_id,
-            max_llm_cols_per_wave=max_llm_cols_per_wave,
-            defer_media=defer_media,
-            media_only=media_only,
-        )
+        wp_kwargs: dict[str, Any] = {
+            "max_llm_cols_per_wave": max_llm_cols_per_wave,
+            "defer_media": defer_media,
+            "media_only": media_only,
+        }
+        try:
+            if "fill_all_columns" in inspect.signature(excel_mod.build_timeout_safe_wave_plan).parameters:
+                wp_kwargs["fill_all_columns"] = bool(fill_all_columns)
+        except (TypeError, ValueError):
+            pass
+        return excel_mod.build_timeout_safe_wave_plan(archetype_id, **wp_kwargs)
 
     bundle = STAGE_RUNNER.load_enterprise_bundle()
     tpl = (bundle.get("templates") or {}).get(archetype_id)
@@ -1171,13 +1177,17 @@ def _intake(payload: dict[str, Any]) -> dict[str, Any]:
         if csv_rows:
             raw_excel_row = csv_rows[0]
 
+    raw_webpage_kind = str(
+        pick("webpage_kind", "page_kind", "page_type", "content_type", "content_type_profile", default="")
+    ).strip()
     parsed = STAGE_RUNNER.parse_excel_intake_row(
         raw_excel_row
         if raw_excel_row is not None
         else {
             "excel_base_brief": raw_excel_brief,
             "site_description": pick("site_description", "overall_site_description", "site_overview"),
-            "content_type": pick("content_type", "page_type"),
+            "content_type": pick("content_type", "content_type_profile", "page_type"),
+            "webpage_kind": raw_webpage_kind,
             "keyword": pick("keyword", "main_keyword"),
             "topic": pick("topic", "topics", "page_topics_and_outcome"),
             "desired_outcome": pick("desired_outcome", "outcome"),
@@ -1192,6 +1202,9 @@ def _intake(payload: dict[str, Any]) -> dict[str, Any]:
 
     return {
         "content_type": parsed["content_type"],
+        "webpage_kind": str(
+            pick("webpage_kind", "page_kind", default=parsed.get("webpage_kind") or parsed["content_type"])
+        ),
         "keyword": parsed["keyword"],
         "location": parsed["location"],
         "topic": str(pick("topic", default=parsed["topic"])),
@@ -1909,13 +1922,19 @@ def dispatch_request(
             return 400, {"error": f"Invalid integer for `max_llm_cols_per_wave`: {max_cols_raw!r}."}
         defer_media_flag = str(query.get("defer_media", payload.get("defer_media", ""))).strip().lower() in ("1", "true", "yes")
         media_only_flag = str(query.get("media_only", payload.get("media_only", ""))).strip().lower() in ("1", "true", "yes")
+        fill_all_flag = str(query.get("fill_all_columns", payload.get("fill_all_columns", ""))).strip().lower() in ("1", "true", "yes")
         try:
-            waves = _build_server_wave_plan(
-                archetype_id,
-                max_llm_cols_per_wave=max_cols,
-                defer_media=defer_media_flag,
-                media_only=media_only_flag,
-            )
+            wave_plan_kwargs: dict[str, Any] = {
+                "max_llm_cols_per_wave": max_cols,
+                "defer_media": defer_media_flag,
+                "media_only": media_only_flag,
+            }
+            try:
+                if "fill_all_columns" in inspect.signature(_build_server_wave_plan).parameters:
+                    wave_plan_kwargs["fill_all_columns"] = fill_all_flag
+            except (TypeError, ValueError):
+                pass
+            waves = _build_server_wave_plan(archetype_id, **wave_plan_kwargs)
         except ValueError as exc:
             return 400, {"error": str(exc)}
         return 200, {
@@ -2200,6 +2219,9 @@ def dispatch_request(
             return 400, {"error": str(exc)}
         content_type = intake["content_type"]
         dry_run = bool(payload.get("dry_run", True))
+        fill_all_val = bool(payload.get("fill_all_columns", False)) if "fill_all_columns" in payload else None
+        formula_mode_val = payload.get("formula_mode") if "formula_mode" in payload else None
+        auto_crawl_val = bool(payload.get("auto_crawl_site", False))
         state = payload.get("state") or STAGE_RUNNER.init_pipeline_state(
             content_type=content_type,
             keyword=intake["keyword"],
@@ -2211,6 +2233,10 @@ def dispatch_request(
             site_description=intake["site_description"],
             excel_base_brief=intake.get("excel_base_brief"),
             initial_inputs=intake.get("initial_inputs"),
+            webpage_kind=intake.get("webpage_kind", ""),
+            fill_all_columns=bool(fill_all_val),
+            formula_mode=formula_mode_val,
+            auto_crawl_site=auto_crawl_val,
         )
         try:
             res = STAGE_RUNNER.run_stage(
@@ -2227,6 +2253,13 @@ def dispatch_request(
                 max_repair_attempts=max_repair_attempts,
                 field_ids=payload.get("field_ids"),
                 skip_completed=bool(payload.get("skip_completed", False)),
+                strict_research_gate=payload.get("strict_research_gate"),
+                enforce_research_gate=payload.get("enforce_research_gate"),
+                enforce_evidence_gate=payload.get("enforce_evidence_gate"),
+                fill_all_columns=fill_all_val,
+                formula_mode=formula_mode_val,
+                webpage_kind=intake.get("webpage_kind", ""),
+                auto_crawl_site=auto_crawl_val,
             )
         except ValueError as exc:
             return 400, {"error": str(exc)}
@@ -2244,17 +2277,26 @@ def dispatch_request(
 
     if method == "POST" and clean_path == "/v2/run-pipeline":
         try:
+            intake = _intake(payload)
+            defer_media_val = bool(payload.get("defer_media", False))
+            fill_all_val = bool(payload.get("fill_all_columns", not defer_media_val))
             res = STAGE_RUNNER.run_pipeline(
-                **_intake(payload),
+                **intake,
                 analysis_date=payload.get("analysis_date"),
                 start_stage=int(payload.get("start_stage", 1)),
                 end_stage=int(payload.get("end_stage", 7)),
                 dry_run=bool(payload.get("dry_run", True)),
                 max_workers=payload.get("max_workers"),
                 max_repair_attempts=int(payload.get("max_repair_attempts", 2)),
-                defer_media=bool(payload.get("defer_media", False)),
+                defer_media=defer_media_val,
                 media_only=bool(payload.get("media_only", False)),
                 prior_fields=payload.get("prior_fields") if isinstance(payload.get("prior_fields"), dict) else None,
+                strict_research_gate=payload.get("strict_research_gate"),
+                enforce_research_gate=payload.get("enforce_research_gate"),
+                enforce_evidence_gate=payload.get("enforce_evidence_gate"),
+                fill_all_columns=fill_all_val,
+                formula_mode=payload.get("formula_mode"),
+                auto_crawl_site=bool(payload.get("auto_crawl_site", False)),
             )
         except (TypeError, ValueError) as exc:
             return 400, {"error": str(exc)}
@@ -2300,6 +2342,8 @@ def dispatch_request(
         try:
             intake = _intake(payload)
             content_type = intake["content_type"]
+            defer_media_val = bool(payload.get("defer_media", False))
+            fill_all_val = bool(payload.get("fill_all_columns", not defer_media_val))
             res = STAGE_RUNNER.run_pipeline(
                 **intake,
                 analysis_date=payload.get("analysis_date"),
@@ -2308,9 +2352,15 @@ def dispatch_request(
                 dry_run=bool(payload.get("dry_run", True)),
                 max_workers=payload.get("max_workers"),
                 max_repair_attempts=int(payload.get("max_repair_attempts", 2)),
-                defer_media=bool(payload.get("defer_media", False)),
+                defer_media=defer_media_val,
                 media_only=bool(payload.get("media_only", False)),
                 prior_fields=payload.get("prior_fields") if isinstance(payload.get("prior_fields"), dict) else None,
+                strict_research_gate=payload.get("strict_research_gate"),
+                enforce_research_gate=payload.get("enforce_research_gate"),
+                enforce_evidence_gate=payload.get("enforce_evidence_gate"),
+                fill_all_columns=fill_all_val,
+                formula_mode=payload.get("formula_mode"),
+                auto_crawl_site=bool(payload.get("auto_crawl_site", False)),
             )
         except (TypeError, ValueError) as exc:
             return 400, {"error": str(exc)}
@@ -2327,14 +2377,31 @@ def dispatch_request(
                 }
             )
         summary, deliverables, gcs_upload = _assemble_response(res, payload, bool(payload.get("upload_gcs", False)))
+        bundle_active = [f for f in STAGE_RUNNER.load_enterprise_bundle()["fields"] if f.get("is_active", True)]
+        fields_map = res.get("fields") if isinstance(res.get("fields"), dict) else {}
+        empty_col_ids = [
+            str(f["field_id"])
+            for f in bundle_active
+            if fields_map.get(f["field_id"]) in (None, "", [], {})
+        ]
         out: dict[str, Any] = {
             "status": "ok",
             "pipeline_status": res.get("status"),
             "masterpiece_score": res["masterpiece_score"],
+            "column_fill_summary": {
+                "active_columns": len(bundle_active),
+                "filled_columns": len(bundle_active) - len(empty_col_ids),
+                "empty_column_ids": empty_col_ids,
+                "webpage_kind": res.get("webpage_kind", intake.get("webpage_kind", content_type)),
+            },
             "summary": summary,
             "deliverables": deliverables,
             "gcs_upload": gcs_upload,
         }
+        if bool(payload.get("include_excel_export", False)):
+            excel_mod = _try_load_sibling("wf2_excel_batch", "excel_batch_runner.py")
+            if excel_mod is not None and hasattr(excel_mod, "build_single_row_excel_export"):
+                out["excel_export"] = excel_mod.build_single_row_excel_export(res, intake=intake)
         if payload.get("include_pipeline_result", True):
             out["pipeline_result"] = res
         return 200, out
@@ -2374,6 +2441,11 @@ def dispatch_request(
                     batch_kwargs["defer_media"] = bool(payload["defer_media"])
                 if "media_only" in payload and "media_only" in sig.parameters:
                     batch_kwargs["media_only"] = bool(payload["media_only"])
+                if "fill_all_columns" in sig.parameters:
+                    batch_kwargs["fill_all_columns"] = bool(payload.get("fill_all_columns", True))
+                for opt_key in ("formula_mode", "strict_research_gate", "enforce_evidence_gate", "auto_crawl_site"):
+                    if opt_key in payload and opt_key in sig.parameters:
+                        batch_kwargs[opt_key] = payload[opt_key]
             except (TypeError, ValueError):
                 pass
             res = mod.run_excel_batch(**batch_kwargs)

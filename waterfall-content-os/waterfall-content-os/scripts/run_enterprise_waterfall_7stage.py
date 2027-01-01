@@ -816,18 +816,32 @@ def resolve_model_config(
 # Topological ordering & stage manifest
 # ---------------------------------------------------------------------------
 def get_template_stage_fields(
-    content_type: str, stage_level: int, bundle: dict[str, Any] | None = None
+    content_type: str,
+    stage_level: int,
+    bundle: dict[str, Any] | None = None,
+    *,
+    fill_all_columns: bool = False,
 ) -> list[dict[str, Any]]:
-    """Return active field definitions for `(content_type, stage_level)`."""
+    """Return active field definitions for `(content_type, stage_level)`.
+
+    When `fill_all_columns=True`, returns ALL active columns for `stage_level`
+    across the full 60-column formula regardless of `content_type`.
+    """
     if bundle is None:
         bundle = load_enterprise_bundle()
+    if stage_level < 1 or stage_level > 7:
+        raise ValueError(f"stage_level must be 1..7, got {stage_level}")
+    if fill_all_columns:
+        return [
+            f
+            for f in bundle["fields"]
+            if f.get("is_active", True) and int(f["waterfall_level"]) == stage_level
+        ]
     if content_type not in bundle["templates"]:
         raise ValueError(
             f"Unsupported content_type '{content_type}'. "
             f"Supported: {sorted(bundle['templates'].keys())}"
         )
-    if stage_level < 1 or stage_level > 7:
-        raise ValueError(f"stage_level must be 1..7, got {stage_level}")
 
     template = bundle["templates"][content_type]
     fields_by_id = bundle["fields_by_id"]
@@ -1771,18 +1785,220 @@ SOFT_SKELETON_SLOT_DEFAULTS: dict[str, str] = {
 }
 
 
+WEBPAGE_KIND_PROFILES: dict[str, dict[str, str]] = {
+    "landing_page_sales": {
+        "canonical_archetype": "landing_page_sales",
+        "adaptation_rules": "High-converting sales landing page with 3-second value hero, clear offer stack, objection-snapping microcopy, proof/methodology section, risk reversal, and single primary conversion CTA.",
+    },
+    "main_service_page": {
+        "canonical_archetype": "main_service_page",
+        "adaptation_rules": "Authority service hub page combining entity positioning, scope/deliverables breakdown, consultative process, verification proof, grounded FAQs, and clear enquiry CTA.",
+    },
+    "informational_blog": {
+        "canonical_archetype": "informational_blog",
+        "adaptation_rules": "Comprehensive editorial guide with direct BLUF answer, structured topical depth, worked examples/frameworks, internal link cues, and page-grounded FAQs.",
+    },
+    "technical_deep_dive": {
+        "canonical_archetype": "technical_deep_dive",
+        "adaptation_rules": "Engineering-grade technical guide with architecture specifications, step-by-step implementation patterns, trade-off tables, failure modes, troubleshooting FAQs, and zero fluff.",
+    },
+    "homepage": {
+        "canonical_archetype": "main_service_page",
+        "adaptation_rules": "Brand homepage: establish who you help, core positioning, flagship services/products overview, navigation pathways to key hubs, brand credibility cues, and primary entry CTA.",
+    },
+    "about_page": {
+        "canonical_archetype": "main_service_page",
+        "adaptation_rules": "About / company page: mission, founding/operating methodology, leadership and team scope (strictly from provided facts), differentiation, values in practice, and consultative contact CTA.",
+    },
+    "pricing_page": {
+        "canonical_archetype": "landing_page_sales",
+        "adaptation_rules": "Pricing / plans page: transparent tier/fee structure (never invent unstated prices; explain quote-driven criteria clearly), value comparison matrix, scope inclusions/exclusions, billing FAQs, and conversion CTA.",
+    },
+    "product_page": {
+        "canonical_archetype": "landing_page_sales",
+        "adaptation_rules": "Product / PDP page: crisp outcome headline, key specs and features mapped to benefits, usage/compatibility details, offer/warranty terms from brief, narrative visual specs, and purchase/enquiry CTA.",
+    },
+    "category_page": {
+        "canonical_archetype": "landing_page_sales",
+        "adaptation_rules": "Category / collection hub page: scannable positioning intro, buyer selection guide, sub-category/product comparison structure, internal navigation links, buying FAQs, and conversion pathways.",
+    },
+    "comparison_page": {
+        "canonical_archetype": "landing_page_sales",
+        "adaptation_rules": "Comparison / alternatives page: objective side-by-side criteria matrix, honest trade-offs (no fabricated competitor pricing/stats), decision guide by buyer profile, and clear recommendation CTA.",
+    },
+    "case_study": {
+        "canonical_archetype": "informational_blog",
+        "adaptation_rules": "Case study / worked-example page: context and challenge, diagnostic approach, step-by-step execution, outcomes strictly grounded in provided facts (clearly label illustrative walkthroughs when no client metrics were supplied), and repeatable takeaways.",
+    },
+    "location_page": {
+        "canonical_archetype": "main_service_page",
+        "adaptation_rules": "Location / local service page: geographic service coverage and regulatory/market context, core offerings tailored to the named region, accessibility/delivery logistics, local FAQs, and LocalBusiness entity cues.",
+    },
+    "contact_page": {
+        "canonical_archetype": "main_service_page",
+        "adaptation_rules": "Contact / enquiry page: clear routes to reach the team, what to prepare before enquiring, expected response workflow, service fit checklist, reassurance/privacy microcopy, and booking CTA.",
+    },
+    "faq_hub": {
+        "canonical_archetype": "informational_blog",
+        "adaptation_rules": "FAQ / help center hub: categorized direct-answer Q&A covering buying, process, compliance, technical, and post-engagement questions with concise summary lead and links to deeper sections.",
+    },
+    "portfolio_page": {
+        "canonical_archetype": "landing_page_sales",
+        "adaptation_rules": "Portfolio / showcase page: structured project capabilities gallery, methodology behind deliverables, industry sectors served, visual presentation specs, and enquiry CTA.",
+    },
+    "event_page": {
+        "canonical_archetype": "landing_page_sales",
+        "adaptation_rules": "Event / webinar page: headline hook, who should attend, session agenda and takeaways, host/speaker credentials strictly from brief, logistics, FAQ, and registration CTA.",
+    },
+    "course_page": {
+        "canonical_archetype": "landing_page_sales",
+        "adaptation_rules": "Course / training page: learning outcomes, curriculum modules, prerequisites and format, instructor profile strictly from brief, completion/assessment criteria, FAQs, and enrolment CTA.",
+    },
+    "glossary_page": {
+        "canonical_archetype": "informational_blog",
+        "adaptation_rules": "Glossary / definition page: crisp canonical definition above the fold, practical mechanism and examples, related terms cross-reference, common misconceptions, and grounded FAQs.",
+    },
+    "whitepaper_page": {
+        "canonical_archetype": "technical_deep_dive",
+        "adaptation_rules": "Whitepaper / report page: executive summary, methodology and scope boundaries, structured analytical findings grounded in provided information, visual chart/infographic specs, implications, and citation-ready takeaway blocks.",
+    },
+    "changelog_page": {
+        "canonical_archetype": "technical_deep_dive",
+        "adaptation_rules": "Changelog / release notes page: summary of key updates, migration/impact notes, categorized changes (added/changed/fixed), verification checklist, and upgrade guidance.",
+    },
+}
+
+_WEBPAGE_KIND_TOKEN_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("main_service_page", ("main_service", "service_page", "service")),
+    ("landing_page_sales", ("landing_page", "sales_page", "landing")),
+    ("informational_blog", ("informational_blog", "blog", "article")),
+    ("technical_deep_dive", ("technical_deep_dive", "api_docs", "documentation")),
+    ("homepage", ("homepage", "home_page", "front_page", "main_page")),
+    ("about_page", ("about", "our_story", "our_team", "team_page", "company_page", "who_we_are")),
+    ("pricing_page", ("pricing", "price_page", "prices", "plans", "fee_structure", "fees", "rates", "tariff")),
+    ("product_page", ("product_page", "product", "pdp", "ecommerce", "shop_page", "sku")),
+    ("category_page", ("category", "collection", "catalog", "catalogue", "listing_page")),
+    ("comparison_page", ("comparison", "compare", "alternative", "_vs_", "versus")),
+    ("case_study", ("case_study", "case_studies", "success_story", "client_story")),
+    ("location_page", ("location", "local_page", "city_page", "branch", "near_me", "area_served")),
+    ("contact_page", ("contact", "enquiry", "inquiry", "book_a_call", "get_in_touch")),
+    ("faq_hub", ("faq_hub", "faq_page", "faqs", "faq", "help_center", "knowledge_base", "questions")),
+    ("portfolio_page", ("portfolio", "showcase", "projects_page", "our_work")),
+    ("event_page", ("event", "webinar", "conference", "summit", "workshop_event")),
+    ("course_page", ("course", "training", "workshop", "academy", "bootcamp", "syllabus")),
+    ("glossary_page", ("glossary", "definition", "encyclopedia", "lexicon")),
+    ("whitepaper_page", ("whitepaper", "white_paper", "benchmark_report", "research_report", "report")),
+    ("changelog_page", ("changelog", "release_notes", "release_note", "updates_log")),
+)
+
+
+def resolve_webpage_profile(raw_value: Any) -> dict[str, str]:
+    """Resolve ANY webpage kind (canonical, common page type, or custom freeform) to a full profile.
+
+    Always preserves the caller's exact webpage intent in `webpage_kind` and produces
+    tailored `adaptation_rules` while mapping `canonical_archetype` to one of the 4 base templates.
+    """
+    raw_str = str(raw_value or "").strip()
+    if not raw_str:
+        prof = WEBPAGE_KIND_PROFILES["landing_page_sales"]
+        return {
+            "raw_kind": "",
+            "webpage_kind": "landing_page_sales",
+            "canonical_archetype": prof["canonical_archetype"],
+            "adaptation_rules": prof["adaptation_rules"],
+        }
+
+    norm = re.sub(r"[^a-z0-9]+", "_", raw_str.lower()).strip("_")
+    padded = f"_{norm}_"
+
+    # 1. Exact key match (4 canonical archetypes or 16 extended webpage kinds)
+    if norm in WEBPAGE_KIND_PROFILES:
+        prof = WEBPAGE_KIND_PROFILES[norm]
+        return {
+            "raw_kind": raw_str,
+            "webpage_kind": norm,
+            "canonical_archetype": prof["canonical_archetype"],
+            "adaptation_rules": prof["adaptation_rules"],
+        }
+
+    # 2. Exact "home" shortcut
+    if norm == "home":
+        prof = WEBPAGE_KIND_PROFILES["homepage"]
+        return {
+            "raw_kind": raw_str,
+            "webpage_kind": "homepage",
+            "canonical_archetype": prof["canonical_archetype"],
+            "adaptation_rules": prof["adaptation_rules"],
+        }
+
+    # 3. Single-intent keyword matching for common webpage kinds (whole-token / phrase match)
+    norm_tokens = set(norm.split("_"))
+    matched_kinds: list[str] = []
+    for kind_key, tokens in _WEBPAGE_KIND_TOKEN_RULES:
+        hit = False
+        for tok in tokens:
+            if "_" in tok:
+                if tok in padded:
+                    hit = True
+                    break
+            elif tok in norm_tokens:
+                hit = True
+                break
+        if hit:
+            matched_kinds.append(kind_key)
+    if len(matched_kinds) == 1:
+        kk = matched_kinds[0]
+        prof = WEBPAGE_KIND_PROFILES[kk]
+        return {
+            "raw_kind": raw_str,
+            "webpage_kind": kk,
+            "canonical_archetype": prof["canonical_archetype"],
+            "adaptation_rules": prof["adaptation_rules"],
+        }
+
+    # 4. Canonical archetype fallback (also covers compound/custom freeform kinds)
+    canonical = normalize_content_type_alias(raw_str)
+    if matched_kinds:
+        # Compound webpage type (e.g. "Main Service & Pricing Page") — preserve verbatim + combine rules!
+        combined_rules = " ".join(
+            WEBPAGE_KIND_PROFILES[k]["adaptation_rules"] for k in matched_kinds[:3]
+        )
+        return {
+            "raw_kind": raw_str,
+            "webpage_kind": raw_str,
+            "canonical_archetype": canonical,
+            "adaptation_rules": (
+                f"Hybrid webpage tailored specifically as '{raw_str}': {combined_rules}"
+            ),
+        }
+
+    base_rules = WEBPAGE_KIND_PROFILES[canonical]["adaptation_rules"]
+    return {
+        "raw_kind": raw_str,
+        "webpage_kind": raw_str,
+        "canonical_archetype": canonical,
+        "adaptation_rules": (
+            f"Custom webpage tailored specifically as '{raw_str}'. Adapt every column's structure, "
+            f"headings, hero, proof, CTAs, FAQs, schema, and media specs for '{raw_str}'. "
+            f"Base structural discipline: {base_rules}"
+        ),
+    }
+
+
 def normalize_content_type_alias(raw_value: Any) -> str:
-    """Map human/Excel page-type labels to one of the 4 canonical content_type_profile keys."""
-    s = str(raw_value or "").strip().lower().replace("-", "_").replace(" ", "_")
+    """Map any human/Excel webpage-type label to one of the 4 canonical content_type_profile keys."""
+    s = re.sub(r"[^a-z0-9]+", "_", str(raw_value or "").strip().lower()).strip("_")
     if s in SUPPORTED_CONTENT_TYPES:
         return s
-    if any(tok in s for tok in ("tech", "doc", "api", "engineering", "architecture", "spec")):
+    if s in WEBPAGE_KIND_PROFILES:
+        return WEBPAGE_KIND_PROFILES[s]["canonical_archetype"]
+    if any(tok in s for tok in ("tech", "doc", "api", "engineering", "architecture", "spec", "whitepaper", "changelog", "release_note")):
         return "technical_deep_dive"
-    if any(tok in s for tok in ("blog", "article", "guide", "informational", "editorial")):
+    if any(tok in s for tok in ("blog", "article", "guide", "informational", "editorial", "case_stud", "faq", "glossary", "help_center")):
         return "informational_blog"
-    if any(tok in s for tok in ("service", "hub", "practice", "local_service", "solution")):
+    if any(tok in s for tok in ("service", "hub", "practice", "local", "solution", "home", "about", "team", "company", "contact", "location", "branch")):
         return "main_service_page"
-    if any(tok in s for tok in ("landing", "sales", "product", "offer", "pdp", "cro", "vsl")):
+    if any(tok in s for tok in ("landing", "sales", "product", "offer", "pdp", "cro", "vsl", "pricing", "price", "plan", "category", "collection", "compar", "portfolio", "event", "webinar", "course", "training")):
         return "landing_page_sales"
     return "landing_page_sales"
 
@@ -1799,6 +2015,7 @@ def parse_excel_intake_row(raw_intake: Any) -> dict[str, Any]:
     """
     site_desc = ""
     content_type = ""
+    raw_webpage_kind = ""
     keyword = ""
     topics_list: list[str] = []
     primary_topic = ""
@@ -1811,7 +2028,7 @@ def parse_excel_intake_row(raw_intake: Any) -> dict[str, Any]:
     intake_mode = "multi_column_or_api"
 
     def _absorb_kv_text(cell_text: str) -> None:
-        nonlocal site_desc, content_type, keyword, topics_list, primary_topic, desired_outcome, location, source_notes
+        nonlocal site_desc, content_type, raw_webpage_kind, keyword, topics_list, primary_topic, desired_outcome, location, source_notes
         txt = cell_text.strip()
         if not txt:
             return
@@ -1843,7 +2060,9 @@ def parse_excel_intake_row(raw_intake: Any) -> dict[str, Any]:
                     extra_inputs["site_base_url"] = v
                 else:
                     site_desc = site_desc or v
-            elif any(w in k for w in ("type", "archetype", "template", "format")):
+            elif any(w in k for w in ("type", "archetype", "template", "format", "page kind", "webpage kind")):
+                if not raw_webpage_kind:
+                    raw_webpage_kind = v
                 content_type = content_type or normalize_content_type_alias(v)
             elif any(w in k for w in ("keyword", "query", "search term")):
                 keyword = keyword or v
@@ -1868,6 +2087,8 @@ def parse_excel_intake_row(raw_intake: Any) -> dict[str, Any]:
         # 3. Positional pipe-delimited without Key: labels (Site | Type | Keyword | Topics | Outcome | Market)
         if matched_kv == 0 and "|" in txt and len(segments) >= 3:
             site_desc = site_desc or segments[0]
+            if not raw_webpage_kind:
+                raw_webpage_kind = segments[1]
             content_type = content_type or normalize_content_type_alias(segments[1])
             keyword = keyword or segments[2]
             if len(segments) >= 4:
@@ -1892,7 +2113,7 @@ def parse_excel_intake_row(raw_intake: Any) -> dict[str, Any]:
             source_notes = f"{source_notes}\n{joined}".strip()
 
     def _absorb_dict(d: dict[str, Any]) -> None:
-        nonlocal site_desc, content_type, keyword, topics_list, primary_topic, desired_outcome, location, source_notes, research_brief_path, research_brief_sha256, intake_mode
+        nonlocal site_desc, content_type, raw_webpage_kind, keyword, topics_list, primary_topic, desired_outcome, location, source_notes, research_brief_path, research_brief_sha256, intake_mode
         norm_map: dict[str, Any] = {}
         for raw_k, raw_v in d.items():
             if raw_v in (None, ""):
@@ -1925,9 +2146,12 @@ def parse_excel_intake_row(raw_intake: Any) -> dict[str, Any]:
             if norm_map.get(k_cand):
                 site_desc = str(norm_map[k_cand]).strip()
                 break
-        for k_cand in ("L1-901", "content_type_profile", "content_type", "page_type", "type"):
+        for k_cand in ("webpage_kind", "page_kind", "L1-901", "content_type_profile", "content_type", "page_type", "type"):
             if norm_map.get(k_cand):
-                content_type = normalize_content_type_alias(norm_map[k_cand])
+                raw_cand = str(norm_map[k_cand]).strip()
+                if not raw_webpage_kind or k_cand in ("webpage_kind", "page_kind"):
+                    raw_webpage_kind = raw_cand
+                content_type = normalize_content_type_alias(raw_cand)
                 break
         for k_cand in ("L1-001", "keyword", "main_keyword", "primary_keyword", "target_keyword"):
             if norm_map.get(k_cand):
@@ -2022,6 +2246,8 @@ def parse_excel_intake_row(raw_intake: Any) -> dict[str, Any]:
             if len(cells) >= 2 and cells[1]:
                 site_desc = cells[1]
             if len(cells) >= 3 and cells[2]:
+                if not raw_webpage_kind:
+                    raw_webpage_kind = cells[2]
                 content_type = normalize_content_type_alias(cells[2])
             if len(cells) >= 4 and cells[3]:
                 keyword = cells[3]
@@ -2032,7 +2258,9 @@ def parse_excel_intake_row(raw_intake: Any) -> dict[str, Any]:
     elif isinstance(raw_intake, dict):
         _absorb_dict(raw_intake)
 
-    eff_content_type = normalize_content_type_alias(content_type or "landing_page_sales")
+    profile = resolve_webpage_profile(raw_webpage_kind or content_type or "landing_page_sales")
+    eff_content_type = profile["canonical_archetype"]
+    eff_webpage_kind = profile["webpage_kind"]
     eff_keyword = keyword or primary_topic or "enterprise content strategy"
     eff_primary_topic = primary_topic or eff_keyword
     if not topics_list:
@@ -2059,6 +2287,7 @@ def parse_excel_intake_row(raw_intake: Any) -> dict[str, Any]:
         "intake_mode": intake_mode,
         "overall_site_description": eff_site_desc,
         "content_type_profile": eff_content_type,
+        "webpage_kind": eff_webpage_kind,
         "main_keyword": eff_keyword,
         "topics": topics_list,
         "primary_topic": eff_primary_topic,
@@ -2075,6 +2304,7 @@ def parse_excel_intake_row(raw_intake: Any) -> dict[str, Any]:
         "excel_base_brief": excel_base_obj,
         "site_description": eff_site_desc,
         "content_type": eff_content_type,
+        "webpage_kind": eff_webpage_kind,
         "keyword": eff_keyword,
         "topic": ", ".join(topics_list),
         "page_topics_and_outcome": page_topics_obj,
@@ -2254,6 +2484,12 @@ def render_system_instruction(
         return node
 
     rendered_si: dict[str, Any] = _render_node(raw_si)
+    wp_kind = str(context_by_name.get("webpage_kind") or "").strip()
+    wp_rules = str(context_by_name.get("webpage_adaptation_rules") or "").strip()
+    if wp_kind:
+        rendered_si["target_webpage_kind"] = wp_kind
+    if wp_rules:
+        rendered_si["webpage_adaptation_rules"] = wp_rules
     site_dna = context_by_id.get("L1-905") or context_by_name.get("dynamic_site_dna_and_prompt_adapter")
     if isinstance(site_dna, dict):
         rendered_si["active_llm_site_dna_adaptation"] = {
@@ -2314,6 +2550,8 @@ def render_dynamic_prompt(
 
     fid_cur = str(field_def.get("field_id") or "")
     is_research_col = fid_cur in RESEARCH_GATE_FIELD_IDS
+    formula_brief_mode = bool(context_by_name.get("__formula_brief_mode__", False))
+    formula_evidence_mode = bool(context_by_name.get("__formula_evidence_mode__", False))
 
     # --- Grounded brief context (never instruct inference of missing research) ---
     extras: list[str] = []
@@ -2329,6 +2567,13 @@ def render_dynamic_prompt(
         val = str(context_by_name.get(key) or "").strip()
         if val:
             brief_lines.append(f"- {label}: {val}")
+    wp_kind_ctx = str(context_by_name.get("webpage_kind") or "").strip()
+    wp_rules_ctx = str(context_by_name.get("webpage_adaptation_rules") or "").strip()
+    ct_ctx = str(context_by_name.get("content_type_profile") or "").strip()
+    if wp_kind_ctx and (wp_kind_ctx != ct_ctx or formula_brief_mode or formula_evidence_mode):
+        brief_lines.append(f"- Exact webpage kind: {wp_kind_ctx}")
+        if wp_rules_ctx:
+            brief_lines.append(f"- Webpage adaptation rules: {wp_rules_ctx}")
     source_text = str(context_by_name.get("source_text") or "").strip()
     if source_text:
         brief_lines.append(f"- Pasted source material: {source_text}")
@@ -2337,12 +2582,20 @@ def render_dynamic_prompt(
         or context_by_name.get("topic")
         or context_by_name.get("site_description")
         or source_text
+        or formula_brief_mode
     ):
-        if is_research_col:
+        if is_research_col and not formula_brief_mode:
             extras.append(
                 "USER BRIEF (authoritative; ground strategy strictly in supplied brief and research_brief "
                 "without guessing or fabricating missing research metrics; emit INSUFFICIENT_DATA / "
                 "INSUFFICIENT_INPUT when required research inputs are absent):\n"
+                + "\n".join(brief_lines)
+            )
+        elif is_research_col and formula_brief_mode:
+            extras.append(
+                "USER BRIEF (authoritative; FORMULA MODE — compute this column completely from the provided "
+                "brief, site description, source material, and upstream columns without fabricating unstated "
+                "live traffic, rankings, or third-party statistics):\n"
                 + "\n".join(brief_lines)
             )
         else:
@@ -2387,6 +2640,16 @@ def render_dynamic_prompt(
                 "if required core SERP/competitor data is absent, emit `INSUFFICIENT_DATA` / `INSUFFICIENT_INPUT`."
                 + pre_pub_note
             )
+        elif formula_brief_mode:
+            extras.append(
+                "FORMULA MODE (PRE_PUBLISH_BRIEF_GROUNDED): Compute this column completely from the provided "
+                "user brief, overall site description, pasted source material, target webpage kind, and completed "
+                "upstream columns like a left-to-right spreadsheet formula. Do NOT emit `INSUFFICIENT_DATA` or "
+                "`INSUFFICIENT_INPUT` and do NOT leave this column blank. Where live external telemetry (historical "
+                "GSC clicks/impressions, live SERP rank positions, CrUX RUM, or third-party citation logs) is not "
+                "yet connected pre-publish, explicitly note `PRE_PUBLISH_BRIEF_GROUNDED` / `PRE_PUBLISH_NO_GSC_HISTORY` "
+                "and NEVER fabricate traffic counts, rankings, or third-party statistics."
+            )
         else:
             extras.append(
                 f"RESEARCH BRIEF STATUS: {rb_status} (no research_brief provided for this run).\n"
@@ -2403,6 +2666,15 @@ def render_dynamic_prompt(
                 "PRE-PUBLISH GSC & OPTIONAL UNBOUND PROVIDER ALLOWANCE (`PRE_PUBLISH_NO_GSC_HISTORY`): "
                 "An explicit honest `PRE_PUBLISH_NO_GSC_HISTORY` posture (absent historical Search Console rows or optional PAA/related-search/unbound citation providers on a pre-publish/unconnected site) "
                 "is VALID and MUST PASS (matching `PRE_PUBLISH_NO_FIELD_RUM` on `L6-902` and `PRE_PUBLISH_AWAITING_STORE_EVENTS` on `L6-903`), provided no fabricated GSC metrics are claimed."
+            )
+        if formula_brief_mode or formula_evidence_mode:
+            extras.append(
+                "FORMULA BRIEF-GROUNDED AUDIT ALLOWANCE: Columns computed in brief-grounded formula mode with "
+                "honest `PRE_PUBLISH_BRIEF_GROUNDED` / `PRE_PUBLISH_NO_GSC_HISTORY` / `PRE_PUBLISH_NO_FIELD_RUM` / "
+                "`PRE_PUBLISH_AWAITING_STORE_EVENTS` markers and transparent brief-grounded proof/methodology in `L4-904` "
+                "(zero fabricated stats/clients/awards, zero `INSUFFICIENT_*` abstentions, zero AI slop, zero retired schema, "
+                "complete prose length) are VALID and MUST PASS (`status=\"PASS\"`, `audit_verdict=\"PASS\"`). "
+                "Still FAIL if any column contains AI slop, fabricated metrics/clients, unresolved placeholders, retired schema, or empty/short prose."
             )
         site_url_l6 = str(init_in_l6.get("site_url") or context_by_id.get("L1-007") or "").strip()
         if site_url_l6:
@@ -2446,6 +2718,28 @@ def render_dynamic_prompt(
                 "FIRST-PARTY EVIDENCE (authoritative; use ONLY these verified facts, cases, numbers, and credentials):\n"
                 f"{ev_out}"
             )
+        elif formula_evidence_mode:
+            provided_facts = context_by_name.get("provided_brief_facts") or []
+            facts_json = json.dumps(provided_facts, ensure_ascii=False) if provided_facts else "[]"
+            extras.append(
+                "PROVIDED BRIEF FACTS (strictly extracted from user-provided information):\n"
+                f"{facts_json}"
+            )
+            if fid_cur == "L4-904":
+                extras.append(
+                    "FORMULA MODE PROOF & METHODOLOGY GROUNDING: Write the complete 800-1,200+ word Part 4 "
+                    "proof, methodology, worked decision/cost/value walkthroughs (clearly labeled as illustrative "
+                    "scenarios using the user's stated inputs), verification checklists, and risk-mitigation proof "
+                    "strictly grounded in the provided information and upstream columns. Do NOT emit "
+                    "`INSUFFICIENT_EVIDENCE`. NEVER fabricate fake client names, testimonials, awards, or unstated "
+                    "historical metrics."
+                )
+            elif fid_cur == "L4-910":
+                extras.append(
+                    "FORMULA MODE SCHEMA GROUNDING: Anchor JSON-LD strictly to the provided site URL, brand, and "
+                    "exact webpage kind; omit `Offer.price`/`InStock` unless explicitly stated in the brief; NEVER "
+                    "emit retired `@type` `FAQPage` or `HowTo`."
+                )
         elif fid_cur == "L4-904":
             extras.append(
                 "FIRST-PARTY EVIDENCE STATUS: ABSENT. Output `INSUFFICIENT_EVIDENCE` if no verified "
@@ -2513,10 +2807,17 @@ def render_dynamic_prompt(
                 f"PREVIOUS DRAFT:\n{prior_out}"
             )
     if ":pending]" in rendered and not is_research_col:
-        extras.append(
-            "Items marked ':pending]' are unavailable upstream inputs. Do NOT infer or fabricate missing research items; "
-            "if required upstream inputs or research_brief data are missing, emit `INSUFFICIENT_DATA` / `INSUFFICIENT_INPUT`."
-        )
+        if formula_brief_mode:
+            extras.append(
+                "Items marked ':pending]' are optional upstream fields not yet populated; complete this column "
+                "thoroughly from the provided brief and all completed upstream columns without inventing unstated "
+                "external statistics."
+            )
+        else:
+            extras.append(
+                "Items marked ':pending]' are unavailable upstream inputs. Do NOT infer or fabricate missing research items; "
+                "if required upstream inputs or research_brief data are missing, emit `INSUFFICIENT_DATA` / `INSUFFICIENT_INPUT`."
+            )
     if extras:
         rendered = rendered.rstrip() + "\n\n" + "\n\n".join(extras)
     return rendered
@@ -3563,6 +3864,139 @@ def check_evidence_gate(
     return None
 
 
+def _is_boilerplate_brief_text(text: str) -> bool:
+    low = (text or "").strip().lower()
+    return (
+        not low
+        or low.startswith("authoritative digital property publishing ")
+        or low in ("global", "dynamic_subject_independent")
+    )
+
+
+def extract_provided_brief_facts(
+    state: dict[str, Any],
+    *,
+    auto_crawl_site: bool = False,
+) -> list[dict[str, str]]:
+    """Deterministically harvest factual statements strictly from user-provided brief info (and optional public site crawl).
+
+    Never fabricates facts, numbers, awards, or client case studies.
+    """
+    facts: list[dict[str, str]] = []
+    seen_norm: set[str] = set()
+
+    def _add_fact(raw_val: Any, source_label: str, fact_type: str = "provided_fact") -> None:
+        if raw_val in (None, "", [], {}):
+            return
+        if isinstance(raw_val, dict):
+            for dk, dv in raw_val.items():
+                if dk in (
+                    "intake_mode",
+                    "content_type_profile",
+                    "webpage_kind",
+                    "target_market",
+                    "research_brief_path",
+                    "research_brief_sha256",
+                    "first_party_evidence",
+                ):
+                    continue
+                if isinstance(dv, (str, int, float)):
+                    label = f"{str(dk).replace('_', ' ')}: {str(dv).strip()}" if dk not in (
+                        "overall_site_description",
+                        "source_notes",
+                        "desired_outcome",
+                        "primary_topic",
+                        "main_keyword",
+                    ) else str(dv).strip()
+                    _add_fact(label, source_label, fact_type)
+                elif isinstance(dv, list):
+                    for item in dv:
+                        _add_fact(item, source_label, fact_type)
+            return
+        if isinstance(raw_val, list):
+            for item in raw_val:
+                _add_fact(item, source_label, fact_type)
+            return
+        txt = re.sub(r"\s+", " ", str(raw_val)).strip()
+        if _is_boilerplate_brief_text(txt):
+            return
+        # Split long multi-sentence/newline blocks into clean individual statements
+        chunks = [c.strip(" -•*\t") for c in re.split(r"[\r\n]+|(?<=[.!?])\s+", txt) if c.strip(" -•*\t")]
+        if not chunks:
+            chunks = [txt]
+        for chunk in chunks:
+            if len(chunk) < 20 or _is_boilerplate_brief_text(chunk):
+                continue
+            norm = chunk.lower()
+            if norm in seen_norm:
+                continue
+            seen_norm.add(norm)
+            facts.append(
+                {
+                    "type": fact_type,
+                    "statement": chunk,
+                    "source": source_label,
+                }
+            )
+
+    init_in = state.get("initial_inputs") if isinstance(state.get("initial_inputs"), dict) else {}
+    _add_fact(state.get("site_description"), "provided_brief:site_description")
+    _add_fact(state.get("source_text"), "provided_brief:source_text")
+    _add_fact(state.get("excel_base_brief"), "provided_brief:excel_base_brief")
+    _add_fact(state.get("page_topics_and_outcome"), "provided_brief:page_topics_and_outcome")
+    _add_fact(state.get("topic"), "provided_brief:topic")
+    _add_fact(state.get("desired_outcome"), "provided_brief:desired_outcome")
+
+    for opt_key in (
+        "primary_offer",
+        "service_category",
+        "price_positioning",
+        "service_radius",
+        "compliance_requirements",
+        "review_highlights",
+        "offer_constraints",
+        "brand_voice",
+        "service_data_json",
+    ):
+        if init_in.get(opt_key) not in (None, "", [], {}):
+            _add_fact(init_in.get(opt_key), f"provided_brief:{opt_key}")
+
+    raw_site_url = str(
+        init_in.get("site_url")
+        or init_in.get("site_base_url")
+        or init_in.get("L1-007")
+        or state.get("site_url")
+        or ""
+    ).strip()
+    valid_origin = _validated_public_origin(raw_site_url)
+    if valid_origin:
+        _add_fact(f"Target site URL: {raw_site_url}", "provided_brief:site_url")
+
+    if auto_crawl_site and valid_origin:
+        crawler_path = SCRIPT_DIR / "site_evidence_crawler.py"
+        if crawler_path.is_file():
+            try:
+                spec = importlib.util.spec_from_file_location("wf_auto_site_crawler", str(crawler_path))
+                if spec is not None and spec.loader is not None:
+                    cmod = importlib.util.module_from_spec(spec)
+                    spec.loader.exec_module(cmod)
+                    crawl_res = cmod.crawl_site_pages(valid_origin, max_pages=5, timeout_seconds=6.0)
+                    if isinstance(crawl_res, dict) and not crawl_res.get("blocked"):
+                        for page in crawl_res.get("pages") or []:
+                            if not isinstance(page, dict):
+                                continue
+                            p_url = str(page.get("url") or valid_origin)
+                            for heading in page.get("headings") or []:
+                                _add_fact(heading, f"site_crawl:{p_url}", "site_crawl_fact")
+                            for blk in page.get("text_blocks") or []:
+                                _add_fact(blk, f"site_crawl:{p_url}", "site_crawl_fact")
+            except Exception:
+                # 403/WAF/timeout/offline crawl must never block formula-mode generation
+                pass
+
+    return facts
+
+
 def _is_insufficient_data_field_output(val: Any) -> tuple[bool, str]:
     """Detect actual gate/contract `INSUFFICIENT_DATA` / `INSUFFICIENT_INPUT` abstentions without matching prose mentions."""
     if val is None:
@@ -3689,6 +4123,8 @@ def execute_deterministic_tool_node(
                 "target_market": location,
                 "source_notes": source_notes,
             }
+        if state.get("webpage_kind"):
+            brief.setdefault("webpage_kind", str(state["webpage_kind"]))
         # Copy first_party_evidence, research_brief_path, research_brief_sha256, and site_url deterministically in code
         if "first_party_evidence" not in brief or brief["first_party_evidence"] is None:
             if "first_party_evidence" in initial_inputs and initial_inputs["first_party_evidence"] is not None:
@@ -5762,6 +6198,19 @@ def _state_context_maps(state: dict[str, Any] | None) -> tuple[dict[str, Any], d
     if st.get("page_topics_and_outcome"):
         ctx_by_name.setdefault("page_topics_and_outcome", st["page_topics_and_outcome"])
     ctx_by_name.setdefault("content_type_profile", eff_ct)
+    wp_profile = st.get("webpage_profile") if isinstance(st.get("webpage_profile"), dict) else {}
+    wp_kind_val = str(st.get("webpage_kind") or wp_profile.get("webpage_kind") or "")
+    if wp_kind_val:
+        ctx_by_name.setdefault("webpage_kind", wp_kind_val)
+    wp_rules_val = str(wp_profile.get("adaptation_rules") or "")
+    if wp_rules_val:
+        ctx_by_name.setdefault("webpage_adaptation_rules", wp_rules_val)
+    if st.get("provided_brief_facts"):
+        ctx_by_name.setdefault("provided_brief_facts", st["provided_brief_facts"])
+    if st.get("_formula_brief_mode"):
+        ctx_by_name.setdefault("__formula_brief_mode__", True)
+    if st.get("_formula_evidence_mode"):
+        ctx_by_name.setdefault("__formula_evidence_mode__", True)
     ctx_by_name.setdefault("analysis_date", st.get("analysis_date", ""))
 
     brief_inputs = _extract_brief_inputs(st)
@@ -6428,6 +6877,10 @@ def init_pipeline_state(
     excel_base_brief: Any = None,
     excel_row: Any = None,
     *,
+    webpage_kind: str = "",
+    fill_all_columns: bool = False,
+    formula_mode: bool | None = None,
+    auto_crawl_site: bool = False,
     gcs_reader: Callable[..., Any] | None = None,
     gcs_client: Any = None,
     gcs_fetch_fn: Callable[[str, str], bytes] | None = None,
@@ -6441,12 +6894,14 @@ def init_pipeline_state(
     merged_inputs = dict(initial_inputs or {})
     excel_base_obj: dict[str, Any] | None = None
     page_topics_obj: dict[str, Any] | None = None
+    parsed: dict[str, Any] | None = None
 
     if excel_row is not None or excel_base_brief is not None:
         raw_src = excel_row if excel_row is not None else {
             "excel_base_brief": excel_base_brief,
             "site_description": site_description,
             "content_type": content_type if content_type != "landing_page_sales" else "",
+            "webpage_kind": webpage_kind,
             "keyword": keyword if keyword != "enterprise seo content architecture" else "",
             "topic": topic,
             "desired_outcome": desired_outcome,
@@ -6466,7 +6921,13 @@ def init_pipeline_state(
         for k_opt, v_opt in (parsed.get("initial_inputs") or {}).items():
             merged_inputs.setdefault(k_opt, v_opt)
 
-    content_type = normalize_content_type_alias(content_type) if content_type not in SUPPORTED_CONTENT_TYPES else content_type
+    raw_kind_candidate = (
+        str(webpage_kind or "").strip()
+        or str((parsed or {}).get("webpage_kind") or "").strip()
+        or str(content_type or "").strip()
+    )
+    webpage_profile = resolve_webpage_profile(raw_kind_candidate)
+    content_type = webpage_profile["canonical_archetype"]
     if content_type not in SUPPORTED_CONTENT_TYPES:
         raise ValueError(
             f"Unsupported content_type '{content_type}'. "
@@ -6486,6 +6947,7 @@ def init_pipeline_state(
                 "intake_mode": "dynamic_subject_independent",
                 "overall_site_description": site_description,
                 "content_type_profile": content_type,
+                "webpage_kind": webpage_profile["webpage_kind"],
                 "main_keyword": keyword,
                 "topics": [topic or keyword],
                 "primary_topic": topic or keyword,
@@ -6502,6 +6964,11 @@ def init_pipeline_state(
         "schema_version": "enterprise_waterfall_7stage_v2",
         "run_id": f"wf7-{content_type}-{eff_date}-{int(time.time())}",
         "content_type": content_type,
+        "webpage_kind": webpage_profile["webpage_kind"],
+        "webpage_profile": webpage_profile,
+        "fill_all_columns": bool(fill_all_columns),
+        "formula_mode": formula_mode,
+        "auto_crawl_site": bool(auto_crawl_site),
         "keyword": keyword,
         "location": location,
         "topic": topic,
@@ -6528,6 +6995,9 @@ def init_pipeline_state(
         "created_at": now_iso,
         "updated_at": now_iso,
     }
+    state_obj["provided_brief_facts"] = extract_provided_brief_facts(
+        state_obj, auto_crawl_site=bool(auto_crawl_site)
+    )
     _ensure_research_brief_loaded(
         state_obj,
         gcs_reader=gcs_reader,
@@ -6808,6 +7278,10 @@ def run_stage(
     strict_research_gate: bool | None = None,
     enforce_research_gate: bool | None = None,
     enforce_evidence_gate: bool | None = None,
+    fill_all_columns: bool | None = None,
+    formula_mode: bool | None = None,
+    webpage_kind: str = "",
+    auto_crawl_site: bool = False,
     gcs_reader: Callable[..., Any] | None = None,
     gcs_client: Any = None,
     gcs_fetch_fn: Callable[[str, str], bytes] | None = None,
@@ -6845,8 +7319,25 @@ def run_stage(
         raise ValueError(f"stage_level must be 1..7, got {stage_level}")
 
     bundle = load_enterprise_bundle()
+    eff_fill_all = (
+        bool(fill_all_columns)
+        if fill_all_columns is not None
+        else bool(state.get("fill_all_columns", False))
+    )
+    if webpage_kind:
+        wp_prof = resolve_webpage_profile(webpage_kind)
+        state["webpage_kind"] = wp_prof["webpage_kind"]
+        state["webpage_profile"] = wp_prof
+        if not content_type:
+            content_type = wp_prof["canonical_archetype"]
     eff_content_type = content_type or state.get("content_type", "landing_page_sales")
+    if eff_fill_all and eff_content_type not in SUPPORTED_CONTENT_TYPES:
+        wp_prof = resolve_webpage_profile(eff_content_type)
+        state.setdefault("webpage_kind", wp_prof["webpage_kind"])
+        state.setdefault("webpage_profile", wp_prof)
+        eff_content_type = wp_prof["canonical_archetype"]
     state["content_type"] = eff_content_type
+    state["fill_all_columns"] = eff_fill_all
 
     # Ensure update window tag is populated if state was constructed externally
     if "google_update_window" not in state or not state["google_update_window"]:
@@ -6868,7 +7359,9 @@ def run_stage(
         state["google_update_window"] = _resolve_update_window_tag(state, eff_date)
 
     stage_spec = _get_stage_spec(bundle, stage_level)
-    raw_fields = get_template_stage_fields(eff_content_type, stage_level, bundle)
+    raw_fields = get_template_stage_fields(
+        eff_content_type, stage_level, bundle, fill_all_columns=eff_fill_all
+    )
     if field_ids:
         allow_set = set(field_ids)
         raw_fields = [f for f in raw_fields if f["field_id"] in allow_set]
@@ -6914,14 +7407,21 @@ def run_stage(
     init_in_raw = state.get("initial_inputs") if isinstance(state.get("initial_inputs"), dict) else {}
     has_evidence_input = "first_party_evidence" in init_in_raw
     env_strict_gates = os.environ.get("WATERFALL_STRICT_GATES", "").strip().lower() in ("1", "true", "yes")
-    is_http_exec = (not dry_run) and (executor is not None) and hasattr(executor, "_endpoint_url")
     eff_research_flag = strict_research_gate if strict_research_gate is not None else enforce_research_gate
-    eff_require_brief = bool(eff_research_flag) if eff_research_flag is not None else (env_strict_gates or is_http_exec)
+    eff_require_brief = bool(eff_research_flag) if eff_research_flag is not None else env_strict_gates
+    explicit_empty_fpe = has_evidence_input and init_in_raw.get("first_party_evidence") in (None, "", [], {})
+    raw_formula_flag = formula_mode if formula_mode is not None else state.get("formula_mode")
+    eff_formula_mode = (
+        bool(raw_formula_flag)
+        if raw_formula_flag is not None
+        else (not eff_require_brief and not (enforce_evidence_gate is True) and not has_brief_input and not env_strict_gates)
+    )
     eff_enforce_evidence = (
         bool(enforce_evidence_gate)
         if enforce_evidence_gate is not None
-        else (env_strict_gates or has_evidence_input or is_http_exec)
+        else (env_strict_gates or (explicit_empty_fpe and not eff_formula_mode))
     )
+    state["formula_mode"] = eff_formula_mode
     gate_inputs = dict(raw_brief_inputs)
     if has_brief_input:
         preloaded_rb = _ensure_research_brief_loaded(
@@ -6966,10 +7466,26 @@ def run_stage(
     )
 
     # Context lookup maps for template rendering
+    eff_auto_crawl = bool(auto_crawl_site or state.get("auto_crawl_site"))
+    if not state.get("provided_brief_facts"):
+        state["provided_brief_facts"] = extract_provided_brief_facts(
+            state, auto_crawl_site=eff_auto_crawl
+        )
+    state["_formula_brief_mode"] = (
+        bool(eff_formula_mode) and (loaded_brief_for_gates is None) and (not eff_require_brief)
+    )
+    state["_formula_evidence_mode"] = (
+        bool(eff_formula_mode)
+        and (not eff_enforce_evidence)
+        and (init_in_raw.get("first_party_evidence") in (None, "", [], {}))
+    )
     ctx_by_id, ctx_by_name = _state_context_maps(state)
     ctx_by_name["__initial_inputs__"] = state.get("initial_inputs") or {}
     ctx_by_name["__refine_pass__"] = int(state.get("refine_pass", 1))
     ctx_by_name["__refine_total__"] = int(state.get("refine_total", 1))
+    ctx_by_name["__formula_brief_mode__"] = state["_formula_brief_mode"]
+    ctx_by_name["__formula_evidence_mode__"] = state["_formula_evidence_mode"]
+    ctx_by_name["provided_brief_facts"] = state.get("provided_brief_facts") or []
 
     def _is_deterministic_intake(fd: dict[str, Any], st: dict[str, Any]) -> bool:
         return is_deterministic_tool_field(fd, st)
@@ -7380,18 +7896,39 @@ def run_stage(
                         candidate = _contract_column_for_gating(
                             fid, contract_column, allow_pre_pub_gsc
                         )
+                        contract_inputs_ctx = initial_inputs_for_contract
+                        if eff_formula_mode and not contract_inputs_ctx.get("raw_brief"):
+                            contract_inputs_ctx = dict(contract_inputs_ctx)
+                            contract_inputs_ctx["raw_brief"] = {
+                                "intake_mode": "formula_brief_grounded",
+                                "overall_site_description": str(state.get("site_description") or ""),
+                                "content_type_profile": eff_content_type,
+                                "webpage_kind": str(state.get("webpage_kind") or eff_content_type),
+                                "main_keyword": str(state.get("keyword") or ""),
+                                "topics": [str(state.get("topic") or state.get("keyword") or "")],
+                                "desired_outcome": str(state.get("desired_outcome") or ""),
+                                "target_market": str(state.get("location") or "Global"),
+                                "source_notes": str(state.get("source_text") or ""),
+                            }
                         missing_contract_inputs = _contract_external_input_missing(
                             fid,
                             candidate,
                             ctx_by_id,
                             loaded_brief_for_gates,
-                            initial_inputs_for_contract,
+                            contract_inputs_ctx,
                         )
                         if not (eff_require_brief or loaded_brief_for_gates is not None):
                             missing_contract_inputs = [
                                 ref
                                 for ref in missing_contract_inputs
                                 if not str(ref).startswith("research_brief.")
+                            ]
+                        if not eff_enforce_evidence:
+                            missing_contract_inputs = [
+                                ref
+                                for ref in missing_contract_inputs
+                                if ref != "user_input.first_party_evidence"
+                                and not str(ref).endswith(".first_party_evidence")
                             ]
                         if missing_contract_inputs:
                             reason = (
@@ -7838,6 +8375,10 @@ def run_pipeline(
     strict_research_gate: bool | None = None,
     enforce_research_gate: bool | None = None,
     enforce_evidence_gate: bool | None = None,
+    fill_all_columns: bool | None = None,
+    formula_mode: bool | None = None,
+    webpage_kind: str = "",
+    auto_crawl_site: bool = False,
     gcs_reader: Callable[..., Any] | None = None,
     gcs_client: Any = None,
     gcs_fetch_fn: Callable[[str, str], bytes] | None = None,
@@ -7873,7 +8414,23 @@ def run_pipeline(
     if state_file is not None and Path(state_file).exists():
         state = load_state_file(state_file)
         # Allow explicit parameter refresh if re-running or resuming
+        if webpage_kind:
+            wp_prof = resolve_webpage_profile(webpage_kind)
+            state["webpage_kind"] = wp_prof["webpage_kind"]
+            state["webpage_profile"] = wp_prof
+            content_type = wp_prof["canonical_archetype"]
+        elif content_type not in SUPPORTED_CONTENT_TYPES:
+            wp_prof = resolve_webpage_profile(content_type)
+            state["webpage_kind"] = wp_prof["webpage_kind"]
+            state["webpage_profile"] = wp_prof
+            content_type = wp_prof["canonical_archetype"]
         state["content_type"] = content_type
+        if fill_all_columns is not None:
+            state["fill_all_columns"] = bool(fill_all_columns)
+        if formula_mode is not None:
+            state["formula_mode"] = formula_mode
+        if auto_crawl_site:
+            state["auto_crawl_site"] = True
         if keyword:
             state["keyword"] = keyword
         if location:
@@ -7907,6 +8464,10 @@ def run_pipeline(
             site_description=site_description,
             excel_base_brief=excel_base_brief,
             excel_row=excel_row,
+            webpage_kind=webpage_kind,
+            fill_all_columns=bool(fill_all_columns),
+            formula_mode=formula_mode,
+            auto_crawl_site=bool(auto_crawl_site),
             gcs_reader=gcs_reader,
             gcs_client=gcs_client,
             gcs_fetch_fn=gcs_fetch_fn,
@@ -7978,6 +8539,10 @@ def run_pipeline(
                 strict_research_gate=strict_research_gate,
                 enforce_research_gate=enforce_research_gate,
                 enforce_evidence_gate=enforce_evidence_gate,
+                fill_all_columns=fill_all_columns,
+                formula_mode=formula_mode,
+                webpage_kind=webpage_kind or str(state.get("webpage_kind") or ""),
+                auto_crawl_site=auto_crawl_site,
                 gcs_reader=gcs_reader,
                 gcs_client=gcs_client,
                 gcs_fetch_fn=gcs_fetch_fn,
@@ -8014,6 +8579,10 @@ def run_pipeline(
         "media_status": state["media_status"],
         "stages_executed": stages_to_run,
         "content_type": content_type,
+        "webpage_kind": state.get("webpage_kind", content_type),
+        "fill_all_columns": bool(state.get("fill_all_columns", False)),
+        "formula_mode": bool(state.get("formula_mode", False)),
+        "columns_filled": sum(1 for v in state["fields"].values() if v not in (None, "", [], {})),
         "keyword": state["keyword"],
         "location": state["location"],
         "intake": {
@@ -8087,9 +8656,37 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--content-type",
-        choices=SUPPORTED_CONTENT_TYPES,
         default="landing_page_sales",
-        help="Content-type template profile to execute.",
+        help="Any webpage kind or canonical content-type profile (default: landing_page_sales).",
+    )
+    parser.add_argument(
+        "--webpage-kind",
+        default="",
+        help="Explicit webpage kind (e.g. homepage, pricing_page, about_page, product_page, comparison_page, or freeform).",
+    )
+    parser.add_argument(
+        "--fill-all-columns",
+        action="store_true",
+        default=False,
+        help="Compute and fill all 60 active formula columns (L1-000..L7-612) regardless of webpage kind.",
+    )
+    parser.add_argument(
+        "--auto-crawl-site",
+        action="store_true",
+        default=False,
+        help="Attempt polite 403-resilient crawl of site_url to supplement provided brief facts.",
+    )
+    parser.add_argument(
+        "--strict-research-gate",
+        action="store_true",
+        default=False,
+        help="Require an external Search Silo research_brief (blocks gated columns if missing).",
+    )
+    parser.add_argument(
+        "--enforce-evidence-gate",
+        action="store_true",
+        default=False,
+        help="Require explicit first_party_evidence array (blocks L4-904 if empty).",
     )
     parser.add_argument(
         "--keyword",
@@ -8253,6 +8850,11 @@ def main(argv: list[str] | None = None) -> int:
             else args.source_text
         ),
         refinement_passes=args.passes,
+        webpage_kind=args.webpage_kind,
+        fill_all_columns=args.fill_all_columns,
+        auto_crawl_site=args.auto_crawl_site,
+        strict_research_gate=True if args.strict_research_gate else None,
+        enforce_evidence_gate=True if args.enforce_evidence_gate else None,
     )
 
     update_info = result["google_update_window"]

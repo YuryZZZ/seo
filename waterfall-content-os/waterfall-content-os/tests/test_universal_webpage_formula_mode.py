@@ -1,0 +1,276 @@
+"""Tests for universal webpage-of-any-kind 60/60 formula-cascade execution."""
+from __future__ import annotations
+
+import base64
+import importlib.util
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+WATERFALL_ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS_DIR = WATERFALL_ROOT / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+
+def _load_script(name: str, filename: str) -> Any:
+    spec = importlib.util.spec_from_file_location(name, str(SCRIPTS_DIR / filename))
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+wf = _load_script("wf_formula_runner", "run_enterprise_waterfall_7stage.py")
+excel = _load_script("wf_formula_excel", "excel_batch_runner.py")
+srv = _load_script("wf_formula_server", "waterfall_v2_cloudrun_server.py")
+
+
+class _HttpLikeSpyExecutor:
+    """Mimics a live HTTP executor (carries `_endpoint_url`) without network calls."""
+
+    def __init__(self, runner: Any) -> None:
+        self._runner = runner
+        self._endpoint_url = "direct://in-project"
+        self.called_ids: list[str] = []
+        self.prompts_by_id: dict[str, str] = {}
+
+    def __call__(
+        self,
+        fdef: dict[str, Any],
+        cfg: dict[str, Any],
+        prompt: str,
+        st: dict[str, Any],
+    ) -> Any:
+        fid = str(fdef["field_id"])
+        self.called_ids.append(fid)
+        self.prompts_by_id[fid] = prompt
+        return self._runner.synthesize_dry_run_value(fdef, st, prompt)
+
+
+def test_resolve_webpage_profile_covers_diverse_and_custom_kinds() -> None:
+    expected_canonical = {
+        "homepage": ("homepage", "main_service_page"),
+        "Home": ("homepage", "main_service_page"),
+        "pricing_page": ("pricing_page", "landing_page_sales"),
+        "Pricing Page": ("pricing_page", "landing_page_sales"),
+        "about_page": ("about_page", "main_service_page"),
+        "About Us": ("about_page", "main_service_page"),
+        "product_page": ("product_page", "landing_page_sales"),
+        "comparison_page": ("comparison_page", "landing_page_sales"),
+        "case_study": ("case_study", "informational_blog"),
+        "location_page": ("location_page", "main_service_page"),
+        "category_page": ("category_page", "landing_page_sales"),
+        "faq_hub": ("faq_hub", "informational_blog"),
+        "contact_page": ("contact_page", "main_service_page"),
+        "event_page": ("event_page", "landing_page_sales"),
+        "portfolio_page": ("portfolio_page", "landing_page_sales"),
+        "course_page": ("course_page", "landing_page_sales"),
+        "glossary_page": ("glossary_page", "informational_blog"),
+        "whitepaper_page": ("whitepaper_page", "technical_deep_dive"),
+        "changelog_page": ("changelog_page", "technical_deep_dive"),
+    }
+    for raw_kind, (exp_kind, exp_canon) in expected_canonical.items():
+        prof = wf.resolve_webpage_profile(raw_kind)
+        assert prof["webpage_kind"] == exp_kind, raw_kind
+        assert prof["canonical_archetype"] == exp_canon, raw_kind
+        assert prof["adaptation_rules"].strip(), raw_kind
+
+    custom = wf.resolve_webpage_profile("B2B SaaS Enterprise Security Overview Page")
+    assert custom["webpage_kind"] == "B2B SaaS Enterprise Security Overview Page"
+    assert custom["canonical_archetype"] in wf.SUPPORTED_CONTENT_TYPES
+    assert "B2B SaaS Enterprise Security Overview Page" in custom["adaptation_rules"]
+
+    hybrid = wf.resolve_webpage_profile("Main Service & Pricing Page")
+    assert hybrid["webpage_kind"] == "Main Service & Pricing Page"
+    assert "Hybrid webpage" in hybrid["adaptation_rules"]
+
+
+@pytest.mark.parametrize(
+    "webpage_kind",
+    [
+        "pricing_page",
+        "about_page",
+        "informational_blog",
+        "technical_deep_dive",
+        "B2B SaaS Enterprise Security Overview Page",
+    ],
+)
+def test_fill_all_columns_dry_run_populates_all_60_active_columns(webpage_kind: str) -> None:
+    bundle = wf.load_enterprise_bundle()
+    active_ids = {f["field_id"] for f in bundle["fields"] if f.get("is_active", True)}
+    assert len(active_ids) == 60
+
+    res = wf.run_pipeline(
+        content_type=webpage_kind,
+        webpage_kind=webpage_kind,
+        keyword="zero trust cloud governance",
+        location="United Kingdom",
+        site_description="Independent cloud security engineering consultancy for regulated UK enterprises.",
+        source_text="SOC 2 Type II readiness, Kubernetes network policy audits, and zero-trust IAM reviews.",
+        desired_outcome="book a technical architecture review",
+        dry_run=True,
+        fill_all_columns=True,
+    )
+    assert res["status"] == "PASS"
+    assert res["fill_all_columns"] is True
+    assert set(res["fields"].keys()) == active_ids
+    assert res["columns_filled"] == 60
+    empty_cols = [fid for fid in active_ids if res["fields"].get(fid) in (None, "", [], {})]
+    assert empty_cols == []
+
+
+def test_http_like_live_formula_mode_fills_60_without_false_insufficient_gates() -> None:
+    bundle = wf.load_enterprise_bundle()
+    active_ids = {f["field_id"] for f in bundle["fields"] if f.get("is_active", True)}
+    spy = _HttpLikeSpyExecutor(wf)
+
+    res = wf.run_pipeline(
+        content_type="Pricing Page",
+        webpage_kind="Pricing Page",
+        keyword="managed cloud finops pricing",
+        location="United Kingdom",
+        site_description="CloudOps Lab provides fixed-scope cloud cost audits and ongoing FinOps governance for UK SaaS teams.",
+        topic="pricing tiers, audit scope, ongoing governance fees",
+        desired_outcome="request a tailored FinOps pricing quote",
+        source_text=(
+            "We offer three engagement scopes: Baseline Audit, Continuous Governance, and Enterprise FinOps Advisory. "
+            "Every audit inspects AWS, GCP, and Azure billing exports, Kubernetes idle capacity, and commitment coverage. "
+            "Pricing is quote-driven based on cloud account count and monthly spend complexity."
+        ),
+        initial_inputs={"site_base_url": "https://cloudopslab.co.uk"},
+        dry_run=False,
+        executor=spy,
+        use_batching=False,
+        use_adaptive_routing=False,
+        max_workers=1,
+        max_repair_attempts=0,
+        fill_all_columns=True,
+    )
+
+    assert res["status"] == "PASS"
+    assert res["formula_mode"] is True
+    assert set(res["fields"].keys()) == active_ids
+    assert res["columns_filled"] == 60
+
+    # Gated columns must execute on the LLM (NOT short-circuited to INSUFFICIENT_*)
+    for fid in ("L2-901", "L2-102", "L4-904"):
+        assert fid in spy.called_ids, f"{fid} should have executed in formula mode"
+        out_txt = json.dumps(res["fields"][fid]) if isinstance(res["fields"][fid], dict) else str(res["fields"][fid])
+        assert not out_txt.strip().upper().startswith(("INSUFFICIENT_DATA", "INSUFFICIENT_EVIDENCE", "INSUFFICIENT_INPUT"))
+
+    assert "FORMULA MODE" in spy.prompts_by_id["L2-901"]
+    assert "Do NOT emit `INSUFFICIENT_DATA`" in spy.prompts_by_id["L2-901"]
+    assert "PROVIDED BRIEF FACTS" in spy.prompts_by_id["L4-904"]
+    assert "FORMULA MODE PROOF & METHODOLOGY GROUNDING" in spy.prompts_by_id["L4-904"]
+    assert "CloudOps Lab provides fixed-scope cloud cost audits" in spy.prompts_by_id["L4-904"]
+
+    l6_502 = res["fields"]["L6-502"]
+    assert l6_502["publish_status"] == "AWAITING_HUMAN_REVIEW"
+    ms = res["masterpiece_score"]
+    assert isinstance(ms, dict)
+    assert ms["composite_score"] >= 82.0
+
+
+def test_http_like_strict_gates_still_block_when_explicitly_requested() -> None:
+    spy = _HttpLikeSpyExecutor(wf)
+    res = wf.run_pipeline(
+        content_type="main_service_page",
+        keyword="industrial heat pump maintenance",
+        location="United Kingdom",
+        site_description="Commercial thermal systems contractor.",
+        start_stage=1,
+        end_stage=4,
+        dry_run=False,
+        executor=spy,
+        use_batching=False,
+        use_adaptive_routing=False,
+        max_workers=1,
+        max_repair_attempts=0,
+        strict_research_gate=True,
+        enforce_evidence_gate=True,
+        initial_inputs={"first_party_evidence": []},
+    )
+    assert "L2-901" not in spy.called_ids
+    assert "L4-904" not in spy.called_ids
+    assert res["fields"]["L2-901"]["status"] == "INSUFFICIENT_DATA"
+    assert res["fields"]["L4-904"] == "INSUFFICIENT_EVIDENCE"
+
+
+def test_excel_batch_3_diverse_kinds_fills_60_of_60_plus_3_summary_cols() -> None:
+    batch = excel.run_excel_batch(
+        rows=[
+            {
+                "webpage_kind": "Pricing Page",
+                "keyword": "managed soc pricing uk",
+                "site_description": "24/7 managed detection and response team for UK mid-market companies.",
+                "desired_outcome": "request a custom SOC quote",
+            },
+            {
+                "webpage_kind": "About Us Page",
+                "keyword": "about northbridge engineering",
+                "site_description": "Independent structural engineering consultancy serving northern England.",
+                "desired_outcome": "schedule a partner consultation",
+            },
+            {
+                "webpage_kind": "Informational Guide",
+                "keyword": "jct payment notice guide",
+                "site_description": "UK construction contract and adjudication advisory specialists.",
+                "desired_outcome": "download checklist and request review",
+            },
+        ],
+        dry_run=True,
+        fill_all_columns=True,
+        compile_deliverables_per_row=True,
+    )
+    assert batch["status"] == "PASS"
+    assert batch["column_count"] == 63
+    assert batch["active_field_count"] == 60
+    assert len(batch["row_deliverables"]) == 3
+    for rs in batch["resultsSummary"]:
+        assert rs["filled_column_count"] == 60
+    xlsx_bytes = base64.b64decode(batch["exported_xlsx_base64"].encode("ascii"))
+    parsed_rows = excel.read_xlsx_rows(xlsx_bytes)
+    assert len(parsed_rows) == 4  # 1 header + 3 data rows
+    assert len(parsed_rows[0]) == 63
+    for data_row in parsed_rows[1:]:
+        assert len(data_row) == 63
+        assert all(str(cell).strip() != "" for cell in data_row[:60])
+
+
+def test_server_generate_masterpiece_returns_60_filled_and_xlsx_export() -> None:
+    code, resp = srv.dispatch_request(
+        "POST",
+        "/v2/generate-masterpiece",
+        {
+            "webpage_kind": "About Us Page",
+            "keyword": "about acme robotics",
+            "location": "United Kingdom",
+            "site_description": "Acme Robotics builds industrial vision inspection stations for UK manufacturing lines.",
+            "desired_outcome": "book an engineering discovery call",
+            "dry_run": True,
+            "fill_all_columns": True,
+            "include_excel_export": True,
+        },
+    )
+    assert code == 200
+    assert resp["column_fill_summary"]["active_columns"] == 60
+    assert resp["column_fill_summary"]["filled_columns"] == 60
+    assert resp["column_fill_summary"]["empty_column_ids"] == []
+    assert resp["column_fill_summary"]["webpage_kind"] == "about_page"
+    exp = resp["excel_export"]
+    assert exp["column_count"] == 63
+    assert exp["filled_column_count"] == 60
+    xlsx_rows = excel.read_xlsx_rows(base64.b64decode(exp["exported_xlsx_base64"].encode("ascii")))
+    assert len(xlsx_rows) == 2
+    assert len(xlsx_rows[0]) == 63
+    assert all(str(c).strip() != "" for c in xlsx_rows[1][:60])
+
+
+def test_system_readiness_endpoint_count_preserved() -> None:
+    code, resp = srv.dispatch_request("GET", "/v2/system-readiness", {})
+    assert code == 200
+    assert resp["endpoint_count"] == 36
