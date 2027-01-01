@@ -21,6 +21,8 @@ param(
     [string]$VpcSubnet = "websites-run",
     [string]$ImageTag = "europe-west2-docker.pkg.dev/redbuilt-websites/costs-and-contracts/search-silo:latest",
     [string]$CorsOrigins = "https://costs-and-contracts-ibqp4epapq-nw.a.run.app,https://www.costsandcontracts.co.uk,https://costsandcontracts.co.uk",
+    [string]$PublicBaseUrl = "https://search-silo-api-236059093063.europe-west2.run.app",
+    [string]$BriefsPrefix = "gs://redbuilt-websites-search-silo/costs-and-contracts/",
     [switch]$SkipBuild,
     [switch]$RunSeed
 )
@@ -53,7 +55,7 @@ gcloud run deploy $ServiceName `
     --subnet=$VpcSubnet `
     --vpc-egress=private-ranges-only `
     --set-cloudsql-instances=$CloudSqlInstance `
-    --set-env-vars="^|^GCP_PROJECT=$ProjectId|VERTEX_PROJECT=$ProjectId|VERTEX_LOCATION=global|SEARCH_SILO_ENV=production|SEARCH_SILO_CORS_ORIGINS=$CorsOrigins" `
+    --set-env-vars="^|^GCP_PROJECT=$ProjectId|VERTEX_PROJECT=$ProjectId|VERTEX_LOCATION=global|SEARCH_SILO_ENV=production|PUBLIC_BASE_URL=$PublicBaseUrl|SEARCH_SILO_BRIEFS_PREFIX=$BriefsPrefix|SEARCH_SILO_CORS_ORIGINS=$CorsOrigins" `
     --set-secrets="SEARCH_SILO_DB=seo-silo-db-dsn:latest,SEARCH_SILO_API_TOKEN=seo-silo-api-token:latest,VAULT_ENCRYPTION_KEY=seo-silo-vault-key:latest,SESSION_SECRET_KEY=seo-silo-session-secret:latest,/config/sites.json=seo-silo-sites-config:latest" `
     --command="uvicorn" `
     --args="search_silo.api:app,--host,0.0.0.0,--port,8080" `

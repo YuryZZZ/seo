@@ -19,6 +19,9 @@
 - **Secret Manager Secrets:** `seo-silo-db-dsn`, `seo-silo-api-token`, `seo-silo-vault-key`, `seo-silo-session-secret`, `seo-silo-sites-config`
 - **Cloud Run Sizing & Compression:** `--memory=1Gi`, `--timeout=300`, `GZipMiddleware(minimum_size=1024)` enabled in `search_silo/api.py` so the uncapped `37.9 MB` `/content-pack` payload streams cleanly under Cloud Run's 32 MiB HTTP/1.1 response limit.
 - **CORS:** `SEARCH_SILO_CORS_ORIGINS` allows `https://costs-and-contracts-ibqp4epapq-nw.a.run.app`, `https://www.costsandcontracts.co.uk`, and `https://costsandcontracts.co.uk`.
+- **Canonical OAuth & Briefs Env:** `PUBLIC_BASE_URL=https://search-silo-api-236059093063.europe-west2.run.app` (ensures Studio displays exact HTTPS `redbuilt-websites` OAuth redirect URIs) and `SEARCH_SILO_BRIEFS_PREFIX=gs://redbuilt-websites-search-silo/costs-and-contracts/`.
+- **Coexisting Scheduled Runner in `redbuilt-websites`:** `search-silo` (`search-silo-app:v14`, `https://search-silo-ibqp4epapq-nw.a.run.app`) + Cloud Run Job `search-silo-run` + Cloud Scheduler `search-silo-hourly` (`3 * * * *`, `ENABLED`, verified `COMPLETE: 1 / 1` hourly).
+- **Optional Provider Secrets Already in `redbuilt-websites` Secret Manager:** `search-silo-bing-webmaster-api-key`, `search-silo-brave-search-api-key`, `search-silo-google-api-key`, `search-silo-google-client`, `search-silo-gemini-api-key`, `search-silo-deepseek-api-key`, `search-silo-openai-api-key`, `search-silo-perplexity-api-key`, `search-silo-stateless-llm-proxy-api-key`, `search-silo-apify-token`. *(Grant `roles/secretmanager.secretAccessor` to `costs-and-contracts@redbuilt-websites.iam.gserviceaccount.com` or save keys in the encrypted Studio Cloud SQL vault to enable them inside `search-silo-api`.)*
 
 ```powershell
 # Build image, deploy search-silo-api, and update search-silo-seed job

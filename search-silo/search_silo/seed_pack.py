@@ -296,7 +296,7 @@ def main(argv: list[str] | None = None) -> int:
     if not dsn:
         raise SystemExit("SEARCH_SILO_DB env var is required")
     res = seed_database(dsn, Path(args.bundle), force=args.force)
-    print(json.dumps(res, indent=2), flush=True)
+    print(json.dumps(res, indent=2, allow_nan=False), flush=True)
     return 0
 
 

@@ -138,7 +138,8 @@ COSTS_CONTRACTS_SITE = {
     "service": "UK Construction Adjudication",
 }
 COSTS_CONTRACTS_GCS_BRIEFS_PREFIX = (
-    "gs://leadenrich-a2b9d-search-silo-briefs/costs-and-contracts-30591337479.europe-west2.run.app/"
+    os.getenv("SEARCH_SILO_BRIEFS_PREFIX")
+    or "gs://redbuilt-websites-search-silo/costs-and-contracts/"
 )
 COSTS_CONTRACTS_ROADMAP = (
     {
