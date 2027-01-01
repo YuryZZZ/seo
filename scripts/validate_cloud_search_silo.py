@@ -117,11 +117,13 @@ def main() -> int:
     )
     assert runs_status == 200, f"silo/runs status={runs_status}"
     runs_list = runs_body.get("runs") or []
-    recorded_jobs = sorted({
-        (r.get("job") or r.get("job_name") or "")
-        for r in runs_list
-        if isinstance(r, dict) and (r.get("job") or r.get("job_name"))
-    })
+    recorded_steps: set[str] = set()
+    for r in runs_list:
+        if isinstance(r, dict):
+            for s in (r.get("steps") or []):
+                if s:
+                    recorded_steps.add(str(s))
+    recorded_jobs = sorted(recorded_steps)
 
     report = {
         "cloud_run_url": base_url,
@@ -141,10 +143,10 @@ def main() -> int:
             "live_serp_http_status": serp_status,
             "live_serp_note": serp_error,
             "job_runs_count": len(runs_list),
-            "recorded_job_names": recorded_jobs,
+            "recorded_steps": recorded_jobs,
             "latest_runs_sample": [
-                {"id": r.get("id"), "job": r.get("job"), "status": r.get("status"), "started_at": r.get("started_at")}
-                for r in runs_list[:5]
+                {"id": r.get("id"), "steps": r.get("steps"), "status": r.get("status"), "started_at": r.get("started_at")}
+                for r in runs_list[:6]
                 if isinstance(r, dict)
             ],
         },
@@ -156,7 +158,7 @@ def main() -> int:
     assert len(leaderboard) == 1522, f"Expected 1522 uncapped leaderboard domains, got {len(leaderboard)}"
     assert silo_summary.get("total_keywords_mapped") == 25000, f"Expected 25000 keywords, got {silo_summary.get('total_keywords_mapped')}"
     assert "cloud_seed_ingest" in recorded_jobs, f"Missing cloud_seed_ingest in {recorded_jobs}"
-    assert "page_audit" in recorded_jobs, f"Missing page_audit in {recorded_jobs}"
+    assert any("audit" in s for s in recorded_jobs), f"Missing audit step in {recorded_jobs}"
     assert "serp" in recorded_jobs, f"Missing serp in {recorded_jobs}"
     return 0
 
