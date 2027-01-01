@@ -1,0 +1,153 @@
+"""Live end-to-end validation of the deployed Cloud Run Search Silo service
+and Cloud SQL PostgreSQL persistence in GCP project `redbuilt-websites`.
+
+Fetches `seo-silo-api-token` in memory via gcloud Secret Manager (never printed).
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+DEFAULT_URL = "https://search-silo-api-236059093063.europe-west2.run.app"
+DEFAULT_PROJECT = "redbuilt-websites"
+DEFAULT_DOMAIN = "costsandcontracts.co.uk"
+
+
+def _fetch_api_token(project: str) -> str:
+    env = dict(os.environ)
+    env["CLOUDSDK_METRICS_REQUEST_ATTRIBUTION"] = (
+        "agent-skills/1.0 (skill:gcloud; plugin:google-cloud-developer)"
+    )
+    gcloud_exe = "gcloud.cmd" if os.name == "nt" else "gcloud"
+    proc = subprocess.run(
+        [
+            gcloud_exe,
+            "secrets",
+            "versions",
+            "access",
+            "latest",
+            "--secret=seo-silo-api-token",
+            f"--project={project}",
+            "--quiet",
+        ],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=True,
+    )
+    return proc.stdout.strip()
+
+
+def _http_get_json(url: str, token: str | None = None, timeout: int = 120) -> tuple[int, dict]:
+    headers = {"Accept": "application/json"}
+    if token:
+        headers["X-Silo-Token"] = token
+    req = urllib.request.Request(url, headers=headers, method="GET")
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        raw = resp.read().decode("utf-8")
+        return resp.status, json.loads(raw)
+
+
+def main() -> int:
+    base_url = (sys.argv[1] if len(sys.argv) > 1 else DEFAULT_URL).rstrip("/")
+    project = sys.argv[2] if len(sys.argv) > 2 else DEFAULT_PROJECT
+    domain = sys.argv[3] if len(sys.argv) > 3 else DEFAULT_DOMAIN
+
+    token = _fetch_api_token(project)
+    if not token:
+        print("ERROR: Could not retrieve API token from Secret Manager", file=sys.stderr)
+        return 1
+
+    # 1. Health
+    health_status, health_body = _http_get_json(f"{base_url}/health", timeout=30)
+    assert health_status == 200 and health_body.get("status") == "ok", f"Health failed: {health_body}"
+
+    # 2. Full uncapped Content Pack from Cloud SQL PostgreSQL
+    pack_status, pack = _http_get_json(
+        f"{base_url}/silo/site/{urllib.parse.quote(domain)}/content-pack",
+        token=token,
+        timeout=180,
+    )
+    assert pack_status == 200, f"content-pack status={pack_status}"
+    briefs = pack.get("content_briefs") or []
+    leaderboard = pack.get("leaderboard") or []
+    silo_summary = (pack.get("silo_map") or {}).get("summary") or {}
+    ai_engines = (pack.get("ai_citation_report") or {}).get("engines") or {}
+    google_ai_queries = (ai_engines.get("google_ai_search") or {}).get("queries", 0)
+
+    # 3. Site Developments summary from Cloud SQL PostgreSQL
+    dev_status, dev = _http_get_json(
+        f"{base_url}/silo/site/{urllib.parse.quote(domain)}/developments",
+        token=token,
+        timeout=180,
+    )
+    assert dev_status == 200, f"developments status={dev_status}"
+    dev_summary = dev.get("summary") or {}
+
+    # 4. Live DB-recording proof: run a live /audit and /serp, then inspect /silo/runs
+    audit_status, audit_body = _http_get_json(
+        f"{base_url}/audit?url={urllib.parse.quote('https://www.rics.org/')}&own_domain={urllib.parse.quote(domain)}",
+        token=token,
+        timeout=60,
+    )
+    serp_status = None
+    serp_error = None
+    try:
+        serp_status, _serp_body = _http_get_json(
+            f"{base_url}/serp?q={urllib.parse.quote('jct payment notice uk')}&engines=brave&own_domain={urllib.parse.quote(domain)}",
+            token=token,
+            timeout=60,
+        )
+    except urllib.error.HTTPError as exc:
+        serp_status = exc.code
+        serp_error = exc.read().decode("utf-8", errors="replace")[:200]
+
+    runs_status, runs_body = _http_get_json(
+        f"{base_url}/silo/runs?own_domain={urllib.parse.quote(domain)}&limit=15",
+        token=token,
+        timeout=60,
+    )
+    assert runs_status == 200, f"silo/runs status={runs_status}"
+    runs_list = runs_body.get("runs") or []
+    recorded_jobs = sorted({r.get("job_name") for r in runs_list if isinstance(r, dict)})
+
+    report = {
+        "cloud_run_url": base_url,
+        "gcp_project": project,
+        "domain": domain,
+        "health": health_body,
+        "content_pack": {
+            "briefs_count": len(briefs),
+            "leaderboard_domains_count": len(leaderboard),
+            "total_keywords_mapped": silo_summary.get("total_keywords_mapped"),
+            "google_ai_search_queries": google_ai_queries,
+        },
+        "developments_summary": dev_summary,
+        "live_db_recording_test": {
+            "live_audit_http_status": audit_status,
+            "live_audit_url": audit_body.get("url"),
+            "live_audit_word_count": audit_body.get("word_count"),
+            "live_serp_http_status": serp_status,
+            "live_serp_note": serp_error,
+            "job_runs_count": len(runs_list),
+            "recorded_job_names": recorded_jobs,
+        },
+    }
+    print(json.dumps(report, indent=2))
+
+    # Strict assertions
+    assert len(briefs) == 281, f"Expected 281 briefs, got {len(briefs)}"
+    assert len(leaderboard) == 1522, f"Expected 1522 uncapped leaderboard domains, got {len(leaderboard)}"
+    assert silo_summary.get("total_keywords_mapped") == 25000, f"Expected 25000 keywords, got {silo_summary.get('total_keywords_mapped')}"
+    assert "cloud_seed_ingest" in recorded_jobs, f"Missing cloud_seed_ingest in {recorded_jobs}"
+    assert "page_audit" in recorded_jobs, f"Missing page_audit in {recorded_jobs}"
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
