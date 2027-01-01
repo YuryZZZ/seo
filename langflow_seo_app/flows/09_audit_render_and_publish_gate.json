@@ -41,6 +41,7 @@
             "display_name": "L6-501 — Cross-Section Audit",
             "description": "Modular node L6_501_Cross_Section_Audit (CrossSectionAuditNode)",
             "template": {
+              "_type": "Component",
               "code": {
                 "type": "code",
                 "required": true,
@@ -51,6 +52,7 @@
                 "dynamic": false
               },
               "upstream_data": {
+                "_input_type": "DataInput",
                 "type": "other",
                 "required": true,
                 "show": true,
@@ -65,14 +67,33 @@
                 "dynamic": false
               }
             },
+            "field_order": [
+              "upstream_data"
+            ],
+            "custom_fields": {},
+            "conditional_paths": [],
+            "documentation": "",
+            "metadata": {},
+            "edited": true,
+            "beta": false,
+            "frozen": false,
+            "legacy": false,
+            "minimized": false,
+            "pinned": false,
+            "tool_mode": false,
+            "output_types": [
+              "Data"
+            ],
             "outputs": [
               {
                 "display_name": "audit_out",
                 "name": "audit_out",
+                "method": "run_audit",
                 "types": [
                   "Data"
                 ],
-                "selected": "Data"
+                "selected": "Data",
+                "cache": true
               }
             ],
             "base_classes": [
@@ -95,16 +116,18 @@
             "display_name": "L6-515 — multimodal_asset_production_queue",
             "description": "Modular node L6_515 (ColumnLLMNode)",
             "template": {
+              "_type": "Component",
               "code": {
                 "type": "code",
                 "required": true,
                 "show": true,
-                "value": "import json\nimport os\nimport re\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, MultilineInput, Output, StrInput\nfrom langflow.schema import Data\n\n\nclass ColumnLLMNode(Component):\n    display_name = \"Editable Column Node\"\n    description = (\n        \"Executes one column from the 60/236-column registry using editable system instruction, \"\n        \"dynamic prompt, approved LLM routing, and automatic hygiene checks.\"\n    )\n    icon = \"cpu\"\n    name = \"ColumnLLMNode\"\n\n    inputs = [\n        DataInput(name=\"upstream_data\", display_name=\"Upstream Flow State\", required=True),\n        StrInput(name=\"field_id\", display_name=\"Column Field ID\", value=\"\"),\n        StrInput(name=\"field_name\", display_name=\"Column Name\", value=\"\"),\n        StrInput(name=\"output_type\", display_name=\"Output Type (text/markdown/json)\", value=\"json\"),\n        StrInput(name=\"model_name\", display_name=\"Approved Primary Model\", value=\"deepseek-chat\"),\n        StrInput(name=\"fallback_model\", display_name=\"Approved Fallback Model\", value=\"deepseek-reasoner\"),\n        MultilineInput(name=\"system_instruction\", display_name=\"System Instruction\", value=\"\"),\n        MultilineInput(name=\"dynamic_prompt\", display_name=\"Dynamic Prompt Template\", value=\"\"),\n        BoolInput(name=\"is_deterministic\", display_name=\"Deterministic Tool Node (0 LLM)\", value=False),\n    ]\n\n    outputs = [Output(display_name=\"Updated Flow State\", name=\"state_out\", method=\"run_column\")]\n\n    def _assert_approved(self, model_id: str) -> str:\n        banned = {\"gemini-3.1-pro-preview\", \"gemini-3-flash-preview\", \"gemini-2.5-flash\", \"claude-haiku-5-5\"}\n        ml = str(model_id or \"\").strip().lower()\n        if not ml or ml in banned or \"legalai\" in ml or \"sft\" in ml:\n            raise ValueError(f\"Unapproved model blocked: {model_id!r}\")\n        return str(model_id).strip()\n\n    def _extract_json(self, raw: str):\n        s = raw.strip()\n        if s.startswith(\"```\"):\n            s = re.sub(r\"^```(?:json)?\\s*\", \"\", s, flags=re.I)\n            s = re.sub(r\"\\s*```$\", \"\", s)\n        try:\n            return json.loads(s)\n        except json.JSONDecodeError:\n            m = re.search(r\"(\\{[\\s\\S]*\\}|\\[[\\s\\S]*\\])\", s)\n            if not m:\n                raise\n            return json.loads(m.group(1))\n\n    def _call_llm(self, system_txt: str, prompt_txt: str, expect_json: bool) -> tuple[object, str]:\n        candidates = [self._assert_approved(self.model_name), self._assert_approved(self.fallback_model)]\n        for extra in (\"claude-sonnet-5-6\", \"deepseek-reasoner\"):\n            if extra not in candidates:\n                candidates.append(extra)\n        last_err = None\n        cur_prompt = prompt_txt\n        for m in candidates:\n            if m.startswith(\"claude\") and os.getenv(\"ANTHROPIC_API_KEY\"):\n                url = \"https://api.anthropic.com/v1/messages\"\n                body = {\"model\": m, \"max_tokens\": 32768, \"system\": system_txt, \"messages\": [{\"role\": \"user\", \"content\": cur_prompt}]}\n                hdrs = {\"x-api-key\": os.getenv(\"ANTHROPIC_API_KEY\", \"\"), \"anthropic-version\": \"2023-06-01\", \"Content-Type\": \"application/json\"}\n            elif m.startswith(\"deepseek\") and os.getenv(\"DEEPSEEK_API_KEY\"):\n                url = \"https://api.deepseek.com/chat/completions\"\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": system_txt}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json and m != \"deepseek-reasoner\":\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Authorization\": f\"Bearer {os.getenv('DEEPSEEK_API_KEY', '')}\", \"Content-Type\": \"application/json\"}\n            elif os.getenv(\"STATELESS_LLM_PROXY_URL\"):\n                base = os.getenv(\"STATELESS_LLM_PROXY_URL\", \"\").rstrip(\"/\")\n                url = f\"{base}/v1/chat/completions\" if not base.endswith(\"/chat/completions\") else base\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": system_txt}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json:\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Content-Type\": \"application/json\"}\n                if os.getenv(\"STATELESS_LLM_PROXY_API_KEY\"):\n                    hdrs[\"Authorization\"] = f\"Bearer {os.getenv('STATELESS_LLM_PROXY_API_KEY', '')}\"\n            else:\n                continue\n            try:\n                req = urllib.request.Request(url, data=json.dumps(body).encode(\"utf-8\"), headers=hdrs, method=\"POST\")\n                with urllib.request.urlopen(req, timeout=240) as resp:\n                    payload = json.loads(resp.read().decode(\"utf-8\"))\n                txt = (\n                    \"\".join(str(b.get(\"text\") or \"\") for b in payload.get(\"content\", []) if isinstance(b, dict))\n                    if m.startswith(\"claude\")\n                    else str(payload[\"choices\"][0][\"message\"][\"content\"] or \"\")\n                )\n                return (self._extract_json(txt) if expect_json else txt.strip()), m\n            except Exception as exc:\n                last_err = exc\n                if expect_json and isinstance(exc, (json.JSONDecodeError, ValueError)):\n                    cur_prompt = f\"{prompt_txt}\\n\\nFix invalid/truncated JSON ({exc}). Return ONE complete valid JSON object.\"\n        raise RuntimeError(f\"ColumnLLMNode {self.field_id} failed on all approved routes: {last_err}\")\n\n    def _deterministic_value(self, state: dict) -> object:\n        fid = str(self.field_id or \"\")\n        brief = state.get(\"brief\") or {}\n        fields = state.get(\"fields\") or {}\n        if fid == \"L1-902\":\n            return {\"status\": \"OK\", \"suppress_reactive_rewrites\": False, \"note\": \"No active core update window flagged.\"}\n        if fid == \"L4-909\":\n            text = \"\\n\\n\".join(str(fields.get(k) or \"\") for k in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"))\n            sents = [x.strip() for x in re.split(r\"(?<=[.!?])\\s+\", text) if x.strip()]\n            return {\"status\": \"OK\", \"sentence_count\": len(sents), \"word_count\": len(text.split())}\n        if fid == \"L6-515\":\n            present = [k for k in sorted(fields) if k.startswith(\"L5-\")]\n            return {\"status\": \"OK\", \"queued_media_fields\": present, \"count\": len(present)}\n        if fid == \"L6-901\":\n            return {\"status\": \"OK\", \"ssr_token_parity_target\": 0.99}\n        if fid == \"L6-902\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_NO_FIELD_RUM\"}\n        if fid == \"L6-903\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_AWAITING_STORE_EVENTS\"}\n        return {\"status\": \"OK\", \"field_id\": fid, \"keyword\": brief.get(\"main_keyword\", \"\")}\n\n    def run_column(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        fields = dict(state.get(\"fields\") or {})\n        meta = dict(state.get(\"model_used\") or {})\n        fid = str(self.field_id or \"\").strip()\n        if bool(self.is_deterministic):\n            fields[fid] = self._deterministic_value(state)\n            meta[fid] = \"python_stdlib_tool\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        brief = state.get(\"brief\") or {}\n        if bool(state.get(\"dry_run\")):\n            out_type = str(self.output_type or \"json\").lower()\n            if fid in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"):\n                n = int(fid[-1])\n                fields[fid] = f\"## Part {n:02d}: {self.field_name.replace('_', ' ').title()}\\n\\nStructured content for {brief.get('main_keyword', 'topic')} grounded in the supplied brief and {brief.get('engagement_flow_rule', '')}.\\n\"\n            elif fid == \"L4-301\":\n                fields[fid] = f\"{brief.get('main_keyword', 'Service').title()} | {brief.get('brand_name', 'Practice')}\"\n            elif fid == \"L4-302\":\n                fields[fid] = str(brief.get(\"overall_site_description\") or f\"Overview of {brief.get('main_keyword', 'service')}.\")[:155]\n            elif fid == \"L4-303\":\n                fields[fid] = re.sub(r\"[^a-z0-9]+\", \"-\", str(brief.get(\"main_keyword\") or \"page\").lower()).strip(\"-\")\n            elif fid == \"L3-904\":\n                fields[fid] = {\"headline\": brief.get(\"main_keyword\", \"Service\").title(), \"subheadline\": brief.get(\"overall_site_description\", \"\"), \"primary_cta\": \"Request Free Initial Enquiry\"}\n            elif fid == \"L3-905\":\n                fields[fid] = {\"summary\": \"Quote-driven fixed-scope offer stack.\", \"items\": [{\"slot\": \"primary_outcome\", \"copy\": \"Written fee proposal before any paid work begins.\"}, {\"slot\": \"primary_cta\", \"copy\": \"Request Free Initial Enquiry\"}, {\"slot\": \"scope_boundary\", \"copy\": \"Advisory support only; no guaranteed outcomes.\"}], \"risk_reversal_guarantee\": \"No obligation before you approve a written fee proposal.\"}\n            elif out_type in (\"text\", \"markdown\"):\n                fields[fid] = f\"Deterministic {fid} output for {brief.get('main_keyword', 'topic')}.\"\n            else:\n                fields[fid] = {\"summary\": f\"Deterministic {fid} ({self.field_name})\", \"items\": [{\"title\": self.field_name, \"detail\": str(brief.get(\"main_keyword\") or \"topic\")}]}\n            meta[fid] = \"dry_run\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        ctx_snippet = json.dumps({\"brief\": brief, \"available_fields\": {k: (v[:700] if isinstance(v, str) else str(v)[:700]) for k, v in fields.items()}}, ensure_ascii=False)\n        prompt_full = f\"{self.dynamic_prompt}\\n\\nSTRICT BRIEF & UPSTREAM CONTEXT:\\n{ctx_snippet}\"\n        expect_json = str(self.output_type or \"json\").lower() == \"json\"\n        val, used = self._call_llm(str(self.system_instruction or \"Follow instructions precisely.\"), prompt_full, expect_json)\n        fields[fid] = val\n        meta[fid] = used\n        state[\"fields\"], state[\"model_used\"] = fields, meta\n        return Data(data=state)\n",
+                "value": "import json\nimport os\nimport re\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, MultilineInput, Output, StrInput\nfrom langflow.schema import Data\n\n\nclass ColumnLLMNode(Component):\n    display_name = \"Editable Column Node\"\n    description = (\n        \"Executes one column from the 60/236-column registry using editable system instruction, \"\n        \"dynamic prompt, approved LLM routing, and automatic hygiene checks.\"\n    )\n    icon = \"cpu\"\n    name = \"ColumnLLMNode\"\n\n    inputs = [\n        DataInput(name=\"upstream_data\", display_name=\"Upstream Flow State\", required=True),\n        StrInput(name=\"field_id\", display_name=\"Column Field ID\", value=\"\"),\n        StrInput(name=\"field_name\", display_name=\"Column Name\", value=\"\"),\n        StrInput(name=\"output_type\", display_name=\"Output Type (text/markdown/json)\", value=\"json\"),\n        StrInput(name=\"model_name\", display_name=\"Approved Primary Model\", value=\"deepseek-chat\"),\n        StrInput(name=\"fallback_model\", display_name=\"Approved Fallback Model\", value=\"deepseek-reasoner\"),\n        MultilineInput(name=\"system_instruction\", display_name=\"System Instruction\", value=\"\"),\n        MultilineInput(name=\"dynamic_prompt\", display_name=\"Dynamic Prompt Template\", value=\"\"),\n        BoolInput(name=\"is_deterministic\", display_name=\"Deterministic Tool Node (0 LLM)\", value=False),\n    ]\n\n    outputs = [Output(display_name=\"Updated Flow State\", name=\"state_out\", method=\"run_column\")]\n\n    def _assert_approved(self, model_id: str) -> str:\n        banned = {\"gemini-3.1-pro-preview\", \"gemini-3-flash-preview\", \"gemini-2.5-flash\", \"claude-haiku-5-5\"}\n        ml = str(model_id or \"\").strip().lower()\n        if not ml or ml in banned or \"legalai\" in ml or \"sft\" in ml:\n            raise ValueError(f\"Unapproved model blocked: {model_id!r}\")\n        return str(model_id).strip()\n\n    def _extract_json(self, raw: str):\n        s = raw.strip()\n        if s.startswith(\"```\"):\n            s = re.sub(r\"^```(?:json)?\\s*\", \"\", s, flags=re.I)\n            s = re.sub(r\"\\s*```$\", \"\", s)\n        try:\n            return json.loads(s)\n        except json.JSONDecodeError:\n            m = re.search(r\"(\\{[\\s\\S]*\\}|\\[[\\s\\S]*\\])\", s)\n            if not m:\n                raise\n            return json.loads(m.group(1))\n\n    def _call_llm(self, system_txt: str, prompt_txt: str, expect_json: bool) -> tuple[object, str]:\n        candidates = [self._assert_approved(self.model_name), self._assert_approved(self.fallback_model)]\n        for extra in (\"claude-sonnet-5-6\", \"deepseek-reasoner\"):\n            if extra not in candidates:\n                candidates.append(extra)\n        last_err = None\n        cur_prompt = prompt_txt\n        for m in candidates:\n            sys_msg = system_txt\n            if expect_json and \"json\" not in f\"{system_txt}\\n{cur_prompt}\".lower():\n                sys_msg = f\"{system_txt}\\n\\nReturn valid JSON only.\"\n            if m.startswith(\"claude\") and os.getenv(\"ANTHROPIC_API_KEY\"):\n                url = \"https://api.anthropic.com/v1/messages\"\n                body = {\"model\": m, \"max_tokens\": 32768, \"system\": sys_msg, \"messages\": [{\"role\": \"user\", \"content\": cur_prompt}]}\n                hdrs = {\"x-api-key\": os.getenv(\"ANTHROPIC_API_KEY\", \"\"), \"anthropic-version\": \"2023-06-01\", \"Content-Type\": \"application/json\"}\n            elif m.startswith(\"deepseek\") and os.getenv(\"DEEPSEEK_API_KEY\"):\n                url = \"https://api.deepseek.com/chat/completions\"\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": sys_msg}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json and m != \"deepseek-reasoner\":\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Authorization\": f\"Bearer {os.getenv('DEEPSEEK_API_KEY', '')}\", \"Content-Type\": \"application/json\"}\n            elif os.getenv(\"STATELESS_LLM_PROXY_URL\"):\n                base = os.getenv(\"STATELESS_LLM_PROXY_URL\", \"\").rstrip(\"/\")\n                url = f\"{base}/v1/chat/completions\" if not base.endswith(\"/chat/completions\") else base\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": sys_msg}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json:\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Content-Type\": \"application/json\"}\n                if os.getenv(\"STATELESS_LLM_PROXY_API_KEY\"):\n                    hdrs[\"Authorization\"] = f\"Bearer {os.getenv('STATELESS_LLM_PROXY_API_KEY', '')}\"\n            else:\n                continue\n            try:\n                req = urllib.request.Request(url, data=json.dumps(body).encode(\"utf-8\"), headers=hdrs, method=\"POST\")\n                with urllib.request.urlopen(req, timeout=240) as resp:\n                    payload = json.loads(resp.read().decode(\"utf-8\"))\n                txt = (\n                    \"\".join(str(b.get(\"text\") or \"\") for b in payload.get(\"content\", []) if isinstance(b, dict))\n                    if m.startswith(\"claude\")\n                    else str(payload[\"choices\"][0][\"message\"][\"content\"] or \"\")\n                )\n                return (self._extract_json(txt) if expect_json else txt.strip()), m\n            except Exception as exc:\n                last_err = exc\n                if expect_json and isinstance(exc, (json.JSONDecodeError, ValueError)):\n                    cur_prompt = f\"{prompt_txt}\\n\\nFix invalid/truncated JSON ({exc}). Return ONE complete valid JSON object.\"\n        raise RuntimeError(f\"ColumnLLMNode {self.field_id} failed on all approved routes: {last_err}\")\n\n    def _deterministic_value(self, state: dict) -> object:\n        fid = str(self.field_id or \"\")\n        brief = state.get(\"brief\") or {}\n        fields = state.get(\"fields\") or {}\n        if fid == \"L1-902\":\n            return {\"status\": \"OK\", \"suppress_reactive_rewrites\": False, \"note\": \"No active core update window flagged.\"}\n        if fid == \"L4-909\":\n            text = \"\\n\\n\".join(str(fields.get(k) or \"\") for k in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"))\n            sents = [x.strip() for x in re.split(r\"(?<=[.!?])\\s+\", text) if x.strip()]\n            return {\"status\": \"OK\", \"sentence_count\": len(sents), \"word_count\": len(text.split())}\n        if fid == \"L6-515\":\n            present = [k for k in sorted(fields) if k.startswith(\"L5-\")]\n            return {\"status\": \"OK\", \"queued_media_fields\": present, \"count\": len(present)}\n        if fid == \"L6-901\":\n            return {\"status\": \"OK\", \"ssr_token_parity_target\": 0.99}\n        if fid == \"L6-902\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_NO_FIELD_RUM\"}\n        if fid == \"L6-903\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_AWAITING_STORE_EVENTS\"}\n        return {\"status\": \"OK\", \"field_id\": fid, \"keyword\": brief.get(\"main_keyword\", \"\")}\n\n    def run_column(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        fields = dict(state.get(\"fields\") or {})\n        meta = dict(state.get(\"model_used\") or {})\n        fid = str(self.field_id or \"\").strip()\n        if bool(self.is_deterministic):\n            fields[fid] = self._deterministic_value(state)\n            meta[fid] = \"python_stdlib_tool\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        brief = state.get(\"brief\") or {}\n        if bool(state.get(\"dry_run\")):\n            out_type = str(self.output_type or \"json\").lower()\n            if fid in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"):\n                n = int(fid[-1])\n                fields[fid] = f\"## Part {n:02d}: {self.field_name.replace('_', ' ').title()}\\n\\nStructured content for {brief.get('main_keyword', 'topic')} grounded in the supplied brief and {brief.get('engagement_flow_rule', '')}.\\n\"\n            elif fid == \"L4-301\":\n                fields[fid] = f\"{brief.get('main_keyword', 'Service').title()} | {brief.get('brand_name', 'Practice')}\"\n            elif fid == \"L4-302\":\n                fields[fid] = str(brief.get(\"overall_site_description\") or f\"Overview of {brief.get('main_keyword', 'service')}.\")[:155]\n            elif fid == \"L4-303\":\n                fields[fid] = re.sub(r\"[^a-z0-9]+\", \"-\", str(brief.get(\"main_keyword\") or \"page\").lower()).strip(\"-\")\n            elif fid == \"L3-904\":\n                fields[fid] = {\"headline\": brief.get(\"main_keyword\", \"Service\").title(), \"subheadline\": brief.get(\"overall_site_description\", \"\"), \"primary_cta\": \"Request Free Initial Enquiry\"}\n            elif fid == \"L3-905\":\n                fields[fid] = {\"summary\": \"Quote-driven fixed-scope offer stack.\", \"items\": [{\"slot\": \"primary_outcome\", \"copy\": \"Written fee proposal before any paid work begins.\"}, {\"slot\": \"primary_cta\", \"copy\": \"Request Free Initial Enquiry\"}, {\"slot\": \"scope_boundary\", \"copy\": \"Advisory support only; no guaranteed outcomes.\"}], \"risk_reversal_guarantee\": \"No obligation before you approve a written fee proposal.\"}\n            elif out_type in (\"text\", \"markdown\"):\n                fields[fid] = f\"Deterministic {fid} output for {brief.get('main_keyword', 'topic')}.\"\n            else:\n                fields[fid] = {\"summary\": f\"Deterministic {fid} ({self.field_name})\", \"items\": [{\"title\": self.field_name, \"detail\": str(brief.get(\"main_keyword\") or \"topic\")}]}\n            meta[fid] = \"dry_run\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        ctx_snippet = json.dumps({\"brief\": brief, \"available_fields\": {k: (v[:700] if isinstance(v, str) else str(v)[:700]) for k, v in fields.items()}}, ensure_ascii=False)\n        meta_rule = (\n            \"\\nSTRICT SINGLE-LINE OUTPUT: Return ONLY one plain-text line with zero markdown, quotes, or commentary.\"\n            if fid in (\"L4-301\", \"L4-302\")\n            else \"\"\n        )\n        prompt_full = (\n            f\"{self.dynamic_prompt}\\n\"\n            f\"ENGAGEMENT RULE: {brief.get('engagement_flow_rule', '')}\\n\"\n            \"SCOPE FIDELITY: Reference ONLY the contract forms, statutes, services, and facts stated in the brief.\"\n            f\"{meta_rule}\\n\\n\"\n            f\"STRICT BRIEF & UPSTREAM CONTEXT:\\n{ctx_snippet}\"\n        )\n        expect_json = str(self.output_type or \"json\").lower() == \"json\"\n        val, used = self._call_llm(str(self.system_instruction or \"Follow instructions precisely.\"), prompt_full, expect_json)\n        if fid in (\"L4-301\", \"L4-302\") and isinstance(val, str):\n            val = next((ln.strip().strip('\"\\'*#` ') for ln in val.splitlines() if ln.strip()), val.strip())\n            if re.match(r\"^(?:title|meta\\s+description|seo\\s+title)\\s*:\\s*\", val, re.I):\n                val = re.sub(r\"^(?:title|meta\\s+description|seo\\s+title)\\s*:\\s*\", \"\", val, flags=re.I).strip().strip('\"\\'')\n        fields[fid] = val\n        meta[fid] = used\n        state[\"fields\"], state[\"model_used\"] = fields, meta\n        return Data(data=state)\n",
                 "name": "code",
                 "advanced": true,
                 "dynamic": false
               },
               "upstream_data": {
+                "_input_type": "DataInput",
                 "type": "other",
                 "required": true,
                 "show": true,
@@ -119,6 +142,7 @@
                 "dynamic": false
               },
               "field_id": {
+                "_input_type": "StrInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -133,6 +157,7 @@
                 "dynamic": false
               },
               "field_name": {
+                "_input_type": "StrInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -147,6 +172,7 @@
                 "dynamic": false
               },
               "output_type": {
+                "_input_type": "StrInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -161,6 +187,7 @@
                 "dynamic": false
               },
               "model_name": {
+                "_input_type": "StrInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -175,6 +202,7 @@
                 "dynamic": false
               },
               "fallback_model": {
+                "_input_type": "StrInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -189,6 +217,7 @@
                 "dynamic": false
               },
               "system_instruction": {
+                "_input_type": "MultilineInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -203,6 +232,7 @@
                 "dynamic": false
               },
               "dynamic_prompt": {
+                "_input_type": "MultilineInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -217,6 +247,7 @@
                 "dynamic": false
               },
               "is_deterministic": {
+                "_input_type": "BoolInput",
                 "type": "bool",
                 "required": false,
                 "show": true,
@@ -229,14 +260,41 @@
                 "dynamic": false
               }
             },
+            "field_order": [
+              "upstream_data",
+              "field_id",
+              "field_name",
+              "output_type",
+              "model_name",
+              "fallback_model",
+              "system_instruction",
+              "dynamic_prompt",
+              "is_deterministic"
+            ],
+            "custom_fields": {},
+            "conditional_paths": [],
+            "documentation": "",
+            "metadata": {},
+            "edited": true,
+            "beta": false,
+            "frozen": false,
+            "legacy": false,
+            "minimized": false,
+            "pinned": false,
+            "tool_mode": false,
+            "output_types": [
+              "Data"
+            ],
             "outputs": [
               {
                 "display_name": "state_out",
                 "name": "state_out",
+                "method": "run_column",
                 "types": [
                   "Data"
                 ],
-                "selected": "Data"
+                "selected": "Data",
+                "cache": true
               }
             ],
             "base_classes": [
@@ -259,16 +317,18 @@
             "display_name": "L6-901 — ssr_raw_html_parity_check",
             "description": "Modular node L6_901 (ColumnLLMNode)",
             "template": {
+              "_type": "Component",
               "code": {
                 "type": "code",
                 "required": true,
                 "show": true,
-                "value": "import json\nimport os\nimport re\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, MultilineInput, Output, StrInput\nfrom langflow.schema import Data\n\n\nclass ColumnLLMNode(Component):\n    display_name = \"Editable Column Node\"\n    description = (\n        \"Executes one column from the 60/236-column registry using editable system instruction, \"\n        \"dynamic prompt, approved LLM routing, and automatic hygiene checks.\"\n    )\n    icon = \"cpu\"\n    name = \"ColumnLLMNode\"\n\n    inputs = [\n        DataInput(name=\"upstream_data\", display_name=\"Upstream Flow State\", required=True),\n        StrInput(name=\"field_id\", display_name=\"Column Field ID\", value=\"\"),\n        StrInput(name=\"field_name\", display_name=\"Column Name\", value=\"\"),\n        StrInput(name=\"output_type\", display_name=\"Output Type (text/markdown/json)\", value=\"json\"),\n        StrInput(name=\"model_name\", display_name=\"Approved Primary Model\", value=\"deepseek-chat\"),\n        StrInput(name=\"fallback_model\", display_name=\"Approved Fallback Model\", value=\"deepseek-reasoner\"),\n        MultilineInput(name=\"system_instruction\", display_name=\"System Instruction\", value=\"\"),\n        MultilineInput(name=\"dynamic_prompt\", display_name=\"Dynamic Prompt Template\", value=\"\"),\n        BoolInput(name=\"is_deterministic\", display_name=\"Deterministic Tool Node (0 LLM)\", value=False),\n    ]\n\n    outputs = [Output(display_name=\"Updated Flow State\", name=\"state_out\", method=\"run_column\")]\n\n    def _assert_approved(self, model_id: str) -> str:\n        banned = {\"gemini-3.1-pro-preview\", \"gemini-3-flash-preview\", \"gemini-2.5-flash\", \"claude-haiku-5-5\"}\n        ml = str(model_id or \"\").strip().lower()\n        if not ml or ml in banned or \"legalai\" in ml or \"sft\" in ml:\n            raise ValueError(f\"Unapproved model blocked: {model_id!r}\")\n        return str(model_id).strip()\n\n    def _extract_json(self, raw: str):\n        s = raw.strip()\n        if s.startswith(\"```\"):\n            s = re.sub(r\"^```(?:json)?\\s*\", \"\", s, flags=re.I)\n            s = re.sub(r\"\\s*```$\", \"\", s)\n        try:\n            return json.loads(s)\n        except json.JSONDecodeError:\n            m = re.search(r\"(\\{[\\s\\S]*\\}|\\[[\\s\\S]*\\])\", s)\n            if not m:\n                raise\n            return json.loads(m.group(1))\n\n    def _call_llm(self, system_txt: str, prompt_txt: str, expect_json: bool) -> tuple[object, str]:\n        candidates = [self._assert_approved(self.model_name), self._assert_approved(self.fallback_model)]\n        for extra in (\"claude-sonnet-5-6\", \"deepseek-reasoner\"):\n            if extra not in candidates:\n                candidates.append(extra)\n        last_err = None\n        cur_prompt = prompt_txt\n        for m in candidates:\n            if m.startswith(\"claude\") and os.getenv(\"ANTHROPIC_API_KEY\"):\n                url = \"https://api.anthropic.com/v1/messages\"\n                body = {\"model\": m, \"max_tokens\": 32768, \"system\": system_txt, \"messages\": [{\"role\": \"user\", \"content\": cur_prompt}]}\n                hdrs = {\"x-api-key\": os.getenv(\"ANTHROPIC_API_KEY\", \"\"), \"anthropic-version\": \"2023-06-01\", \"Content-Type\": \"application/json\"}\n            elif m.startswith(\"deepseek\") and os.getenv(\"DEEPSEEK_API_KEY\"):\n                url = \"https://api.deepseek.com/chat/completions\"\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": system_txt}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json and m != \"deepseek-reasoner\":\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Authorization\": f\"Bearer {os.getenv('DEEPSEEK_API_KEY', '')}\", \"Content-Type\": \"application/json\"}\n            elif os.getenv(\"STATELESS_LLM_PROXY_URL\"):\n                base = os.getenv(\"STATELESS_LLM_PROXY_URL\", \"\").rstrip(\"/\")\n                url = f\"{base}/v1/chat/completions\" if not base.endswith(\"/chat/completions\") else base\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": system_txt}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json:\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Content-Type\": \"application/json\"}\n                if os.getenv(\"STATELESS_LLM_PROXY_API_KEY\"):\n                    hdrs[\"Authorization\"] = f\"Bearer {os.getenv('STATELESS_LLM_PROXY_API_KEY', '')}\"\n            else:\n                continue\n            try:\n                req = urllib.request.Request(url, data=json.dumps(body).encode(\"utf-8\"), headers=hdrs, method=\"POST\")\n                with urllib.request.urlopen(req, timeout=240) as resp:\n                    payload = json.loads(resp.read().decode(\"utf-8\"))\n                txt = (\n                    \"\".join(str(b.get(\"text\") or \"\") for b in payload.get(\"content\", []) if isinstance(b, dict))\n                    if m.startswith(\"claude\")\n                    else str(payload[\"choices\"][0][\"message\"][\"content\"] or \"\")\n                )\n                return (self._extract_json(txt) if expect_json else txt.strip()), m\n            except Exception as exc:\n                last_err = exc\n                if expect_json and isinstance(exc, (json.JSONDecodeError, ValueError)):\n                    cur_prompt = f\"{prompt_txt}\\n\\nFix invalid/truncated JSON ({exc}). Return ONE complete valid JSON object.\"\n        raise RuntimeError(f\"ColumnLLMNode {self.field_id} failed on all approved routes: {last_err}\")\n\n    def _deterministic_value(self, state: dict) -> object:\n        fid = str(self.field_id or \"\")\n        brief = state.get(\"brief\") or {}\n        fields = state.get(\"fields\") or {}\n        if fid == \"L1-902\":\n            return {\"status\": \"OK\", \"suppress_reactive_rewrites\": False, \"note\": \"No active core update window flagged.\"}\n        if fid == \"L4-909\":\n            text = \"\\n\\n\".join(str(fields.get(k) or \"\") for k in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"))\n            sents = [x.strip() for x in re.split(r\"(?<=[.!?])\\s+\", text) if x.strip()]\n            return {\"status\": \"OK\", \"sentence_count\": len(sents), \"word_count\": len(text.split())}\n        if fid == \"L6-515\":\n            present = [k for k in sorted(fields) if k.startswith(\"L5-\")]\n            return {\"status\": \"OK\", \"queued_media_fields\": present, \"count\": len(present)}\n        if fid == \"L6-901\":\n            return {\"status\": \"OK\", \"ssr_token_parity_target\": 0.99}\n        if fid == \"L6-902\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_NO_FIELD_RUM\"}\n        if fid == \"L6-903\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_AWAITING_STORE_EVENTS\"}\n        return {\"status\": \"OK\", \"field_id\": fid, \"keyword\": brief.get(\"main_keyword\", \"\")}\n\n    def run_column(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        fields = dict(state.get(\"fields\") or {})\n        meta = dict(state.get(\"model_used\") or {})\n        fid = str(self.field_id or \"\").strip()\n        if bool(self.is_deterministic):\n            fields[fid] = self._deterministic_value(state)\n            meta[fid] = \"python_stdlib_tool\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        brief = state.get(\"brief\") or {}\n        if bool(state.get(\"dry_run\")):\n            out_type = str(self.output_type or \"json\").lower()\n            if fid in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"):\n                n = int(fid[-1])\n                fields[fid] = f\"## Part {n:02d}: {self.field_name.replace('_', ' ').title()}\\n\\nStructured content for {brief.get('main_keyword', 'topic')} grounded in the supplied brief and {brief.get('engagement_flow_rule', '')}.\\n\"\n            elif fid == \"L4-301\":\n                fields[fid] = f\"{brief.get('main_keyword', 'Service').title()} | {brief.get('brand_name', 'Practice')}\"\n            elif fid == \"L4-302\":\n                fields[fid] = str(brief.get(\"overall_site_description\") or f\"Overview of {brief.get('main_keyword', 'service')}.\")[:155]\n            elif fid == \"L4-303\":\n                fields[fid] = re.sub(r\"[^a-z0-9]+\", \"-\", str(brief.get(\"main_keyword\") or \"page\").lower()).strip(\"-\")\n            elif fid == \"L3-904\":\n                fields[fid] = {\"headline\": brief.get(\"main_keyword\", \"Service\").title(), \"subheadline\": brief.get(\"overall_site_description\", \"\"), \"primary_cta\": \"Request Free Initial Enquiry\"}\n            elif fid == \"L3-905\":\n                fields[fid] = {\"summary\": \"Quote-driven fixed-scope offer stack.\", \"items\": [{\"slot\": \"primary_outcome\", \"copy\": \"Written fee proposal before any paid work begins.\"}, {\"slot\": \"primary_cta\", \"copy\": \"Request Free Initial Enquiry\"}, {\"slot\": \"scope_boundary\", \"copy\": \"Advisory support only; no guaranteed outcomes.\"}], \"risk_reversal_guarantee\": \"No obligation before you approve a written fee proposal.\"}\n            elif out_type in (\"text\", \"markdown\"):\n                fields[fid] = f\"Deterministic {fid} output for {brief.get('main_keyword', 'topic')}.\"\n            else:\n                fields[fid] = {\"summary\": f\"Deterministic {fid} ({self.field_name})\", \"items\": [{\"title\": self.field_name, \"detail\": str(brief.get(\"main_keyword\") or \"topic\")}]}\n            meta[fid] = \"dry_run\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        ctx_snippet = json.dumps({\"brief\": brief, \"available_fields\": {k: (v[:700] if isinstance(v, str) else str(v)[:700]) for k, v in fields.items()}}, ensure_ascii=False)\n        prompt_full = f\"{self.dynamic_prompt}\\n\\nSTRICT BRIEF & UPSTREAM CONTEXT:\\n{ctx_snippet}\"\n        expect_json = str(self.output_type or \"json\").lower() == \"json\"\n        val, used = self._call_llm(str(self.system_instruction or \"Follow instructions precisely.\"), prompt_full, expect_json)\n        fields[fid] = val\n        meta[fid] = used\n        state[\"fields\"], state[\"model_used\"] = fields, meta\n        return Data(data=state)\n",
+                "value": "import json\nimport os\nimport re\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, MultilineInput, Output, StrInput\nfrom langflow.schema import Data\n\n\nclass ColumnLLMNode(Component):\n    display_name = \"Editable Column Node\"\n    description = (\n        \"Executes one column from the 60/236-column registry using editable system instruction, \"\n        \"dynamic prompt, approved LLM routing, and automatic hygiene checks.\"\n    )\n    icon = \"cpu\"\n    name = \"ColumnLLMNode\"\n\n    inputs = [\n        DataInput(name=\"upstream_data\", display_name=\"Upstream Flow State\", required=True),\n        StrInput(name=\"field_id\", display_name=\"Column Field ID\", value=\"\"),\n        StrInput(name=\"field_name\", display_name=\"Column Name\", value=\"\"),\n        StrInput(name=\"output_type\", display_name=\"Output Type (text/markdown/json)\", value=\"json\"),\n        StrInput(name=\"model_name\", display_name=\"Approved Primary Model\", value=\"deepseek-chat\"),\n        StrInput(name=\"fallback_model\", display_name=\"Approved Fallback Model\", value=\"deepseek-reasoner\"),\n        MultilineInput(name=\"system_instruction\", display_name=\"System Instruction\", value=\"\"),\n        MultilineInput(name=\"dynamic_prompt\", display_name=\"Dynamic Prompt Template\", value=\"\"),\n        BoolInput(name=\"is_deterministic\", display_name=\"Deterministic Tool Node (0 LLM)\", value=False),\n    ]\n\n    outputs = [Output(display_name=\"Updated Flow State\", name=\"state_out\", method=\"run_column\")]\n\n    def _assert_approved(self, model_id: str) -> str:\n        banned = {\"gemini-3.1-pro-preview\", \"gemini-3-flash-preview\", \"gemini-2.5-flash\", \"claude-haiku-5-5\"}\n        ml = str(model_id or \"\").strip().lower()\n        if not ml or ml in banned or \"legalai\" in ml or \"sft\" in ml:\n            raise ValueError(f\"Unapproved model blocked: {model_id!r}\")\n        return str(model_id).strip()\n\n    def _extract_json(self, raw: str):\n        s = raw.strip()\n        if s.startswith(\"```\"):\n            s = re.sub(r\"^```(?:json)?\\s*\", \"\", s, flags=re.I)\n            s = re.sub(r\"\\s*```$\", \"\", s)\n        try:\n            return json.loads(s)\n        except json.JSONDecodeError:\n            m = re.search(r\"(\\{[\\s\\S]*\\}|\\[[\\s\\S]*\\])\", s)\n            if not m:\n                raise\n            return json.loads(m.group(1))\n\n    def _call_llm(self, system_txt: str, prompt_txt: str, expect_json: bool) -> tuple[object, str]:\n        candidates = [self._assert_approved(self.model_name), self._assert_approved(self.fallback_model)]\n        for extra in (\"claude-sonnet-5-6\", \"deepseek-reasoner\"):\n            if extra not in candidates:\n                candidates.append(extra)\n        last_err = None\n        cur_prompt = prompt_txt\n        for m in candidates:\n            sys_msg = system_txt\n            if expect_json and \"json\" not in f\"{system_txt}\\n{cur_prompt}\".lower():\n                sys_msg = f\"{system_txt}\\n\\nReturn valid JSON only.\"\n            if m.startswith(\"claude\") and os.getenv(\"ANTHROPIC_API_KEY\"):\n                url = \"https://api.anthropic.com/v1/messages\"\n                body = {\"model\": m, \"max_tokens\": 32768, \"system\": sys_msg, \"messages\": [{\"role\": \"user\", \"content\": cur_prompt}]}\n                hdrs = {\"x-api-key\": os.getenv(\"ANTHROPIC_API_KEY\", \"\"), \"anthropic-version\": \"2023-06-01\", \"Content-Type\": \"application/json\"}\n            elif m.startswith(\"deepseek\") and os.getenv(\"DEEPSEEK_API_KEY\"):\n                url = \"https://api.deepseek.com/chat/completions\"\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": sys_msg}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json and m != \"deepseek-reasoner\":\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Authorization\": f\"Bearer {os.getenv('DEEPSEEK_API_KEY', '')}\", \"Content-Type\": \"application/json\"}\n            elif os.getenv(\"STATELESS_LLM_PROXY_URL\"):\n                base = os.getenv(\"STATELESS_LLM_PROXY_URL\", \"\").rstrip(\"/\")\n                url = f\"{base}/v1/chat/completions\" if not base.endswith(\"/chat/completions\") else base\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": sys_msg}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json:\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Content-Type\": \"application/json\"}\n                if os.getenv(\"STATELESS_LLM_PROXY_API_KEY\"):\n                    hdrs[\"Authorization\"] = f\"Bearer {os.getenv('STATELESS_LLM_PROXY_API_KEY', '')}\"\n            else:\n                continue\n            try:\n                req = urllib.request.Request(url, data=json.dumps(body).encode(\"utf-8\"), headers=hdrs, method=\"POST\")\n                with urllib.request.urlopen(req, timeout=240) as resp:\n                    payload = json.loads(resp.read().decode(\"utf-8\"))\n                txt = (\n                    \"\".join(str(b.get(\"text\") or \"\") for b in payload.get(\"content\", []) if isinstance(b, dict))\n                    if m.startswith(\"claude\")\n                    else str(payload[\"choices\"][0][\"message\"][\"content\"] or \"\")\n                )\n                return (self._extract_json(txt) if expect_json else txt.strip()), m\n            except Exception as exc:\n                last_err = exc\n                if expect_json and isinstance(exc, (json.JSONDecodeError, ValueError)):\n                    cur_prompt = f\"{prompt_txt}\\n\\nFix invalid/truncated JSON ({exc}). Return ONE complete valid JSON object.\"\n        raise RuntimeError(f\"ColumnLLMNode {self.field_id} failed on all approved routes: {last_err}\")\n\n    def _deterministic_value(self, state: dict) -> object:\n        fid = str(self.field_id or \"\")\n        brief = state.get(\"brief\") or {}\n        fields = state.get(\"fields\") or {}\n        if fid == \"L1-902\":\n            return {\"status\": \"OK\", \"suppress_reactive_rewrites\": False, \"note\": \"No active core update window flagged.\"}\n        if fid == \"L4-909\":\n            text = \"\\n\\n\".join(str(fields.get(k) or \"\") for k in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"))\n            sents = [x.strip() for x in re.split(r\"(?<=[.!?])\\s+\", text) if x.strip()]\n            return {\"status\": \"OK\", \"sentence_count\": len(sents), \"word_count\": len(text.split())}\n        if fid == \"L6-515\":\n            present = [k for k in sorted(fields) if k.startswith(\"L5-\")]\n            return {\"status\": \"OK\", \"queued_media_fields\": present, \"count\": len(present)}\n        if fid == \"L6-901\":\n            return {\"status\": \"OK\", \"ssr_token_parity_target\": 0.99}\n        if fid == \"L6-902\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_NO_FIELD_RUM\"}\n        if fid == \"L6-903\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_AWAITING_STORE_EVENTS\"}\n        return {\"status\": \"OK\", \"field_id\": fid, \"keyword\": brief.get(\"main_keyword\", \"\")}\n\n    def run_column(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        fields = dict(state.get(\"fields\") or {})\n        meta = dict(state.get(\"model_used\") or {})\n        fid = str(self.field_id or \"\").strip()\n        if bool(self.is_deterministic):\n            fields[fid] = self._deterministic_value(state)\n            meta[fid] = \"python_stdlib_tool\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        brief = state.get(\"brief\") or {}\n        if bool(state.get(\"dry_run\")):\n            out_type = str(self.output_type or \"json\").lower()\n            if fid in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"):\n                n = int(fid[-1])\n                fields[fid] = f\"## Part {n:02d}: {self.field_name.replace('_', ' ').title()}\\n\\nStructured content for {brief.get('main_keyword', 'topic')} grounded in the supplied brief and {brief.get('engagement_flow_rule', '')}.\\n\"\n            elif fid == \"L4-301\":\n                fields[fid] = f\"{brief.get('main_keyword', 'Service').title()} | {brief.get('brand_name', 'Practice')}\"\n            elif fid == \"L4-302\":\n                fields[fid] = str(brief.get(\"overall_site_description\") or f\"Overview of {brief.get('main_keyword', 'service')}.\")[:155]\n            elif fid == \"L4-303\":\n                fields[fid] = re.sub(r\"[^a-z0-9]+\", \"-\", str(brief.get(\"main_keyword\") or \"page\").lower()).strip(\"-\")\n            elif fid == \"L3-904\":\n                fields[fid] = {\"headline\": brief.get(\"main_keyword\", \"Service\").title(), \"subheadline\": brief.get(\"overall_site_description\", \"\"), \"primary_cta\": \"Request Free Initial Enquiry\"}\n            elif fid == \"L3-905\":\n                fields[fid] = {\"summary\": \"Quote-driven fixed-scope offer stack.\", \"items\": [{\"slot\": \"primary_outcome\", \"copy\": \"Written fee proposal before any paid work begins.\"}, {\"slot\": \"primary_cta\", \"copy\": \"Request Free Initial Enquiry\"}, {\"slot\": \"scope_boundary\", \"copy\": \"Advisory support only; no guaranteed outcomes.\"}], \"risk_reversal_guarantee\": \"No obligation before you approve a written fee proposal.\"}\n            elif out_type in (\"text\", \"markdown\"):\n                fields[fid] = f\"Deterministic {fid} output for {brief.get('main_keyword', 'topic')}.\"\n            else:\n                fields[fid] = {\"summary\": f\"Deterministic {fid} ({self.field_name})\", \"items\": [{\"title\": self.field_name, \"detail\": str(brief.get(\"main_keyword\") or \"topic\")}]}\n            meta[fid] = \"dry_run\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        ctx_snippet = json.dumps({\"brief\": brief, \"available_fields\": {k: (v[:700] if isinstance(v, str) else str(v)[:700]) for k, v in fields.items()}}, ensure_ascii=False)\n        meta_rule = (\n            \"\\nSTRICT SINGLE-LINE OUTPUT: Return ONLY one plain-text line with zero markdown, quotes, or commentary.\"\n            if fid in (\"L4-301\", \"L4-302\")\n            else \"\"\n        )\n        prompt_full = (\n            f\"{self.dynamic_prompt}\\n\"\n            f\"ENGAGEMENT RULE: {brief.get('engagement_flow_rule', '')}\\n\"\n            \"SCOPE FIDELITY: Reference ONLY the contract forms, statutes, services, and facts stated in the brief.\"\n            f\"{meta_rule}\\n\\n\"\n            f\"STRICT BRIEF & UPSTREAM CONTEXT:\\n{ctx_snippet}\"\n        )\n        expect_json = str(self.output_type or \"json\").lower() == \"json\"\n        val, used = self._call_llm(str(self.system_instruction or \"Follow instructions precisely.\"), prompt_full, expect_json)\n        if fid in (\"L4-301\", \"L4-302\") and isinstance(val, str):\n            val = next((ln.strip().strip('\"\\'*#` ') for ln in val.splitlines() if ln.strip()), val.strip())\n            if re.match(r\"^(?:title|meta\\s+description|seo\\s+title)\\s*:\\s*\", val, re.I):\n                val = re.sub(r\"^(?:title|meta\\s+description|seo\\s+title)\\s*:\\s*\", \"\", val, flags=re.I).strip().strip('\"\\'')\n        fields[fid] = val\n        meta[fid] = used\n        state[\"fields\"], state[\"model_used\"] = fields, meta\n        return Data(data=state)\n",
                 "name": "code",
                 "advanced": true,
                 "dynamic": false
               },
               "upstream_data": {
+                "_input_type": "DataInput",
                 "type": "other",
                 "required": true,
                 "show": true,
@@ -283,6 +343,7 @@
                 "dynamic": false
               },
               "field_id": {
+                "_input_type": "StrInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -297,6 +358,7 @@
                 "dynamic": false
               },
               "field_name": {
+                "_input_type": "StrInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -311,6 +373,7 @@
                 "dynamic": false
               },
               "output_type": {
+                "_input_type": "StrInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -325,6 +388,7 @@
                 "dynamic": false
               },
               "model_name": {
+                "_input_type": "StrInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -339,6 +403,7 @@
                 "dynamic": false
               },
               "fallback_model": {
+                "_input_type": "StrInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -353,6 +418,7 @@
                 "dynamic": false
               },
               "system_instruction": {
+                "_input_type": "MultilineInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -367,6 +433,7 @@
                 "dynamic": false
               },
               "dynamic_prompt": {
+                "_input_type": "MultilineInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -381,6 +448,7 @@
                 "dynamic": false
               },
               "is_deterministic": {
+                "_input_type": "BoolInput",
                 "type": "bool",
                 "required": false,
                 "show": true,
@@ -393,14 +461,41 @@
                 "dynamic": false
               }
             },
+            "field_order": [
+              "upstream_data",
+              "field_id",
+              "field_name",
+              "output_type",
+              "model_name",
+              "fallback_model",
+              "system_instruction",
+              "dynamic_prompt",
+              "is_deterministic"
+            ],
+            "custom_fields": {},
+            "conditional_paths": [],
+            "documentation": "",
+            "metadata": {},
+            "edited": true,
+            "beta": false,
+            "frozen": false,
+            "legacy": false,
+            "minimized": false,
+            "pinned": false,
+            "tool_mode": false,
+            "output_types": [
+              "Data"
+            ],
             "outputs": [
               {
                 "display_name": "state_out",
                 "name": "state_out",
+                "method": "run_column",
                 "types": [
                   "Data"
                 ],
-                "selected": "Data"
+                "selected": "Data",
+                "cache": true
               }
             ],
             "base_classes": [
@@ -423,16 +518,18 @@
             "display_name": "L6-902 — cwv_field_p75_bundle",
             "description": "Modular node L6_902 (ColumnLLMNode)",
             "template": {
+              "_type": "Component",
               "code": {
                 "type": "code",
                 "required": true,
                 "show": true,
-                "value": "import json\nimport os\nimport re\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, MultilineInput, Output, StrInput\nfrom langflow.schema import Data\n\n\nclass ColumnLLMNode(Component):\n    display_name = \"Editable Column Node\"\n    description = (\n        \"Executes one column from the 60/236-column registry using editable system instruction, \"\n        \"dynamic prompt, approved LLM routing, and automatic hygiene checks.\"\n    )\n    icon = \"cpu\"\n    name = \"ColumnLLMNode\"\n\n    inputs = [\n        DataInput(name=\"upstream_data\", display_name=\"Upstream Flow State\", required=True),\n        StrInput(name=\"field_id\", display_name=\"Column Field ID\", value=\"\"),\n        StrInput(name=\"field_name\", display_name=\"Column Name\", value=\"\"),\n        StrInput(name=\"output_type\", display_name=\"Output Type (text/markdown/json)\", value=\"json\"),\n        StrInput(name=\"model_name\", display_name=\"Approved Primary Model\", value=\"deepseek-chat\"),\n        StrInput(name=\"fallback_model\", display_name=\"Approved Fallback Model\", value=\"deepseek-reasoner\"),\n        MultilineInput(name=\"system_instruction\", display_name=\"System Instruction\", value=\"\"),\n        MultilineInput(name=\"dynamic_prompt\", display_name=\"Dynamic Prompt Template\", value=\"\"),\n        BoolInput(name=\"is_deterministic\", display_name=\"Deterministic Tool Node (0 LLM)\", value=False),\n    ]\n\n    outputs = [Output(display_name=\"Updated Flow State\", name=\"state_out\", method=\"run_column\")]\n\n    def _assert_approved(self, model_id: str) -> str:\n        banned = {\"gemini-3.1-pro-preview\", \"gemini-3-flash-preview\", \"gemini-2.5-flash\", \"claude-haiku-5-5\"}\n        ml = str(model_id or \"\").strip().lower()\n        if not ml or ml in banned or \"legalai\" in ml or \"sft\" in ml:\n            raise ValueError(f\"Unapproved model blocked: {model_id!r}\")\n        return str(model_id).strip()\n\n    def _extract_json(self, raw: str):\n        s = raw.strip()\n        if s.startswith(\"```\"):\n            s = re.sub(r\"^```(?:json)?\\s*\", \"\", s, flags=re.I)\n            s = re.sub(r\"\\s*```$\", \"\", s)\n        try:\n            return json.loads(s)\n        except json.JSONDecodeError:\n            m = re.search(r\"(\\{[\\s\\S]*\\}|\\[[\\s\\S]*\\])\", s)\n            if not m:\n                raise\n            return json.loads(m.group(1))\n\n    def _call_llm(self, system_txt: str, prompt_txt: str, expect_json: bool) -> tuple[object, str]:\n        candidates = [self._assert_approved(self.model_name), self._assert_approved(self.fallback_model)]\n        for extra in (\"claude-sonnet-5-6\", \"deepseek-reasoner\"):\n            if extra not in candidates:\n                candidates.append(extra)\n        last_err = None\n        cur_prompt = prompt_txt\n        for m in candidates:\n            if m.startswith(\"claude\") and os.getenv(\"ANTHROPIC_API_KEY\"):\n                url = \"https://api.anthropic.com/v1/messages\"\n                body = {\"model\": m, \"max_tokens\": 32768, \"system\": system_txt, \"messages\": [{\"role\": \"user\", \"content\": cur_prompt}]}\n                hdrs = {\"x-api-key\": os.getenv(\"ANTHROPIC_API_KEY\", \"\"), \"anthropic-version\": \"2023-06-01\", \"Content-Type\": \"application/json\"}\n            elif m.startswith(\"deepseek\") and os.getenv(\"DEEPSEEK_API_KEY\"):\n                url = \"https://api.deepseek.com/chat/completions\"\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": system_txt}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json and m != \"deepseek-reasoner\":\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Authorization\": f\"Bearer {os.getenv('DEEPSEEK_API_KEY', '')}\", \"Content-Type\": \"application/json\"}\n            elif os.getenv(\"STATELESS_LLM_PROXY_URL\"):\n                base = os.getenv(\"STATELESS_LLM_PROXY_URL\", \"\").rstrip(\"/\")\n                url = f\"{base}/v1/chat/completions\" if not base.endswith(\"/chat/completions\") else base\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": system_txt}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json:\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Content-Type\": \"application/json\"}\n                if os.getenv(\"STATELESS_LLM_PROXY_API_KEY\"):\n                    hdrs[\"Authorization\"] = f\"Bearer {os.getenv('STATELESS_LLM_PROXY_API_KEY', '')}\"\n            else:\n                continue\n            try:\n                req = urllib.request.Request(url, data=json.dumps(body).encode(\"utf-8\"), headers=hdrs, method=\"POST\")\n                with urllib.request.urlopen(req, timeout=240) as resp:\n                    payload = json.loads(resp.read().decode(\"utf-8\"))\n                txt = (\n                    \"\".join(str(b.get(\"text\") or \"\") for b in payload.get(\"content\", []) if isinstance(b, dict))\n                    if m.startswith(\"claude\")\n                    else str(payload[\"choices\"][0][\"message\"][\"content\"] or \"\")\n                )\n                return (self._extract_json(txt) if expect_json else txt.strip()), m\n            except Exception as exc:\n                last_err = exc\n                if expect_json and isinstance(exc, (json.JSONDecodeError, ValueError)):\n                    cur_prompt = f\"{prompt_txt}\\n\\nFix invalid/truncated JSON ({exc}). Return ONE complete valid JSON object.\"\n        raise RuntimeError(f\"ColumnLLMNode {self.field_id} failed on all approved routes: {last_err}\")\n\n    def _deterministic_value(self, state: dict) -> object:\n        fid = str(self.field_id or \"\")\n        brief = state.get(\"brief\") or {}\n        fields = state.get(\"fields\") or {}\n        if fid == \"L1-902\":\n            return {\"status\": \"OK\", \"suppress_reactive_rewrites\": False, \"note\": \"No active core update window flagged.\"}\n        if fid == \"L4-909\":\n            text = \"\\n\\n\".join(str(fields.get(k) or \"\") for k in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"))\n            sents = [x.strip() for x in re.split(r\"(?<=[.!?])\\s+\", text) if x.strip()]\n            return {\"status\": \"OK\", \"sentence_count\": len(sents), \"word_count\": len(text.split())}\n        if fid == \"L6-515\":\n            present = [k for k in sorted(fields) if k.startswith(\"L5-\")]\n            return {\"status\": \"OK\", \"queued_media_fields\": present, \"count\": len(present)}\n        if fid == \"L6-901\":\n            return {\"status\": \"OK\", \"ssr_token_parity_target\": 0.99}\n        if fid == \"L6-902\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_NO_FIELD_RUM\"}\n        if fid == \"L6-903\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_AWAITING_STORE_EVENTS\"}\n        return {\"status\": \"OK\", \"field_id\": fid, \"keyword\": brief.get(\"main_keyword\", \"\")}\n\n    def run_column(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        fields = dict(state.get(\"fields\") or {})\n        meta = dict(state.get(\"model_used\") or {})\n        fid = str(self.field_id or \"\").strip()\n        if bool(self.is_deterministic):\n            fields[fid] = self._deterministic_value(state)\n            meta[fid] = \"python_stdlib_tool\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        brief = state.get(\"brief\") or {}\n        if bool(state.get(\"dry_run\")):\n            out_type = str(self.output_type or \"json\").lower()\n            if fid in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"):\n                n = int(fid[-1])\n                fields[fid] = f\"## Part {n:02d}: {self.field_name.replace('_', ' ').title()}\\n\\nStructured content for {brief.get('main_keyword', 'topic')} grounded in the supplied brief and {brief.get('engagement_flow_rule', '')}.\\n\"\n            elif fid == \"L4-301\":\n                fields[fid] = f\"{brief.get('main_keyword', 'Service').title()} | {brief.get('brand_name', 'Practice')}\"\n            elif fid == \"L4-302\":\n                fields[fid] = str(brief.get(\"overall_site_description\") or f\"Overview of {brief.get('main_keyword', 'service')}.\")[:155]\n            elif fid == \"L4-303\":\n                fields[fid] = re.sub(r\"[^a-z0-9]+\", \"-\", str(brief.get(\"main_keyword\") or \"page\").lower()).strip(\"-\")\n            elif fid == \"L3-904\":\n                fields[fid] = {\"headline\": brief.get(\"main_keyword\", \"Service\").title(), \"subheadline\": brief.get(\"overall_site_description\", \"\"), \"primary_cta\": \"Request Free Initial Enquiry\"}\n            elif fid == \"L3-905\":\n                fields[fid] = {\"summary\": \"Quote-driven fixed-scope offer stack.\", \"items\": [{\"slot\": \"primary_outcome\", \"copy\": \"Written fee proposal before any paid work begins.\"}, {\"slot\": \"primary_cta\", \"copy\": \"Request Free Initial Enquiry\"}, {\"slot\": \"scope_boundary\", \"copy\": \"Advisory support only; no guaranteed outcomes.\"}], \"risk_reversal_guarantee\": \"No obligation before you approve a written fee proposal.\"}\n            elif out_type in (\"text\", \"markdown\"):\n                fields[fid] = f\"Deterministic {fid} output for {brief.get('main_keyword', 'topic')}.\"\n            else:\n                fields[fid] = {\"summary\": f\"Deterministic {fid} ({self.field_name})\", \"items\": [{\"title\": self.field_name, \"detail\": str(brief.get(\"main_keyword\") or \"topic\")}]}\n            meta[fid] = \"dry_run\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        ctx_snippet = json.dumps({\"brief\": brief, \"available_fields\": {k: (v[:700] if isinstance(v, str) else str(v)[:700]) for k, v in fields.items()}}, ensure_ascii=False)\n        prompt_full = f\"{self.dynamic_prompt}\\n\\nSTRICT BRIEF & UPSTREAM CONTEXT:\\n{ctx_snippet}\"\n        expect_json = str(self.output_type or \"json\").lower() == \"json\"\n        val, used = self._call_llm(str(self.system_instruction or \"Follow instructions precisely.\"), prompt_full, expect_json)\n        fields[fid] = val\n        meta[fid] = used\n        state[\"fields\"], state[\"model_used\"] = fields, meta\n        return Data(data=state)\n",
+                "value": "import json\nimport os\nimport re\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, MultilineInput, Output, StrInput\nfrom langflow.schema import Data\n\n\nclass ColumnLLMNode(Component):\n    display_name = \"Editable Column Node\"\n    description = (\n        \"Executes one column from the 60/236-column registry using editable system instruction, \"\n        \"dynamic prompt, approved LLM routing, and automatic hygiene checks.\"\n    )\n    icon = \"cpu\"\n    name = \"ColumnLLMNode\"\n\n    inputs = [\n        DataInput(name=\"upstream_data\", display_name=\"Upstream Flow State\", required=True),\n        StrInput(name=\"field_id\", display_name=\"Column Field ID\", value=\"\"),\n        StrInput(name=\"field_name\", display_name=\"Column Name\", value=\"\"),\n        StrInput(name=\"output_type\", display_name=\"Output Type (text/markdown/json)\", value=\"json\"),\n        StrInput(name=\"model_name\", display_name=\"Approved Primary Model\", value=\"deepseek-chat\"),\n        StrInput(name=\"fallback_model\", display_name=\"Approved Fallback Model\", value=\"deepseek-reasoner\"),\n        MultilineInput(name=\"system_instruction\", display_name=\"System Instruction\", value=\"\"),\n        MultilineInput(name=\"dynamic_prompt\", display_name=\"Dynamic Prompt Template\", value=\"\"),\n        BoolInput(name=\"is_deterministic\", display_name=\"Deterministic Tool Node (0 LLM)\", value=False),\n    ]\n\n    outputs = [Output(display_name=\"Updated Flow State\", name=\"state_out\", method=\"run_column\")]\n\n    def _assert_approved(self, model_id: str) -> str:\n        banned = {\"gemini-3.1-pro-preview\", \"gemini-3-flash-preview\", \"gemini-2.5-flash\", \"claude-haiku-5-5\"}\n        ml = str(model_id or \"\").strip().lower()\n        if not ml or ml in banned or \"legalai\" in ml or \"sft\" in ml:\n            raise ValueError(f\"Unapproved model blocked: {model_id!r}\")\n        return str(model_id).strip()\n\n    def _extract_json(self, raw: str):\n        s = raw.strip()\n        if s.startswith(\"```\"):\n            s = re.sub(r\"^```(?:json)?\\s*\", \"\", s, flags=re.I)\n            s = re.sub(r\"\\s*```$\", \"\", s)\n        try:\n            return json.loads(s)\n        except json.JSONDecodeError:\n            m = re.search(r\"(\\{[\\s\\S]*\\}|\\[[\\s\\S]*\\])\", s)\n            if not m:\n                raise\n            return json.loads(m.group(1))\n\n    def _call_llm(self, system_txt: str, prompt_txt: str, expect_json: bool) -> tuple[object, str]:\n        candidates = [self._assert_approved(self.model_name), self._assert_approved(self.fallback_model)]\n        for extra in (\"claude-sonnet-5-6\", \"deepseek-reasoner\"):\n            if extra not in candidates:\n                candidates.append(extra)\n        last_err = None\n        cur_prompt = prompt_txt\n        for m in candidates:\n            sys_msg = system_txt\n            if expect_json and \"json\" not in f\"{system_txt}\\n{cur_prompt}\".lower():\n                sys_msg = f\"{system_txt}\\n\\nReturn valid JSON only.\"\n            if m.startswith(\"claude\") and os.getenv(\"ANTHROPIC_API_KEY\"):\n                url = \"https://api.anthropic.com/v1/messages\"\n                body = {\"model\": m, \"max_tokens\": 32768, \"system\": sys_msg, \"messages\": [{\"role\": \"user\", \"content\": cur_prompt}]}\n                hdrs = {\"x-api-key\": os.getenv(\"ANTHROPIC_API_KEY\", \"\"), \"anthropic-version\": \"2023-06-01\", \"Content-Type\": \"application/json\"}\n            elif m.startswith(\"deepseek\") and os.getenv(\"DEEPSEEK_API_KEY\"):\n                url = \"https://api.deepseek.com/chat/completions\"\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": sys_msg}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json and m != \"deepseek-reasoner\":\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Authorization\": f\"Bearer {os.getenv('DEEPSEEK_API_KEY', '')}\", \"Content-Type\": \"application/json\"}\n            elif os.getenv(\"STATELESS_LLM_PROXY_URL\"):\n                base = os.getenv(\"STATELESS_LLM_PROXY_URL\", \"\").rstrip(\"/\")\n                url = f\"{base}/v1/chat/completions\" if not base.endswith(\"/chat/completions\") else base\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": sys_msg}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json:\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Content-Type\": \"application/json\"}\n                if os.getenv(\"STATELESS_LLM_PROXY_API_KEY\"):\n                    hdrs[\"Authorization\"] = f\"Bearer {os.getenv('STATELESS_LLM_PROXY_API_KEY', '')}\"\n            else:\n                continue\n            try:\n                req = urllib.request.Request(url, data=json.dumps(body).encode(\"utf-8\"), headers=hdrs, method=\"POST\")\n                with urllib.request.urlopen(req, timeout=240) as resp:\n                    payload = json.loads(resp.read().decode(\"utf-8\"))\n                txt = (\n                    \"\".join(str(b.get(\"text\") or \"\") for b in payload.get(\"content\", []) if isinstance(b, dict))\n                    if m.startswith(\"claude\")\n                    else str(payload[\"choices\"][0][\"message\"][\"content\"] or \"\")\n                )\n                return (self._extract_json(txt) if expect_json else txt.strip()), m\n            except Exception as exc:\n                last_err = exc\n                if expect_json and isinstance(exc, (json.JSONDecodeError, ValueError)):\n                    cur_prompt = f\"{prompt_txt}\\n\\nFix invalid/truncated JSON ({exc}). Return ONE complete valid JSON object.\"\n        raise RuntimeError(f\"ColumnLLMNode {self.field_id} failed on all approved routes: {last_err}\")\n\n    def _deterministic_value(self, state: dict) -> object:\n        fid = str(self.field_id or \"\")\n        brief = state.get(\"brief\") or {}\n        fields = state.get(\"fields\") or {}\n        if fid == \"L1-902\":\n            return {\"status\": \"OK\", \"suppress_reactive_rewrites\": False, \"note\": \"No active core update window flagged.\"}\n        if fid == \"L4-909\":\n            text = \"\\n\\n\".join(str(fields.get(k) or \"\") for k in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"))\n            sents = [x.strip() for x in re.split(r\"(?<=[.!?])\\s+\", text) if x.strip()]\n            return {\"status\": \"OK\", \"sentence_count\": len(sents), \"word_count\": len(text.split())}\n        if fid == \"L6-515\":\n            present = [k for k in sorted(fields) if k.startswith(\"L5-\")]\n            return {\"status\": \"OK\", \"queued_media_fields\": present, \"count\": len(present)}\n        if fid == \"L6-901\":\n            return {\"status\": \"OK\", \"ssr_token_parity_target\": 0.99}\n        if fid == \"L6-902\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_NO_FIELD_RUM\"}\n        if fid == \"L6-903\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_AWAITING_STORE_EVENTS\"}\n        return {\"status\": \"OK\", \"field_id\": fid, \"keyword\": brief.get(\"main_keyword\", \"\")}\n\n    def run_column(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        fields = dict(state.get(\"fields\") or {})\n        meta = dict(state.get(\"model_used\") or {})\n        fid = str(self.field_id or \"\").strip()\n        if bool(self.is_deterministic):\n            fields[fid] = self._deterministic_value(state)\n            meta[fid] = \"python_stdlib_tool\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        brief = state.get(\"brief\") or {}\n        if bool(state.get(\"dry_run\")):\n            out_type = str(self.output_type or \"json\").lower()\n            if fid in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"):\n                n = int(fid[-1])\n                fields[fid] = f\"## Part {n:02d}: {self.field_name.replace('_', ' ').title()}\\n\\nStructured content for {brief.get('main_keyword', 'topic')} grounded in the supplied brief and {brief.get('engagement_flow_rule', '')}.\\n\"\n            elif fid == \"L4-301\":\n                fields[fid] = f\"{brief.get('main_keyword', 'Service').title()} | {brief.get('brand_name', 'Practice')}\"\n            elif fid == \"L4-302\":\n                fields[fid] = str(brief.get(\"overall_site_description\") or f\"Overview of {brief.get('main_keyword', 'service')}.\")[:155]\n            elif fid == \"L4-303\":\n                fields[fid] = re.sub(r\"[^a-z0-9]+\", \"-\", str(brief.get(\"main_keyword\") or \"page\").lower()).strip(\"-\")\n            elif fid == \"L3-904\":\n                fields[fid] = {\"headline\": brief.get(\"main_keyword\", \"Service\").title(), \"subheadline\": brief.get(\"overall_site_description\", \"\"), \"primary_cta\": \"Request Free Initial Enquiry\"}\n            elif fid == \"L3-905\":\n                fields[fid] = {\"summary\": \"Quote-driven fixed-scope offer stack.\", \"items\": [{\"slot\": \"primary_outcome\", \"copy\": \"Written fee proposal before any paid work begins.\"}, {\"slot\": \"primary_cta\", \"copy\": \"Request Free Initial Enquiry\"}, {\"slot\": \"scope_boundary\", \"copy\": \"Advisory support only; no guaranteed outcomes.\"}], \"risk_reversal_guarantee\": \"No obligation before you approve a written fee proposal.\"}\n            elif out_type in (\"text\", \"markdown\"):\n                fields[fid] = f\"Deterministic {fid} output for {brief.get('main_keyword', 'topic')}.\"\n            else:\n                fields[fid] = {\"summary\": f\"Deterministic {fid} ({self.field_name})\", \"items\": [{\"title\": self.field_name, \"detail\": str(brief.get(\"main_keyword\") or \"topic\")}]}\n            meta[fid] = \"dry_run\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        ctx_snippet = json.dumps({\"brief\": brief, \"available_fields\": {k: (v[:700] if isinstance(v, str) else str(v)[:700]) for k, v in fields.items()}}, ensure_ascii=False)\n        meta_rule = (\n            \"\\nSTRICT SINGLE-LINE OUTPUT: Return ONLY one plain-text line with zero markdown, quotes, or commentary.\"\n            if fid in (\"L4-301\", \"L4-302\")\n            else \"\"\n        )\n        prompt_full = (\n            f\"{self.dynamic_prompt}\\n\"\n            f\"ENGAGEMENT RULE: {brief.get('engagement_flow_rule', '')}\\n\"\n            \"SCOPE FIDELITY: Reference ONLY the contract forms, statutes, services, and facts stated in the brief.\"\n            f\"{meta_rule}\\n\\n\"\n            f\"STRICT BRIEF & UPSTREAM CONTEXT:\\n{ctx_snippet}\"\n        )\n        expect_json = str(self.output_type or \"json\").lower() == \"json\"\n        val, used = self._call_llm(str(self.system_instruction or \"Follow instructions precisely.\"), prompt_full, expect_json)\n        if fid in (\"L4-301\", \"L4-302\") and isinstance(val, str):\n            val = next((ln.strip().strip('\"\\'*#` ') for ln in val.splitlines() if ln.strip()), val.strip())\n            if re.match(r\"^(?:title|meta\\s+description|seo\\s+title)\\s*:\\s*\", val, re.I):\n                val = re.sub(r\"^(?:title|meta\\s+description|seo\\s+title)\\s*:\\s*\", \"\", val, flags=re.I).strip().strip('\"\\'')\n        fields[fid] = val\n        meta[fid] = used\n        state[\"fields\"], state[\"model_used\"] = fields, meta\n        return Data(data=state)\n",
                 "name": "code",
                 "advanced": true,
                 "dynamic": false
               },
               "upstream_data": {
+                "_input_type": "DataInput",
                 "type": "other",
                 "required": true,
                 "show": true,
@@ -447,6 +544,7 @@
                 "dynamic": false
               },
               "field_id": {
+                "_input_type": "StrInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -461,6 +559,7 @@
                 "dynamic": false
               },
               "field_name": {
+                "_input_type": "StrInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -475,6 +574,7 @@
                 "dynamic": false
               },
               "output_type": {
+                "_input_type": "StrInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -489,6 +589,7 @@
                 "dynamic": false
               },
               "model_name": {
+                "_input_type": "StrInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -503,6 +604,7 @@
                 "dynamic": false
               },
               "fallback_model": {
+                "_input_type": "StrInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -517,6 +619,7 @@
                 "dynamic": false
               },
               "system_instruction": {
+                "_input_type": "MultilineInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -531,6 +634,7 @@
                 "dynamic": false
               },
               "dynamic_prompt": {
+                "_input_type": "MultilineInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -545,6 +649,7 @@
                 "dynamic": false
               },
               "is_deterministic": {
+                "_input_type": "BoolInput",
                 "type": "bool",
                 "required": false,
                 "show": true,
@@ -557,14 +662,41 @@
                 "dynamic": false
               }
             },
+            "field_order": [
+              "upstream_data",
+              "field_id",
+              "field_name",
+              "output_type",
+              "model_name",
+              "fallback_model",
+              "system_instruction",
+              "dynamic_prompt",
+              "is_deterministic"
+            ],
+            "custom_fields": {},
+            "conditional_paths": [],
+            "documentation": "",
+            "metadata": {},
+            "edited": true,
+            "beta": false,
+            "frozen": false,
+            "legacy": false,
+            "minimized": false,
+            "pinned": false,
+            "tool_mode": false,
+            "output_types": [
+              "Data"
+            ],
             "outputs": [
               {
                 "display_name": "state_out",
                 "name": "state_out",
+                "method": "run_column",
                 "types": [
                   "Data"
                 ],
-                "selected": "Data"
+                "selected": "Data",
+                "cache": true
               }
             ],
             "base_classes": [
@@ -587,16 +719,18 @@
             "display_name": "L6-903 — shopify_web_pixel_audit",
             "description": "Modular node L6_903 (ColumnLLMNode)",
             "template": {
+              "_type": "Component",
               "code": {
                 "type": "code",
                 "required": true,
                 "show": true,
-                "value": "import json\nimport os\nimport re\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, MultilineInput, Output, StrInput\nfrom langflow.schema import Data\n\n\nclass ColumnLLMNode(Component):\n    display_name = \"Editable Column Node\"\n    description = (\n        \"Executes one column from the 60/236-column registry using editable system instruction, \"\n        \"dynamic prompt, approved LLM routing, and automatic hygiene checks.\"\n    )\n    icon = \"cpu\"\n    name = \"ColumnLLMNode\"\n\n    inputs = [\n        DataInput(name=\"upstream_data\", display_name=\"Upstream Flow State\", required=True),\n        StrInput(name=\"field_id\", display_name=\"Column Field ID\", value=\"\"),\n        StrInput(name=\"field_name\", display_name=\"Column Name\", value=\"\"),\n        StrInput(name=\"output_type\", display_name=\"Output Type (text/markdown/json)\", value=\"json\"),\n        StrInput(name=\"model_name\", display_name=\"Approved Primary Model\", value=\"deepseek-chat\"),\n        StrInput(name=\"fallback_model\", display_name=\"Approved Fallback Model\", value=\"deepseek-reasoner\"),\n        MultilineInput(name=\"system_instruction\", display_name=\"System Instruction\", value=\"\"),\n        MultilineInput(name=\"dynamic_prompt\", display_name=\"Dynamic Prompt Template\", value=\"\"),\n        BoolInput(name=\"is_deterministic\", display_name=\"Deterministic Tool Node (0 LLM)\", value=False),\n    ]\n\n    outputs = [Output(display_name=\"Updated Flow State\", name=\"state_out\", method=\"run_column\")]\n\n    def _assert_approved(self, model_id: str) -> str:\n        banned = {\"gemini-3.1-pro-preview\", \"gemini-3-flash-preview\", \"gemini-2.5-flash\", \"claude-haiku-5-5\"}\n        ml = str(model_id or \"\").strip().lower()\n        if not ml or ml in banned or \"legalai\" in ml or \"sft\" in ml:\n            raise ValueError(f\"Unapproved model blocked: {model_id!r}\")\n        return str(model_id).strip()\n\n    def _extract_json(self, raw: str):\n        s = raw.strip()\n        if s.startswith(\"```\"):\n            s = re.sub(r\"^```(?:json)?\\s*\", \"\", s, flags=re.I)\n            s = re.sub(r\"\\s*```$\", \"\", s)\n        try:\n            return json.loads(s)\n        except json.JSONDecodeError:\n            m = re.search(r\"(\\{[\\s\\S]*\\}|\\[[\\s\\S]*\\])\", s)\n            if not m:\n                raise\n            return json.loads(m.group(1))\n\n    def _call_llm(self, system_txt: str, prompt_txt: str, expect_json: bool) -> tuple[object, str]:\n        candidates = [self._assert_approved(self.model_name), self._assert_approved(self.fallback_model)]\n        for extra in (\"claude-sonnet-5-6\", \"deepseek-reasoner\"):\n            if extra not in candidates:\n                candidates.append(extra)\n        last_err = None\n        cur_prompt = prompt_txt\n        for m in candidates:\n            if m.startswith(\"claude\") and os.getenv(\"ANTHROPIC_API_KEY\"):\n                url = \"https://api.anthropic.com/v1/messages\"\n                body = {\"model\": m, \"max_tokens\": 32768, \"system\": system_txt, \"messages\": [{\"role\": \"user\", \"content\": cur_prompt}]}\n                hdrs = {\"x-api-key\": os.getenv(\"ANTHROPIC_API_KEY\", \"\"), \"anthropic-version\": \"2023-06-01\", \"Content-Type\": \"application/json\"}\n            elif m.startswith(\"deepseek\") and os.getenv(\"DEEPSEEK_API_KEY\"):\n                url = \"https://api.deepseek.com/chat/completions\"\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": system_txt}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json and m != \"deepseek-reasoner\":\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Authorization\": f\"Bearer {os.getenv('DEEPSEEK_API_KEY', '')}\", \"Content-Type\": \"application/json\"}\n            elif os.getenv(\"STATELESS_LLM_PROXY_URL\"):\n                base = os.getenv(\"STATELESS_LLM_PROXY_URL\", \"\").rstrip(\"/\")\n                url = f\"{base}/v1/chat/completions\" if not base.endswith(\"/chat/completions\") else base\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": system_txt}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json:\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Content-Type\": \"application/json\"}\n                if os.getenv(\"STATELESS_LLM_PROXY_API_KEY\"):\n                    hdrs[\"Authorization\"] = f\"Bearer {os.getenv('STATELESS_LLM_PROXY_API_KEY', '')}\"\n            else:\n                continue\n            try:\n                req = urllib.request.Request(url, data=json.dumps(body).encode(\"utf-8\"), headers=hdrs, method=\"POST\")\n                with urllib.request.urlopen(req, timeout=240) as resp:\n                    payload = json.loads(resp.read().decode(\"utf-8\"))\n                txt = (\n                    \"\".join(str(b.get(\"text\") or \"\") for b in payload.get(\"content\", []) if isinstance(b, dict))\n                    if m.startswith(\"claude\")\n                    else str(payload[\"choices\"][0][\"message\"][\"content\"] or \"\")\n                )\n                return (self._extract_json(txt) if expect_json else txt.strip()), m\n            except Exception as exc:\n                last_err = exc\n                if expect_json and isinstance(exc, (json.JSONDecodeError, ValueError)):\n                    cur_prompt = f\"{prompt_txt}\\n\\nFix invalid/truncated JSON ({exc}). Return ONE complete valid JSON object.\"\n        raise RuntimeError(f\"ColumnLLMNode {self.field_id} failed on all approved routes: {last_err}\")\n\n    def _deterministic_value(self, state: dict) -> object:\n        fid = str(self.field_id or \"\")\n        brief = state.get(\"brief\") or {}\n        fields = state.get(\"fields\") or {}\n        if fid == \"L1-902\":\n            return {\"status\": \"OK\", \"suppress_reactive_rewrites\": False, \"note\": \"No active core update window flagged.\"}\n        if fid == \"L4-909\":\n            text = \"\\n\\n\".join(str(fields.get(k) or \"\") for k in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"))\n            sents = [x.strip() for x in re.split(r\"(?<=[.!?])\\s+\", text) if x.strip()]\n            return {\"status\": \"OK\", \"sentence_count\": len(sents), \"word_count\": len(text.split())}\n        if fid == \"L6-515\":\n            present = [k for k in sorted(fields) if k.startswith(\"L5-\")]\n            return {\"status\": \"OK\", \"queued_media_fields\": present, \"count\": len(present)}\n        if fid == \"L6-901\":\n            return {\"status\": \"OK\", \"ssr_token_parity_target\": 0.99}\n        if fid == \"L6-902\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_NO_FIELD_RUM\"}\n        if fid == \"L6-903\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_AWAITING_STORE_EVENTS\"}\n        return {\"status\": \"OK\", \"field_id\": fid, \"keyword\": brief.get(\"main_keyword\", \"\")}\n\n    def run_column(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        fields = dict(state.get(\"fields\") or {})\n        meta = dict(state.get(\"model_used\") or {})\n        fid = str(self.field_id or \"\").strip()\n        if bool(self.is_deterministic):\n            fields[fid] = self._deterministic_value(state)\n            meta[fid] = \"python_stdlib_tool\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        brief = state.get(\"brief\") or {}\n        if bool(state.get(\"dry_run\")):\n            out_type = str(self.output_type or \"json\").lower()\n            if fid in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"):\n                n = int(fid[-1])\n                fields[fid] = f\"## Part {n:02d}: {self.field_name.replace('_', ' ').title()}\\n\\nStructured content for {brief.get('main_keyword', 'topic')} grounded in the supplied brief and {brief.get('engagement_flow_rule', '')}.\\n\"\n            elif fid == \"L4-301\":\n                fields[fid] = f\"{brief.get('main_keyword', 'Service').title()} | {brief.get('brand_name', 'Practice')}\"\n            elif fid == \"L4-302\":\n                fields[fid] = str(brief.get(\"overall_site_description\") or f\"Overview of {brief.get('main_keyword', 'service')}.\")[:155]\n            elif fid == \"L4-303\":\n                fields[fid] = re.sub(r\"[^a-z0-9]+\", \"-\", str(brief.get(\"main_keyword\") or \"page\").lower()).strip(\"-\")\n            elif fid == \"L3-904\":\n                fields[fid] = {\"headline\": brief.get(\"main_keyword\", \"Service\").title(), \"subheadline\": brief.get(\"overall_site_description\", \"\"), \"primary_cta\": \"Request Free Initial Enquiry\"}\n            elif fid == \"L3-905\":\n                fields[fid] = {\"summary\": \"Quote-driven fixed-scope offer stack.\", \"items\": [{\"slot\": \"primary_outcome\", \"copy\": \"Written fee proposal before any paid work begins.\"}, {\"slot\": \"primary_cta\", \"copy\": \"Request Free Initial Enquiry\"}, {\"slot\": \"scope_boundary\", \"copy\": \"Advisory support only; no guaranteed outcomes.\"}], \"risk_reversal_guarantee\": \"No obligation before you approve a written fee proposal.\"}\n            elif out_type in (\"text\", \"markdown\"):\n                fields[fid] = f\"Deterministic {fid} output for {brief.get('main_keyword', 'topic')}.\"\n            else:\n                fields[fid] = {\"summary\": f\"Deterministic {fid} ({self.field_name})\", \"items\": [{\"title\": self.field_name, \"detail\": str(brief.get(\"main_keyword\") or \"topic\")}]}\n            meta[fid] = \"dry_run\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        ctx_snippet = json.dumps({\"brief\": brief, \"available_fields\": {k: (v[:700] if isinstance(v, str) else str(v)[:700]) for k, v in fields.items()}}, ensure_ascii=False)\n        prompt_full = f\"{self.dynamic_prompt}\\n\\nSTRICT BRIEF & UPSTREAM CONTEXT:\\n{ctx_snippet}\"\n        expect_json = str(self.output_type or \"json\").lower() == \"json\"\n        val, used = self._call_llm(str(self.system_instruction or \"Follow instructions precisely.\"), prompt_full, expect_json)\n        fields[fid] = val\n        meta[fid] = used\n        state[\"fields\"], state[\"model_used\"] = fields, meta\n        return Data(data=state)\n",
+                "value": "import json\nimport os\nimport re\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, MultilineInput, Output, StrInput\nfrom langflow.schema import Data\n\n\nclass ColumnLLMNode(Component):\n    display_name = \"Editable Column Node\"\n    description = (\n        \"Executes one column from the 60/236-column registry using editable system instruction, \"\n        \"dynamic prompt, approved LLM routing, and automatic hygiene checks.\"\n    )\n    icon = \"cpu\"\n    name = \"ColumnLLMNode\"\n\n    inputs = [\n        DataInput(name=\"upstream_data\", display_name=\"Upstream Flow State\", required=True),\n        StrInput(name=\"field_id\", display_name=\"Column Field ID\", value=\"\"),\n        StrInput(name=\"field_name\", display_name=\"Column Name\", value=\"\"),\n        StrInput(name=\"output_type\", display_name=\"Output Type (text/markdown/json)\", value=\"json\"),\n        StrInput(name=\"model_name\", display_name=\"Approved Primary Model\", value=\"deepseek-chat\"),\n        StrInput(name=\"fallback_model\", display_name=\"Approved Fallback Model\", value=\"deepseek-reasoner\"),\n        MultilineInput(name=\"system_instruction\", display_name=\"System Instruction\", value=\"\"),\n        MultilineInput(name=\"dynamic_prompt\", display_name=\"Dynamic Prompt Template\", value=\"\"),\n        BoolInput(name=\"is_deterministic\", display_name=\"Deterministic Tool Node (0 LLM)\", value=False),\n    ]\n\n    outputs = [Output(display_name=\"Updated Flow State\", name=\"state_out\", method=\"run_column\")]\n\n    def _assert_approved(self, model_id: str) -> str:\n        banned = {\"gemini-3.1-pro-preview\", \"gemini-3-flash-preview\", \"gemini-2.5-flash\", \"claude-haiku-5-5\"}\n        ml = str(model_id or \"\").strip().lower()\n        if not ml or ml in banned or \"legalai\" in ml or \"sft\" in ml:\n            raise ValueError(f\"Unapproved model blocked: {model_id!r}\")\n        return str(model_id).strip()\n\n    def _extract_json(self, raw: str):\n        s = raw.strip()\n        if s.startswith(\"```\"):\n            s = re.sub(r\"^```(?:json)?\\s*\", \"\", s, flags=re.I)\n            s = re.sub(r\"\\s*```$\", \"\", s)\n        try:\n            return json.loads(s)\n        except json.JSONDecodeError:\n            m = re.search(r\"(\\{[\\s\\S]*\\}|\\[[\\s\\S]*\\])\", s)\n            if not m:\n                raise\n            return json.loads(m.group(1))\n\n    def _call_llm(self, system_txt: str, prompt_txt: str, expect_json: bool) -> tuple[object, str]:\n        candidates = [self._assert_approved(self.model_name), self._assert_approved(self.fallback_model)]\n        for extra in (\"claude-sonnet-5-6\", \"deepseek-reasoner\"):\n            if extra not in candidates:\n                candidates.append(extra)\n        last_err = None\n        cur_prompt = prompt_txt\n        for m in candidates:\n            sys_msg = system_txt\n            if expect_json and \"json\" not in f\"{system_txt}\\n{cur_prompt}\".lower():\n                sys_msg = f\"{system_txt}\\n\\nReturn valid JSON only.\"\n            if m.startswith(\"claude\") and os.getenv(\"ANTHROPIC_API_KEY\"):\n                url = \"https://api.anthropic.com/v1/messages\"\n                body = {\"model\": m, \"max_tokens\": 32768, \"system\": sys_msg, \"messages\": [{\"role\": \"user\", \"content\": cur_prompt}]}\n                hdrs = {\"x-api-key\": os.getenv(\"ANTHROPIC_API_KEY\", \"\"), \"anthropic-version\": \"2023-06-01\", \"Content-Type\": \"application/json\"}\n            elif m.startswith(\"deepseek\") and os.getenv(\"DEEPSEEK_API_KEY\"):\n                url = \"https://api.deepseek.com/chat/completions\"\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": sys_msg}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json and m != \"deepseek-reasoner\":\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Authorization\": f\"Bearer {os.getenv('DEEPSEEK_API_KEY', '')}\", \"Content-Type\": \"application/json\"}\n            elif os.getenv(\"STATELESS_LLM_PROXY_URL\"):\n                base = os.getenv(\"STATELESS_LLM_PROXY_URL\", \"\").rstrip(\"/\")\n                url = f\"{base}/v1/chat/completions\" if not base.endswith(\"/chat/completions\") else base\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": sys_msg}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json:\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Content-Type\": \"application/json\"}\n                if os.getenv(\"STATELESS_LLM_PROXY_API_KEY\"):\n                    hdrs[\"Authorization\"] = f\"Bearer {os.getenv('STATELESS_LLM_PROXY_API_KEY', '')}\"\n            else:\n                continue\n            try:\n                req = urllib.request.Request(url, data=json.dumps(body).encode(\"utf-8\"), headers=hdrs, method=\"POST\")\n                with urllib.request.urlopen(req, timeout=240) as resp:\n                    payload = json.loads(resp.read().decode(\"utf-8\"))\n                txt = (\n                    \"\".join(str(b.get(\"text\") or \"\") for b in payload.get(\"content\", []) if isinstance(b, dict))\n                    if m.startswith(\"claude\")\n                    else str(payload[\"choices\"][0][\"message\"][\"content\"] or \"\")\n                )\n                return (self._extract_json(txt) if expect_json else txt.strip()), m\n            except Exception as exc:\n                last_err = exc\n                if expect_json and isinstance(exc, (json.JSONDecodeError, ValueError)):\n                    cur_prompt = f\"{prompt_txt}\\n\\nFix invalid/truncated JSON ({exc}). Return ONE complete valid JSON object.\"\n        raise RuntimeError(f\"ColumnLLMNode {self.field_id} failed on all approved routes: {last_err}\")\n\n    def _deterministic_value(self, state: dict) -> object:\n        fid = str(self.field_id or \"\")\n        brief = state.get(\"brief\") or {}\n        fields = state.get(\"fields\") or {}\n        if fid == \"L1-902\":\n            return {\"status\": \"OK\", \"suppress_reactive_rewrites\": False, \"note\": \"No active core update window flagged.\"}\n        if fid == \"L4-909\":\n            text = \"\\n\\n\".join(str(fields.get(k) or \"\") for k in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"))\n            sents = [x.strip() for x in re.split(r\"(?<=[.!?])\\s+\", text) if x.strip()]\n            return {\"status\": \"OK\", \"sentence_count\": len(sents), \"word_count\": len(text.split())}\n        if fid == \"L6-515\":\n            present = [k for k in sorted(fields) if k.startswith(\"L5-\")]\n            return {\"status\": \"OK\", \"queued_media_fields\": present, \"count\": len(present)}\n        if fid == \"L6-901\":\n            return {\"status\": \"OK\", \"ssr_token_parity_target\": 0.99}\n        if fid == \"L6-902\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_NO_FIELD_RUM\"}\n        if fid == \"L6-903\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_AWAITING_STORE_EVENTS\"}\n        return {\"status\": \"OK\", \"field_id\": fid, \"keyword\": brief.get(\"main_keyword\", \"\")}\n\n    def run_column(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        fields = dict(state.get(\"fields\") or {})\n        meta = dict(state.get(\"model_used\") or {})\n        fid = str(self.field_id or \"\").strip()\n        if bool(self.is_deterministic):\n            fields[fid] = self._deterministic_value(state)\n            meta[fid] = \"python_stdlib_tool\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        brief = state.get(\"brief\") or {}\n        if bool(state.get(\"dry_run\")):\n            out_type = str(self.output_type or \"json\").lower()\n            if fid in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"):\n                n = int(fid[-1])\n                fields[fid] = f\"## Part {n:02d}: {self.field_name.replace('_', ' ').title()}\\n\\nStructured content for {brief.get('main_keyword', 'topic')} grounded in the supplied brief and {brief.get('engagement_flow_rule', '')}.\\n\"\n            elif fid == \"L4-301\":\n                fields[fid] = f\"{brief.get('main_keyword', 'Service').title()} | {brief.get('brand_name', 'Practice')}\"\n            elif fid == \"L4-302\":\n                fields[fid] = str(brief.get(\"overall_site_description\") or f\"Overview of {brief.get('main_keyword', 'service')}.\")[:155]\n            elif fid == \"L4-303\":\n                fields[fid] = re.sub(r\"[^a-z0-9]+\", \"-\", str(brief.get(\"main_keyword\") or \"page\").lower()).strip(\"-\")\n            elif fid == \"L3-904\":\n                fields[fid] = {\"headline\": brief.get(\"main_keyword\", \"Service\").title(), \"subheadline\": brief.get(\"overall_site_description\", \"\"), \"primary_cta\": \"Request Free Initial Enquiry\"}\n            elif fid == \"L3-905\":\n                fields[fid] = {\"summary\": \"Quote-driven fixed-scope offer stack.\", \"items\": [{\"slot\": \"primary_outcome\", \"copy\": \"Written fee proposal before any paid work begins.\"}, {\"slot\": \"primary_cta\", \"copy\": \"Request Free Initial Enquiry\"}, {\"slot\": \"scope_boundary\", \"copy\": \"Advisory support only; no guaranteed outcomes.\"}], \"risk_reversal_guarantee\": \"No obligation before you approve a written fee proposal.\"}\n            elif out_type in (\"text\", \"markdown\"):\n                fields[fid] = f\"Deterministic {fid} output for {brief.get('main_keyword', 'topic')}.\"\n            else:\n                fields[fid] = {\"summary\": f\"Deterministic {fid} ({self.field_name})\", \"items\": [{\"title\": self.field_name, \"detail\": str(brief.get(\"main_keyword\") or \"topic\")}]}\n            meta[fid] = \"dry_run\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        ctx_snippet = json.dumps({\"brief\": brief, \"available_fields\": {k: (v[:700] if isinstance(v, str) else str(v)[:700]) for k, v in fields.items()}}, ensure_ascii=False)\n        meta_rule = (\n            \"\\nSTRICT SINGLE-LINE OUTPUT: Return ONLY one plain-text line with zero markdown, quotes, or commentary.\"\n            if fid in (\"L4-301\", \"L4-302\")\n            else \"\"\n        )\n        prompt_full = (\n            f\"{self.dynamic_prompt}\\n\"\n            f\"ENGAGEMENT RULE: {brief.get('engagement_flow_rule', '')}\\n\"\n            \"SCOPE FIDELITY: Reference ONLY the contract forms, statutes, services, and facts stated in the brief.\"\n            f\"{meta_rule}\\n\\n\"\n            f\"STRICT BRIEF & UPSTREAM CONTEXT:\\n{ctx_snippet}\"\n        )\n        expect_json = str(self.output_type or \"json\").lower() == \"json\"\n        val, used = self._call_llm(str(self.system_instruction or \"Follow instructions precisely.\"), prompt_full, expect_json)\n        if fid in (\"L4-301\", \"L4-302\") and isinstance(val, str):\n            val = next((ln.strip().strip('\"\\'*#` ') for ln in val.splitlines() if ln.strip()), val.strip())\n            if re.match(r\"^(?:title|meta\\s+description|seo\\s+title)\\s*:\\s*\", val, re.I):\n                val = re.sub(r\"^(?:title|meta\\s+description|seo\\s+title)\\s*:\\s*\", \"\", val, flags=re.I).strip().strip('\"\\'')\n        fields[fid] = val\n        meta[fid] = used\n        state[\"fields\"], state[\"model_used\"] = fields, meta\n        return Data(data=state)\n",
                 "name": "code",
                 "advanced": true,
                 "dynamic": false
               },
               "upstream_data": {
+                "_input_type": "DataInput",
                 "type": "other",
                 "required": true,
                 "show": true,
@@ -611,6 +745,7 @@
                 "dynamic": false
               },
               "field_id": {
+                "_input_type": "StrInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -625,6 +760,7 @@
                 "dynamic": false
               },
               "field_name": {
+                "_input_type": "StrInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -639,6 +775,7 @@
                 "dynamic": false
               },
               "output_type": {
+                "_input_type": "StrInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -653,6 +790,7 @@
                 "dynamic": false
               },
               "model_name": {
+                "_input_type": "StrInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -667,6 +805,7 @@
                 "dynamic": false
               },
               "fallback_model": {
+                "_input_type": "StrInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -681,6 +820,7 @@
                 "dynamic": false
               },
               "system_instruction": {
+                "_input_type": "MultilineInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -695,6 +835,7 @@
                 "dynamic": false
               },
               "dynamic_prompt": {
+                "_input_type": "MultilineInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -709,6 +850,7 @@
                 "dynamic": false
               },
               "is_deterministic": {
+                "_input_type": "BoolInput",
                 "type": "bool",
                 "required": false,
                 "show": true,
@@ -721,14 +863,41 @@
                 "dynamic": false
               }
             },
+            "field_order": [
+              "upstream_data",
+              "field_id",
+              "field_name",
+              "output_type",
+              "model_name",
+              "fallback_model",
+              "system_instruction",
+              "dynamic_prompt",
+              "is_deterministic"
+            ],
+            "custom_fields": {},
+            "conditional_paths": [],
+            "documentation": "",
+            "metadata": {},
+            "edited": true,
+            "beta": false,
+            "frozen": false,
+            "legacy": false,
+            "minimized": false,
+            "pinned": false,
+            "tool_mode": false,
+            "output_types": [
+              "Data"
+            ],
             "outputs": [
               {
                 "display_name": "state_out",
                 "name": "state_out",
+                "method": "run_column",
                 "types": [
                   "Data"
                 ],
-                "selected": "Data"
+                "selected": "Data",
+                "cache": true
               }
             ],
             "base_classes": [
@@ -751,16 +920,18 @@
             "display_name": "L6-904 — pmax_governance_config",
             "description": "Modular node L6_904 (ColumnLLMNode)",
             "template": {
+              "_type": "Component",
               "code": {
                 "type": "code",
                 "required": true,
                 "show": true,
-                "value": "import json\nimport os\nimport re\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, MultilineInput, Output, StrInput\nfrom langflow.schema import Data\n\n\nclass ColumnLLMNode(Component):\n    display_name = \"Editable Column Node\"\n    description = (\n        \"Executes one column from the 60/236-column registry using editable system instruction, \"\n        \"dynamic prompt, approved LLM routing, and automatic hygiene checks.\"\n    )\n    icon = \"cpu\"\n    name = \"ColumnLLMNode\"\n\n    inputs = [\n        DataInput(name=\"upstream_data\", display_name=\"Upstream Flow State\", required=True),\n        StrInput(name=\"field_id\", display_name=\"Column Field ID\", value=\"\"),\n        StrInput(name=\"field_name\", display_name=\"Column Name\", value=\"\"),\n        StrInput(name=\"output_type\", display_name=\"Output Type (text/markdown/json)\", value=\"json\"),\n        StrInput(name=\"model_name\", display_name=\"Approved Primary Model\", value=\"deepseek-chat\"),\n        StrInput(name=\"fallback_model\", display_name=\"Approved Fallback Model\", value=\"deepseek-reasoner\"),\n        MultilineInput(name=\"system_instruction\", display_name=\"System Instruction\", value=\"\"),\n        MultilineInput(name=\"dynamic_prompt\", display_name=\"Dynamic Prompt Template\", value=\"\"),\n        BoolInput(name=\"is_deterministic\", display_name=\"Deterministic Tool Node (0 LLM)\", value=False),\n    ]\n\n    outputs = [Output(display_name=\"Updated Flow State\", name=\"state_out\", method=\"run_column\")]\n\n    def _assert_approved(self, model_id: str) -> str:\n        banned = {\"gemini-3.1-pro-preview\", \"gemini-3-flash-preview\", \"gemini-2.5-flash\", \"claude-haiku-5-5\"}\n        ml = str(model_id or \"\").strip().lower()\n        if not ml or ml in banned or \"legalai\" in ml or \"sft\" in ml:\n            raise ValueError(f\"Unapproved model blocked: {model_id!r}\")\n        return str(model_id).strip()\n\n    def _extract_json(self, raw: str):\n        s = raw.strip()\n        if s.startswith(\"```\"):\n            s = re.sub(r\"^```(?:json)?\\s*\", \"\", s, flags=re.I)\n            s = re.sub(r\"\\s*```$\", \"\", s)\n        try:\n            return json.loads(s)\n        except json.JSONDecodeError:\n            m = re.search(r\"(\\{[\\s\\S]*\\}|\\[[\\s\\S]*\\])\", s)\n            if not m:\n                raise\n            return json.loads(m.group(1))\n\n    def _call_llm(self, system_txt: str, prompt_txt: str, expect_json: bool) -> tuple[object, str]:\n        candidates = [self._assert_approved(self.model_name), self._assert_approved(self.fallback_model)]\n        for extra in (\"claude-sonnet-5-6\", \"deepseek-reasoner\"):\n            if extra not in candidates:\n                candidates.append(extra)\n        last_err = None\n        cur_prompt = prompt_txt\n        for m in candidates:\n            if m.startswith(\"claude\") and os.getenv(\"ANTHROPIC_API_KEY\"):\n                url = \"https://api.anthropic.com/v1/messages\"\n                body = {\"model\": m, \"max_tokens\": 32768, \"system\": system_txt, \"messages\": [{\"role\": \"user\", \"content\": cur_prompt}]}\n                hdrs = {\"x-api-key\": os.getenv(\"ANTHROPIC_API_KEY\", \"\"), \"anthropic-version\": \"2023-06-01\", \"Content-Type\": \"application/json\"}\n            elif m.startswith(\"deepseek\") and os.getenv(\"DEEPSEEK_API_KEY\"):\n                url = \"https://api.deepseek.com/chat/completions\"\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": system_txt}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json and m != \"deepseek-reasoner\":\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Authorization\": f\"Bearer {os.getenv('DEEPSEEK_API_KEY', '')}\", \"Content-Type\": \"application/json\"}\n            elif os.getenv(\"STATELESS_LLM_PROXY_URL\"):\n                base = os.getenv(\"STATELESS_LLM_PROXY_URL\", \"\").rstrip(\"/\")\n                url = f\"{base}/v1/chat/completions\" if not base.endswith(\"/chat/completions\") else base\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": system_txt}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json:\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Content-Type\": \"application/json\"}\n                if os.getenv(\"STATELESS_LLM_PROXY_API_KEY\"):\n                    hdrs[\"Authorization\"] = f\"Bearer {os.getenv('STATELESS_LLM_PROXY_API_KEY', '')}\"\n            else:\n                continue\n            try:\n                req = urllib.request.Request(url, data=json.dumps(body).encode(\"utf-8\"), headers=hdrs, method=\"POST\")\n                with urllib.request.urlopen(req, timeout=240) as resp:\n                    payload = json.loads(resp.read().decode(\"utf-8\"))\n                txt = (\n                    \"\".join(str(b.get(\"text\") or \"\") for b in payload.get(\"content\", []) if isinstance(b, dict))\n                    if m.startswith(\"claude\")\n                    else str(payload[\"choices\"][0][\"message\"][\"content\"] or \"\")\n                )\n                return (self._extract_json(txt) if expect_json else txt.strip()), m\n            except Exception as exc:\n                last_err = exc\n                if expect_json and isinstance(exc, (json.JSONDecodeError, ValueError)):\n                    cur_prompt = f\"{prompt_txt}\\n\\nFix invalid/truncated JSON ({exc}). Return ONE complete valid JSON object.\"\n        raise RuntimeError(f\"ColumnLLMNode {self.field_id} failed on all approved routes: {last_err}\")\n\n    def _deterministic_value(self, state: dict) -> object:\n        fid = str(self.field_id or \"\")\n        brief = state.get(\"brief\") or {}\n        fields = state.get(\"fields\") or {}\n        if fid == \"L1-902\":\n            return {\"status\": \"OK\", \"suppress_reactive_rewrites\": False, \"note\": \"No active core update window flagged.\"}\n        if fid == \"L4-909\":\n            text = \"\\n\\n\".join(str(fields.get(k) or \"\") for k in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"))\n            sents = [x.strip() for x in re.split(r\"(?<=[.!?])\\s+\", text) if x.strip()]\n            return {\"status\": \"OK\", \"sentence_count\": len(sents), \"word_count\": len(text.split())}\n        if fid == \"L6-515\":\n            present = [k for k in sorted(fields) if k.startswith(\"L5-\")]\n            return {\"status\": \"OK\", \"queued_media_fields\": present, \"count\": len(present)}\n        if fid == \"L6-901\":\n            return {\"status\": \"OK\", \"ssr_token_parity_target\": 0.99}\n        if fid == \"L6-902\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_NO_FIELD_RUM\"}\n        if fid == \"L6-903\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_AWAITING_STORE_EVENTS\"}\n        return {\"status\": \"OK\", \"field_id\": fid, \"keyword\": brief.get(\"main_keyword\", \"\")}\n\n    def run_column(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        fields = dict(state.get(\"fields\") or {})\n        meta = dict(state.get(\"model_used\") or {})\n        fid = str(self.field_id or \"\").strip()\n        if bool(self.is_deterministic):\n            fields[fid] = self._deterministic_value(state)\n            meta[fid] = \"python_stdlib_tool\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        brief = state.get(\"brief\") or {}\n        if bool(state.get(\"dry_run\")):\n            out_type = str(self.output_type or \"json\").lower()\n            if fid in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"):\n                n = int(fid[-1])\n                fields[fid] = f\"## Part {n:02d}: {self.field_name.replace('_', ' ').title()}\\n\\nStructured content for {brief.get('main_keyword', 'topic')} grounded in the supplied brief and {brief.get('engagement_flow_rule', '')}.\\n\"\n            elif fid == \"L4-301\":\n                fields[fid] = f\"{brief.get('main_keyword', 'Service').title()} | {brief.get('brand_name', 'Practice')}\"\n            elif fid == \"L4-302\":\n                fields[fid] = str(brief.get(\"overall_site_description\") or f\"Overview of {brief.get('main_keyword', 'service')}.\")[:155]\n            elif fid == \"L4-303\":\n                fields[fid] = re.sub(r\"[^a-z0-9]+\", \"-\", str(brief.get(\"main_keyword\") or \"page\").lower()).strip(\"-\")\n            elif fid == \"L3-904\":\n                fields[fid] = {\"headline\": brief.get(\"main_keyword\", \"Service\").title(), \"subheadline\": brief.get(\"overall_site_description\", \"\"), \"primary_cta\": \"Request Free Initial Enquiry\"}\n            elif fid == \"L3-905\":\n                fields[fid] = {\"summary\": \"Quote-driven fixed-scope offer stack.\", \"items\": [{\"slot\": \"primary_outcome\", \"copy\": \"Written fee proposal before any paid work begins.\"}, {\"slot\": \"primary_cta\", \"copy\": \"Request Free Initial Enquiry\"}, {\"slot\": \"scope_boundary\", \"copy\": \"Advisory support only; no guaranteed outcomes.\"}], \"risk_reversal_guarantee\": \"No obligation before you approve a written fee proposal.\"}\n            elif out_type in (\"text\", \"markdown\"):\n                fields[fid] = f\"Deterministic {fid} output for {brief.get('main_keyword', 'topic')}.\"\n            else:\n                fields[fid] = {\"summary\": f\"Deterministic {fid} ({self.field_name})\", \"items\": [{\"title\": self.field_name, \"detail\": str(brief.get(\"main_keyword\") or \"topic\")}]}\n            meta[fid] = \"dry_run\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        ctx_snippet = json.dumps({\"brief\": brief, \"available_fields\": {k: (v[:700] if isinstance(v, str) else str(v)[:700]) for k, v in fields.items()}}, ensure_ascii=False)\n        prompt_full = f\"{self.dynamic_prompt}\\n\\nSTRICT BRIEF & UPSTREAM CONTEXT:\\n{ctx_snippet}\"\n        expect_json = str(self.output_type or \"json\").lower() == \"json\"\n        val, used = self._call_llm(str(self.system_instruction or \"Follow instructions precisely.\"), prompt_full, expect_json)\n        fields[fid] = val\n        meta[fid] = used\n        state[\"fields\"], state[\"model_used\"] = fields, meta\n        return Data(data=state)\n",
+                "value": "import json\nimport os\nimport re\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, MultilineInput, Output, StrInput\nfrom langflow.schema import Data\n\n\nclass ColumnLLMNode(Component):\n    display_name = \"Editable Column Node\"\n    description = (\n        \"Executes one column from the 60/236-column registry using editable system instruction, \"\n        \"dynamic prompt, approved LLM routing, and automatic hygiene checks.\"\n    )\n    icon = \"cpu\"\n    name = \"ColumnLLMNode\"\n\n    inputs = [\n        DataInput(name=\"upstream_data\", display_name=\"Upstream Flow State\", required=True),\n        StrInput(name=\"field_id\", display_name=\"Column Field ID\", value=\"\"),\n        StrInput(name=\"field_name\", display_name=\"Column Name\", value=\"\"),\n        StrInput(name=\"output_type\", display_name=\"Output Type (text/markdown/json)\", value=\"json\"),\n        StrInput(name=\"model_name\", display_name=\"Approved Primary Model\", value=\"deepseek-chat\"),\n        StrInput(name=\"fallback_model\", display_name=\"Approved Fallback Model\", value=\"deepseek-reasoner\"),\n        MultilineInput(name=\"system_instruction\", display_name=\"System Instruction\", value=\"\"),\n        MultilineInput(name=\"dynamic_prompt\", display_name=\"Dynamic Prompt Template\", value=\"\"),\n        BoolInput(name=\"is_deterministic\", display_name=\"Deterministic Tool Node (0 LLM)\", value=False),\n    ]\n\n    outputs = [Output(display_name=\"Updated Flow State\", name=\"state_out\", method=\"run_column\")]\n\n    def _assert_approved(self, model_id: str) -> str:\n        banned = {\"gemini-3.1-pro-preview\", \"gemini-3-flash-preview\", \"gemini-2.5-flash\", \"claude-haiku-5-5\"}\n        ml = str(model_id or \"\").strip().lower()\n        if not ml or ml in banned or \"legalai\" in ml or \"sft\" in ml:\n            raise ValueError(f\"Unapproved model blocked: {model_id!r}\")\n        return str(model_id).strip()\n\n    def _extract_json(self, raw: str):\n        s = raw.strip()\n        if s.startswith(\"```\"):\n            s = re.sub(r\"^```(?:json)?\\s*\", \"\", s, flags=re.I)\n            s = re.sub(r\"\\s*```$\", \"\", s)\n        try:\n            return json.loads(s)\n        except json.JSONDecodeError:\n            m = re.search(r\"(\\{[\\s\\S]*\\}|\\[[\\s\\S]*\\])\", s)\n            if not m:\n                raise\n            return json.loads(m.group(1))\n\n    def _call_llm(self, system_txt: str, prompt_txt: str, expect_json: bool) -> tuple[object, str]:\n        candidates = [self._assert_approved(self.model_name), self._assert_approved(self.fallback_model)]\n        for extra in (\"claude-sonnet-5-6\", \"deepseek-reasoner\"):\n            if extra not in candidates:\n                candidates.append(extra)\n        last_err = None\n        cur_prompt = prompt_txt\n        for m in candidates:\n            sys_msg = system_txt\n            if expect_json and \"json\" not in f\"{system_txt}\\n{cur_prompt}\".lower():\n                sys_msg = f\"{system_txt}\\n\\nReturn valid JSON only.\"\n            if m.startswith(\"claude\") and os.getenv(\"ANTHROPIC_API_KEY\"):\n                url = \"https://api.anthropic.com/v1/messages\"\n                body = {\"model\": m, \"max_tokens\": 32768, \"system\": sys_msg, \"messages\": [{\"role\": \"user\", \"content\": cur_prompt}]}\n                hdrs = {\"x-api-key\": os.getenv(\"ANTHROPIC_API_KEY\", \"\"), \"anthropic-version\": \"2023-06-01\", \"Content-Type\": \"application/json\"}\n            elif m.startswith(\"deepseek\") and os.getenv(\"DEEPSEEK_API_KEY\"):\n                url = \"https://api.deepseek.com/chat/completions\"\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": sys_msg}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json and m != \"deepseek-reasoner\":\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Authorization\": f\"Bearer {os.getenv('DEEPSEEK_API_KEY', '')}\", \"Content-Type\": \"application/json\"}\n            elif os.getenv(\"STATELESS_LLM_PROXY_URL\"):\n                base = os.getenv(\"STATELESS_LLM_PROXY_URL\", \"\").rstrip(\"/\")\n                url = f\"{base}/v1/chat/completions\" if not base.endswith(\"/chat/completions\") else base\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": sys_msg}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json:\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Content-Type\": \"application/json\"}\n                if os.getenv(\"STATELESS_LLM_PROXY_API_KEY\"):\n                    hdrs[\"Authorization\"] = f\"Bearer {os.getenv('STATELESS_LLM_PROXY_API_KEY', '')}\"\n            else:\n                continue\n            try:\n                req = urllib.request.Request(url, data=json.dumps(body).encode(\"utf-8\"), headers=hdrs, method=\"POST\")\n                with urllib.request.urlopen(req, timeout=240) as resp:\n                    payload = json.loads(resp.read().decode(\"utf-8\"))\n                txt = (\n                    \"\".join(str(b.get(\"text\") or \"\") for b in payload.get(\"content\", []) if isinstance(b, dict))\n                    if m.startswith(\"claude\")\n                    else str(payload[\"choices\"][0][\"message\"][\"content\"] or \"\")\n                )\n                return (self._extract_json(txt) if expect_json else txt.strip()), m\n            except Exception as exc:\n                last_err = exc\n                if expect_json and isinstance(exc, (json.JSONDecodeError, ValueError)):\n                    cur_prompt = f\"{prompt_txt}\\n\\nFix invalid/truncated JSON ({exc}). Return ONE complete valid JSON object.\"\n        raise RuntimeError(f\"ColumnLLMNode {self.field_id} failed on all approved routes: {last_err}\")\n\n    def _deterministic_value(self, state: dict) -> object:\n        fid = str(self.field_id or \"\")\n        brief = state.get(\"brief\") or {}\n        fields = state.get(\"fields\") or {}\n        if fid == \"L1-902\":\n            return {\"status\": \"OK\", \"suppress_reactive_rewrites\": False, \"note\": \"No active core update window flagged.\"}\n        if fid == \"L4-909\":\n            text = \"\\n\\n\".join(str(fields.get(k) or \"\") for k in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"))\n            sents = [x.strip() for x in re.split(r\"(?<=[.!?])\\s+\", text) if x.strip()]\n            return {\"status\": \"OK\", \"sentence_count\": len(sents), \"word_count\": len(text.split())}\n        if fid == \"L6-515\":\n            present = [k for k in sorted(fields) if k.startswith(\"L5-\")]\n            return {\"status\": \"OK\", \"queued_media_fields\": present, \"count\": len(present)}\n        if fid == \"L6-901\":\n            return {\"status\": \"OK\", \"ssr_token_parity_target\": 0.99}\n        if fid == \"L6-902\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_NO_FIELD_RUM\"}\n        if fid == \"L6-903\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_AWAITING_STORE_EVENTS\"}\n        return {\"status\": \"OK\", \"field_id\": fid, \"keyword\": brief.get(\"main_keyword\", \"\")}\n\n    def run_column(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        fields = dict(state.get(\"fields\") or {})\n        meta = dict(state.get(\"model_used\") or {})\n        fid = str(self.field_id or \"\").strip()\n        if bool(self.is_deterministic):\n            fields[fid] = self._deterministic_value(state)\n            meta[fid] = \"python_stdlib_tool\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        brief = state.get(\"brief\") or {}\n        if bool(state.get(\"dry_run\")):\n            out_type = str(self.output_type or \"json\").lower()\n            if fid in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"):\n                n = int(fid[-1])\n                fields[fid] = f\"## Part {n:02d}: {self.field_name.replace('_', ' ').title()}\\n\\nStructured content for {brief.get('main_keyword', 'topic')} grounded in the supplied brief and {brief.get('engagement_flow_rule', '')}.\\n\"\n            elif fid == \"L4-301\":\n                fields[fid] = f\"{brief.get('main_keyword', 'Service').title()} | {brief.get('brand_name', 'Practice')}\"\n            elif fid == \"L4-302\":\n                fields[fid] = str(brief.get(\"overall_site_description\") or f\"Overview of {brief.get('main_keyword', 'service')}.\")[:155]\n            elif fid == \"L4-303\":\n                fields[fid] = re.sub(r\"[^a-z0-9]+\", \"-\", str(brief.get(\"main_keyword\") or \"page\").lower()).strip(\"-\")\n            elif fid == \"L3-904\":\n                fields[fid] = {\"headline\": brief.get(\"main_keyword\", \"Service\").title(), \"subheadline\": brief.get(\"overall_site_description\", \"\"), \"primary_cta\": \"Request Free Initial Enquiry\"}\n            elif fid == \"L3-905\":\n                fields[fid] = {\"summary\": \"Quote-driven fixed-scope offer stack.\", \"items\": [{\"slot\": \"primary_outcome\", \"copy\": \"Written fee proposal before any paid work begins.\"}, {\"slot\": \"primary_cta\", \"copy\": \"Request Free Initial Enquiry\"}, {\"slot\": \"scope_boundary\", \"copy\": \"Advisory support only; no guaranteed outcomes.\"}], \"risk_reversal_guarantee\": \"No obligation before you approve a written fee proposal.\"}\n            elif out_type in (\"text\", \"markdown\"):\n                fields[fid] = f\"Deterministic {fid} output for {brief.get('main_keyword', 'topic')}.\"\n            else:\n                fields[fid] = {\"summary\": f\"Deterministic {fid} ({self.field_name})\", \"items\": [{\"title\": self.field_name, \"detail\": str(brief.get(\"main_keyword\") or \"topic\")}]}\n            meta[fid] = \"dry_run\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        ctx_snippet = json.dumps({\"brief\": brief, \"available_fields\": {k: (v[:700] if isinstance(v, str) else str(v)[:700]) for k, v in fields.items()}}, ensure_ascii=False)\n        meta_rule = (\n            \"\\nSTRICT SINGLE-LINE OUTPUT: Return ONLY one plain-text line with zero markdown, quotes, or commentary.\"\n            if fid in (\"L4-301\", \"L4-302\")\n            else \"\"\n        )\n        prompt_full = (\n            f\"{self.dynamic_prompt}\\n\"\n            f\"ENGAGEMENT RULE: {brief.get('engagement_flow_rule', '')}\\n\"\n            \"SCOPE FIDELITY: Reference ONLY the contract forms, statutes, services, and facts stated in the brief.\"\n            f\"{meta_rule}\\n\\n\"\n            f\"STRICT BRIEF & UPSTREAM CONTEXT:\\n{ctx_snippet}\"\n        )\n        expect_json = str(self.output_type or \"json\").lower() == \"json\"\n        val, used = self._call_llm(str(self.system_instruction or \"Follow instructions precisely.\"), prompt_full, expect_json)\n        if fid in (\"L4-301\", \"L4-302\") and isinstance(val, str):\n            val = next((ln.strip().strip('\"\\'*#` ') for ln in val.splitlines() if ln.strip()), val.strip())\n            if re.match(r\"^(?:title|meta\\s+description|seo\\s+title)\\s*:\\s*\", val, re.I):\n                val = re.sub(r\"^(?:title|meta\\s+description|seo\\s+title)\\s*:\\s*\", \"\", val, flags=re.I).strip().strip('\"\\'')\n        fields[fid] = val\n        meta[fid] = used\n        state[\"fields\"], state[\"model_used\"] = fields, meta\n        return Data(data=state)\n",
                 "name": "code",
                 "advanced": true,
                 "dynamic": false
               },
               "upstream_data": {
+                "_input_type": "DataInput",
                 "type": "other",
                 "required": true,
                 "show": true,
@@ -775,6 +946,7 @@
                 "dynamic": false
               },
               "field_id": {
+                "_input_type": "StrInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -789,6 +961,7 @@
                 "dynamic": false
               },
               "field_name": {
+                "_input_type": "StrInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -803,6 +976,7 @@
                 "dynamic": false
               },
               "output_type": {
+                "_input_type": "StrInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -817,6 +991,7 @@
                 "dynamic": false
               },
               "model_name": {
+                "_input_type": "StrInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -831,6 +1006,7 @@
                 "dynamic": false
               },
               "fallback_model": {
+                "_input_type": "StrInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -845,6 +1021,7 @@
                 "dynamic": false
               },
               "system_instruction": {
+                "_input_type": "MultilineInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -859,6 +1036,7 @@
                 "dynamic": false
               },
               "dynamic_prompt": {
+                "_input_type": "MultilineInput",
                 "type": "str",
                 "required": false,
                 "show": true,
@@ -873,6 +1051,7 @@
                 "dynamic": false
               },
               "is_deterministic": {
+                "_input_type": "BoolInput",
                 "type": "bool",
                 "required": false,
                 "show": true,
@@ -885,14 +1064,41 @@
                 "dynamic": false
               }
             },
+            "field_order": [
+              "upstream_data",
+              "field_id",
+              "field_name",
+              "output_type",
+              "model_name",
+              "fallback_model",
+              "system_instruction",
+              "dynamic_prompt",
+              "is_deterministic"
+            ],
+            "custom_fields": {},
+            "conditional_paths": [],
+            "documentation": "",
+            "metadata": {},
+            "edited": true,
+            "beta": false,
+            "frozen": false,
+            "legacy": false,
+            "minimized": false,
+            "pinned": false,
+            "tool_mode": false,
+            "output_types": [
+              "Data"
+            ],
             "outputs": [
               {
                 "display_name": "state_out",
                 "name": "state_out",
+                "method": "run_column",
                 "types": [
                   "Data"
                 ],
-                "selected": "Data"
+                "selected": "Data",
+                "cache": true
               }
             ],
             "base_classes": [
@@ -915,6 +1121,7 @@
             "display_name": "Clean HTML5 & MD Renderer",
             "description": "Modular node Clean_HTML5_Renderer (HTML5RenderNode)",
             "template": {
+              "_type": "Component",
               "code": {
                 "type": "code",
                 "required": true,
@@ -925,6 +1132,7 @@
                 "dynamic": false
               },
               "upstream_data": {
+                "_input_type": "DataInput",
                 "type": "other",
                 "required": true,
                 "show": true,
@@ -939,14 +1147,33 @@
                 "dynamic": false
               }
             },
+            "field_order": [
+              "upstream_data"
+            ],
+            "custom_fields": {},
+            "conditional_paths": [],
+            "documentation": "",
+            "metadata": {},
+            "edited": true,
+            "beta": false,
+            "frozen": false,
+            "legacy": false,
+            "minimized": false,
+            "pinned": false,
+            "tool_mode": false,
+            "output_types": [
+              "Data"
+            ],
             "outputs": [
               {
                 "display_name": "render_out",
                 "name": "render_out",
+                "method": "render_page",
                 "types": [
                   "Data"
                 ],
-                "selected": "Data"
+                "selected": "Data",
+                "cache": true
               }
             ],
             "base_classes": [
@@ -969,6 +1196,7 @@
             "display_name": "L6-502 — HTML Gate & Human Review",
             "description": "Modular node L6_502_HTML_Gate (HTMLGateNode)",
             "template": {
+              "_type": "Component",
               "code": {
                 "type": "code",
                 "required": true,
@@ -979,6 +1207,7 @@
                 "dynamic": false
               },
               "upstream_data": {
+                "_input_type": "DataInput",
                 "type": "other",
                 "required": true,
                 "show": true,
@@ -993,14 +1222,33 @@
                 "dynamic": false
               }
             },
+            "field_order": [
+              "upstream_data"
+            ],
+            "custom_fields": {},
+            "conditional_paths": [],
+            "documentation": "",
+            "metadata": {},
+            "edited": true,
+            "beta": false,
+            "frozen": false,
+            "legacy": false,
+            "minimized": false,
+            "pinned": false,
+            "tool_mode": false,
+            "output_types": [
+              "Data"
+            ],
             "outputs": [
               {
                 "display_name": "gate_out",
                 "name": "gate_out",
+                "method": "evaluate_gate",
                 "types": [
                   "Data"
                 ],
-                "selected": "Data"
+                "selected": "Data",
+                "cache": true
               }
             ],
             "base_classes": [
@@ -1023,6 +1271,7 @@
             "display_name": "Export 63-Col Excel & Pack",
             "description": "Modular node Excel_63Col_Export (ExcelPackExportNode)",
             "template": {
+              "_type": "Component",
               "code": {
                 "type": "code",
                 "required": true,
@@ -1033,6 +1282,7 @@
                 "dynamic": false
               },
               "upstream_data": {
+                "_input_type": "DataInput",
                 "type": "other",
                 "required": true,
                 "show": true,
@@ -1047,14 +1297,33 @@
                 "dynamic": false
               }
             },
+            "field_order": [
+              "upstream_data"
+            ],
+            "custom_fields": {},
+            "conditional_paths": [],
+            "documentation": "",
+            "metadata": {},
+            "edited": true,
+            "beta": false,
+            "frozen": false,
+            "legacy": false,
+            "minimized": false,
+            "pinned": false,
+            "tool_mode": false,
+            "output_types": [
+              "Data"
+            ],
             "outputs": [
               {
                 "display_name": "export_out",
                 "name": "export_out",
+                "method": "export_pack",
                 "types": [
                   "Data"
                 ],
-                "selected": "Data"
+                "selected": "Data",
+                "cache": true
               }
             ],
             "base_classes": [

@@ -187,7 +187,7 @@ def execute_flow(flow_path: Path, state: dict[str, Any], *, live: bool) -> dict[
             exec(compile(tpl["code"]["value"], f"<{node['id']}>", "exec"), ns)
             inst = ns[cls_name]()
             for k, spec in tpl.items():
-                if k == "code":
+                if k == "code" or not isinstance(spec, dict):
                     continue
                 setattr(inst, k, _DataShim(state) if spec.get("type") == "other" else spec.get("value"))
             if cls_name == "BriefIntakeNode":
@@ -220,6 +220,8 @@ def execute_flow(flow_path: Path, state: dict[str, Any], *, live: bool) -> dict[
                     analysis_date=str(brief.get("analysis_date") or ""),
                     cta_url=str(brief.get("cta_url") or ""),
                     enquiry_email=str(brief.get("enquiry_email") or ""),
+                    form_action_url=str(brief.get("form_action_url") or ""),
+                    asset_manifest=brief.get("asset_manifest") if isinstance(brief.get("asset_manifest"), dict) else None,
                     include_faq_schema=bool(brief.get("include_faq_schema", True)),
                     brand_name=str(brief.get("brand_name") or ""),
                 )

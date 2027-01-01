@@ -159,12 +159,20 @@ def _format_offer_stack(offer_raw: Any) -> tuple[str, str]:
 
 
 def _render_visual_slot(field_id: str, role: str, slot_id: str, item: dict[str, Any]) -> tuple[str, str]:
-    dims = f" | {item['width']}x{item['height']}" if isinstance(item.get("width"), int) and isinstance(item.get("height"), int) else ""
+    w = item.get("width") if isinstance(item.get("width"), int) and item.get("width") > 0 else None
+    h = item.get("height") if isinstance(item.get("height"), int) and item.get("height") > 0 else None
+    dims = f" | {w}x{h}" if (w and h) else ""
     comment = f"<!-- visual-placement: {field_id} | {role} | slot={slot_id}{dims} -->"
     url = str(item.get("asset_url") or item.get("image_url") or item.get("url") or "").strip()
     if re.match(r"^(https?://|/)", url):
         alt = normalize_acronym_casing(str(item.get("alt_text") or _humanize(slot_id)))
-        return comment, f'{comment}\n<figure data-field="{_esc(field_id)}" data-slot="{_esc(slot_id)}"><img src="{_esc(url)}" alt="{_esc(alt)}" loading="lazy"><figcaption>{_esc(alt)}</figcaption></figure>'
+        wh_attrs = f' width="{w}" height="{h}"' if (w and h) else ""
+        return (
+            comment,
+            f'{comment}\n<figure data-field="{_esc(field_id)}" data-slot="{_esc(slot_id)}">'
+            f'<img src="{_esc(url)}" alt="{_esc(alt)}"{wh_attrs} loading="lazy">'
+            f'<figcaption>{_esc(alt)}</figcaption></figure>',
+        )
     return comment, comment  # ZERO empty aria-hidden visual-slot divs
 
 
@@ -175,6 +183,8 @@ def render_deliverable(
     analysis_date: str = "",
     cta_url: str = "",
     enquiry_email: str = "",
+    form_action_url: str = "",
+    asset_manifest: dict[str, Any] | None = None,
     include_faq_schema: bool = True,
     brand_name: str = "",
 ) -> dict[str, Any]:
@@ -209,18 +219,30 @@ def render_deliverable(
         parts.append({"n": n, "field_id": fid, "title": norm_title, "body_md": full_md, "headings": [(l, t, hid) for (l, t), hid in zip(raw_heads, hids)], "hids": hids, "visuals": []})
 
     # Attach unique visual slots (never duplicated, never empty aria-hidden divs)
+    manifest = asset_manifest if isinstance(asset_manifest, dict) else {}
+
+    def _merge_asset(slot_id: str, item: dict[str, Any]) -> dict[str, Any]:
+        ov = manifest.get(slot_id)
+        if isinstance(ov, dict):
+            return {**item, **ov}
+        return item
+
     by_n = {p["n"]: p for p in parts}
     hero_vis_md = hero_vis_html = ""
-    if isinstance(fields.get("L5-902"), dict):
-        items = list(fields["L5-902"].get("items") or [])
+    if isinstance(fields.get("L5-902"), dict) or "L5-902-hero" in manifest:
+        items = list((fields.get("L5-902") or {}).get("items") or []) if isinstance(fields.get("L5-902"), dict) else []
         it0 = items[0] if items and isinstance(items[0], dict) else {}
-        hero_vis_md, hero_vis_html = _render_visual_slot("L5-902", "hero", "L5-902-hero", it0)
+        hero_vis_md, hero_vis_html = _render_visual_slot("L5-902", "hero", "L5-902-hero", _merge_asset("L5-902-hero", it0))
     for fid, role, targets in (("L5-903", "editorial_illustration", (2, 3, 5)), ("L5-904", "infographic", (4, 2))):
         src_items = fields.get(fid).get("items") if isinstance(fields.get(fid), dict) else []
-        for idx, it in enumerate(it for it in (src_items or [])[: len(targets)] if isinstance(it, dict)):
-            tgt = by_n.get(targets[idx])
-            if tgt:
-                tgt["visuals"].append(_render_visual_slot(fid, role, f"{fid}-{idx + 1}", it))
+        clean_src = [it for it in (src_items or []) if isinstance(it, dict)]
+        for idx, tgt_n in enumerate(targets):
+            slot_id = f"{fid}-{idx + 1}"
+            if idx < len(clean_src) or slot_id in manifest:
+                base_it = clean_src[idx] if idx < len(clean_src) else {}
+                tgt = by_n.get(tgt_n)
+                if tgt:
+                    tgt["visuals"].append(_render_visual_slot(fid, role, slot_id, _merge_asset(slot_id, base_it)))
 
     offer_md, _guarantee = _format_offer_stack(fields.get("L3-905"))
     offer_id = reg.make("Conversion Offer Stack") if offer_md else ""
@@ -344,11 +366,16 @@ def render_deliverable(
         if p["n"] == 3 and offer_md:
             body.append(f'<section class="offer-stack">\n{_md_to_html(offer_md, [offer_id])}\n</section>')
     if has_form:
+        safe_action = str(form_action_url or "").strip()
+        if safe_action and re.match(r"^(https?://|/)", safe_action, re.I):
+            form_tag = f'<form class="enquiry-form" method="post" action="{_esc(safe_action)}">'
+        else:
+            form_tag = '<form class="enquiry-form" method="post" action="" data-endpoint-status="connect-cms-form-endpoint">'
         body.append(
             f'<section id="{_esc(enquiry_id)}" class="enquiry-section">'
             f'<h2>{_esc(enquiry_title)}</h2>'
             "<p>Share your name, work email, and a brief summary of your enquiry to receive a confidential written response before any paid work begins.</p>"
-            '<form class="enquiry-form" method="post" action="" data-endpoint-status="connect-cms-form-endpoint">'
+            f"{form_tag}"
             '<label for="enq-name">Name</label><input id="enq-name" name="name" type="text" required>'
             '<label for="enq-email">Work email</label><input id="enq-email" name="email" type="email" required>'
             '<label for="enq-summary">Project / brief summary</label><textarea id="enq-summary" name="summary" rows="4" required></textarea>'

@@ -26,19 +26,31 @@ DETERMINISTIC_IDS = frozenset({"L1-902", "L4-909", "L6-515", "L6-901", "L6-902",
 INPUT_SKIP_ON_FLOW01 = frozenset({"L1-000", "L1-903", "L1-901", "L1-001", "L1-904", "L1-002", "L1-007"})
 
 
-def _build_template(code: str, overrides: dict[str, Any]) -> dict[str, Any]:
-    """Parse Component.inputs[] via AST to generate a valid Langflow 1.14.1 node template."""
+def _build_template(code: str, overrides: dict[str, Any]) -> tuple[dict[str, Any], list[str], dict[str, str]]:
+    """Parse Component.inputs[] & outputs[] via AST to generate a valid Langflow 1.14.1 node template."""
     tree = ast.parse(code)
     cls_name = str(overrides.pop("__class_name__", ""))
-    template: dict[str, Any] = {"code": {"type": "code", "required": True, "show": True, "value": code, "name": "code", "advanced": True, "dynamic": False}}
+    template: dict[str, Any] = {
+        "_type": "Component",
+        "code": {"type": "code", "required": True, "show": True, "value": code, "name": "code", "advanced": True, "dynamic": False},
+    }
+    field_order: list[str] = []
+    output_methods: dict[str, str] = {}
     for node in tree.body:
         if not isinstance(node, ast.ClassDef) or (cls_name and node.name != cls_name):
             continue
         for stmt in node.body:
-            if not isinstance(stmt, ast.Assign):
+            if not isinstance(stmt, ast.Assign) or not isinstance(stmt.value, ast.List):
                 continue
             targets = [t.id for t in stmt.targets if isinstance(t, ast.Name)]
-            if "inputs" not in targets or not isinstance(stmt.value, ast.List):
+            if "outputs" in targets:
+                for call in stmt.value.elts:
+                    if isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == "Output":
+                        okw = {k.arg: ast.literal_eval(k.value) for k in call.keywords if k.arg and isinstance(k.value, ast.Constant)}
+                        if okw.get("name") and okw.get("method"):
+                            output_methods[str(okw["name"])] = str(okw["method"])
+                continue
+            if "inputs" not in targets:
                 continue
             for call in stmt.value.elts:
                 if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Name):
@@ -58,7 +70,9 @@ def _build_template(code: str, overrides: dict[str, Any]) -> dict[str, Any]:
                     ftype, input_types = "str", ["Message"]
                 else:
                     ftype, input_types = "str", ["Message"]
+                field_order.append(fname)
                 template[fname] = {
+                    "_input_type": io_cls,
                     "type": ftype,
                     "required": bool(kw.get("required", False)),
                     "show": True,
@@ -70,14 +84,15 @@ def _build_template(code: str, overrides: dict[str, Any]) -> dict[str, Any]:
                     "advanced": False,
                     "dynamic": False,
                 }
-    return template
+    return template, field_order, output_methods
 
 
 def _make_node(node_id: str, comp_file: str, class_name: str, display_name: str, x: int, y: int, overrides: dict[str, Any], out_name: str) -> dict[str, Any]:
     code = (NODES_DIR / comp_file).read_text(encoding="utf-8")
     ov = dict(overrides)
     ov["__class_name__"] = class_name
-    tpl = _build_template(code, ov)
+    tpl, field_order, out_methods = _build_template(code, ov)
+    method_name = out_methods.get(out_name, "")
     return {
         "id": node_id,
         "type": "genericNode",
@@ -89,7 +104,29 @@ def _make_node(node_id: str, comp_file: str, class_name: str, display_name: str,
                 "display_name": display_name,
                 "description": f"Modular node {node_id} ({class_name})",
                 "template": tpl,
-                "outputs": [{"display_name": out_name, "name": out_name, "types": ["Data"], "selected": "Data"}],
+                "field_order": field_order,
+                "custom_fields": {},
+                "conditional_paths": [],
+                "documentation": "",
+                "metadata": {},
+                "edited": True,
+                "beta": False,
+                "frozen": False,
+                "legacy": False,
+                "minimized": False,
+                "pinned": False,
+                "tool_mode": False,
+                "output_types": ["Data"],
+                "outputs": [
+                    {
+                        "display_name": out_name,
+                        "name": out_name,
+                        "method": method_name,
+                        "types": ["Data"],
+                        "selected": "Data",
+                        "cache": True,
+                    }
+                ],
                 "base_classes": ["Data"],
             },
         },

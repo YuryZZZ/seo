@@ -26,6 +26,13 @@ class BriefIntakeNode(Component):
         MultilineInput(name="source_text", display_name="Source Brief / Scope Notes", value=""),
         StrInput(name="cta_url", display_name="Optional CTA URL", value="", required=False),
         StrInput(name="enquiry_email", display_name="Optional Enquiry Email", value="", required=False),
+        StrInput(name="form_action_url", display_name="Optional Form Action URL (POST)", value="", required=False),
+        MultilineInput(
+            name="asset_manifest_json",
+            display_name="Optional Image Asset Manifest JSON (slot_id -> {url, alt_text, width, height})",
+            value="",
+            required=False,
+        ),
         MultilineInput(
             name="engagement_flow_rule",
             display_name="Engagement & Fee-Step Rule",
@@ -51,6 +58,16 @@ class BriefIntakeNode(Component):
         else:
             archetype = "main_service_page"
 
+        raw_manifest = str(self.asset_manifest_json or "").strip()
+        asset_manifest: dict = {}
+        if raw_manifest:
+            try:
+                parsed_m = json.loads(raw_manifest)
+                if isinstance(parsed_m, dict):
+                    asset_manifest = parsed_m
+            except Exception:
+                asset_manifest = {}
+
         site_url = str(self.site_base_url or "").strip().rstrip("/")
         kw = str(self.keyword or "").strip()
         loc = str(self.location or "Global").strip()
@@ -67,6 +84,8 @@ class BriefIntakeNode(Component):
             "source_text": str(self.source_text or "").strip(),
             "cta_url": str(self.cta_url or "").strip(),
             "enquiry_email": str(self.enquiry_email or "").strip(),
+            "form_action_url": str(self.form_action_url or "").strip(),
+            "asset_manifest": asset_manifest,
             "engagement_flow_rule": str(self.engagement_flow_rule or "").strip(),
             "analysis_date": str(self.analysis_date or "").strip(),
             "include_faq_schema": bool(self.include_faq_schema),

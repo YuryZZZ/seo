@@ -7,6 +7,55 @@ from langflow.io import DataInput, IntInput, Output
 from langflow.schema import Data
 
 
+def _call_faq_llm(system: str, prompt: str) -> dict:
+    """Call approved LLM routes (DeepSeek, Anthropic, or STATELESS_LLM_PROXY_URL) for JSON FAQ nodes."""
+    sys_msg = system if "json" in f"{system}\n{prompt}".lower() else f"{system}\n\nReturn valid JSON only."
+    routes = []
+    if os.getenv("DEEPSEEK_API_KEY", "").strip():
+        routes.append(("deepseek", "deepseek-chat", "https://api.deepseek.com/chat/completions"))
+    if os.getenv("ANTHROPIC_API_KEY", "").strip():
+        routes.append(("anthropic", "claude-sonnet-5-6", "https://api.anthropic.com/v1/messages"))
+    if os.getenv("STATELESS_LLM_PROXY_URL", "").strip():
+        base = os.getenv("STATELESS_LLM_PROXY_URL", "").strip().rstrip("/")
+        url = f"{base}/v1/chat/completions" if not base.endswith("/chat/completions") else base
+        routes.append(("proxy", "deepseek-chat", url))
+    if not routes:
+        raise RuntimeError("No approved LLM key or STATELESS_LLM_PROXY_URL configured for FAQ node.")
+    last_err = None
+    for kind, model, url in routes:
+        try:
+            if kind == "anthropic":
+                body = {"model": model, "max_tokens": 16384, "system": sys_msg, "messages": [{"role": "user", "content": prompt}]}
+                hdrs = {"x-api-key": os.getenv("ANTHROPIC_API_KEY", "").strip(), "anthropic-version": "2023-06-01", "Content-Type": "application/json"}
+            else:
+                body = {"model": model, "response_format": {"type": "json_object"}, "messages": [{"role": "system", "content": sys_msg}, {"role": "user", "content": prompt}]}
+                hdrs = {"Content-Type": "application/json"}
+                tok = os.getenv("DEEPSEEK_API_KEY", "").strip() if kind == "deepseek" else os.getenv("STATELESS_LLM_PROXY_API_KEY", "").strip()
+                if tok:
+                    hdrs["Authorization"] = f"Bearer {tok}"
+            req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=hdrs, method="POST")
+            with urllib.request.urlopen(req, timeout=240) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            raw = (
+                "".join(str(b.get("text") or "") for b in data.get("content", []) if isinstance(b, dict))
+                if kind == "anthropic"
+                else str(data["choices"][0]["message"]["content"] or "")
+            ).strip()
+            if raw.startswith("```"):
+                raw = re.sub(r"^```(?:json)?\s*", "", raw, flags=re.I)
+                raw = re.sub(r"\s*```$", "", raw)
+            try:
+                return json.loads(raw)
+            except json.JSONDecodeError:
+                m = re.search(r"\{[\s\S]*\}", raw)
+                if not m:
+                    raise
+                return json.loads(m.group(0))
+        except Exception as exc:
+            last_err = exc
+    raise RuntimeError(f"All approved FAQ LLM routes failed: {last_err}")
+
+
 class ArticleSectionExtractorNode(Component):
     display_name = "FAQ 1/4 — Extract Article Sections"
     description = "Parses Parts 01-06 into exact heading + anchor slices for zero off-by-one FAQ grounding."
@@ -57,18 +106,8 @@ class SEOQuestionMinerNode(Component):
             "Return STRICT JSON: {\"questions\": [{\"question\": ..., \"grounded_in\": \"L4-90X\", \"seo_intent\": ...}]}.\n\n"
             f"BRIEF: {json.dumps(brief, ensure_ascii=False)}\nSECTIONS: {json.dumps(sections, ensure_ascii=False)}"
         )
-        key = os.getenv("DEEPSEEK_API_KEY", "").strip()
-        if not key:
-            raise RuntimeError("DEEPSEEK_API_KEY required for live SEOQuestionMinerNode.")
-        req = urllib.request.Request(
-            "https://api.deepseek.com/chat/completions",
-            data=json.dumps({"model": "deepseek-chat", "response_format": {"type": "json_object"}, "messages": [{"role": "system", "content": "You are a senior SEO strategist. Output valid JSON only."}, {"role": "user", "content": prompt}]}).encode("utf-8"),
-            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=180) as resp:
-            raw = json.loads(resp.read().decode("utf-8"))["choices"][0]["message"]["content"]
-        state["faq_plan"] = (json.loads(raw).get("questions") or [])[:cnt]
+        payload = _call_faq_llm("You are a senior SEO strategist. Output valid JSON only.", prompt)
+        state["faq_plan"] = (payload.get("questions") or [])[:cnt]
         return Data(data=state)
 
 
@@ -110,16 +149,7 @@ class DeepFAQAuthorNode(Component):
             "Use proper acronym casing (UK, JCT, HGCRA). Return STRICT JSON: {\"summary\": ..., \"items\": [{\"question\": ..., \"answer\": ..., \"grounded_in\": \"L4-90X\", \"seo_intent\": ...}]}.\n\n"
             f"BRIEF: {json.dumps(brief, ensure_ascii=False)}\nFAQ_PLAN: {json.dumps(plan, ensure_ascii=False)}\nPARTS: {json.dumps(parts_text, ensure_ascii=False)}"
         )
-        key = os.getenv("DEEPSEEK_API_KEY", "").strip()
-        req = urllib.request.Request(
-            "https://api.deepseek.com/chat/completions",
-            data=json.dumps({"model": "deepseek-chat", "response_format": {"type": "json_object"}, "messages": [{"role": "system", "content": "You write accurate, deep SEO FAQs strictly grounded in the article. JSON only."}, {"role": "user", "content": prompt}]}).encode("utf-8"),
-            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=240) as resp:
-            raw = json.loads(resp.read().decode("utf-8"))["choices"][0]["message"]["content"]
-        fields["L4-907"] = json.loads(raw)
+        fields["L4-907"] = _call_faq_llm("You write accurate, deep SEO FAQs strictly grounded in the article. JSON only.", prompt)
         state["fields"] = fields
         return Data(data=state)
 

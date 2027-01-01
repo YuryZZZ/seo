@@ -228,3 +228,95 @@ def test_hygiene_catches_duplicate_headings_and_unapproved_models() -> None:
     with pytest.raises(ValueError):
         assert_model_approved("legalai-v19-6")
     assert assert_model_approved("deepseek-chat") == "deepseek-chat"
+
+
+def test_live_site_wiring_form_action_and_asset_manifest() -> None:
+    fields = {
+        "L1-007": "https://costsandcontracts.co.uk",
+        "L4-301": "UK Construction Adjudication | Costs & Contracts",
+        "L4-302": "Fixed-scope UK construction adjudication support under JCT 2016/2024 and HGCRA 1996.",
+        "L4-303": "uk-construction-adjudication",
+        "L3-904": {"headline": "UK Construction Adjudication", "subheadline": "JCT 2016/2024 specialist support.", "primary_cta": "Request Free Initial Enquiry"},
+        "L4-901": "## Overview\n\nSpecialist UK construction adjudication advisory.\n",
+        "L4-902": "## Core Scope\n\nJCT 2016/2024 reviews and notice timing.\n",
+        "L5-902": {"items": [{"asset_id": "hero"}]},
+        "L5-903": {"items": [{"asset_id": "ill-1"}]},
+    }
+    manifest = {
+        "L5-902-hero": {"url": "https://cdn.costsandcontracts.co.uk/hero.webp", "alt_text": "UK JCT advisory overview", "width": 1200, "height": 630},
+        "L5-903-1": {"url": "https://cdn.costsandcontracts.co.uk/scope.webp", "alt_text": "JCT review workflow", "width": 800, "height": 450},
+    }
+    res = render_deliverable(
+        fields,
+        site_base_url="https://costsandcontracts.co.uk",
+        analysis_date="2027-01-01",
+        form_action_url="https://costsandcontracts.co.uk/api/enquiry",
+        asset_manifest=manifest,
+    )
+    html = res["html"]
+    assert 'action="https://costsandcontracts.co.uk/api/enquiry"' in html
+    assert 'data-endpoint-status="connect-cms-form-endpoint"' not in html
+    assert '<img src="https://cdn.costsandcontracts.co.uk/hero.webp" alt="UK JCT advisory overview" width="1200" height="630" loading="lazy">' in html
+    assert '<img src="https://cdn.costsandcontracts.co.uk/scope.webp" alt="JCT review workflow" width="800" height="450" loading="lazy">' in html
+    assert 'aria-hidden="true"' not in html
+    aud = audit_html_deliverable(html, res["markdown"])
+    assert aud["passed"] is True, aud["issues"]
+
+
+def test_langfuse_optimizer_gates_disqualification_and_ranking(monkeypatch: pytest.MonkeyPatch) -> None:
+    from langflow_seo_app.langfuse_optimizer import (
+        compute_final_score,
+        pick_judge_model,
+        rank_arms,
+        score_tier1_and_tier2,
+    )
+
+    brief = {
+        "site_base_url": "https://costsandcontracts.co.uk",
+        "analysis_date": "2027-01-01",
+        "brand_name": "Costs & Contracts",
+        "source_text": "JCT 2016/2024 and HGCRA 1996 advisory only. Quote-driven.",
+        "include_faq_schema": True,
+    }
+    upstream = {
+        "L4-301": "UK Construction Adjudication | Costs & Contracts",
+        "L4-302": "Fixed-scope UK construction adjudication support under JCT 2016/2024 and HGCRA 1996.",
+        "L4-901": "## Overview\n\nSpecialist JCT 2016/2024 advisory.\n",
+        "L4-902": "## Scope\n\nPayment notice audits.\n",
+    }
+
+    # Clean L4-301 passes Tier 1 & Tier 2
+    t1_ok, t2_ok, errs_ok = score_tier1_and_tier2("L4-301", "UK Construction Adjudication & JCT Advisory", upstream, brief)
+    assert errs_ok == []
+    assert all(v == 1.0 for v in t1_ok.values())
+    assert all(v == 1.0 for v in t2_ok.values())
+
+    # Leaked NEC reference in JCT-only brief disqualifies arm
+    t1_bad, t2_bad, errs_bad = score_tier1_and_tier2("L4-301", "UK Adjudication for JCT and NEC4 Contracts", upstream, brief)
+    assert t1_bad["scope_purity"] == 0.0
+    assert any("scope_purity" in e for e in errs_bad)
+    sc_bad, disq_bad = compute_final_score(t1_bad, t2_bad, {"judge_factual_grounding": 1.0})
+    assert disq_bad is True and sc_bad == 0.0
+
+    # Invented currency in quote-driven L4-904 disqualifies arm
+    t1_fee, t2_fee, _ = score_tier1_and_tier2("L4-904", "## Pricing\n\nHourly rate of £350 per hour applies.\n", upstream, brief)
+    assert t1_fee["zero_invented_currency"] == 0.0
+    assert compute_final_score(t1_fee, t2_fee, {"judge_factual_grounding": 0.99}) == (0.0, True)
+
+    # Ranking: quality beats latency outside 0.02 band; latency tie-breaks inside 0.02 band; disqualified always last
+    ranked = rank_arms([
+        {"id": "disq", "disqualified": True, "overall_score": 0.0, "latency_s": 0.2},
+        {"id": "slow_best", "disqualified": False, "overall_score": 0.90, "latency_s": 20.0},
+        {"id": "fast_band", "disqualified": False, "overall_score": 0.89, "latency_s": 2.0},
+        {"id": "fast_low", "disqualified": False, "overall_score": 0.80, "latency_s": 1.0},
+    ])
+    assert [a["id"] for a in ranked] == ["fast_band", "slow_best", "fast_low", "disq"]
+
+    # Cross-vendor judge selection
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "dummy-present")
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "dummy-present")
+    assert pick_judge_model("deepseek-chat") == ("claude-sonnet-5-6", False)
+    assert pick_judge_model("claude-sonnet-5-6") == ("deepseek-reasoner", False)
+    with pytest.raises(ValueError):
+        pick_judge_model("gemini-3.1-pro-preview")
+

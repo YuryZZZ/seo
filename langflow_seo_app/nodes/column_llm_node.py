@@ -58,20 +58,23 @@ class ColumnLLMNode(Component):
         last_err = None
         cur_prompt = prompt_txt
         for m in candidates:
+            sys_msg = system_txt
+            if expect_json and "json" not in f"{system_txt}\n{cur_prompt}".lower():
+                sys_msg = f"{system_txt}\n\nReturn valid JSON only."
             if m.startswith("claude") and os.getenv("ANTHROPIC_API_KEY"):
                 url = "https://api.anthropic.com/v1/messages"
-                body = {"model": m, "max_tokens": 32768, "system": system_txt, "messages": [{"role": "user", "content": cur_prompt}]}
+                body = {"model": m, "max_tokens": 32768, "system": sys_msg, "messages": [{"role": "user", "content": cur_prompt}]}
                 hdrs = {"x-api-key": os.getenv("ANTHROPIC_API_KEY", ""), "anthropic-version": "2023-06-01", "Content-Type": "application/json"}
             elif m.startswith("deepseek") and os.getenv("DEEPSEEK_API_KEY"):
                 url = "https://api.deepseek.com/chat/completions"
-                body = {"model": m, "messages": [{"role": "system", "content": system_txt}, {"role": "user", "content": cur_prompt}]}
+                body = {"model": m, "messages": [{"role": "system", "content": sys_msg}, {"role": "user", "content": cur_prompt}]}
                 if expect_json and m != "deepseek-reasoner":
                     body["response_format"] = {"type": "json_object"}
                 hdrs = {"Authorization": f"Bearer {os.getenv('DEEPSEEK_API_KEY', '')}", "Content-Type": "application/json"}
             elif os.getenv("STATELESS_LLM_PROXY_URL"):
                 base = os.getenv("STATELESS_LLM_PROXY_URL", "").rstrip("/")
                 url = f"{base}/v1/chat/completions" if not base.endswith("/chat/completions") else base
-                body = {"model": m, "messages": [{"role": "system", "content": system_txt}, {"role": "user", "content": cur_prompt}]}
+                body = {"model": m, "messages": [{"role": "system", "content": sys_msg}, {"role": "user", "content": cur_prompt}]}
                 if expect_json:
                     body["response_format"] = {"type": "json_object"}
                 hdrs = {"Content-Type": "application/json"}
@@ -152,9 +155,24 @@ class ColumnLLMNode(Component):
             return Data(data=state)
 
         ctx_snippet = json.dumps({"brief": brief, "available_fields": {k: (v[:700] if isinstance(v, str) else str(v)[:700]) for k, v in fields.items()}}, ensure_ascii=False)
-        prompt_full = f"{self.dynamic_prompt}\n\nSTRICT BRIEF & UPSTREAM CONTEXT:\n{ctx_snippet}"
+        meta_rule = (
+            "\nSTRICT SINGLE-LINE OUTPUT: Return ONLY one plain-text line with zero markdown, quotes, or commentary."
+            if fid in ("L4-301", "L4-302")
+            else ""
+        )
+        prompt_full = (
+            f"{self.dynamic_prompt}\n"
+            f"ENGAGEMENT RULE: {brief.get('engagement_flow_rule', '')}\n"
+            "SCOPE FIDELITY: Reference ONLY the contract forms, statutes, services, and facts stated in the brief."
+            f"{meta_rule}\n\n"
+            f"STRICT BRIEF & UPSTREAM CONTEXT:\n{ctx_snippet}"
+        )
         expect_json = str(self.output_type or "json").lower() == "json"
         val, used = self._call_llm(str(self.system_instruction or "Follow instructions precisely."), prompt_full, expect_json)
+        if fid in ("L4-301", "L4-302") and isinstance(val, str):
+            val = next((ln.strip().strip('"\'*#` ') for ln in val.splitlines() if ln.strip()), val.strip())
+            if re.match(r"^(?:title|meta\s+description|seo\s+title)\s*:\s*", val, re.I):
+                val = re.sub(r"^(?:title|meta\s+description|seo\s+title)\s*:\s*", "", val, flags=re.I).strip().strip('"\'')
         fields[fid] = val
         meta[fid] = used
         state["fields"], state["model_used"] = fields, meta
