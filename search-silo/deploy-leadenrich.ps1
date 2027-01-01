@@ -411,6 +411,7 @@ if ($DeployApi) {
         --region=$Region `
         --project=$Project `
         --allow-unauthenticated `
+        --memory=1Gi `
         --timeout=300 `
         --set-cloudsql-instances=$SqlConnection `
         --set-env-vars=$envVars `

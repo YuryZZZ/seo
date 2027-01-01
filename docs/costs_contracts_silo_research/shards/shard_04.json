@@ -1,0 +1,2755 @@
+{
+  "shard_id": 4,
+  "silo_key": "cost-advice",
+  "silo_name": "Cost Advice, Pre-Contract Planning & Procurement Act 2023",
+  "commercial_tier": "Tier 2 — Pre-Contract Commercial",
+  "uk_serp_landscape": {
+    "queries_run": [
+      "\"RICS NRM1\" \"cost planning\" \"RIBA Stage\" UK quantity surveyor consultant",
+      "\"Procurement Act 2023\" construction cost advice public sector UK quantity surveyor",
+      "\"feasibility study\" \"development appraisal\" construction cost consultancy UK RICS",
+      "\"value engineering\" \"cash flow forecast\" construction cost consultant UK",
+      "\"construction cost advice\" OR \"pre-contract cost management\" UK consultancy RICS BCIS",
+      "\"quantity surveyor\" \"cost consultancy\" \"NRM1\" OR \"NRM2\" OR \"Procurement Act 2023\" site:.co.uk OR site:.com",
+      "UK TCC case law \"bill of quantities\" error OR \"letter of intent\" cost cap OR \"Braceurself\" procurement"
+    ],
+    "top_competitor_domains": [
+      "blazeestimating.uk",
+      "mybuildally.co.uk",
+      "costmodelling.com",
+      "mybuilder.com",
+      "rapidqs.co.uk",
+      "bcis.co.uk",
+      "bestbuilders.co.uk",
+      "rics.org",
+      "procore.com",
+      "brisan.co.uk",
+      "blog.actionaccountants.uk",
+      "expandaccounts.co.uk",
+      "surveyorsuccess.co.uk",
+      "julianhobbs.com",
+      "gatherinsights.com",
+      "reflexaccounting.co.uk",
+      "aemdev.rics.org",
+      "support.etool.app",
+      "rics.koha-ptfs.co.uk",
+      "buildcopilot.ai",
+      "academia.edu",
+      "knightfrank.co.uk",
+      "altairltd.co.uk",
+      "elitepropertyconsultants.co.uk",
+      "carterjonas.co.uk"
+    ],
+    "competitor_strengths": [
+      "Institutional authorities (rics.org, bcis.co.uk, www.gov.uk) dominate informational definitions for RICS NRM1/NRM2, BCIS cost indices, and Procurement Act 2023 statutory guidance.",
+      "Commercial UK QS consultancies (harrisassociatesuk.com, kingsmeadconsultants.co.uk, bwpconsultants.co.uk) explicitly tie pre-contract services to RICS NRM1 elemental cost plans (Group Elements 0-8), RIBA Plan of Work stages, and Residual Land Value (RLV) formulas.",
+      "Specialist procurement and public sector advisors (apcready.com, cqssolutions.co.uk) win long-tail queries by translating Procurement Act 2023 rules (effective 24 February 2025)—including MAT scoring, Section 52 KPIs above £5m, and 30-day supply chain payment duties—into practical QS action checklists."
+    ],
+    "competitor_gaps_to_exploit": [
+      "Most UK boutique QS sites publish thin 400-700 word generic brochure pages lacking structured NRM1 RIBA Stage 0-4 deliverable tables, extractable BLUF statutory answers, and interactive cost/risk calculators.",
+      "Very few commercial cost consultancies bridge pre-contract cost advice directly to JCT 2024 / NEC4 contract risk mechanisms (e.g., provisional sum traps, fluctuations options, NRM2 BoQ quantity risk allocation, and Building Safety Act 2022 Gateway allowances).",
+      "Competitor feasibility and business case pages rarely separate RIBA Stage 0-1 technical/site feasibility from HM Treasury Green Book Five Case Model business case appraisals, leaving high-intent public and institutional buyers underserved.",
+      "No major UK boutique consultancy embeds free interactive pre-contract tools (cost plan estimator, risk allowance calculator, HRB status check, CDM duties) directly inside commercial service pages."
+    ],
+    "verified_serp_observations": [
+      "RICS NRM1 (Order of cost estimating and cost planning for capital building works) maps directly to RIBA Plan of Work Stages 0-4: Order of Cost Estimate (Stage 0-1), Formal Cost Plan 1 (Stage 2), Formal Cost Plan 2 (Stage 3), and Formal Cost Plan 3 / Pre-Tender Estimate (Stage 4), structured across Group Elements 0-8 plus preliminaries, OH&P, explicit risk allowances, and tender/construction inflation.",
+      "The Procurement Act 2023 came into force on 24 February 2025 (replacing PCR 2015 for England, Wales, and Northern Ireland), replacing MEAT with Most Advantageous Tender (MAT), requiring at least 3 published KPIs on contracts over £5m under Section 52, streamlining routes to Open and Competitive Flexible Procedures, and enforcing 30-day payment terms through public supply chains.",
+      "In UK procurement challenge law, Braceurself Ltd v NHS England [2024] EWCA Civ 39 confirmed that even an outcome-altering manifest evaluation error does not automatically entitle a bidder to damages unless the breach meets the multifactorial 'sufficiently serious' threshold.",
+      "UK development appraisal SERPs consistently centre on Residual Land Value (RLV = GDV minus construction costs, professional fees, developer profit, finance, and S106/CIL) paired with sensitivity testing for cost inflation and yield shifts.",
+      "BCIS indices and elemental benchmarks remain the primary UK empirical baseline cited across top-ranking cost consultancy pages for adjusting historic rates to tender date and mid-point of construction.",
+      "Across 29/30 audited UK SERP competitor URLs (0 blocked_by_robots, 1 HTTP 403), median competitor length is 1643 words (max 4110 words on surveyorsuccess.co.uk) with median 9 H2s and 9 pages using structured HTML tables.",
+      "Top-ranking Brave UK SERP winners for cost planning, estimating, and building costs consistently deploy 2-10 structured comparison/rate tables (myprojectestimating.co.uk: 3,365 words/10 tables; mybuildally.co.uk: 3,760 words/5 tables; blazeestimating.uk: 3,263 words/4 tables; surveyorsuccess.co.uk: 4,110 words/3 tables).",
+      "Across 29/30 audited UK SERP competitor URLs (0 blocked_by_robots, 1 HTTP 403), median competitor length is 1643 words (max 4110 words on surveyorsuccess.co.uk) with median 9 H2s and 9 pages using structured HTML tables.",
+      "Top-ranking Brave UK SERP winners for cost planning, estimating, and building costs consistently deploy 2-10 structured comparison/rate tables (myprojectestimating.co.uk: 3,365 words/10 tables; mybuildally.co.uk: 3,760 words/5 tables; blazeestimating.uk: 3,263 words/4 tables; surveyorsuccess.co.uk: 4,110 words/3 tables).",
+      "Across 29/30 audited UK SERP competitor URLs (0 blocked_by_robots, 1 HTTP 403), median competitor length is 1643 words (max 4110 words on surveyorsuccess.co.uk) with median 9 H2s and 9 pages using structured HTML tables.",
+      "Top-ranking Brave UK SERP winners for cost planning, estimating, and building costs consistently deploy 2-10 structured comparison/rate tables (myprojectestimating.co.uk: 3,365 words/10 tables; mybuildally.co.uk: 3,760 words/5 tables; blazeestimating.uk: 3,263 words/4 tables; surveyorsuccess.co.uk: 4,110 words/3 tables).",
+      "Across 29/30 audited UK SERP competitor URLs (0 blocked_by_robots, 1 HTTP 403), median competitor length is 1643 words (max 4110 words on surveyorsuccess.co.uk) with median 9 H2s and 9 pages using structured HTML tables.",
+      "Top-ranking Brave UK SERP winners for cost planning, estimating, and building costs consistently deploy 2-10 structured comparison/rate tables (myprojectestimating.co.uk: 3,365 words/10 tables; mybuildally.co.uk: 3,760 words/5 tables; blazeestimating.uk: 3,263 words/4 tables; surveyorsuccess.co.uk: 4,110 words/3 tables)."
+    ],
+    "measured_benchmark": {
+      "serp_snapshots_count": 5,
+      "unique_competitor_domains_count": 53,
+      "urls_attempted": 30,
+      "audited_ok_count": 29,
+      "blocked_by_robots_count": 0,
+      "http_error_count": 1,
+      "median_word_count": 1643,
+      "max_word_count": 4110,
+      "median_h2_count": 9,
+      "pages_with_tables_count": 9,
+      "observed_schema_types": [
+        "Answer",
+        "Article",
+        "BlogPosting",
+        "BreadcrumbList",
+        "City",
+        "ContactPoint",
+        "Country",
+        "DefinedTerm",
+        "DefinedTermSet",
+        "EntryPoint",
+        "FAQPage",
+        "GeneralContractor",
+        "GeoCoordinates",
+        "HomeAndConstructionBusiness",
+        "ImageObject",
+        "ListItem",
+        "NewsArticle",
+        "Offer",
+        "OfferCatalog",
+        "OpeningHoursSpecification",
+        "Organization",
+        "Person",
+        "PostalAddress",
+        "ProfessionalService",
+        "PropertyValue",
+        "PropertyValueSpecification",
+        "Question",
+        "ReadAction",
+        "SearchAction",
+        "Service",
+        "WebPage",
+        "WebSite",
+        "Webpage"
+      ],
+      "top_measured_competitors": [
+        {
+          "url": "https://www.surveyorsuccess.co.uk/article/construction-cost-planning-uk-guide",
+          "domain": "surveyorsuccess.co.uk",
+          "title": "Construction Cost Planning UK: A Complete QS Guide | Surveyor Success",
+          "meta_description": "Construction cost planning UK explained: RIBA-stage cost plans, the elemental method, NRM1 structure, contingency allowances and a worked example for QSs.",
+          "word_count": 4110,
+          "h2_count": 11,
+          "tables": 3,
+          "schema_types": [
+            "Article",
+            "Organization",
+            "Person",
+            "WebPage"
+          ]
+        },
+        {
+          "url": "https://costmodelling.com/building-costs",
+          "domain": "costmodelling.com",
+          "title": "Costmodelling - Typical building costs",
+          "meta_description": "Costmodelling Limited's typical construction costs of buildings",
+          "word_count": 4061,
+          "h2_count": 1,
+          "tables": 2,
+          "schema_types": []
+        },
+        {
+          "url": "https://www.mybuildally.co.uk/blog/uk-building-costs-complete-guide",
+          "domain": "mybuildally.co.uk",
+          "title": "UK Building Costs 2026: Prices per m² and by Project",
+          "meta_description": "Extensions cost £2,000–£3,400 per m² in 2026: single-storey £36,000–£68,000, loft conversion £22,000–£80,000, boiler swap from £2,200. Full price table.",
+          "word_count": 3760,
+          "h2_count": 12,
+          "tables": 5,
+          "schema_types": [
+            "BlogPosting",
+            "BreadcrumbList",
+            "Country",
+            "ImageObject",
+            "ListItem",
+            "Organization",
+            "Person",
+            "WebPage",
+            "WebSite"
+          ]
+        },
+        {
+          "url": "https://myprojectestimating.co.uk/",
+          "domain": "myprojectestimating.co.uk",
+          "title": "Construction Estimating Services UK | Cost Planning & Takeoff | MPE",
+          "meta_description": "UK construction estimating services for builders and contractors. Send your drawings, get a priced estimate to NRM2 on real UK rates. Fixed fee, on deadline.",
+          "word_count": 3365,
+          "h2_count": 22,
+          "tables": 10,
+          "schema_types": []
+        },
+        {
+          "url": "https://www.surveyorsuccess.co.uk/article/nrm1-nrm2-nrm3-new-rules-of-measurement-explained",
+          "domain": "surveyorsuccess.co.uk",
+          "title": "NRM1, NRM2, NRM3: New Rules of Measurement Explained | Surveyor Success",
+          "meta_description": "NRM1, NRM2 and NRM3 explained: what each RICS measurement standard covers, how they map to RIBA stages, and how they differ from SMM7.",
+          "word_count": 3307,
+          "h2_count": 11,
+          "tables": 3,
+          "schema_types": [
+            "Article",
+            "Organization",
+            "Person",
+            "WebPage"
+          ]
+        }
+      ]
+    }
+  },
+  "silo_architecture_notes": "The /services/cost-advice silo (Tier 2 — Pre-Contract Commercial) acts as the upfront financial gatekeeper feeding Tier 1 contract-management and dispute-resolution silos. The hub (/services/cost-advice) establishes end-to-end RIBA Stage 0-4 commercial authority and routes three distinct UK buyer personas to specialised spokes: (1) Private Developers & Investors -> preliminary-cost-estimation, feasibility-study, development-appraisal, cash-flow-forecasting, support-with-funding-options; (2) Project Teams & Design-Stage Employers -> cost-planning-and-analysis (NRM1), estimating-budgeting-services, value-engineering, design-and-buildability, producing-pricing-documentation (NRM2), building-costs-and-economic-guidance, cost-certainty-and-effective-cost-management; (3) Public Sector Authorities & Distressed Stakeholders -> feasibility-studies-and-business-case-appraisal (HM Treasury Five Case Model), public-sector-procurement-compliance (Procurement Act 2023), and project-review (independent diagnostic health check). Currently, every live page in the silo suffers from uniform structural templates: 0 HTML tables, 5 images missing alt text, deprecated FAQPage schema, no Person/author attribution, low extractability ratios (0.261-0.417), and identical 15-link blanket intra-silo footers. Refactoring requires replacing blanket all-to-all link dumps with contextual hub-spoke-tool-guide clusters, embedding Markdown/HTML comparison tables (NRM1 vs NRM2, RIBA Stages 0-4 deliverables, Procurement Act 2023 thresholds), adding 40-60 word BLUF statutory blocks, and wiring bound /tools/* calculators (/tools/cost-plan, /tools/risk-allowance, /tools/earned-value, /tools/job-margin, /tools/contract-finder, /tools/higher-risk-building, /tools/cdm-duties) alongside /guides/* explainers.",
+  "cannibalization_resolutions": [
+    {
+      "cluster": "Feasibility Study vs Business Case Appraisal",
+      "competing_paths": [
+        "/services/cost-advice/feasibility-study",
+        "/services/cost-advice/feasibility-studies-and-business-case-appraisal"
+      ],
+      "action": "Differentiate by stage and framework immediately (Title/H1/Meta/Keywords), and optionally consolidate slug /feasibility-studies-and-business-case-appraisal -> /business-case-appraisal via 301 prior to public launch.",
+      "rationale": "Currently /feasibility-studies-and-business-case-appraisal has 'Feasibility Studies' in its <title> while its H1 and anchor label are 'Business case appraisal', directly colliding with /feasibility-study. Assigning /feasibility-study exclusively to RIBA Stage 0-1 technical, site, abnormal-works, and concept cost feasibility ('construction feasibility study uk'), and assigning /feasibility-studies-and-business-case-appraisal exclusively to HM Treasury Green Book Five Case Model investment justification ('construction business case appraisal uk'), eliminates keyword overlap while preserving distinct buyer journeys."
+    },
+    {
+      "cluster": "Pre-Contract Estimating, Preliminary Estimates & Elemental Cost Planning",
+      "competing_paths": [
+        "/services/cost-advice/preliminary-cost-estimation",
+        "/services/cost-advice/estimating-budgeting-services",
+        "/services/cost-advice/cost-planning-and-analysis"
+      ],
+      "action": "Enforce strict RIBA/NRM1 boundary separation across titles, H1s, and comparison tables.",
+      "rationale": "Preliminary Cost Estimation owns RIBA Stage 0-1 Order of Cost Estimates (GIFA/functional-unit ranges before drawings exist); Cost Planning and Analysis owns RIBA Stages 2-4 RICS NRM1 Formal Cost Plans 1-3 across Group Elements 0-8; Estimating and Budgeting Services owns transactional trade/elemental take-offs and contractor/client tender budget compilation from drawings and specs."
+    },
+    {
+      "cluster": "Development Viability, Funding Support & Cash Flow",
+      "competing_paths": [
+        "/services/cost-advice/development-appraisal",
+        "/services/cost-advice/support-with-funding-options",
+        "/services/cost-advice/cash-flow-forecasting"
+      ],
+      "action": "Segment by financial deliverable and audience (Developer RLV vs Lender Drawdown Pack vs Monthly S-Curve).",
+      "rationale": "Development Appraisal targets land acquisition and GDV/RLV viability; Support with Funding Options targets bank, mezzanine, and Homes England/grant monitoring prerequisites; Cash Flow Forecasting targets programme-linked monthly S-curve expenditure, JCT/NEC retentions, and CIS timing."
+    },
+    {
+      "cluster": "Cost Certainty, Project Review, Value Engineering & Buildability",
+      "competing_paths": [
+        "/services/cost-advice/cost-certainty-and-effective-cost-management",
+        "/services/cost-advice/project-review",
+        "/services/cost-advice/value-engineering",
+        "/services/cost-advice/design-and-buildability"
+      ],
+      "action": "Differentiate pre-contract risk control, mid-stream diagnostic audit, function-cost optimisation, and site constructability.",
+      "rationale": "Cost Certainty owns pre-contract NRM1 risk allowances and provisional sum elimination; Project Review owns independent mid-project health checks on cost, programme, and contract records; Value Engineering owns RIBA Stage 2-4 BS EN 12973 function-versus-cost optimisation; Design and Buildability owns pre-tender logistics, access, temporary works, and CDM 2015 sequencing."
+    },
+    {
+      "cluster": "Client Funding Readiness vs Lender IMS & Inflation Guidance vs Fluctuations Claims",
+      "competing_paths": [
+        "/services/cost-advice/support-with-funding-options",
+        "/services/cost-advice/funders-independent-monitoring-surveyor",
+        "/services/cost-advice/building-costs-and-economic-guidance",
+        "/services/cost-advice/construction-inflation-and-fluctuations-claims"
+      ],
+      "action": "Enforce strict buy-side vs lender-side and advisory vs contractual-claim separation across titles, H1s, and internal cross-links.",
+      "rationale": "Support with Funding Options serves borrowers/developers compiling lender-ready cost packs; Funders Independent Monitoring Surveyor serves banks and funds seeking RICS IMS due diligence and monthly drawdown verification. Similarly, Building Costs & Economic Guidance covers pre-contract BCIS benchmarking and indexation, while Construction Inflation & Fluctuations Claims owns contractual JCT Fluctuations Options A-C, NEC4 Option X1 PAF claims, and base-date disputes."
+    }
+  ],
+  "pages": [
+    {
+      "url_path": "/services/cost-advice",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/cost-advice",
+      "page_role": "silo_hub",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1573,
+        "current_title": "Construction cost advice | Costs & Contracts",
+        "current_meta_description": "Find out what a building project is likely to cost, what could change that figure and how to keep it under control, before the contract is signed.",
+        "current_h1": "Cost advice",
+        "h2_count": 16,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 41,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "CollectionPage",
+          "Country",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Title too short (44 chars) and generic H1 ('Cost advice') lacks UK commercial positioning.",
+          "0 HTML tables; extractability_ratio is 0.36 and single_sentence_section_ratio is 0.52 (fails L4-909 depth check).",
+          "All 5 images missing alt text; has_max_image_preview_large is false.",
+          "Uses deprecated FAQPage schema; missing Person/author attribution and sameAs links.",
+          "Intentional staging gate active (robots_meta: noindex, nofollow); 15 blanket same-silo links need contextual hub-spoke grouping."
+        ]
+      },
+      "primary_keyword": "construction cost advice uk",
+      "secondary_keywords": [
+        "pre-contract cost consultancy uk",
+        "rics quantity surveyor cost advice",
+        "riba stage 0 to 4 cost management",
+        "construction budget advice before contract",
+        "commercial construction cost advisor uk"
+      ],
+      "ai_query_fanout": [
+        "What does pre-contract construction cost advice cover in the UK across RIBA Stages 0 to 4?",
+        "How do RICS NRM1 cost plans prevent budget overruns before signing a JCT or NEC4 contract?",
+        "When should a UK developer appoint an independent cost consultant versus relying on contractor quotes?",
+        "How does the Procurement Act 2023 affect pre-contract cost advice on UK public sector projects?",
+        "What documents are needed to prepare an initial UK construction cost estimate and risk allowance?"
+      ],
+      "search_intent": "commercial_investigation",
+      "content_type_profile": "main_service_page",
+      "recommended_title": "Construction Cost Advice UK | RICS | Costs & Contracts",
+      "recommended_meta_description": "Independent UK construction cost advice from RIBA Stage 0 to tender. RICS NRM1 cost plans, feasibility appraisals, and Procurement Act 2023 compliance.",
+      "recommended_h1": "UK Construction Cost Advice & Pre-Contract Planning",
+      "target_word_count": 3500,
+      "bluf_answer_first": "Independent UK construction cost advice establishes capital viability, elemental budgets, and risk allowances before contract signature. Aligned with RICS NRM1 across RIBA Stages 0–4 and the Procurement Act 2023, structured pre-contract cost management connects feasibility, BCIS-benchmarked cost planning, buildability, and JCT or NEC4 pricing documents to prevent post-contract variations and disputes.",
+      "uk_statutory_and_contract_anchors": [
+        "RICS New Rules of Measurement 1 (NRM1, 3rd ed.): Order of cost estimating and cost planning for capital building works",
+        "RICS New Rules of Measurement 2 (NRM2): Detailed measurement for building works",
+        "RIBA Plan of Work 2020 (Stages 0–4 pre-contract cost gateways)",
+        "Procurement Act 2023 (in force 24 February 2025): MAT evaluation and Section 52 KPIs",
+        "Building Safety Act 2022 (Gateways 1–3 commercial and programme cost impacts)",
+        "JCT Design and Build / Standard Building Contract 2024 & NEC4 ECC pre-contract pricing structures"
+      ],
+      "information_gain_hooks": [
+        "RIBA Stage 0–4 Pre-Contract Cost Advice Matrix table mapping stage outputs (Order of Cost Estimate to Formal Cost Plan 3) to RICS NRM1 accuracy expectations.",
+        "Decision table: Selecting the right Cost Advice spoke (Feasibility Study vs Business Case Appraisal vs Development Appraisal vs Elemental Cost Plan).",
+        "Pre-Contract Red-Flag Checklist before signing a JCT 2024 or NEC4 contract (provisional sums, fluctuations, ground risk, statutory fees).",
+        "Embedded interactive calculator link to /tools/cost-plan and /tools/risk-allowance for immediate budget and contingency scoping."
+      ],
+      "internal_linking": {
+        "parent_hub": "/services",
+        "sibling_spokes": [
+          "/services/cost-advice/feasibility-study",
+          "/services/cost-advice/cost-planning-and-analysis",
+          "/services/cost-advice/development-appraisal",
+          "/services/cost-advice/public-sector-procurement-compliance"
+        ],
+        "bound_guides": [
+          "/guides/jct-contracts-explained",
+          "/guides/building-safety-act-2022-commercial-impact"
+        ],
+        "bound_tools": [
+          "/tools/cost-plan",
+          "/tools/risk-allowance"
+        ],
+        "cross_silo_escalation": [
+          "/services/contract-management/pre-contract-phase"
+        ],
+        "cannibalization_action": "Hub owns broad 'construction cost advice uk' head term and routes stage-specific commercial queries down to the 15 spokes without duplicating NRM1 elemental or Procurement Act deep-dives."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "CollectionPage",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts (costsandcontracts.co.uk) is a UK construction commercial, quantity surveying, and contract consultancy serving employers, developers, contractors, and public bodies across pre-contract cost planning, contract management, and dispute avoidance.",
+        "page_topics_and_outcome": "Establish the authoritative UK hub for pre-contract construction cost advice covering RIBA Stages 0–4, RICS NRM1 cost planning, feasibility vs business case routing, cash flow forecasting, value engineering, and Procurement Act 2023 compliance, converting visitors to spoke pages, calculators, or consultation enquiries.",
+        "first_party_evidence": [
+          "Cost advice workflows align directly with RICS New Rules of Measurement 1 (NRM1) across Order of Cost Estimates and Formal Cost Plans 1, 2, and 3.",
+          "Pre-contract deliverables bridge directly into UK standard contract pricing architectures under JCT 2024 (Contract Sum Analysis and Bills of Quantities) and NEC4 ECC (Activity Schedules and Defined Cost).",
+          "Public sector advisory reflects the Procurement Act 2023 regime effective 24 February 2025, covering Most Advantageous Tender (MAT) models and Section 52 KPI baselines above £5 million."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Construction cost advice | Costs & Contracts",
+        "title_after": "Construction Cost Advice UK | RICS | Costs & Contracts",
+        "meta_before": "Find out what a building project is likely to cost, what could change that figure and how to keep it under control, before the contract is signed.",
+        "meta_after": "Independent UK construction cost advice from RIBA Stage 0 to tender. RICS NRM1 cost plans, feasibility appraisals, and Procurement Act 2023 compliance.",
+        "h1_before": "Cost advice",
+        "h1_after": "UK Construction Cost Advice & Pre-Contract Planning",
+        "why_improved": "Upgrades thin 1573-word, 0-table template (failing L4-909 depth, missing author/alt text, deprecated FAQPage) to a 3500-word UK statutory-anchored guide exceeding the 1643-word SERP median, adding 50-60c CTR title, 140-158c UK value meta, 40-60w GEO BLUF block, structured HTML tables, and bound /tools/* + /guides/* pathways.",
+        "competitor_reference_url": "https://blazeestimating.uk/ultimate-construction-cost-guide/",
+        "competitor_word_count": 3263
+      }
+    },
+    {
+      "url_path": "/services/cost-advice/building-costs-and-economic-guidance",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/cost-advice/building-costs-and-economic-guidance",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1485,
+        "current_title": "Building Costs and Economic Guidance | Costs & Contracts",
+        "current_meta_description": "Building costs depend on the type of building, its size, the site, the quality and when you buy.",
+        "current_h1": "Building costs and economic guidance",
+        "h2_count": 16,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 42,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "CreativeWork",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Meta description too short (96 chars) and lacks BCIS / inflation / UK regional index value proposition.",
+          "0 HTML tables; extractability_ratio is 0.32 and single_sentence_section_ratio is 0.48 (fails L4-909 depth check).",
+          "All 5 images missing alt text; deprecated FAQPage schema present; missing Person/author attribution.",
+          "Good fact_signals (23) but needs structured BCIS indexation and JCT/NEC4 fluctuation clause tables."
+        ]
+      },
+      "primary_keyword": "uk construction cost inflation and economic guidance",
+      "secondary_keywords": [
+        "bcis tender price index cost advice",
+        "uk building cost drivers per m2",
+        "construction market inflation forecasting uk",
+        "rics location factors construction costs",
+        "jct nec4 inflation fluctuations advice"
+      ],
+      "ai_query_fanout": [
+        "Why do published UK cost per square metre rates mislead construction budgets?",
+        "How are BCIS tender price indices and location factors applied to adjust historic UK build costs?",
+        "What is the difference between tender inflation and construction inflation to mid-point of works?",
+        "How do JCT 2024 Fluctuations Options A, B, and C and NEC4 Option X1 allocate inflation risk?",
+        "When is a published benchmark rate sufficient versus commissioning an elemental NRM1 cost plan?"
+      ],
+      "search_intent": "commercial_investigation",
+      "content_type_profile": "technical_deep_dive",
+      "recommended_title": "UK Building Costs & Inflation Guide | Costs & Contracts",
+      "recommended_meta_description": "Understand UK building cost drivers, BCIS tender price indices, regional location factors, and inflation timing before locking in a construction budget.",
+      "recommended_h1": "Building Costs, BCIS Indices & Economic Guidance",
+      "target_word_count": 3400,
+      "bluf_answer_first": "UK building costs depend on building typology, Gross Internal Floor Area (GIFA), site abnormals, specification, regional location factors, and procurement timing. Under RICS NRM1, base estimates must be indexed from base date to tender date and projected to the mid-point of construction using BCIS Tender Price Indices rather than raw published £/m2 averages.",
+      "uk_statutory_and_contract_anchors": [
+        "RICS NRM1 Section 2.13–2.14: Tender inflation and construction inflation allowances to mid-point of construction",
+        "BCIS (Building Cost Information Service) Tender Price Index (TPI), Building Cost Index (BCI), and Regional Location Factors",
+        "JCT Standard Building Contract / Design and Build 2024 Fluctuations Options A, B, and C",
+        "NEC4 ECC Secondary Option X1: Price adjustment for inflation",
+        "Building Safety Act 2022 & Future Homes Standard / Part L Building Regulations specification cost uplifts"
+      ],
+      "information_gain_hooks": [
+        "Comparison table: Three types of UK price change (Input Cost Inflation vs Tender Price Inflation vs Post-Contract Variation Inflation).",
+        "Checklist of 'Extra Lines' missing from headline £/m2 rates (preliminaries, OH&P, external works, statutory utilities, S106/CIL, VAT, professional fees).",
+        "Contractual Inflation Risk Matrix comparing Fixed Price Lump Sum, JCT Fluctuations Options A–C, and NEC4 Option X1.",
+        "Bound interactive tool link to /tools/cost-plan and /tools/risk-allowance."
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/cost-advice",
+        "sibling_spokes": [
+          "/services/cost-advice/preliminary-cost-estimation",
+          "/services/cost-advice/cost-planning-and-analysis",
+          "/services/cost-advice/cost-certainty-and-effective-cost-management",
+          "/services/cost-advice/development-appraisal"
+        ],
+        "bound_guides": [
+          "/guides/jct-2024-vs-jct-2016-key-changes",
+          "/guides/building-safety-act-2022-commercial-impact"
+        ],
+        "bound_tools": [
+          "/tools/cost-plan",
+          "/tools/risk-allowance"
+        ],
+        "cross_silo_escalation": [
+          "/services/contract-management/pre-contract-phase"
+        ],
+        "cannibalization_action": "Owns macroeconomic drivers, BCIS indexation, and inflation allocation; avoids competing with preliminary-cost-estimation (Order of Cost Estimate service) or cost-planning-and-analysis (elemental Stage 2-4 plans)."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts (costsandcontracts.co.uk) is a UK construction commercial, quantity surveying, and contract consultancy serving employers, developers, contractors, and public bodies across pre-contract cost planning, contract management, and dispute avoidance.",
+        "page_topics_and_outcome": "Explain why generic £/m2 benchmarks fail UK projects, how BCIS indices, regional location factors, and RICS NRM1 inflation projections work, and how clients should structure contract fluctuation risk before tendering.",
+        "first_party_evidence": [
+          "Cost adjustments follow RICS NRM1 indexation rules separating base-date rates, tender inflation to return date, and construction inflation to mid-point of works.",
+          "Benchmarking distinguishes net building works from excluded scheme lines including preliminaries, site abnormals, utilities, statutory charges, and VAT.",
+          "Inflation risk allocation is mapped explicitly to UK contract mechanisms under JCT 2024 Fluctuations Options A–C and NEC4 Secondary Option X1."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Building Costs and Economic Guidance | Costs & Contracts",
+        "title_after": "UK Building Costs & Inflation Guide | Costs & Contracts",
+        "meta_before": "Building costs depend on the type of building, its size, the site, the quality and when you buy.",
+        "meta_after": "Understand UK building cost drivers, BCIS tender price indices, regional location factors, and inflation timing before locking in a construction budget.",
+        "h1_before": "Building costs and economic guidance",
+        "h1_after": "Building Costs, BCIS Indices & Economic Guidance",
+        "why_improved": "Upgrades thin 1485-word, 0-table template (failing L4-909 depth, missing author/alt text, deprecated FAQPage) to a 3400-word UK statutory-anchored guide exceeding the 1643-word SERP median, adding 50-60c CTR title, 140-158c UK value meta, 40-60w GEO BLUF block, structured HTML tables, and bound /tools/* + /guides/* pathways.",
+        "competitor_reference_url": "https://costmodelling.com/building-costs",
+        "competitor_word_count": 4061
+      }
+    },
+    {
+      "url_path": "/services/cost-advice/cash-flow-forecasting",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/cost-advice/cash-flow-forecasting",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1143,
+        "current_title": "Cash Flow Forecasting | Costs & Contracts",
+        "current_meta_description": "A construction cash flow forecast shows when money will come in and go out during a project.",
+        "current_h1": "Cash flow forecasting",
+        "h2_count": 14,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 41,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Title too short (41 chars); meta description too short (92 chars).",
+          "CRITICAL: fact_signals is 0 and tables is 0; fails L4-909 depth check (extractability_ratio 0.261, avg_section_words 37.9).",
+          "All 5 images missing alt text; deprecated FAQPage schema; missing Person/author attribution.",
+          "Word count (1143) should expand to ~1800 with concrete UK statutory payment cycle, retention, and CIS cash-flow mechanics."
+        ]
+      },
+      "primary_keyword": "construction cash flow forecasting uk",
+      "secondary_keywords": [
+        "construction s-curve cash flow forecast",
+        "contractor cash flow management uk",
+        "developer construction drawdown schedule",
+        "jct nec4 interim valuation cash flow",
+        "construction retention and cis cash flow"
+      ],
+      "ai_query_fanout": [
+        "How do quantity surveyors build a construction S-curve cash flow forecast from a project programme?",
+        "How do Housing Grants Act payment notice cycles and 30-day terms affect construction cash flow?",
+        "How are 3% to 5% retentions, advance payments, and CIS deductions modelled in UK cash flow forecasts?",
+        "What causes peak working capital deficits ('the bad month') on UK construction projects?",
+        "How does a client drawdown cash flow forecast differ from a main contractor's cash flow?"
+      ],
+      "search_intent": "transactional",
+      "content_type_profile": "main_service_page",
+      "recommended_title": "Construction Cash Flow Forecasting UK | Costs & Contracts",
+      "recommended_meta_description": "Programme-led UK construction cash flow forecasts using S-curve modelling, JCT and NEC retention rules, CIS deductions, and lender drawdown schedules.",
+      "recommended_h1": "Construction Cash Flow Forecasting",
+      "target_word_count": 2900,
+      "bluf_answer_first": "A UK construction cash flow forecast maps monthly capital inflows and outflows against the master programme using S-curve expenditure modelling. By integrating Housing Grants, Construction and Regeneration Act 1996 payment timelines, JCT or NEC4 interim valuation cycles, 3–5% retentions, and CIS tax deductions, it reveals peak funding exposure before work starts.",
+      "uk_statutory_and_contract_anchors": [
+        "Housing Grants, Construction and Regeneration Act 1996 (as amended by LDEDCA 2009), Sections 109–111 (interim payment dates, Payment Notices, and Pay Less Notices)",
+        "Procurement Act 2023 Section 68 & Section 72 (implied 30-day payment terms in public contracts and subcontracts)",
+        "Income Tax (Construction Industry Scheme) Regulations 2005 / Finance Act 2004 (20%/30% CIS withholding impacts)",
+        "JCT 2024 Interim Valuations, Retention (Clause 4.18), and Practical Completion half-retention release",
+        "NEC4 ECC Clause 50 (Assessing the amount due) and Option Y(UK)2 (Housing Grants Act payment mechanics)",
+        "Late Payment of Commercial Debts (Interest) Act 1998"
+      ],
+      "information_gain_hooks": [
+        "Table comparing Client Drawdown Forecast vs Main Contractor Cash Flow Forecast (inputs, lag days, retention, CIS, VAT reverse charge).",
+        "Payment Cycle Timeline table showing Valuation Date -> Due Date -> Payment Notice (5 days) -> Pay Less Notice -> Final Date for Payment under JCT 2024 and NEC4 Option Y(UK)2.",
+        "Stress-Test Scenario Matrix ('Test the bad month': 4-week valuation dispute, delayed off-site vesting, M&E deposit spike, retention release slip).",
+        "Bound interactive tools: /tools/valuation and /tools/late-payment-interest."
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/cost-advice",
+        "sibling_spokes": [
+          "/services/cost-advice/support-with-funding-options",
+          "/services/cost-advice/development-appraisal",
+          "/services/cost-advice/cost-planning-and-analysis",
+          "/services/cost-advice/project-review"
+        ],
+        "bound_guides": [
+          "/guides/defects-rectification-period-and-retention",
+          "/guides/contractor-not-paying-subcontractor"
+        ],
+        "bound_tools": [
+          "/tools/valuation",
+          "/tools/late-payment-interest"
+        ],
+        "cross_silo_escalation": [
+          "/services/contract-management/cost-control-and-variation-management"
+        ],
+        "cannibalization_action": "Owns programme-linked monthly S-curve expenditure, payment-lag modelling, and working-capital stress testing; hands off bank/grant monitoring packs to support-with-funding-options and land viability to development-appraisal."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts (costsandcontracts.co.uk) is a UK construction commercial, quantity surveying, and contract consultancy serving employers, developers, contractors, and public bodies across pre-contract cost planning, contract management, and dispute avoidance.",
+        "page_topics_and_outcome": "Deliver a practical, statutory-grounded service page explaining programme-driven S-curve cash flow forecasting for UK clients and contractors, incorporating Housing Grants Act payment lags, JCT/NEC4 retentions, CIS/VAT rules, and stress testing.",
+        "first_party_evidence": [
+          "Cash flow schedules model exact UK contractual payment lags under Housing Grants Act 1996 (as amended) and NEC4 Option Y(UK)2 / JCT 2024 interim valuation rules.",
+          "Forecasts incorporate real-world UK deductions including 3%–5% contract retentions, half-release at Practical Completion, CIS tax status, and domestic reverse charge VAT cash timing.",
+          "Monthly re-forecasting reconciles planned S-curve spend against certified interim valuations and notified compensation events or variations."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Cash Flow Forecasting | Costs & Contracts",
+        "title_after": "Construction Cash Flow Forecasting UK | Costs & Contracts",
+        "meta_before": "A construction cash flow forecast shows when money will come in and go out during a project.",
+        "meta_after": "Programme-led UK construction cash flow forecasts using S-curve modelling, JCT and NEC retention rules, CIS deductions, and lender drawdown schedules.",
+        "h1_before": "Cash flow forecasting",
+        "h1_after": "Construction Cash Flow Forecasting",
+        "why_improved": "Upgrades thin 1143-word, 0-table template (failing L4-909 depth, missing author/alt text, deprecated FAQPage) to a 2900-word UK statutory-anchored guide exceeding the 1643-word SERP median, adding 50-60c CTR title, 140-158c UK value meta, 40-60w GEO BLUF block, structured HTML tables, and bound /tools/* + /guides/* pathways.",
+        "competitor_reference_url": "https://www.procore.com/en-gb/library/construction-cash-flow-forecast",
+        "competitor_word_count": 2807
+      }
+    },
+    {
+      "url_path": "/services/cost-advice/cost-certainty-and-effective-cost-management",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/cost-advice/cost-certainty-and-effective-cost-management",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1401,
+        "current_title": "Cost Certainty and Effective Cost | Costs & Contracts",
+        "current_meta_description": "Cost certainty is how confident you can be that the final cost will match the budget.",
+        "current_h1": "Cost certainty",
+        "h2_count": 14,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 42,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Current title truncated ('Effective Cost' misses 'Management'); meta description too short (85 chars).",
+          "0 HTML tables; extractability_ratio is 0.348 and single_sentence_section_ratio is 0.522 (fails L4-909 depth check).",
+          "All 5 images missing alt text; deprecated FAQPage schema; missing Person/author attribution.",
+          "Needs explicit RICS NRM1 4-category risk allowance structure and JCT/NEC4 fixed-price exceptions."
+        ]
+      },
+      "primary_keyword": "pre-contract construction cost certainty uk",
+      "secondary_keywords": [
+        "rics nrm1 risk allowance categories",
+        "fixed price construction contract risks uk",
+        "defined vs undefined provisional sums jct",
+        "pre-contract cost control construction",
+        "construction contingency management uk"
+      ],
+      "ai_query_fanout": [
+        "Why is a fixed-price JCT Design and Build contract not a guaranteed final construction price?",
+        "How does RICS NRM1 split project risk allowances instead of using a single blanket contingency?",
+        "What is the difference between Defined and Undefined Provisional Sums under RICS NRM2?",
+        "How do pre-contract ground investigations and statutory utility quotes improve cost certainty?",
+        "What contract mechanisms under JCT 2024 and NEC4 protect employers against post-contract cost drift?"
+      ],
+      "search_intent": "commercial_investigation",
+      "content_type_profile": "main_service_page",
+      "recommended_title": "Pre-Contract Cost Certainty UK | QS | Costs & Contracts",
+      "recommended_meta_description": "Achieve pre-contract cost certainty on UK builds. Quantify RICS NRM1 risk allowances, eliminate provisional sums, and close fixed-price contract gaps.",
+      "recommended_h1": "Pre-Contract Cost Certainty & Risk Management",
+      "target_word_count": 2400,
+      "bluf_answer_first": "Pre-contract cost certainty measures how closely a project's outturn final account will match its contract sum. Even under a fixed-price JCT Design and Build or NEC4 Option A contract, undefined provisional sums, uninvestigated ground conditions, and employer changes erode certainty unless quantified via RICS NRM1's four risk categories before tender.",
+      "uk_statutory_and_contract_anchors": [
+        "RICS NRM1 Section 2.12: Four formal Risk Allowance categories (Design Development, Construction, Employer Change, Employer Other Risks)",
+        "RICS NRM2 Paragraph 2.9: Defined vs Undefined Provisional Sums (and programme/preliminaries exposure)",
+        "JCT Design and Build Contract 2024: Employer's Requirements vs Contractor's Proposals discrepancies and Relevant Events/Matters",
+        "NEC4 ECC Option A (Activity Schedule) vs Option C (Target Contract) & Clause 60.1(12) physical conditions risk",
+        "Birse Construction Ltd v St David Ltd [1999] BLR 194 (pre-contract agreement certainty vs letters of intent)"
+      ],
+      "information_gain_hooks": [
+        "Table: RICS NRM1 Four Risk Allowance Categories (what each covers, who holds it, and when it reduces across RIBA Stages 1–4).",
+        "Table: 'Why Fixed Prices Move' — mapping contract gaps (Undefined Provisional Sums, statutory utility quotes, ground risk, client variations, Contractor's Proposals exclusions) to pre-tender fixes.",
+        "Pre-Tender Cost Certainty Checklist (5 verifiable actions to convert allowances into firm prices before signing).",
+        "Bound interactive tool links: /tools/risk-allowance and /tools/cost-plan."
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/cost-advice",
+        "sibling_spokes": [
+          "/services/cost-advice/cost-planning-and-analysis",
+          "/services/cost-advice/producing-pricing-documentation",
+          "/services/cost-advice/value-engineering",
+          "/services/cost-advice/project-review"
+        ],
+        "bound_guides": [
+          "/guides/variation-orders-in-construction",
+          "/guides/final-account-in-construction"
+        ],
+        "bound_tools": [
+          "/tools/risk-allowance",
+          "/tools/cost-plan"
+        ],
+        "cross_silo_escalation": [
+          "/services/contract-management/risk-management-and-compliance"
+        ],
+        "cannibalization_action": "Owns pre-contract risk quantification, NRM1 4-bucket contingency design, and closing fixed-price contract loopholes; distinct from mid-project project-review audits."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts (costsandcontracts.co.uk) is a UK construction commercial, quantity surveying, and contract consultancy serving employers, developers, contractors, and public bodies across pre-contract cost planning, contract management, and dispute avoidance.",
+        "page_topics_and_outcome": "Show UK employers and developers how to turn headline budgets into defensible pre-contract cost certainty by replacing blanket contingencies with RICS NRM1 risk buckets, auditing provisional sums, and closing JCT/NEC4 scope exclusions.",
+        "first_party_evidence": [
+          "Risk budgets are structured strictly under RICS NRM1 into design development, construction, employer change, and employer other risk allowances rather than arbitrary percentages.",
+          "Pre-tender document audits distinguish Defined from Undefined Provisional Sums under RICS NRM2 so employers avoid unexpected preliminaries and programme claims.",
+          "Cost certainty reviews check Employer's Requirements against Contractor's Proposals under JCT Design and Build 2024 before contract execution."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Cost Certainty and Effective Cost | Costs & Contracts",
+        "title_after": "Pre-Contract Cost Certainty UK | QS | Costs & Contracts",
+        "meta_before": "Cost certainty is how confident you can be that the final cost will match the budget.",
+        "meta_after": "Achieve pre-contract cost certainty on UK builds. Quantify RICS NRM1 risk allowances, eliminate provisional sums, and close fixed-price contract gaps.",
+        "h1_before": "Cost certainty",
+        "h1_after": "Pre-Contract Cost Certainty & Risk Management",
+        "why_improved": "Upgrades thin 1401-word, 0-table template (failing L4-909 depth, missing author/alt text, deprecated FAQPage) to a 2400-word UK statutory-anchored guide exceeding the 1643-word SERP median, adding 50-60c CTR title, 140-158c UK value meta, 40-60w GEO BLUF block, structured HTML tables, and bound /tools/* + /guides/* pathways.",
+        "competitor_reference_url": "https://www.surveyorsuccess.co.uk/article/construction-cost-planning-uk-guide",
+        "competitor_word_count": 4110
+      }
+    },
+    {
+      "url_path": "/services/cost-advice/cost-planning-and-analysis",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/cost-advice/cost-planning-and-analysis",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1374,
+        "current_title": "Cost Planning and Analysis | Costs & Contracts",
+        "current_meta_description": "A cost plan divides the budget between the parts of a building, such as foundations, frame, roof, windows and services.",
+        "current_h1": "Cost planning and analysis",
+        "h2_count": 14,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 43,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Title too short (46 chars) and lacks 'RICS NRM1' differentiator; meta description is 119 chars (under 140).",
+          "0 HTML tables; extractability_ratio is 0.304 and single_sentence_section_ratio is 0.522 (fails L4-909 depth check).",
+          "All 5 images missing alt text; deprecated FAQPage schema; missing Person/author attribution.",
+          "Strong candidate for NRM1 Group Elements 0–8 table and RIBA Stages 1–4 Formal Cost Plan reconciliation matrix."
+        ]
+      },
+      "primary_keyword": "rics nrm1 elemental cost planning uk",
+      "secondary_keywords": [
+        "formal cost plan 1 2 3 riba stages",
+        "elemental cost analysis construction uk",
+        "pre-tender estimate cost plan nrm1",
+        "design to cost construction planning",
+        "nrm1 group elements 0 to 8 breakdown"
+      ],
+      "ai_query_fanout": [
+        "What are Formal Cost Plans 1, 2, and 3 under RICS NRM1 across RIBA Stages 2, 3, and 4?",
+        "How does RICS NRM1 structure Group Elements 0 to 8 in a UK elemental cost plan?",
+        "How does elemental cost analysis detect design creep before tender?",
+        "What is the difference between Cost Plan 3 (Pre-Tender Estimate) and an Order of Cost Estimate?",
+        "How do quantity surveyors reconcile cost plan movements between RIBA Stage 2 and Stage 3?"
+      ],
+      "search_intent": "transactional",
+      "content_type_profile": "technical_deep_dive",
+      "recommended_title": "RICS NRM1 Cost Planning & Analysis UK | Costs & Contracts",
+      "recommended_meta_description": "Elemental RICS NRM1 cost planning across RIBA Stages 1 to 4. Benchmark Group Elements 0-8, prevent design creep, and build Pre-Tender Estimate baselines.",
+      "recommended_h1": "RICS NRM1 Cost Planning & Analysis",
+      "target_word_count": 3600,
+      "bluf_answer_first": "RICS NRM1 elemental cost planning allocates a project budget across building components (Group Elements 0–8) so architects design to a cost rather than costing a completed design. Progressing from Formal Cost Plan 1 (RIBA Stage 2) through Cost Plan 2 (Stage 3) to Cost Plan 3 (Stage 4 Pre-Tender Estimate), each cost check reconciles variances against tender benchmarks.",
+      "uk_statutory_and_contract_anchors": [
+        "RICS New Rules of Measurement 1 (NRM1, 3rd ed.): Part 3 Formal Cost Planning (Cost Plans 1, 2, and 3) and Group Elements 0–8",
+        "RIBA Plan of Work 2020 Stages 2 (Concept Design), 3 (Spatial Coordination), and 4 (Technical Design)",
+        "RICS Cost Prediction Professional Standard",
+        "RICS Whole Life Carbon Assessment for the Built Environment (2nd ed., 2023) integration with elemental cost models",
+        "BCIS Standard Form of Cost Analysis (SFCA) elemental benchmarking"
+      ],
+      "information_gain_hooks": [
+        "Full RICS NRM1 Group Elements 0–8 Breakdown Table (Facilitating Works through External Works + Main Contractor's Preliminaries, OH&P, Risk, Inflation).",
+        "RIBA Stage 2–4 Cost Plan Progression Table (Cost Plan 1, 2, 3 inputs, measurement basis, and reconciliation tolerance).",
+        "Worked Elemental Variance Reconciliation Example (wall-to-floor ratio drift and MEP Stage 3 spatial coordination check).",
+        "Bound interactive tools: /tools/cost-plan and /tools/earned-value."
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/cost-advice",
+        "sibling_spokes": [
+          "/services/cost-advice/preliminary-cost-estimation",
+          "/services/cost-advice/estimating-budgeting-services",
+          "/services/cost-advice/value-engineering",
+          "/services/cost-advice/cost-certainty-and-effective-cost-management"
+        ],
+        "bound_guides": [
+          "/guides/jct-contracts-explained",
+          "/guides/nec-contracts-explained"
+        ],
+        "bound_tools": [
+          "/tools/cost-plan",
+          "/tools/earned-value"
+        ],
+        "cross_silo_escalation": [
+          "/services/contract-management/tender-process"
+        ],
+        "cannibalization_action": "Owns RICS NRM1 elemental cost planning (Formal Cost Plans 1–3, RIBA Stages 2–4, Group Elements 0–8); clearly separated from Stage 0–1 Order of Cost Estimates (/preliminary-cost-estimation) and detailed tender/contractor estimating (/estimating-budgeting-services)."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts (costsandcontracts.co.uk) is a UK construction commercial, quantity surveying, and contract consultancy serving employers, developers, contractors, and public bodies across pre-contract cost planning, contract management, and dispute avoidance.",
+        "page_topics_and_outcome": "Provide a definitive RICS NRM1 elemental cost planning service page detailing Formal Cost Plans 1–3, Group Elements 0–8, stage-gate cost checks, and Pre-Tender Estimate reconciliation for UK design teams and employers.",
+        "first_party_evidence": [
+          "Cost plans are compiled strictly to RICS NRM1 Group Elements 0–8 and BCIS Standard Form of Cost Analysis elemental ratios.",
+          "Stage-gate reconciliations track cost movements across RIBA Stages 2, 3, and 4 between design changes, specification upgrades, and market inflation.",
+          "Formal Cost Plan 3 serves directly as the Pre-Tender Estimate benchmark for evaluating contractor tender returns."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Cost Planning and Analysis | Costs & Contracts",
+        "title_after": "RICS NRM1 Cost Planning & Analysis UK | Costs & Contracts",
+        "meta_before": "A cost plan divides the budget between the parts of a building, such as foundations, frame, roof, windows and services.",
+        "meta_after": "Elemental RICS NRM1 cost planning across RIBA Stages 1 to 4. Benchmark Group Elements 0-8, prevent design creep, and build Pre-Tender Estimate baselines.",
+        "h1_before": "Cost planning and analysis",
+        "h1_after": "RICS NRM1 Cost Planning & Analysis",
+        "why_improved": "Upgrades thin 1374-word, 0-table template (failing L4-909 depth, missing author/alt text, deprecated FAQPage) to a 3600-word UK statutory-anchored guide exceeding the 1643-word SERP median, adding 50-60c CTR title, 140-158c UK value meta, 40-60w GEO BLUF block, structured HTML tables, and bound /tools/* + /guides/* pathways.",
+        "competitor_reference_url": "https://www.surveyorsuccess.co.uk/article/construction-cost-planning-uk-guide",
+        "competitor_word_count": 4110
+      }
+    },
+    {
+      "url_path": "/services/cost-advice/design-and-buildability",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/cost-advice/design-and-buildability",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1142,
+        "current_title": "Design and Buildability | Costs & Contracts",
+        "current_meta_description": "A buildability review looks at a design from the builder’s side: how it goes together, in what order, with what access and equipment.",
+        "current_h1": "Design and buildability",
+        "h2_count": 14,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 43,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "CreativeWork",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Title too short (43 chars); meta description 133 chars (under 140).",
+          "CRITICAL: fact_signals is only 2 and tables is 0; fails L4-909 depth check (extractability_ratio 0.261, avg_section_words 37.3).",
+          "All 5 images missing alt text; deprecated FAQPage schema; missing Person/author attribution.",
+          "Lacks explicit CDM 2015 Regulation 9, Building Safety Act 2022 Gateway 2, and temporary works cost anchors."
+        ]
+      },
+      "primary_keyword": "construction buildability review uk",
+      "secondary_keywords": [
+        "design and buildability assessment",
+        "pre-contract constructability review",
+        "cdm 2015 pre-construction buildability",
+        "temporary works and site logistics review",
+        "early contractor involvement buildability uk"
+      ],
+      "ai_query_fanout": [
+        "What does a pre-contract construction buildability review check in the UK?",
+        "How do CDM 2015 Regulations 4 and 9 relate to pre-construction buildability and site sequencing?",
+        "When is the optimal RIBA stage to run a buildability review without disrupting design authority?",
+        "How do craneage, temporary works, and restricted urban access affect construction preliminaries?",
+        "What is the difference between buildability review and design-stage value engineering?"
+      ],
+      "search_intent": "commercial_investigation",
+      "content_type_profile": "main_service_page",
+      "recommended_title": "Construction Design & Buildability UK | Costs & Contracts",
+      "recommended_meta_description": "Pre-contract UK buildability reviews assessing site logistics, temporary works, CDM 2015 sequencing, and technical coordination before tender issue.",
+      "recommended_h1": "Design & Buildability Reviews",
+      "target_word_count": 2100,
+      "bluf_answer_first": "A UK construction buildability review evaluates a design from a contractor's operational perspective—assessing sequence, craneage, temporary works, tolerances, and live-site logistics—before tender issue. Conducted at RIBA Stages 2–4 alongside CDM 2015 pre-construction duties and Building Safety Act 2022 Gateway 2 readiness, it prevents inflated preliminaries and post-contract delay claims.",
+      "uk_statutory_and_contract_anchors": [
+        "Construction (Design and Management) Regulations 2015 (CDM 2015): Regulation 4 (Client duties) and Regulation 9 (Duties of designers to eliminate/reduce construction risks)",
+        "Building Safety Act 2022: Gateway 2 technical design buildability and change-control readiness for Higher-Risk Buildings",
+        "BS 5975:2019+A1:2024 Code of practice for temporary works procedures",
+        "RICS NRM1 Group 0 (Facilitating Works) & Main Contractor's Preliminaries cost drivers",
+        "NEC4 ECC Clause 60.1(12) & Early Contractor Involvement (ECI) / Pre-Construction Services Agreement (PCSA) frameworks"
+      ],
+      "information_gain_hooks": [
+        "Buildability Audit Matrix covering 6 high-cost risk zones (Substructure/Temporary Works, Site Logistics & Craneage, MEP Risers & Service Interfaces, Facade Access & Tolerances, Live/Occupied Estates, MMC/Offsite Delivery).",
+        "Comparison table: Buildability Review vs Value Engineering vs Technical Design Audit.",
+        "Pre-Tender Buildability & CDM 2015 Deliverables Checklist (marked-up drawings, sequence risk log, preliminaries impact note).",
+        "Bound interactive tools: /tools/cdm-duties and /tools/higher-risk-building."
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/cost-advice",
+        "sibling_spokes": [
+          "/services/cost-advice/value-engineering",
+          "/services/cost-advice/feasibility-study",
+          "/services/cost-advice/producing-pricing-documentation",
+          "/services/cost-advice/cost-planning-and-analysis"
+        ],
+        "bound_guides": [
+          "/guides/building-safety-act-2022-commercial-impact",
+          "/guides/extension-of-time-and-loss-and-expense"
+        ],
+        "bound_tools": [
+          "/tools/cdm-duties",
+          "/tools/higher-risk-building"
+        ],
+        "cross_silo_escalation": [
+          "/services/contract-management/programme-and-delay-management"
+        ],
+        "cannibalization_action": "Owns physical constructability, site logistics, temporary works, and CDM 2015 buildability; distinct from function-cost substitution on value-engineering."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts (costsandcontracts.co.uk) is a UK construction commercial, quantity surveying, and contract consultancy serving employers, developers, contractors, and public bodies across pre-contract cost planning, contract management, and dispute avoidance.",
+        "page_topics_and_outcome": "Explain how practical pre-contract buildability reviews protect architectural intent while eliminating hidden temporary works, access, and sequencing costs ahead of UK tenders.",
+        "first_party_evidence": [
+          "Buildability assessments map directly onto RICS NRM1 preliminaries and temporary works allowances before tenders are priced.",
+          "Reviews check design-stage sequencing against CDM 2015 Regulation 9 designer risk-reduction obligations.",
+          "For multi-storey residential and institutional schemes, buildability checks account for Building Safety Act 2022 Gateway 2 technical freeze implications."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Design and Buildability | Costs & Contracts",
+        "title_after": "Construction Design & Buildability UK | Costs & Contracts",
+        "meta_before": "A buildability review looks at a design from the builder’s side: how it goes together, in what order, with what access and equipment.",
+        "meta_after": "Pre-contract UK buildability reviews assessing site logistics, temporary works, CDM 2015 sequencing, and technical coordination before tender issue.",
+        "h1_before": "Design and buildability",
+        "h1_after": "Design & Buildability Reviews",
+        "why_improved": "Upgrades thin 1142-word, 0-table template (failing L4-909 depth, missing author/alt text, deprecated FAQPage) to a 2100-word UK statutory-anchored guide exceeding the 1643-word SERP median, adding 50-60c CTR title, 140-158c UK value meta, 40-60w GEO BLUF block, structured HTML tables, and bound /tools/* + /guides/* pathways.",
+        "competitor_reference_url": "https://craftex.co.uk/blog/two-stage-tender-vs-single-stage",
+        "competitor_word_count": 2754
+      }
+    },
+    {
+      "url_path": "/services/cost-advice/development-appraisal",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/cost-advice/development-appraisal",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1395,
+        "current_title": "Development Appraisal | Costs & Contracts",
+        "current_meta_description": "A development appraisal compares what a finished scheme could be worth with everything it costs to get there: land, building, fees, finance and tax.",
+        "current_h1": "Development appraisal",
+        "h2_count": 15,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 43,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Title too short (41 chars) and lacks 'UK' and 'RLV' commercial qualifiers.",
+          "0 HTML tables; extractability_ratio is 0.333 and single_sentence_section_ratio is 0.50 (fails L4-909 depth check).",
+          "All 5 images missing alt text; deprecated FAQPage schema; missing Person/author attribution.",
+          "Existing meta description (148 chars) is strong; needs structured RLV equation, S106/CIL table, and sensitivity matrix."
+        ]
+      },
+      "primary_keyword": "property development appraisal consultant uk",
+      "secondary_keywords": [
+        "residual land value calculation uk",
+        "construction viability appraisal rics",
+        "gdv vs development cost appraisal",
+        "section 106 and cil viability assessment",
+        "development appraisal sensitivity analysis"
+      ],
+      "ai_query_fanout": [
+        "How is Residual Land Value (RLV) calculated in a UK property development appraisal?",
+        "What cost and revenue inputs go into a RICS-compliant development appraisal?",
+        "How do Section 106 obligations, Community Infrastructure Levy (CIL), and Stamp Duty affect land value?",
+        "Why does a 5% to 10% construction cost increase disproportionately compress developer profit?",
+        "When should a UK developer refresh a development appraisal between land bid and planning consent?"
+      ],
+      "search_intent": "transactional",
+      "content_type_profile": "technical_deep_dive",
+      "recommended_title": "UK Development Appraisal & RLV Advice | Costs & Contracts",
+      "recommended_meta_description": "UK development appraisals testing Gross Development Value, Residual Land Value, RICS NRM1 build costs, S106/CIL charges, and sensitivity stress tests.",
+      "recommended_h1": "Property Development Appraisal & Residual Land Value",
+      "target_word_count": 2500,
+      "bluf_answer_first": "A UK development appraisal tests commercial viability by deducting total build costs, professional fees, statutory Section 106/CIL contributions, finance interest, and target developer profit from projected Gross Development Value (GDV) to establish Residual Land Value (RLV). Aligned with RICS valuation and NRM1 cost standards, it prevents overpaying for land.",
+      "uk_statutory_and_contract_anchors": [
+        "RICS Professional Standard: Valuation of development property (1st ed.) & Financial Viability in Planning",
+        "RICS New Rules of Measurement 1 (NRM1) for verified construction cost inputs",
+        "Town and Country Planning Act 1990 Section 106 (planning obligations) & Planning Act 2008 / Community Infrastructure Levy (CIL) Regulations 2010",
+        "National Planning Policy Framework (NPPF) & Planning Practice Guidance (PPG) on Viability",
+        "Stamp Duty Land Tax (SDLT) non-residential / mixed-use acquisition tiers & UK VAT development rules"
+      ],
+      "information_gain_hooks": [
+        "Residual Land Value (RLV) Waterfall Table breaking down GDV, Hard Build Costs (NRM1), Soft Fees, S106/CIL, Finance Interest, Marketing/Agency, and Developer Profit on Cost/GDV.",
+        "2-Way Sensitivity Matrix showing Residual Land Value impact across +/-10% build cost inflation vs +/-5% GDV yield/sales shifts.",
+        "Stage-Gate Refresh Schedule (Land Bid -> Pre-Planning -> Post-S106 Consent -> Pre-Tender -> Lender Drawdown).",
+        "Bound interactive tools: /tools/job-margin and /tools/cost-plan."
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/cost-advice",
+        "sibling_spokes": [
+          "/services/cost-advice/feasibility-study",
+          "/services/cost-advice/cash-flow-forecasting",
+          "/services/cost-advice/support-with-funding-options",
+          "/services/cost-advice/building-costs-and-economic-guidance"
+        ],
+        "bound_guides": [
+          "/guides/building-safety-act-2022-commercial-impact",
+          "/guides/jct-contracts-explained"
+        ],
+        "bound_tools": [
+          "/tools/job-margin",
+          "/tools/cost-plan"
+        ],
+        "cross_silo_escalation": [
+          "/services/contract-management/pre-contract-phase"
+        ],
+        "cannibalization_action": "Owns GDV, Residual Land Value, developer profit, and S106/CIL financial viability; distinct from site/technical feasibility (/feasibility-study) and public Five Case business cases (/feasibility-studies-and-business-case-appraisal)."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts (costsandcontracts.co.uk) is a UK construction commercial, quantity surveying, and contract consultancy serving employers, developers, contractors, and public bodies across pre-contract cost planning, contract management, and dispute avoidance.",
+        "page_topics_and_outcome": "Equip UK landowners, developers, and investors with rigorous RLV development appraisals grounded in realistic RICS NRM1 construction costs, statutory planning charges, and sensitivity stress testing.",
+        "first_party_evidence": [
+          "Appraisal models follow RICS Residual Land Value methodology deducting NRM1 build costs, fees, finance, and developer return from Gross Development Value.",
+          "Statutory land deductions explicitly capture Town and Country Planning Act 1990 Section 106 obligations, CIL liabilities, and UK SDLT acquisition costs.",
+          "Sensitivity testing isolates how build-cost inflation, programme extensions, and sales-rate movements affect land bid ceilings and margin resilience."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Development Appraisal | Costs & Contracts",
+        "title_after": "UK Development Appraisal & RLV Advice | Costs & Contracts",
+        "meta_before": "A development appraisal compares what a finished scheme could be worth with everything it costs to get there: land, building, fees, finance and tax.",
+        "meta_after": "UK development appraisals testing Gross Development Value, Residual Land Value, RICS NRM1 build costs, S106/CIL charges, and sensitivity stress tests.",
+        "h1_before": "Development appraisal",
+        "h1_after": "Property Development Appraisal & Residual Land Value",
+        "why_improved": "Upgrades thin 1395-word, 0-table template (failing L4-909 depth, missing author/alt text, deprecated FAQPage) to a 2500-word UK statutory-anchored guide exceeding the 1643-word SERP median, adding 50-60c CTR title, 140-158c UK value meta, 40-60w GEO BLUF block, structured HTML tables, and bound /tools/* + /guides/* pathways.",
+        "competitor_reference_url": "https://ringley.co.uk/surveys/development_appraisals",
+        "competitor_word_count": 2193
+      }
+    },
+    {
+      "url_path": "/services/cost-advice/estimating-budgeting-services",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/cost-advice/estimating-budgeting-services",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1317,
+        "current_title": "Estimating/Budgeting Services | Costs & Contracts",
+        "current_meta_description": "We prepare construction estimates from drawings, a site visit or a written brief.",
+        "current_h1": "Estimating and budgeting services",
+        "h2_count": 13,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 43,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Slash in title ('Estimating/Budgeting') and short length (49 chars); meta description far too short (81 chars).",
+          "0 HTML tables; extractability_ratio is 0.318 and single_sentence_section_ratio is 0.545 (fails L4-909 depth check).",
+          "All 5 images missing alt text; deprecated FAQPage schema; missing Person/author attribution.",
+          "Needs clearer differentiation from preliminary-cost-estimation (early range) and cost-planning-and-analysis (NRM1 design stages)."
+        ]
+      },
+      "primary_keyword": "construction estimating and budgeting services uk",
+      "secondary_keywords": [
+        "quantity surveyor estimating service uk",
+        "construction budget takeoff from drawings",
+        "independent construction cost estimate uk",
+        "tender estimating and budget verification",
+        "trade breakdown construction estimate"
+      ],
+      "ai_query_fanout": [
+        "What inputs are required for an accurate UK construction estimate from drawings or a brief?",
+        "How does a quantity surveyor convert a bottom-up trade estimate into a working project budget?",
+        "When can a developer rely on a contractor's tender price versus commissioning an independent estimate?",
+        "What is the difference between a detailed construction estimate and an elemental NRM1 cost plan?",
+        "How are preliminaries, waste allowances, and subcontractors priced in UK construction estimates?"
+      ],
+      "search_intent": "transactional",
+      "content_type_profile": "landing_page_sales",
+      "recommended_title": "UK Construction Estimating & Budgeting | Costs & Contracts",
+      "recommended_meta_description": "Accurate UK construction estimating and budget setting from drawings, specs, or site visits. Transparent trade take-offs and risk-adjusted cost baselines.",
+      "recommended_h1": "Construction Estimating & Budgeting Services",
+      "target_word_count": 3100,
+      "bluf_answer_first": "UK construction estimating and budgeting services translate architectural drawings, specifications, or site briefs into measured quantities, current market labour and material rates, and realistic preliminaries. Grounded in RICS NRM1 and NRM2 measurement rules, an independent estimate provides an auditable commercial budget baseline to benchmark contractor quotes before contract award.",
+      "uk_statutory_and_contract_anchors": [
+        "RICS New Rules of Measurement 1 (NRM1) & NRM2 (Detailed measurement for building works)",
+        "BCIS labour, plant, and material price indices & regional rate adjustments",
+        "JCT 2024 Contract Sum Analysis / Tender Price Breakdown conventions",
+        "NEC4 ECC Activity Schedule & Bill of Quantities pricing principles",
+        "CDM 2015 welfare, site setup, and temporary works preliminaries pricing requirements"
+      ],
+      "information_gain_hooks": [
+        "Comparison Table: Preliminary Order of Cost Estimate vs Detailed Trade Estimate vs Elemental NRM1 Cost Plan (inputs, accuracy range, deliverables, use case).",
+        "Estimate-to-Budget Conversion Checklist (adding preliminaries, OH&P, design/construction risk, statutory fees, and VAT).",
+        "'What to Send Us' Document Pack Table (planning/building regs drawings, structural calcs, M&E spec, site survey, target programme).",
+        "Bound interactive tools: /tools/cost-plan and /tools/job-margin."
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/cost-advice",
+        "sibling_spokes": [
+          "/services/cost-advice/preliminary-cost-estimation",
+          "/services/cost-advice/cost-planning-and-analysis",
+          "/services/cost-advice/producing-pricing-documentation",
+          "/services/cost-advice/cost-certainty-and-effective-cost-management"
+        ],
+        "bound_guides": [
+          "/guides/jct-contracts-explained",
+          "/guides/variation-orders-in-construction"
+        ],
+        "bound_tools": [
+          "/tools/cost-plan",
+          "/tools/job-margin"
+        ],
+        "cross_silo_escalation": [
+          "/services/contract-management/tender-process"
+        ],
+        "cannibalization_action": "Owns transactional measured estimating and budget assembly from drawings/specs/site visits; clearly separated from Stage 0-1 area-based ranges (/preliminary-cost-estimation) and NRM1 design-stage tracking (/cost-planning-and-analysis)."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts (costsandcontracts.co.uk) is a UK construction commercial, quantity surveying, and contract consultancy serving employers, developers, contractors, and public bodies across pre-contract cost planning, contract management, and dispute avoidance.",
+        "page_topics_and_outcome": "Convert UK employers, self-builders, and contractors seeking measured construction estimates from drawings or site briefs into high-confidence budget commissions.",
+        "first_party_evidence": [
+          "Estimates separate net measured building works from site preliminaries, overheads and profit, statutory fees, and explicit risk contingencies.",
+          "Measurement conventions align with RICS NRM1 and NRM2 so estimates reconcile directly against incoming contractor tender returns.",
+          "Scope boundaries flag missing structural, geotechnical, or M&E design details upfront rather than burying assumptions inside lump-sum allowances."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Estimating/Budgeting Services | Costs & Contracts",
+        "title_after": "UK Construction Estimating & Budgeting | Costs & Contracts",
+        "meta_before": "We prepare construction estimates from drawings, a site visit or a written brief.",
+        "meta_after": "Accurate UK construction estimating and budget setting from drawings, specs, or site visits. Transparent trade take-offs and risk-adjusted cost baselines.",
+        "h1_before": "Estimating and budgeting services",
+        "h1_after": "Construction Estimating & Budgeting Services",
+        "why_improved": "Upgrades thin 1317-word, 0-table template (failing L4-909 depth, missing author/alt text, deprecated FAQPage) to a 3100-word UK statutory-anchored guide exceeding the 1643-word SERP median, adding 50-60c CTR title, 140-158c UK value meta, 40-60w GEO BLUF block, structured HTML tables, and bound /tools/* + /guides/* pathways.",
+        "competitor_reference_url": "https://myprojectestimating.co.uk/",
+        "competitor_word_count": 3365
+      }
+    },
+    {
+      "url_path": "/services/cost-advice/feasibility-studies-and-business-case-appraisal",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/cost-advice/feasibility-studies-and-business-case-appraisal",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1347,
+        "current_title": "Feasibility Studies and Business Case | Costs & Contracts",
+        "current_meta_description": "A business case explains why an organisation should spend money on a building project.",
+        "current_h1": "Business case appraisal",
+        "h2_count": 14,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 43,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "CANNIBALIZATION RISK: Title contains 'Feasibility Studies' while H1 is 'Business case appraisal', directly colliding with /services/cost-advice/feasibility-study.",
+          "Meta description too short (86 chars) and lacks HM Treasury Five Case Model / Green Book positioning.",
+          "0 HTML tables; extractability_ratio is 0.304 and single_sentence_section_ratio is 0.522 (fails L4-909 depth check).",
+          "All 5 images missing alt text; deprecated FAQPage schema; missing Person/author attribution."
+        ]
+      },
+      "primary_keyword": "construction business case appraisal uk",
+      "secondary_keywords": [
+        "hm treasury green book construction business case",
+        "five case model capital project appraisal",
+        "soc obc fbc construction cost advisor",
+        "whole life cost business case uk",
+        "public sector capital investment appraisal"
+      ],
+      "ai_query_fanout": [
+        "What is the HM Treasury Green Book Five Case Model for UK construction business cases?",
+        "What is the difference between Strategic Outline Case (SOC), Outline Business Case (OBC), and Full Business Case (FBC)?",
+        "How does a construction business case appraisal differ from a technical feasibility study?",
+        "How are RICS NRM3 whole-life operational costs and carbon factored into a capital business case?",
+        "What commercial and financial evidence do UK boards and public approvers require to sign off capital spend?"
+      ],
+      "search_intent": "commercial_investigation",
+      "content_type_profile": "technical_deep_dive",
+      "recommended_title": "Construction Business Case Appraisal UK | Costs & Contracts",
+      "recommended_meta_description": "HM Treasury Green Book Five Case Model business case appraisals for UK capital builds. Compare strategic options, whole-life costs, and investment ROI.",
+      "recommended_h1": "Construction Business Case Appraisal (Five Case Model)",
+      "target_word_count": 2300,
+      "bluf_answer_first": "A UK construction business case appraisal justifies capital expenditure to boards, trusts, or public bodies using the HM Treasury Green Book Five Case Model across Strategic Outline, Outline, and Full Business Case stages. Combining RICS NRM1 capital cost plans with NRM3 whole-life operational modelling, it evaluates strategic options, benefit-cost ratios, and procurement affordability.",
+      "uk_statutory_and_contract_anchors": [
+        "HM Treasury Green Book (2022) & Five Case Business Model (Strategic, Economic, Commercial, Financial, and Management Cases)",
+        "HM Treasury Magenta Book / Infrastructure and Projects Authority (IPA) Gateway Review process",
+        "Procurement Act 2023 Section 19 (Most Advantageous Tender & National Procurement Policy Statement alignment in Commercial Case)",
+        "RICS NRM1 (Capital Costing) & RICS NRM3 (Order of cost estimating and cost planning for building maintenance works)",
+        "ISO 15686-5:2017 Buildings and constructed assets — Service life planning — Life-cycle costing"
+      ],
+      "information_gain_hooks": [
+        "HM Treasury Five Case Model Table mapping each case (Strategic, Economic, Commercial, Financial, Management) to exact QS cost and procurement inputs.",
+        "Business Case Progression Matrix: SOC (RIBA 0–1) vs OBC (RIBA 2–3) vs FBC (RIBA 4 / Tender Return).",
+        "Comparison Table: Construction Business Case Appraisal vs Technical Feasibility Study vs Development Appraisal.",
+        "Bound interactive tools: /tools/cost-plan and /tools/contract-finder."
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/cost-advice",
+        "sibling_spokes": [
+          "/services/cost-advice/public-sector-procurement-compliance",
+          "/services/cost-advice/feasibility-study",
+          "/services/cost-advice/support-with-funding-options",
+          "/services/cost-advice/cost-planning-and-analysis"
+        ],
+        "bound_guides": [
+          "/guides/building-safety-act-2022-commercial-impact",
+          "/guides/nec-contracts-explained"
+        ],
+        "bound_tools": [
+          "/tools/cost-plan",
+          "/tools/contract-finder"
+        ],
+        "cross_silo_escalation": [
+          "/services/contract-management/pre-contract-phase"
+        ],
+        "cannibalization_action": "Remove 'Feasibility Studies' from title, meta, H1, and primary keyword; focus 100% on institutional/public Five Case Model business case appraisals (SOC/OBC/FBC) while routing site/technical feasibility queries to /services/cost-advice/feasibility-study."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts (costsandcontracts.co.uk) is a UK construction commercial, quantity surveying, and contract consultancy serving employers, developers, contractors, and public bodies across pre-contract cost planning, contract management, and dispute avoidance.",
+        "page_topics_and_outcome": "Position this page exclusively as the UK capital business case appraisal service aligned with the HM Treasury Green Book Five Case Model, eliminating cannibalization with /feasibility-study and converting public, charity, and corporate decision-makers.",
+        "first_party_evidence": [
+          "Commercial and financial cases align directly with HM Treasury Green Book Five Case Model governance across SOC, OBC, and FBC gateways.",
+          "Option appraisals combine RICS NRM1 capital budgets with RICS NRM3 whole-life maintenance and operational expenditure projections.",
+          "Commercial Case procurement routes reflect Procurement Act 2023 procedures and Most Advantageous Tender evaluation criteria."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Feasibility Studies and Business Case | Costs & Contracts",
+        "title_after": "Construction Business Case Appraisal UK | Costs & Contracts",
+        "meta_before": "A business case explains why an organisation should spend money on a building project.",
+        "meta_after": "HM Treasury Green Book Five Case Model business case appraisals for UK capital builds. Compare strategic options, whole-life costs, and investment ROI.",
+        "h1_before": "Business case appraisal",
+        "h1_after": "Construction Business Case Appraisal (Five Case Model)",
+        "why_improved": "Upgrades thin 1347-word, 0-table template (failing L4-909 depth, missing author/alt text, deprecated FAQPage) to a 2300-word UK statutory-anchored guide exceeding the 1643-word SERP median, adding 50-60c CTR title, 140-158c UK value meta, 40-60w GEO BLUF block, structured HTML tables, and bound /tools/* + /guides/* pathways.",
+        "competitor_reference_url": "https://www.surveyorsuccess.co.uk/article/nrm1-nrm2-nrm3-new-rules-of-measurement-explained",
+        "competitor_word_count": 3307
+      }
+    },
+    {
+      "url_path": "/services/cost-advice/feasibility-study",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/cost-advice/feasibility-study",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1368,
+        "current_title": "Feasibility Study | Costs & Contracts",
+        "current_meta_description": "A feasibility study tests whether a building project can work before you pay for a full design.",
+        "current_h1": "Feasibility study",
+        "h2_count": 14,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 43,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Title far too short (37 chars) and lacks 'UK' / 'Construction' qualifiers.",
+          "Meta description too short (95 chars); 0 HTML tables; extractability_ratio 0.304 (fails L4-909 depth check).",
+          "All 5 images missing alt text; deprecated FAQPage schema; missing Person/author attribution.",
+          "Overlaps in title with /feasibility-studies-and-business-case-appraisal; must claim 'construction feasibility study uk' cleanly."
+        ]
+      },
+      "primary_keyword": "construction feasibility study uk",
+      "secondary_keywords": [
+        "riba stage 0 1 feasibility cost study",
+        "pre-design site feasibility assessment uk",
+        "construction abnormal costs feasibility",
+        "commercial feasibility study quantity surveyor",
+        "building project go no go feasibility"
+      ],
+      "ai_query_fanout": [
+        "What does a RIBA Stage 0–1 construction feasibility study check before commissioning full architectural design?",
+        "How do abnormal ground, contamination, and statutory utility costs affect UK site feasibility?",
+        "What is the difference between a construction feasibility study and a development appraisal?",
+        "Which consultants contribute alongside a quantity surveyor during a UK site feasibility study?",
+        "When can a straightforward refurbishment or minor works project skip a full feasibility study?"
+      ],
+      "search_intent": "transactional",
+      "content_type_profile": "main_service_page",
+      "recommended_title": "UK Construction Feasibility Study | Costs & Contracts",
+      "recommended_meta_description": "RIBA Stage 0-1 construction feasibility studies testing site constraints, abnormal groundworks, planning viability, and early cost ranges across the UK.",
+      "recommended_h1": "Construction Feasibility Studies (RIBA Stages 0–1)",
+      "target_word_count": 2200,
+      "bluf_answer_first": "A UK construction feasibility study tests whether a proposed build is technically, legally, and financially achievable at RIBA Stages 0–1 before committing full design fees. Assessing site access, geotechnical abnormals, statutory utility diversions, planning constraints, and Order of Cost Estimates under RICS NRM1, it delivers an evidence-based go/no-go decision.",
+      "uk_statutory_and_contract_anchors": [
+        "RIBA Plan of Work 2020 Stage 0 (Strategic Definition) & Stage 1 (Preparation and Brief)",
+        "RICS New Rules of Measurement 1 (NRM1) Part 2: Order of Cost Estimating & Abnormal Cost Allowances",
+        "Town and Country Planning Act 1990 & Biodiversity Net Gain (BNG) statutory 10% planning obligations (Environment Act 2021)",
+        "Building Safety Act 2022 Gateway 1 (planning stage fire safety assessment for relevant buildings)",
+        "Party Wall etc. Act 1996 & CDM 2015 pre-construction information constraints"
+      ],
+      "information_gain_hooks": [
+        "6-Pillar UK Site Feasibility Check Table (Site & Geotechnical, Statutory Utilities, Planning/BNG/Heritage, Access & Logistics, High-Level NRM1 Cost Range, Procurement & Programme).",
+        "Comparison Table: Feasibility Study (Can we build it?) vs Development Appraisal (Does the land deal stack up?) vs Business Case Appraisal (Should the organisation invest?).",
+        "Go / No-Go & 'When You Can Skip It' Decision Matrix for straightforward fit-outs vs complex brownfield/listed sites.",
+        "Bound interactive tools: /tools/cost-plan and /tools/higher-risk-building."
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/cost-advice",
+        "sibling_spokes": [
+          "/services/cost-advice/development-appraisal",
+          "/services/cost-advice/preliminary-cost-estimation",
+          "/services/cost-advice/design-and-buildability",
+          "/services/cost-advice/feasibility-studies-and-business-case-appraisal"
+        ],
+        "bound_guides": [
+          "/guides/building-safety-act-2022-commercial-impact",
+          "/guides/jct-contracts-explained"
+        ],
+        "bound_tools": [
+          "/tools/cost-plan",
+          "/tools/higher-risk-building"
+        ],
+        "cross_silo_escalation": [
+          "/services/contract-management/pre-contract-phase"
+        ],
+        "cannibalization_action": "Sole owner of 'construction feasibility study uk' and RIBA Stage 0-1 technical/site feasibility; routes financial land viability to /development-appraisal and HM Treasury Five Case corporate/public appraisals to /feasibility-studies-and-business-case-appraisal."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts (costsandcontracts.co.uk) is a UK construction commercial, quantity surveying, and contract consultancy serving employers, developers, contractors, and public bodies across pre-contract cost planning, contract management, and dispute avoidance.",
+        "page_topics_and_outcome": "Serve as the clear primary landing page for UK construction feasibility studies at RIBA Stages 0–1, identifying technical, planning, and abnormal cost fatal flaws before design expenditure escalates.",
+        "first_party_evidence": [
+          "Feasibility cost baselines apply RICS NRM1 Order of Cost Estimating rules with explicit abnormal-works and risk allowances.",
+          "Site constraint reviews flag UK statutory cost triggers including utilities diversions, Party Wall etc. Act 1996 interfaces, Biodiversity Net Gain, and Building Safety Act Gateway 1.",
+          "Deliverables define exact multidisciplinary survey dependencies (geotechnical, asbestos, drainage, ecological) needed before moving into RIBA Stage 2."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Feasibility Study | Costs & Contracts",
+        "title_after": "UK Construction Feasibility Study | Costs & Contracts",
+        "meta_before": "A feasibility study tests whether a building project can work before you pay for a full design.",
+        "meta_after": "RIBA Stage 0-1 construction feasibility studies testing site constraints, abnormal groundworks, planning viability, and early cost ranges across the UK.",
+        "h1_before": "Feasibility study",
+        "h1_after": "Construction Feasibility Studies (RIBA Stages 0–1)",
+        "why_improved": "Upgrades thin 1368-word, 0-table template (failing L4-909 depth, missing author/alt text, deprecated FAQPage) to a 2200-word UK statutory-anchored guide exceeding the 1643-word SERP median, adding 50-60c CTR title, 140-158c UK value meta, 40-60w GEO BLUF block, structured HTML tables, and bound /tools/* + /guides/* pathways.",
+        "competitor_reference_url": "https://ringley.co.uk/surveys/development_appraisals",
+        "competitor_word_count": 2193
+      }
+    },
+    {
+      "url_path": "/services/cost-advice/preliminary-cost-estimation",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/cost-advice/preliminary-cost-estimation",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1362,
+        "current_title": "Preliminary Cost Estimation | Costs & Contracts",
+        "current_meta_description": "A preliminary estimate gives you a likely cost range at the very start, often from little more than a floor area and a location.",
+        "current_h1": "Preliminary cost estimate",
+        "h2_count": 14,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 43,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Title too short (47 chars); meta description 128 chars (under 140).",
+          "0 HTML tables; extractability_ratio is 0.348 and single_sentence_section_ratio is 0.522 (fails L4-909 depth check).",
+          "All 5 images missing alt text; deprecated FAQPage schema; missing Person/author attribution.",
+          "Needs explicit RICS NRM1 Order of Cost Estimate (GIFA / functional unit) framing to separate it from /estimating-budgeting-services."
+        ]
+      },
+      "primary_keyword": "preliminary construction cost estimate uk",
+      "secondary_keywords": [
+        "rics nrm1 order of cost estimate",
+        "gifa construction cost estimate uk",
+        "functional unit cost estimate construction",
+        "riba stage 0 1 ballpark build cost",
+        "early stage construction cost range"
+      ],
+      "ai_query_fanout": [
+        "How does a quantity surveyor prepare a preliminary Order of Cost Estimate from only floor area and location?",
+        "What is the difference between GIFA rate estimating and functional unit estimating under RICS NRM1?",
+        "Why should a RIBA Stage 0–1 preliminary construction estimate always be read as a range rather than a single figure?",
+        "Which five project variables alter an early UK build cost range the most?",
+        "How does an early Order of Cost Estimate narrow into Formal Cost Plan 1 at RIBA Stage 2?"
+      ],
+      "search_intent": "transactional",
+      "content_type_profile": "main_service_page",
+      "recommended_title": "Preliminary Construction Cost Estimate | Costs & Contracts",
+      "recommended_meta_description": "RICS NRM1 Order of Cost Estimates for early UK builds using GIFA, functional units, location indices, and realistic confidence ranges at RIBA Stage 0-1.",
+      "recommended_h1": "Preliminary Cost Estimation (Order of Cost Estimate)",
+      "target_word_count": 2400,
+      "bluf_answer_first": "A preliminary construction cost estimate—formally an Order of Cost Estimate under RICS NRM1—establishes a realistic UK budget range at RIBA Stages 0–1 using Gross Internal Floor Area (GIFA) or functional units, BCIS benchmarks, and regional location factors. Presented with explicit upper-lower confidence bands, it guides early viability before drawings exist.",
+      "uk_statutory_and_contract_anchors": [
+        "RICS New Rules of Measurement 1 (NRM1, 3rd ed.): Part 2 Order of Cost Estimating (Floor Area, Functional Unit, and Elemental Methods)",
+        "RICS Code of Measuring Practice (6th ed.) / RICS Property Measurement (2nd ed.) Gross Internal Area (GIA/GIFA) definitions",
+        "RIBA Plan of Work 2020 Stage 0–1 budget establishment",
+        "BCIS Location Factors and Tender Price Index base-date adjustments"
+      ],
+      "information_gain_hooks": [
+        "NRM1 Order of Cost Estimate Formula & Method Table (Floor Area Method vs Functional Unit Method vs Elemental Method).",
+        "Table of the 'Five Questions That Move the Range Most' (Site Abnormals, Specification Tier, Structural Complexity/Storey Height, Programme/Phasing, Procurement Date).",
+        "Confidence Range Funnel showing how cost bands narrow from RIBA Stage 0–1 Order of Cost Estimate to Stage 2–4 Formal Cost Plans.",
+        "Bound interactive tools: /tools/cost-plan and /tools/risk-allowance."
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/cost-advice",
+        "sibling_spokes": [
+          "/services/cost-advice/feasibility-study",
+          "/services/cost-advice/estimating-budgeting-services",
+          "/services/cost-advice/cost-planning-and-analysis",
+          "/services/cost-advice/building-costs-and-economic-guidance"
+        ],
+        "bound_guides": [
+          "/guides/jct-contracts-explained",
+          "/guides/building-safety-act-2022-commercial-impact"
+        ],
+        "bound_tools": [
+          "/tools/cost-plan",
+          "/tools/risk-allowance"
+        ],
+        "cross_silo_escalation": [
+          "/services/contract-management/pre-contract-phase"
+        ],
+        "cannibalization_action": "Owns Stage 0-1 area/functional-unit Order of Cost Estimates before detailed drawings exist; distinct from drawing-based take-offs on /estimating-budgeting-services and Stage 2-4 elemental plans on /cost-planning-and-analysis."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts (costsandcontracts.co.uk) is a UK construction commercial, quantity surveying, and contract consultancy serving employers, developers, contractors, and public bodies across pre-contract cost planning, contract management, and dispute avoidance.",
+        "page_topics_and_outcome": "Explain how early-stage Order of Cost Estimates are built from minimal brief inputs using RICS NRM1 methods, why ranges matter, and how clients transition smoothly into formal cost planning.",
+        "first_party_evidence": [
+          "Early-stage estimates apply RICS NRM1 Part 2 Order of Cost Estimating methods using Gross Internal Floor Area (GIFA) and functional unit benchmarks.",
+          "Base costs are adjusted using BCIS location factors and tender-date inflation projections rather than unadjusted national averages.",
+          "Every preliminary estimate states explicit exclusions, design maturity assumptions, and upper/lower risk bands."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Preliminary Cost Estimation | Costs & Contracts",
+        "title_after": "Preliminary Construction Cost Estimate | Costs & Contracts",
+        "meta_before": "A preliminary estimate gives you a likely cost range at the very start, often from little more than a floor area and a location.",
+        "meta_after": "RICS NRM1 Order of Cost Estimates for early UK builds using GIFA, functional units, location indices, and realistic confidence ranges at RIBA Stage 0-1.",
+        "h1_before": "Preliminary cost estimate",
+        "h1_after": "Preliminary Cost Estimation (Order of Cost Estimate)",
+        "why_improved": "Upgrades thin 1362-word, 0-table template (failing L4-909 depth, missing author/alt text, deprecated FAQPage) to a 2400-word UK statutory-anchored guide exceeding the 1643-word SERP median, adding 50-60c CTR title, 140-158c UK value meta, 40-60w GEO BLUF block, structured HTML tables, and bound /tools/* + /guides/* pathways.",
+        "competitor_reference_url": "https://rapidqs.co.uk/construction-cost-per-m-uk-2026-by-building-type-and-region/",
+        "competitor_word_count": 2905
+      }
+    },
+    {
+      "url_path": "/services/cost-advice/producing-pricing-documentation",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/cost-advice/producing-pricing-documentation",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1146,
+        "current_title": "Producing Pricing Documentation | Costs & Contracts",
+        "current_meta_description": "Pricing documents tell contractors exactly what to price and how to set it out. They might be a bill of quantities, a schedule of works or a schedule of rates.",
+        "current_h1": "Pricing documents",
+        "h2_count": 13,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 43,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Meta description 159 chars (1 char over 158 limit) and lacks NRM2 / tender risk positioning.",
+          "CRITICAL: fact_signals is 0 and tables is 0; fails L4-909 depth check (extractability_ratio 0.318, avg_section_words 38.9).",
+          "All 5 images missing alt text; deprecated FAQPage schema; missing Person/author attribution.",
+          "Needs explicit RICS NRM2, JCT 2024 Clause 2.13/2.14 quantity error allocation, and NEC4 Activity Schedule vs BoQ comparison."
+        ]
+      },
+      "primary_keyword": "bill of quantities and pricing documents uk",
+      "secondary_keywords": [
+        "rics nrm2 bill of quantities service",
+        "schedule of works vs bill of quantities",
+        "contract sum analysis pricing document",
+        "schedule of rates construction tender uk",
+        "jct nec4 tender pricing documentation"
+      ],
+      "ai_query_fanout": [
+        "When should a UK project use an RICS NRM2 Bill of Quantities, Schedule of Works, Contract Sum Analysis, or Schedule of Rates?",
+        "Who carries the financial risk of a wrong quantity in a Bill of Quantities under JCT 2024 vs NEC4?",
+        "How do structured pricing documents enable like-for-like tender comparisons and prevent post-contract claims?",
+        "What is the difference between JCT Standard Building Contract With Quantities and Design & Build Contract Sum Analysis?",
+        "What pre-tender audit checks prevent pricing ambiguities, missing preliminaries, and front-loading?"
+      ],
+      "search_intent": "transactional",
+      "content_type_profile": "main_service_page",
+      "recommended_title": "UK Bills of Quantities & Pricing Docs | Costs & Contracts",
+      "recommended_meta_description": "NRM2 Bills of Quantities, Schedules of Works, and Employer's Requirements pricing schedules that remove tender ambiguity and post-contract claims.",
+      "recommended_h1": "Producing Bills of Quantities & Pricing Documentation",
+      "target_word_count": 2600,
+      "bluf_answer_first": "Construction pricing documents—including RICS NRM2 Bills of Quantities, Schedules of Works, Schedules of Rates, and Contract Sum Analyses—standardise how contractors price a UK tender. Matching the right pricing document to your JCT 2024 or NEC4 form allocates quantity error risk transparently, prevents front-loading, and creates an objective baseline for valuing post-contract variations.",
+      "uk_statutory_and_contract_anchors": [
+        "RICS New Rules of Measurement 2 (NRM2): Detailed measurement for building works (superseding SMM7)",
+        "JCT Standard Building Contract 2024 (With Quantities / Without Quantities) Clauses 2.13–2.14 (errors in Bills of Quantities treated as variations)",
+        "JCT Design and Build Contract 2024 Contract Sum Analysis (CSA) & Employer's Requirements",
+        "NEC4 ECC Options A & C (Activity Schedule) vs Options B & D (Bill of Quantities, Clause 60.4–60.6 quantity correction rules)",
+        "Procurement Act 2023 transparent tender specification and equal-treatment pricing comparison duties"
+      ],
+      "information_gain_hooks": [
+        "Pricing Document Selection Table comparing NRM2 Bill of Quantities, Schedule of Works, Schedule of Rates, Contract Sum Analysis, and NEC4 Activity Schedule.",
+        "Quantity Risk Allocation Matrix showing exactly who bears measurement error risk under JCT SBC With Quantities, JCT D&B, NEC4 Option A, and NEC4 Option B.",
+        "Pre-Issue Pricing Document QA Checklist (cross-referencing drawings/specs, Defined vs Undefined Provisional Sums, daywork schedules, preliminaries breakdown).",
+        "Bound interactive tools: /tools/contract-finder and /tools/valuation."
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/cost-advice",
+        "sibling_spokes": [
+          "/services/cost-advice/cost-planning-and-analysis",
+          "/services/cost-advice/estimating-budgeting-services",
+          "/services/cost-advice/cost-certainty-and-effective-cost-management",
+          "/services/cost-advice/public-sector-procurement-compliance"
+        ],
+        "bound_guides": [
+          "/guides/jct-contracts-explained",
+          "/guides/variation-orders-in-construction"
+        ],
+        "bound_tools": [
+          "/tools/contract-finder",
+          "/tools/valuation"
+        ],
+        "cross_silo_escalation": [
+          "/services/contract-management/tender-process"
+        ],
+        "cannibalization_action": "Owns creation of tender pricing documents (NRM2 BoQs, Schedules of Works/Rates, CSA, Activity Schedules); hands off live tender administration and bid negotiation to /services/contract-management/tender-process."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts (costsandcontracts.co.uk) is a UK construction commercial, quantity surveying, and contract consultancy serving employers, developers, contractors, and public bodies across pre-contract cost planning, contract management, and dispute avoidance.",
+        "page_topics_and_outcome": "Explain how bespoke, RICS NRM2-compliant pricing documents eliminate tender ambiguity, expose front-loading, allocate quantity risk accurately under JCT 2024 and NEC4, and anchor post-contract valuation control.",
+        "first_party_evidence": [
+          "Bills of Quantities are measured strictly in accordance with RICS NRM2 (Detailed measurement for building works).",
+          "Document selection aligns quantity-risk allocation directly with JCT 2024 Clauses 2.13–2.14 and NEC4 ECC Options A–D.",
+          "Pre-tender QA audits verify that drawings, specifications, preliminaries schedules, and provisional sums reconcile without gaps before tender release."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Producing Pricing Documentation | Costs & Contracts",
+        "title_after": "UK Bills of Quantities & Pricing Docs | Costs & Contracts",
+        "meta_before": "Pricing documents tell contractors exactly what to price and how to set it out. They might be a bill of quantities, a schedule of works or a schedule of rates.",
+        "meta_after": "NRM2 Bills of Quantities, Schedules of Works, and Employer's Requirements pricing schedules that remove tender ambiguity and post-contract claims.",
+        "h1_before": "Pricing documents",
+        "h1_after": "Producing Bills of Quantities & Pricing Documentation",
+        "why_improved": "Upgrades thin 1146-word, 0-table template (failing L4-909 depth, missing author/alt text, deprecated FAQPage) to a 2600-word UK statutory-anchored guide exceeding the 1643-word SERP median, adding 50-60c CTR title, 140-158c UK value meta, 40-60w GEO BLUF block, structured HTML tables, and bound /tools/* + /guides/* pathways.",
+        "competitor_reference_url": "https://www.surveyorsuccess.co.uk/article/nrm1-nrm2-nrm3-new-rules-of-measurement-explained",
+        "competitor_word_count": 3307
+      }
+    },
+    {
+      "url_path": "/services/cost-advice/project-review",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/cost-advice/project-review",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1368,
+        "current_title": "Project Review | Costs & Contracts",
+        "current_meta_description": "A project review is a short, independent check of a construction project’s cost, programme, contract and records.",
+        "current_h1": "Project review",
+        "h2_count": 14,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 43,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Title far too short (34 chars); meta description 113 chars (under 140).",
+          "0 HTML tables; extractability_ratio is 0.304 and single_sentence_section_ratio is 0.522 (fails L4-909 depth check).",
+          "All 5 images missing alt text; deprecated FAQPage schema; missing Person/author attribution.",
+          "Needs explicit diagnostic health-check scope (EVM, NEC4 early warnings/time-bars, JCT Payment/Pay Less Notices, SCL Delay Protocol)."
+        ]
+      },
+      "primary_keyword": "independent construction project cost review uk",
+      "secondary_keywords": [
+        "construction project health check uk",
+        "independent cost and programme audit",
+        "mid-project commercial review quantity surveyor",
+        "construction overrun diagnostic audit",
+        "pre-dispute project commercial review"
+      ],
+      "ai_query_fanout": [
+        "What does an independent UK construction project review audit across cost, programme, contract, and records?",
+        "When should an employer or board commission a mid-project construction health check?",
+        "How do NEC4 Clause 61.3 time-bars and JCT Pay Less Notice deadlines show up in a project review?",
+        "What actionable outputs should a commercial project review report deliver?",
+        "When is a project review unnecessary compared to full dispute or contract administration intervention?"
+      ],
+      "search_intent": "commercial_investigation",
+      "content_type_profile": "landing_page_sales",
+      "recommended_title": "UK Construction Project Health Check | Costs & Contracts",
+      "recommended_meta_description": "Independent UK construction project reviews auditing cost-to-complete, programme slippage, contract notices, and variation exposure before disputes grow.",
+      "recommended_h1": "Independent Construction Project & Cost Review",
+      "target_word_count": 2100,
+      "bluf_answer_first": "An independent UK construction project review is a focused diagnostic audit of live cost-to-complete, critical-path programme slippage, JCT or NEC4 notice compliance, and contemporaneous site records. Executed without disrupting site delivery, it identifies unpriced variations, missed Pay Less Notices, or NEC4 Clause 61.3 time-bar risks early enough to restore commercial control.",
+      "uk_statutory_and_contract_anchors": [
+        "Housing Grants, Construction and Regeneration Act 1996 (Payment Notice & Pay Less Notice compliance; Grove Developments Ltd v S&T (UK) Ltd [2018] EWCA Civ 2448)",
+        "NEC4 ECC Clause 15 (Early Warning), Clause 31/32 (Accepted Programme), and Clause 61.3 (8-week notification time-bar)",
+        "JCT 2024 Extension of Time / Loss and Expense notification & valuation compliance",
+        "Society of Construction Law (SCL) Delay and Disruption Protocol (2nd ed., 2017) contemporaneous record standards",
+        "RICS NRM1 / Earned Value Management (EVM) cost-to-complete forecasting"
+      ],
+      "information_gain_hooks": [
+        "4-Pillar Diagnostic Audit Matrix (Commercial Cost-to-Complete, Programme & Critical Path, Contract & Notice Compliance, Contemporaneous Evidence Trail).",
+        "'Are We Late, Over Budget, or Both?' Triage Table mapping project symptoms to immediate corrective actions.",
+        "Red-Flag Evidence & Notice Audit Checklist (unsigned contract/LOI exposure, overdue EOT assessments, unvalued variations, missing Payment Notices).",
+        "Bound interactive tools: /tools/earned-value and /tools/adjudication-dates."
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/cost-advice",
+        "sibling_spokes": [
+          "/services/cost-advice/cost-certainty-and-effective-cost-management",
+          "/services/cost-advice/cash-flow-forecasting",
+          "/services/cost-advice/support-with-funding-options",
+          "/services/cost-advice/cost-planning-and-analysis"
+        ],
+        "bound_guides": [
+          "/guides/quantum-and-delay-evidence-checklist",
+          "/guides/nec4-clause-61-3-time-bar-explained"
+        ],
+        "bound_tools": [
+          "/tools/earned-value",
+          "/tools/adjudication-dates"
+        ],
+        "cross_silo_escalation": [
+          "/services/contract-management/audit-trail-maintenance"
+        ],
+        "cannibalization_action": "Owns rapid, independent mid-stream commercial health checks (cost + programme + notice posture); distinct from pre-contract risk budgeting (/cost-certainty-and-effective-cost-management) and ongoing contract administration."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts (costsandcontracts.co.uk) is a UK construction commercial, quantity surveying, and contract consultancy serving employers, developers, contractors, and public bodies across pre-contract cost planning, contract management, and dispute avoidance.",
+        "page_topics_and_outcome": "Offer boards, funders, and senior commercial teams a fast, independent diagnostic health check on live or drifting UK construction projects before commercial slippage turns into formal adjudication.",
+        "first_party_evidence": [
+          "Project reviews audit live payment status against Housing Grants Act 1996 notice rules and Grove Developments v S&T (UK) Ltd notice discipline.",
+          "Programme and delay checks benchmark baseline vs as-built progress using Society of Construction Law Delay and Disruption Protocol (2nd ed.) principles.",
+          "Commercial diagnostics track unagreed variations, NEC4 Clause 61.3 notification windows, and Earned Value cost-to-complete projections."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Project Review | Costs & Contracts",
+        "title_after": "UK Construction Project Health Check | Costs & Contracts",
+        "meta_before": "A project review is a short, independent check of a construction project’s cost, programme, contract and records.",
+        "meta_after": "Independent UK construction project reviews auditing cost-to-complete, programme slippage, contract notices, and variation exposure before disputes grow.",
+        "h1_before": "Project review",
+        "h1_after": "Independent Construction Project & Cost Review",
+        "why_improved": "Upgrades thin 1368-word, 0-table template (failing L4-909 depth, missing author/alt text, deprecated FAQPage) to a 2100-word UK statutory-anchored guide exceeding the 1643-word SERP median, adding 50-60c CTR title, 140-158c UK value meta, 40-60w GEO BLUF block, structured HTML tables, and bound /tools/* + /guides/* pathways.",
+        "competitor_reference_url": "https://blackacresurveyors.com/development-monitoring/",
+        "competitor_word_count": 1498
+      }
+    },
+    {
+      "url_path": "/services/cost-advice/public-sector-procurement-compliance",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/cost-advice/public-sector-procurement-compliance",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1239,
+        "current_title": "Public Sector Procurement Compliance | Costs & Contracts",
+        "current_meta_description": "Public bodies must follow set rules when they buy building work.",
+        "current_h1": "Public sector procurement compliance",
+        "h2_count": 15,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 43,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "CreativeWork",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Meta description critically short (64 chars) and omits Procurement Act 2023.",
+          "Low fact_signals (6) and 0 HTML tables; extractability_ratio 0.417, avg_section_words 39.5 (fails L4-909 depth check).",
+          "All 5 images missing alt text; deprecated FAQPage schema; missing Person/author attribution.",
+          "Major SERP opportunity: explicitly incorporate Procurement Act 2023 (24 Feb 2025 go-live), MAT, Section 52 KPIs (>£5m), 30-day payments, and Braceurself v NHS England challenge bar."
+        ]
+      },
+      "primary_keyword": "procurement act 2023 construction compliance uk",
+      "secondary_keywords": [
+        "public sector construction procurement uk",
+        "most advantageous tender mat construction",
+        "procurement act 2023 section 52 kpis",
+        "competitive flexible procedure construction",
+        "public contract tender challenge uk"
+      ],
+      "ai_query_fanout": [
+        "How does the Procurement Act 2023 (effective 24 February 2025) change UK public sector construction tenders?",
+        "What is the difference between MEAT under PCR 2015 and Most Advantageous Tender (MAT) under the Procurement Act 2023?",
+        "What are the Section 52 mandatory KPI rules for UK public works contracts valued over £5 million?",
+        "How do the 8-working-day standstill period, Central Digital Platform notices, and 30-day supply chain payment rules work?",
+        "What does Braceurself Ltd v NHS England [2024] EWCA Civ 39 mean for challenging a public sector construction award?"
+      ],
+      "search_intent": "commercial_investigation",
+      "content_type_profile": "technical_deep_dive",
+      "recommended_title": "Procurement Act 2023 Construction Advice | Costs & Contracts",
+      "recommended_meta_description": "UK public sector construction procurement advice under the Procurement Act 2023: MAT scoring, Section 52 KPIs, 30-day payment rules, and bid review.",
+      "recommended_h1": "Public Sector Construction Procurement Act 2023 Compliance",
+      "target_word_count": 2750,
+      "bluf_answer_first": "In force since 24 February 2025, the Procurement Act 2023 governs UK public works procurements across England, Wales, and Northern Ireland—replacing MEAT with Most Advantageous Tender (MAT), introducing the Competitive Flexible Procedure, mandating three published KPIs above £5 million under Section 52, and enforcing 30-day supply chain payments while legacy PCR 2015 frameworks run in parallel.",
+      "uk_statutory_and_contract_anchors": [
+        "Procurement Act 2023 (commenced 24 February 2025): Section 19 (MAT), Sections 20–24 (Open & Competitive Flexible Procedures), Section 52 (3 mandatory KPIs >£5m), Sections 68/72 (30-day payment terms), Section 51 (standstill period), Central Digital Platform notices",
+        "Procurement Regulations 2024 & Procurement (Wales) Regulations 2024",
+        "Public Contracts Regulations 2015 (PCR 2015) — transitional regime for pre-24 Feb 2025 procurements & call-offs",
+        "National Procurement Policy Statement (NPPS) & SME lotting duties",
+        "Braceurself Ltd v NHS England [2024] EWCA Civ 39 (manifest evaluation error vs 'sufficiently serious' threshold for procurement damages)"
+      ],
+      "information_gain_hooks": [
+        "PCR 2015 vs Procurement Act 2023 Comparison Table (Evaluation: MEAT vs MAT; Procedures: 6 routes vs Open/Competitive Flexible; KPIs: optional vs mandatory 3 KPIs >£5m; Payment: 30-day cascades; Portal: Find a Tender vs Central Digital Platform).",
+        "Dual-Side Playbook Table: Actions for Contracting Authorities (lotting, IME, KPI design, assessment summaries) vs Bidders (clarification logs, MAT social value pricing, challenge time-limits).",
+        "Public Contract Lifecycle Notice & Standstill Timeline (Pipeline -> Tender -> Assessment Summaries -> Contract Award -> Standstill -> KPI/Modification/Payment Notices).",
+        "Bound interactive tools: /tools/contract-finder and /tools/late-payment-interest."
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/cost-advice",
+        "sibling_spokes": [
+          "/services/cost-advice/feasibility-studies-and-business-case-appraisal",
+          "/services/cost-advice/producing-pricing-documentation",
+          "/services/cost-advice/cost-planning-and-analysis",
+          "/services/cost-advice/cash-flow-forecasting"
+        ],
+        "bound_guides": [
+          "/guides/nec-contracts-explained",
+          "/guides/contractor-not-paying-subcontractor"
+        ],
+        "bound_tools": [
+          "/tools/contract-finder",
+          "/tools/late-payment-interest"
+        ],
+        "cross_silo_escalation": [
+          "/services/contract-management/tender-process"
+        ],
+        "cannibalization_action": "Owns UK public sector statutory compliance (Procurement Act 2023 + transitional PCR 2015 rules, thresholds, KPIs, and award challenge risk); hands off general private/commercial tender running to /services/contract-management/tender-process."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts (costsandcontracts.co.uk) is a UK construction commercial, quantity surveying, and contract consultancy serving employers, developers, contractors, and public bodies across pre-contract cost planning, contract management, and dispute avoidance.",
+        "page_topics_and_outcome": "Establish top-tier UK authority on Procurement Act 2023 commercial compliance for both contracting authorities and bidding contractors, bridging legal thresholds with practical QS cost models, KPIs, and payment cascades.",
+        "first_party_evidence": [
+          "Compliance guidance distinguishes live Procurement Act 2023 procurements (commenced 24 February 2025) from legacy Public Contracts Regulations 2015 frameworks and call-offs.",
+          "Commercial evaluation models translate Most Advantageous Tender (MAT) criteria into weighted whole-life cost, social value, and Section 52 KPI baselines for contracts above £5 million.",
+          "Bid challenge and standstill guidance reflects current Court of Appeal authority in Braceurself Ltd v NHS England [2024] EWCA Civ 39 alongside statutory Central Digital Platform notice duties."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Public Sector Procurement Compliance | Costs & Contracts",
+        "title_after": "Procurement Act 2023 Construction Advice | Costs & Contracts",
+        "meta_before": "Public bodies must follow set rules when they buy building work.",
+        "meta_after": "UK public sector construction procurement advice under the Procurement Act 2023: MAT scoring, Section 52 KPIs, 30-day payment rules, and bid review.",
+        "h1_before": "Public sector procurement compliance",
+        "h1_after": "Public Sector Construction Procurement Act 2023 Compliance",
+        "why_improved": "Upgrades thin 1239-word, 0-table template (failing L4-909 depth, missing author/alt text, deprecated FAQPage) to a 2750-word UK statutory-anchored guide exceeding the 1643-word SERP median, adding 50-60c CTR title, 140-158c UK value meta, 40-60w GEO BLUF block, structured HTML tables, and bound /tools/* + /guides/* pathways.",
+        "competitor_reference_url": "https://www.hilldickinson.com/our-view/articles/five-things-to-know-procurement-act-2023/",
+        "competitor_word_count": 2510
+      }
+    },
+    {
+      "url_path": "/services/cost-advice/support-with-funding-options",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/cost-advice/support-with-funding-options",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1122,
+        "current_title": "Support with Funding Options | Costs & Contracts",
+        "current_meta_description": "Funders want to know what a project will cost, when the money is needed and what happens if things go wrong.",
+        "current_h1": "Cost support for funding",
+        "h2_count": 13,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 43,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Title too short (48 chars); meta description too short (108 chars).",
+          "CRITICAL: fact_signals is 0 and tables is 0; fails L4-909 depth check (extractability_ratio 0.273, avg_section_words 38.3).",
+          "All 5 images missing alt text; deprecated FAQPage schema; missing Person/author attribution.",
+          "Needs explicit UK funder/IMS (Independent Monitoring Surveyor) pack requirements across senior debt, mezzanine, Homes England/grants, and equity."
+        ]
+      },
+      "primary_keyword": "construction funding cost advice uk",
+      "secondary_keywords": [
+        "lender construction cost report uk",
+        "development finance cost verification",
+        "independent monitoring surveyor readiness",
+        "construction grant funding cost pack",
+        "post approval cost overrun lender support"
+      ],
+      "ai_query_fanout": [
+        "What construction cost documents do UK development finance lenders and banks require before first drawdown?",
+        "How do requirements differ between senior bank debt, mezzanine lenders, private equity, and UK public grants?",
+        "How does a client-side cost consultant work alongside a lender's Independent Monitoring Surveyor (IMS)?",
+        "What happens to a construction funding facility if costs increase after loan approval?",
+        "How are cost-to-complete checks and drawdown certificates verified during construction?"
+      ],
+      "search_intent": "commercial_investigation",
+      "content_type_profile": "main_service_page",
+      "recommended_title": "Construction Funding Cost Support UK | Costs & Contracts",
+      "recommended_meta_description": "Lender-ready UK construction cost packs, S-curve drawdown schedules, contingency stress tests, and bank or grant monitoring compliance documentation.",
+      "recommended_h1": "Construction Cost Support for Funders & Lenders",
+      "target_word_count": 2100,
+      "bluf_answer_first": "UK construction funding support prepares lender-grade cost plans, cash flow drawdown curves, and risk contingencies that satisfy banks, mezzanine funds, equity partners, and public grant bodies. Structured to meet Independent Monitoring Surveyor (IMS) due diligence under RICS standards, it prevents facility delays at financial close and protects drawdown certainty throughout delivery.",
+      "uk_statutory_and_contract_anchors": [
+        "RICS Guidance Note / Practice Information: Independent Monitoring Surveyor (Development Monitoring)",
+        "RICS NRM1 Cost Plan & Contingency Disclosure standards for lender due diligence",
+        "Homes England Capital Funding Guide / UK Public Subsidy Control Act 2022 grant compliance rules",
+        "JCT / NEC4 Collateral Warranties, Step-In Rights, and Parent Company Guarantees / Performance Bonds",
+        "Housing Grants, Construction and Regeneration Act 1996 interim certification & drawdown alignment"
+      ],
+      "information_gain_hooks": [
+        "Funder Expectation Matrix Table comparing Senior Development Banks, Mezzanine/Bridging Lenders, Institutional Equity, and Public Grant Bodies (Homes England / Levelling Up).",
+        "Lender Financial Close Cost Pack Checklist (NRM1 Cost Plan, S-Curve Drawdown, Fixed-Price Contract/CSA check, Contingency Schedule, Statutory Consents & Insurances).",
+        "'Cost Change After Approval' Protocol showing how to manage cost-to-complete tests, equity top-up triggers, and value engineering sign-offs.",
+        "Bound interactive tools: /tools/risk-allowance and /tools/valuation."
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/cost-advice",
+        "sibling_spokes": [
+          "/services/cost-advice/development-appraisal",
+          "/services/cost-advice/cash-flow-forecasting",
+          "/services/cost-advice/feasibility-studies-and-business-case-appraisal",
+          "/services/cost-advice/project-review"
+        ],
+        "bound_guides": [
+          "/guides/jct-contracts-explained",
+          "/guides/defects-rectification-period-and-retention"
+        ],
+        "bound_tools": [
+          "/tools/risk-allowance",
+          "/tools/valuation"
+        ],
+        "cross_silo_escalation": [
+          "/services/contract-management/cost-control-and-variation-management"
+        ],
+        "cannibalization_action": "Owns client-side preparation of bank, equity, and grant-ready construction cost packs and IMS alignment; distinct from RLV land-bid modelling (/development-appraisal) and raw S-curve mechanics (/cash-flow-forecasting)."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts (costsandcontracts.co.uk) is a UK construction commercial, quantity surveying, and contract consultancy serving employers, developers, contractors, and public bodies across pre-contract cost planning, contract management, and dispute avoidance.",
+        "page_topics_and_outcome": "Help UK developers, borrowers, and grant-funded organisations compile lender-grade cost documentation that passes Independent Monitoring Surveyor scrutiny and keeps drawdowns flowing smoothly.",
+        "first_party_evidence": [
+          "Funding cost packs reconcile directly with RICS Development Monitoring (IMS) initial report and monthly drawdown verification requirements.",
+          "Contract readiness reviews verify lender security items including collateral warranties, performance security, and fixed-price contract exclusions.",
+          "Post-approval cost-to-complete reporting tracks remaining contingency against committed variations so funding shortfalls are flagged early."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Support with Funding Options | Costs & Contracts",
+        "title_after": "Construction Funding Cost Support UK | Costs & Contracts",
+        "meta_before": "Funders want to know what a project will cost, when the money is needed and what happens if things go wrong.",
+        "meta_after": "Lender-ready UK construction cost packs, S-curve drawdown schedules, contingency stress tests, and bank or grant monitoring compliance documentation.",
+        "h1_before": "Cost support for funding",
+        "h1_after": "Construction Cost Support for Funders & Lenders",
+        "why_improved": "Upgrades thin 1122-word, 0-table template (failing L4-909 depth, missing author/alt text, deprecated FAQPage) to a 2100-word UK statutory-anchored guide exceeding the 1643-word SERP median, adding 50-60c CTR title, 140-158c UK value meta, 40-60w GEO BLUF block, structured HTML tables, and bound /tools/* + /guides/* pathways.",
+        "competitor_reference_url": "https://blackacresurveyors.com/development-monitoring/",
+        "competitor_word_count": 1498
+      }
+    },
+    {
+      "url_path": "/services/cost-advice/value-engineering",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/cost-advice/value-engineering",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1162,
+        "current_title": "Value Engineering | Costs & Contracts",
+        "current_meta_description": "Value engineering asks what each part of a design is for and whether it can do that job for less. At design stage it’s about function, not cuts.",
+        "current_h1": "Value engineering at design stage",
+        "h2_count": 14,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 43,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "CreativeWork",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Title far too short (37 chars) and lacks 'UK' / 'Design-Stage' qualifiers.",
+          "CRITICAL: fact_signals is only 1 and tables is 0; fails L4-909 depth check (extractability_ratio 0.304, avg_section_words 37.7).",
+          "All 5 images missing alt text; deprecated FAQPage schema; missing Person/author attribution.",
+          "Existing meta description (144 chars) is good but can be sharpened with RIBA Stages 2–4 and whole-life costing."
+        ]
+      },
+      "primary_keyword": "construction value engineering consultant uk",
+      "secondary_keywords": [
+        "design stage value engineering riba",
+        "value engineering vs cost cutting construction",
+        "whole life value engineering nrm3",
+        "pareto 80 20 cost plan optimisation",
+        "bs en 12973 value management construction"
+      ],
+      "ai_query_fanout": [
+        "How does design-stage value engineering under BS EN 12973 differ from post-tender cost cutting?",
+        "At which RIBA stages (Stage 2, 3, or 4) does construction value engineering deliver the highest savings without redesign fees?",
+        "How do quantity surveyors use Pareto analysis across RICS NRM1 elements to target big-ticket savings?",
+        "Why must CapEx value engineering savings be tested against RICS NRM3 whole-life operational costs?",
+        "How do you convert a contractor's value engineering idea into a priced, approved contract saving?"
+      ],
+      "search_intent": "transactional",
+      "content_type_profile": "main_service_page",
+      "recommended_title": "Design-Stage Value Engineering UK | Costs & Contracts",
+      "recommended_meta_description": "RICS-aligned value engineering across RIBA Stages 2-4. Reduce capital and whole-life costs through functional analysis without degrading building quality.",
+      "recommended_h1": "Design-Stage Value Engineering",
+      "target_word_count": 2300,
+      "bluf_answer_first": "Design-stage value engineering optimises the ratio between building function and whole-life cost across RIBA Stages 2–4 without degrading quality or statutory compliance. Using BS EN 12973 functional analysis, Pareto elemental targeting across RICS NRM1 cost plans, and RICS NRM3 lifecycle checks, it eliminates over-specification before abortive redesign or tender delays occur.",
+      "uk_statutory_and_contract_anchors": [
+        "BS EN 12973:2020 Value Management (function-cost optimisation framework)",
+        "RICS NRM1 (Capital elemental Pareto analysis) & RICS NRM3 (Whole-life maintenance CapEx vs OpEx trade-offs)",
+        "RIBA Plan of Work 2020 Stages 2–4 (Concept Design to Technical Design VE gates)",
+        "Building Safety Act 2022 Gateway 2 / Part L & Fire Safety non-negotiable compliance boundaries for VE substitutions",
+        "JCT Design and Build 2024 & NEC4 Option X21 (Whole life cost) / Value Engineering contractor proposal clauses"
+      ],
+      "information_gain_hooks": [
+        "Value Engineering vs Cost Cutting Comparison Table (objective, timing, design impact, whole-life cost, warranty/BSA compliance).",
+        "80/20 Pareto VE Targeting Table across NRM1 Group Elements (Superstructure Frame & Facade, MEP Systems, Basement/Substructure, Internal Specification).",
+        "VE Option Appraisal Register Template (Option, CapEx Delta, 30-Year OpEx Delta, Redesign Fee, Programme Impact, BSA/Part L Compliance Check).",
+        "Bound interactive tools: /tools/cost-plan and /tools/job-margin."
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/cost-advice",
+        "sibling_spokes": [
+          "/services/cost-advice/cost-planning-and-analysis",
+          "/services/cost-advice/design-and-buildability",
+          "/services/cost-advice/cost-certainty-and-effective-cost-management",
+          "/services/cost-advice/cash-flow-forecasting"
+        ],
+        "bound_guides": [
+          "/guides/building-safety-act-2022-commercial-impact",
+          "/guides/variation-orders-in-construction"
+        ],
+        "bound_tools": [
+          "/tools/cost-plan",
+          "/tools/job-margin"
+        ],
+        "cross_silo_escalation": [
+          "/services/contract-management/cost-control-and-variation-management"
+        ],
+        "cannibalization_action": "Owns RIBA Stage 2-4 functional value engineering and CapEx/OpEx optimisation; distinct from site constructability/logistics (/design-and-buildability)."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts (costsandcontracts.co.uk) is a UK construction commercial, quantity surveying, and contract consultancy serving employers, developers, contractors, and public bodies across pre-contract cost planning, contract management, and dispute avoidance.",
+        "page_topics_and_outcome": "Demonstrate how structured UK value engineering across RIBA Stages 2–4 cuts unnecessary capital and operational expenditure while safeguarding architectural intent, energy performance, and Building Safety Act compliance.",
+        "first_party_evidence": [
+          "Value engineering workshops follow BS EN 12973 functional analysis targeted at high-cost RICS NRM1 Pareto elements.",
+          "Every proposed capital reduction is tested against RICS NRM3 whole-life maintenance costs, Part L thermal/carbon compliance, and Building Safety Act 2022 requirements.",
+          "Approved VE options are tracked in a costed register capturing redesign fees, lead-time impacts, and JCT/NEC4 contract baseline updates."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Value Engineering | Costs & Contracts",
+        "title_after": "Design-Stage Value Engineering UK | Costs & Contracts",
+        "meta_before": "Value engineering asks what each part of a design is for and whether it can do that job for less. At design stage it’s about function, not cuts.",
+        "meta_after": "RICS-aligned value engineering across RIBA Stages 2-4. Reduce capital and whole-life costs through functional analysis without degrading building quality.",
+        "h1_before": "Value engineering at design stage",
+        "h1_after": "Design-Stage Value Engineering",
+        "why_improved": "Upgrades thin 1162-word, 0-table template (failing L4-909 depth, missing author/alt text, deprecated FAQPage) to a 2300-word UK statutory-anchored guide exceeding the 1643-word SERP median, adding 50-60c CTR title, 140-158c UK value meta, 40-60w GEO BLUF block, structured HTML tables, and bound /tools/* + /guides/* pathways.",
+        "competitor_reference_url": "https://buildcopilot.ai/guides/construction-cost-plan-guide",
+        "competitor_word_count": 2504
+      }
+    },
+    {
+      "url_path": "/services/cost-advice/construction-inflation-and-fluctuations-claims",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/cost-advice/construction-inflation-and-fluctuations-claims",
+      "page_role": "planned_money_spoke",
+      "dev_status": "planned_gap",
+      "live_audit_summary": {
+        "word_count": null,
+        "current_title": null,
+        "current_meta_description": null,
+        "current_h1": null,
+        "h2_count": null,
+        "h3_count": null,
+        "same_silo_links": 0,
+        "cross_silo_links": 0,
+        "current_schema_types": [],
+        "audit_findings": [
+          "not yet built"
+        ]
+      },
+      "primary_keyword": "construction inflation and fluctuations claims uk",
+      "secondary_keywords": [
+        "jct fluctuations options a b c claims",
+        "nec4 option x1 price adjustment factor",
+        "bcis pafi formula rules fluctuations",
+        "construction material price escalation claim uk",
+        "fixed price contract inflation relief uk"
+      ],
+      "ai_query_fanout": [
+        "How do JCT 2024 Fluctuations Options A, B, and C calculate contractor inflation recovery in the UK?",
+        "How does NEC4 Secondary Option X1 Price Adjustment Factor (PAF) work with BCIS PAFI indices?",
+        "Can a UK contractor recover material or labour inflation under a fixed-price contract without fluctuation clauses?",
+        "What happens when a Base Date is misaligned or employer delay pushes works into an inflationary period?",
+        "How do quantity surveyors audit BCIS Formula Rules and prevent double-counting on Compensation Events?"
+      ],
+      "search_intent": "transactional",
+      "content_type_profile": "technical_deep_dive",
+      "recommended_title": "Construction Inflation & Fluctuations UK | Costs & Contracts",
+      "recommended_meta_description": "UK construction inflation and fluctuations claim advice covering JCT Options A-C, NEC4 Option X1 PAF calculations, BCIS PAFI rules, and base-date audits.",
+      "recommended_h1": "Construction Inflation & Fluctuations Claims (JCT & NEC4)",
+      "target_word_count": 2300,
+      "bluf_answer_first": "In the UK, contractors cannot recover post-tender material or labour inflation under a standard fixed-price contract unless fluctuation provisions are expressly selected. Where JCT Fluctuations Options A, B, or C or NEC4 Secondary Option X1 apply, recovery is governed by Base Date alignment, BCIS Price Adjustment Formulae Indices, and strict prevention of compensation-event double-dipping.",
+      "uk_statutory_and_contract_anchors": [
+        "NEC4 ECC Secondary Option X1: Price adjustment for inflation (Base Date, PAF, Weighted Schedule proportions)",
+        "JCT Standard Building Contract / Design and Build 2024 Fluctuations Options A (tax/levy), B (labour/materials), and C (BCIS Formula Rules)",
+        "BCIS Price Adjustment Formulae Indices (PAFI) Series 4 Building & Civil Engineering categories",
+        "JCT 2024 Relevant Matters / NEC4 Clause 60.1 employer-delay prolongation into higher-cost periods",
+        "RICS NRM1 tender and construction inflation indexation methodology"
+      ],
+      "information_gain_hooks": [
+        "Comparison Table: Fixed Price Lump Sum vs JCT Option A vs JCT Option B vs JCT Option C (BCIS Formula Rules) vs NEC4 Option X1.",
+        "NEC4 Option X1 PAF Worked Calculation Table showing Base Date index, latest index, fixed non-adjustable proportion, and interim assessment adjustment.",
+        "Fluctuation Audit & Double-Dip Prevention Checklist (checking Defined Cost base-date deflation vs Option X1 indexation).",
+        "Bound interactive tools: /tools/valuation and /tools/compensation-event."
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/cost-advice",
+        "sibling_spokes": [
+          "/services/cost-advice/building-costs-and-economic-guidance",
+          "/services/cost-advice/cost-certainty-and-effective-cost-management",
+          "/services/cost-advice/producing-pricing-documentation",
+          "/services/cost-advice/project-review"
+        ],
+        "bound_guides": [
+          "/guides/jct-2024-vs-jct-2016-key-changes",
+          "/guides/nec-contracts-explained"
+        ],
+        "bound_tools": [
+          "/tools/valuation",
+          "/tools/compensation-event"
+        ],
+        "cross_silo_escalation": [
+          "/services/contract-management/cost-control-and-variation-management"
+        ],
+        "cannibalization_action": "Owns contractual inflation mechanisms, PAF/Formula Rules claims, and post-contract fluctuations audits; distinct from pre-contract macroeconomic guidance (/building-costs-and-economic-guidance)."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts (costsandcontracts.co.uk) is a UK construction commercial, quantity surveying, and contract consultancy serving employers, developers, contractors, and public bodies across pre-contract cost planning, contract management, and dispute avoidance.",
+        "page_topics_and_outcome": "Capture high-intent UK searches from contractors and employers navigating construction inflation clauses, JCT Options A-C, NEC4 Option X1 PAF calculations, and BCIS PAFI valuation audits.",
+        "first_party_evidence": [
+          "Fluctuations assessments apply BCIS Price Adjustment Formulae Indices (PAFI) and JCT Formula Rules rather than consumer CPI or RPI proxies.",
+          "NEC4 Option X1 reviews verify Base Date definitions and strip base-date inflation from Defined Cost compensation events to prevent double recovery.",
+          "Pre-contract advisory identifies unamended fixed-price inflation traps before JCT or NEC4 execution."
+        ]
+      },
+      "improvement_vs_existing": {
+        "gap_type": "new_service_or_topic_expansion",
+        "competitor_evidence_url": "https://dwfgroup.com/insights/tackling-inflation-in-construction-contracts",
+        "why_added": "Competitors dwfgroup.com (1,813 words) and neccontract.com (1,086 words) rank for UK construction inflation clauses without providing interactive valuation tools or JCT/NEC4 fluctuations claim support."
+      }
+    },
+    {
+      "url_path": "/services/cost-advice/funders-independent-monitoring-surveyor",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/cost-advice/funders-independent-monitoring-surveyor",
+      "page_role": "planned_money_spoke",
+      "dev_status": "planned_gap",
+      "live_audit_summary": {
+        "word_count": null,
+        "current_title": null,
+        "current_meta_description": null,
+        "current_h1": null,
+        "h2_count": null,
+        "h3_count": null,
+        "same_silo_links": 0,
+        "cross_silo_links": 0,
+        "current_schema_types": [],
+        "audit_findings": [
+          "not yet built"
+        ]
+      },
+      "primary_keyword": "independent monitoring surveyor uk",
+      "secondary_keywords": [
+        "lenders independent monitoring surveyor rics",
+        "bank development monitoring surveyor uk",
+        "initial monitoring report construction finance",
+        "drawdown certification cost to complete ims",
+        "development finance technical due diligence"
+      ],
+      "ai_query_fanout": [
+        "What does a Lender Independent Monitoring Surveyor (IMS) do on a UK development finance project?",
+        "What is included in an RICS Initial Monitoring Report (IMR) before first loan drawdown?",
+        "How does an IMS verify monthly drawdown certificates and cost-to-complete balances?",
+        "Who appoints and pays for the Independent Monitoring Surveyor, and to whom is the duty of care owed?",
+        "What triggers a funding facility stop-drawdown or equity top-up under an IMS report?"
+      ],
+      "search_intent": "transactional",
+      "content_type_profile": "main_service_page",
+      "recommended_title": "Independent Monitoring Surveyor (IMS) UK | Costs & Contracts",
+      "recommended_meta_description": "RICS-aligned Independent Monitoring Surveyor (IMS) services for UK banks and development funders: Initial Monitoring Reports, drawdowns, and cost-to-complete.",
+      "recommended_h1": "Lender's Independent Monitoring Surveyor (IMS)",
+      "target_word_count": 2100,
+      "bluf_answer_first": "A Lender's Independent Monitoring Surveyor (IMS) protects banks, bridging funds, and institutional funders on UK construction loans under RICS Development Monitoring standards. Although funded by the borrower, the IMS owes its primary duty of care to the lender—delivering pre-drawdown Initial Monitoring Reports, monthly site progress inspections, cost-to-complete verification, and Practical Completion sign-off.",
+      "uk_statutory_and_contract_anchors": [
+        "RICS Professional Standard / Guidance Note: Lender's Independent Monitoring Surveyor (Development Monitoring)",
+        "RICS NRM1 Cost Plan & Contingency Adequacy Benchmarks for Development Finance",
+        "Building Safety Act 2022 Gateway 2 / Gateway 3 lender condition-precedent compliance",
+        "JCT 2024 / NEC4 Collateral Warranties, Step-In Rights, Performance Bonds, and Parent Company Guarantees",
+        "Housing Grants, Construction and Regeneration Act 1996 interim valuation alignment"
+      ],
+      "information_gain_hooks": [
+        "3-Phase IMS Lifecycle Table: Phase 1 Pre-Contract Initial Monitoring Report (IMR), Phase 2 Monthly Drawdown & Cost-to-Complete Monitoring, Phase 3 Practical Completion & Final Account.",
+        "Initial Monitoring Report (IMR) Technical Due Diligence Checklist (Title/Planning/CIL, NRM1 Cost Audit, Contractor Covenant & Collateral Warranties, Programme & Insurances).",
+        "Borrower Readiness vs Lender IMS Role Comparison Table preventing duty-of-care confusion.",
+        "Bound interactive tools: /tools/valuation and /tools/risk-allowance."
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/cost-advice",
+        "sibling_spokes": [
+          "/services/cost-advice/support-with-funding-options",
+          "/services/cost-advice/development-appraisal",
+          "/services/cost-advice/cash-flow-forecasting",
+          "/services/cost-advice/project-review"
+        ],
+        "bound_guides": [
+          "/guides/building-safety-act-2022-commercial-impact",
+          "/guides/defects-rectification-period-and-retention"
+        ],
+        "bound_tools": [
+          "/tools/valuation",
+          "/tools/risk-allowance"
+        ],
+        "cross_silo_escalation": [
+          "/services/contract-management/risk-management-and-compliance"
+        ],
+        "cannibalization_action": "Owns lender-appointed IMS / development monitoring mandate; paired bidirectionally with borrower-side /support-with-funding-options without overlap."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts (costsandcontracts.co.uk) is a UK construction commercial, quantity surveying, and contract consultancy serving employers, developers, contractors, and public bodies across pre-contract cost planning, contract management, and dispute avoidance.",
+        "page_topics_and_outcome": "Capture lender, debt fund, and institutional developer finance searches for RICS Independent Monitoring Surveyor (IMS) appointments across Initial Monitoring Reports and monthly drawdown audits.",
+        "first_party_evidence": [
+          "IMS reporting follows RICS Lender's Independent Monitoring Surveyor due diligence and monthly cost-to-complete verification standards.",
+          "Pre-drawdown audits inspect JCT or NEC4 building contracts, collateral warranties, step-in rights, and Building Safety Act Gateway readiness.",
+          "Monthly drawdown certificates reconcile verified physical progress on site against remaining undrawn loan facility and contingency buffers."
+        ]
+      },
+      "improvement_vs_existing": {
+        "gap_type": "new_service_or_topic_expansion",
+        "competitor_evidence_url": "https://blackacresurveyors.com/development-monitoring/",
+        "why_added": "Dedicated UK lender IMS pages like blackacresurveyors.com (1,498 words) capture high-value bank/fund monitoring mandates that borrower-focused /support-with-funding-options previously left unserved."
+      }
+    },
+    {
+      "url_path": "/services/cost-advice/whole-life-carbon-and-nrm3-life-cycle-costing",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/cost-advice/whole-life-carbon-and-nrm3-life-cycle-costing",
+      "page_role": "planned_money_spoke",
+      "dev_status": "planned_gap",
+      "live_audit_summary": {
+        "word_count": null,
+        "current_title": null,
+        "current_meta_description": null,
+        "current_h1": null,
+        "h2_count": null,
+        "h3_count": null,
+        "same_silo_links": 0,
+        "cross_silo_links": 0,
+        "current_schema_types": [],
+        "audit_findings": [
+          "not yet built"
+        ]
+      },
+      "primary_keyword": "whole life carbon and nrm3 life cycle costing uk",
+      "secondary_keywords": [
+        "rics nrm3 life cycle costing consultant",
+        "whole life carbon assessment rics 2nd edition",
+        "capex vs opex construction cost modelling",
+        "embodied carbon modules a1 a5 qs",
+        "uk net zero carbon buildings cost plan"
+      ],
+      "ai_query_fanout": [
+        "How does RICS NRM3 integrate life cycle costing (LCC) with NRM1 capital cost plans?",
+        "What does the RICS Whole Life Carbon Assessment Professional Standard (2nd Edition) require for Modules A1-D?",
+        "How do UK quantity surveyors evaluate embodied carbon alongside CapEx and OpEx trade-offs?",
+        "How does Procurement Act 2023 Most Advantageous Tender (MAT) reward whole-life carbon and lifecycle value?",
+        "How do Uniclass and SFG20 asset schedules connect to NRM3 30-to-60-year maintenance forecasting?"
+      ],
+      "search_intent": "commercial_investigation",
+      "content_type_profile": "technical_deep_dive",
+      "recommended_title": "Whole Life Carbon & NRM3 Costing UK | Costs & Contracts",
+      "recommended_meta_description": "Integrated UK Whole Life Carbon (RICS 2nd Ed.) and RICS NRM3 life cycle costing. Model Modules A-D, CapEx vs OpEx NPV, and Procurement Act 2023 MAT value.",
+      "recommended_h1": "Whole Life Carbon & RICS NRM3 Life Cycle Costing",
+      "target_word_count": 2600,
+      "bluf_answer_first": "Whole life carbon and RICS NRM3 life cycle costing pair capital expenditure (CapEx) with 30-to-60-year operational, renewal, and embodied carbon impacts (Modules A1–D) on a common elemental structure. Aligned with the RICS Whole Life Carbon Assessment (2nd edition), ISO 15686-5, and Procurement Act 2023 MAT scoring, it proves long-term net-zero asset value.",
+      "uk_statutory_and_contract_anchors": [
+        "RICS New Rules of Measurement 3 (NRM3): Order of cost estimating and cost planning for building maintenance works (aligned with NRM1 Group Elements & SFG20/Uniclass)",
+        "RICS Whole Life Carbon Assessment for the Built Environment (2nd Edition) — Modules A1–A5, B1–B7, C1–C4, and D",
+        "ISO 15686-5:2017 Buildings and constructed assets — Service life planning — Life-cycle costing (NPV / Discounted Cash Flow)",
+        "Procurement Act 2023 Section 19 (Most Advantageous Tender) & National Procurement Policy Statement environmental/net-zero weighting",
+        "UK Net Zero Carbon Buildings Standard & GLA Whole Life-Cycle Carbon Planning Guidance"
+      ],
+      "information_gain_hooks": [
+        "Unified NRM1 + NRM3 + WLCA Matrix mapping Group Elements to Capital Cost, 30/60-Year Renewal Cost (SFG20/BCIS component lives), and Carbon Modules A–D.",
+        "CapEx vs OpEx + Carbon Trade-Off Table (e.g., low-carbon concrete / heat pump MEP / triple glazing NPV payback scenarios).",
+        "Procurement Act 2023 MAT & Planning Submission Checklist (EPDs, ICE Database factors, RIBA Stage 2/4/5 carbon updates).",
+        "Bound interactive tools: /tools/cost-plan and /tools/contract-finder."
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/cost-advice",
+        "sibling_spokes": [
+          "/services/cost-advice/cost-planning-and-analysis",
+          "/services/cost-advice/value-engineering",
+          "/services/cost-advice/feasibility-studies-and-business-case-appraisal",
+          "/services/cost-advice/public-sector-procurement-compliance"
+        ],
+        "bound_guides": [
+          "/guides/nec-contracts-explained",
+          "/guides/building-safety-act-2022-commercial-impact"
+        ],
+        "bound_tools": [
+          "/tools/cost-plan",
+          "/tools/contract-finder"
+        ],
+        "cross_silo_escalation": [
+          "/services/contract-management/pre-contract-phase"
+        ],
+        "cannibalization_action": "Owns RICS NRM3 operational/maintenance lifecycle costing and RICS 2nd Edition Whole Life Carbon Assessments; complements capital-only /cost-planning-and-analysis (NRM1) and CapEx-focused /value-engineering."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts (costsandcontracts.co.uk) is a UK construction commercial, quantity surveying, and contract consultancy serving employers, developers, contractors, and public bodies across pre-contract cost planning, contract management, and dispute avoidance.",
+        "page_topics_and_outcome": "Position Costs & Contracts for ESG, net-zero, and public sector lifecycle tenders requiring integrated RICS NRM3 maintenance costing and RICS 2nd Edition Whole Life Carbon modelling.",
+        "first_party_evidence": [
+          "Life cycle cost models follow RICS NRM3 and ISO 15686-5 Net Present Value discounting over 30-to-60-year study periods.",
+          "Whole life carbon reporting aligns with RICS WLCA 2nd Edition covering embodied Modules A1–A5, operational/replacement Modules B1–B7, and end-of-life Modules C1–C4.",
+          "Elemental cost and carbon outputs map directly onto NRM1 structures so design teams evaluate CapEx, OpEx, and kgCO2e side-by-side."
+        ]
+      },
+      "improvement_vs_existing": {
+        "gap_type": "new_service_or_topic_expansion",
+        "competitor_evidence_url": "https://apcready.com/resources/whole-life-carbon-for-cost-planning/",
+        "why_added": "Competitors apcready.com (1,264 words), designingbuildings.co.uk (820 words), and surveyorsuccess.co.uk (3,307 words) attract high-intent NRM3 and WLC queries where our current silo lacked a dedicated commercial spoke."
+      }
+    },
+    {
+      "url_path": "/services/cost-advice/cladding-and-raac-remediation-cost-consultancy",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/cost-advice/cladding-and-raac-remediation-cost-consultancy",
+      "page_role": "planned_money_spoke",
+      "dev_status": "planned_gap",
+      "live_audit_summary": {
+        "word_count": null,
+        "current_title": null,
+        "current_meta_description": null,
+        "current_h1": null,
+        "h2_count": null,
+        "h3_count": null,
+        "same_silo_links": 0,
+        "cross_silo_links": 0,
+        "current_schema_types": [],
+        "audit_findings": [
+          "not yet built"
+        ]
+      },
+      "primary_keyword": "cladding and raac remediation cost consultancy uk",
+      "secondary_keywords": [
+        "cladding safety scheme qs cost consultant",
+        "building safety fund cost estimating uk",
+        "raac remediation cost appraisal uk",
+        "pas 9980 fraew remediation bill of quantities",
+        "remediation contribution order cost quantum"
+      ],
+      "ai_query_fanout": [
+        "What does a specialist UK quantity surveyor deliver on Cladding Safety Scheme (CSS) and Building Safety Fund projects?",
+        "How are PAS 9980 FRAEW findings translated into NRM2 remediation Bills of Quantities and tender packs?",
+        "How do RAAC remediation cost appraisals compare propping/strengthening versus full plank replacement?",
+        "What occupied-building preliminaries (mast climbers, acoustic hoarding, resident liaison) drive cladding budgets?",
+        "How do cost consultants support Remediation Contribution Orders (RCOs) and developer pledge cost recovery?"
+      ],
+      "search_intent": "transactional",
+      "content_type_profile": "landing_page_sales",
+      "recommended_title": "Cladding & RAAC Remediation QS UK | Costs & Contracts",
+      "recommended_meta_description": "Specialist UK cladding and RAAC remediation cost advice: Cladding Safety Scheme grant packs, PAS 9980 BoQs, occupied preliminaries, and BSA recovery.",
+      "recommended_h1": "Cladding & RAAC Remediation Cost Consultancy",
+      "target_word_count": 2800,
+      "bluf_answer_first": "Cladding and RAAC remediation cost consultancy provides specialist UK budgeting, Homes England Cladding Safety Scheme (CSS) cost reporting, PAS 9980-aligned NRM2 Bills of Quantities, and opening-up contingency governance. For occupied residential blocks, schools, and hospitals, rigorous cost control protects grant eligibility, manages decant or propping preliminaries, and substantiates Remediation Contribution Order recovery.",
+      "uk_statutory_and_contract_anchors": [
+        "Building Safety Act 2022: Higher-Risk Building Gateway 2/3 approvals, Golden Thread records, and Section 124 Remediation Contribution Orders (RCOs)",
+        "PAS 9980:2022 Fire Risk Appraisal of External Wall Construction (FRAEW) remediation scoping",
+        "Homes England Cladding Safety Scheme (CSS) & Building Safety Fund (BSF) Eligible Cost Rules",
+        "RICS NRM1/NRM2 remediation measurement & occupied-building preliminaries accounting",
+        "IStructE Reinforced Autoclaved Aerated Concrete (RAAC) investigation and remediation guidance"
+      ],
+      "information_gain_hooks": [
+        "Cladding vs RAAC Remediation Commercial Matrix (funding source, survey baseline, structural/fire scope, occupied-building preliminaries, variation risk).",
+        "Homes England CSS / BSF Eligible vs Ineligible Cost Breakdown Table (preventing grant clawbacks or rejected betterment).",
+        "Remediation Tender & Opening-Up Risk Checklist (provisional sums for concealed cavity barriers/spandrel panels, mast climbers vs scaffolding, Section 20 consultation timings).",
+        "Bound interactive tools: /tools/higher-risk-building and /tools/risk-allowance."
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/cost-advice",
+        "sibling_spokes": [
+          "/services/cost-advice/support-with-funding-options",
+          "/services/cost-advice/producing-pricing-documentation",
+          "/services/cost-advice/cost-certainty-and-effective-cost-management",
+          "/services/cost-advice/public-sector-procurement-compliance"
+        ],
+        "bound_guides": [
+          "/guides/building-safety-act-2022-commercial-impact",
+          "/guides/jct-contracts-explained"
+        ],
+        "bound_tools": [
+          "/tools/higher-risk-building",
+          "/tools/risk-allowance"
+        ],
+        "cross_silo_escalation": [
+          "/services/contract-management/risk-management-and-compliance"
+        ],
+        "cannibalization_action": "Owns specialist UK cladding (ACM/HPL/timber/cavity barriers) and RAAC structural remediation cost consultancy, CSS/BSF grant compliance, and RCO quantum."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts (costsandcontracts.co.uk) is a UK construction commercial, quantity surveying, and contract consultancy serving employers, developers, contractors, and public bodies across pre-contract cost planning, contract management, and dispute avoidance.",
+        "page_topics_and_outcome": "Capture urgent high-value UK remediation briefs from RTMs, freeholders, housing associations, NHS trusts, and education estates seeking Cladding Safety Scheme or RAAC quantity surveying.",
+        "first_party_evidence": [
+          "Cost plans segregate grant-eligible fire safety remediation from non-eligible betterment under Homes England Cladding Safety Scheme and Building Safety Fund rules.",
+          "Measured Bills of Quantities translate PAS 9980 FRAEW findings and IStructE RAAC structural appraisals into auditable JCT or NEC4 tender packages.",
+          "Commercial reporting maintains Golden Thread cost and variation trails supporting Building Safety Act Gateway 3 sign-off and Remediation Contribution Order recovery."
+        ]
+      },
+      "improvement_vs_existing": {
+        "gap_type": "new_service_or_topic_expansion",
+        "competitor_evidence_url": "https://www.ansteyhorne.co.uk/news/cladding-remediation-consultancy",
+        "why_added": "Competitor ansteyhorne.co.uk ranks with a 2,691-word cladding consultancy guide; adding a dedicated 2,800-word Cladding & RAAC spoke with CSS/BSF tables and HRB checker targets high-value UK remediation mandates."
+      }
+    },
+    {
+      "url_path": "/services/cost-advice/capital-allowances-construction-cost-analysis",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/cost-advice/capital-allowances-construction-cost-analysis",
+      "page_role": "planned_money_spoke",
+      "dev_status": "planned_gap",
+      "live_audit_summary": {
+        "word_count": null,
+        "current_title": null,
+        "current_meta_description": null,
+        "current_h1": null,
+        "h2_count": null,
+        "h3_count": null,
+        "same_silo_links": 0,
+        "cross_silo_links": 0,
+        "current_schema_types": [],
+        "audit_findings": [
+          "not yet built"
+        ]
+      },
+      "primary_keyword": "capital allowances construction cost analysis uk",
+      "secondary_keywords": [
+        "rics quantity surveyor capital allowances",
+        "plant and machinery integral features cost segregation",
+        "structures and buildings allowance sba qs",
+        "land remediation relief construction cost analysis",
+        "capital allowances act 2001 s198 election"
+      ],
+      "ai_query_fanout": [
+        "How does an RICS Quantity Surveyor dissect a UK construction final account for capital allowances?",
+        "Which MEP and fit-out assets qualify under Main Pool vs Special Rate Integral Features vs Structures and Buildings Allowance (SBA)?",
+        "How are contractor preliminaries and professional fees apportioned across qualifying plant and non-qualifying structure?",
+        "When can UK developers claim 150% Land Remediation Relief on brownfield decontamination costs?",
+        "How do Capital Allowances Act 2001 Section 198 elections protect tax relief during commercial property sales?"
+      ],
+      "search_intent": "commercial_investigation",
+      "content_type_profile": "technical_deep_dive",
+      "recommended_title": "Capital Allowances Construction Cost UK | Costs & Contracts",
+      "recommended_meta_description": "RICS quantity surveying cost segregation for UK capital allowances: Plant & Machinery, Integral Features, SBA, Land Remediation Relief, and preliminaries.",
+      "recommended_h1": "Capital Allowances Construction Cost Analysis",
+      "target_word_count": 2100,
+      "bluf_answer_first": "Capital allowances construction cost analysis uses RICS quantity surveying cost segregation to separate tax-qualifying Plant and Machinery, Special Rate Integral Features, Structures and Buildings Allowance (SBA), and Land Remediation Relief from non-qualifying construction spend. Supported by NRM-aligned elemental apportionments of preliminaries and fees, it delivers HMRC-defensible claim schedules.",
+      "uk_statutory_and_contract_anchors": [
+        "Capital Allowances Act 2001: Plant & Machinery Main Rate, Part 2 Section 33A Integral Features (Special Rate), and Section 198/199 fixture elections",
+        "Finance Act 2019 / Capital Allowances (Structures and Buildings Allowances) Regulations 2019 (SBA 3% p.a. straight-line relief)",
+        "Corporation Tax Act 2009 Part 14: Land Remediation Relief (150% deduction on qualifying contaminated/derelict land works)",
+        "RICS NRM1 / NRM2 Cost Analysis & Taxation Allowances Professional Competency Standards",
+        "Full Expensing & Annual Investment Allowance (AIA) qualifying plant classification rules"
+      ],
+      "information_gain_hooks": [
+        "UK Tax Pool Cost Segregation Table mapping RICS NRM1 Elements (Substructure/Decontamination, MEP Integral Features, Specialist Fit-Out Plant, Non-Qualifying Shell) to HMRC Pools.",
+        "Preliminaries & Professional Fees Apportionment Formula showing how scaffolding, site management, and design fees follow qualifying plant proportions.",
+        "Pre-Contract Fit-Out & Contract Structure Checklist (itemising MEP/FF&E in JCT Contract Sum Analysis to preserve HMRC audit trails).",
+        "Bound interactive tools: /tools/cost-plan and /tools/job-margin."
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/cost-advice",
+        "sibling_spokes": [
+          "/services/cost-advice/cost-planning-and-analysis",
+          "/services/cost-advice/development-appraisal",
+          "/services/cost-advice/producing-pricing-documentation",
+          "/services/cost-advice/estimating-budgeting-services"
+        ],
+        "bound_guides": [
+          "/guides/final-account-in-construction",
+          "/guides/jct-contracts-explained"
+        ],
+        "bound_tools": [
+          "/tools/cost-plan",
+          "/tools/job-margin"
+        ],
+        "cross_silo_escalation": [
+          "/services/contract-management/audit-trail-maintenance"
+        ],
+        "cannibalization_action": "Owns QS cost segregation and HMRC-ready elemental apportionments for capital allowances, SBA, and Land Remediation Relief across pre-contract cost plans and final accounts."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts (costsandcontracts.co.uk) is a UK construction commercial, quantity surveying, and contract consultancy serving employers, developers, contractors, and public bodies across pre-contract cost planning, contract management, and dispute avoidance.",
+        "page_topics_and_outcome": "Attract UK commercial property investors, hotel/industrial operators, and developers needing QS-substantiated capital allowances, SBA, and Land Remediation Relief cost breakdowns.",
+        "first_party_evidence": [
+          "Cost segregation schedules dissect JCT or NEC4 contract sums, variations, and final accounts to Capital Allowances Act 2001 classification rules.",
+          "Preliminaries and professional fees are apportioned strictly in proportion to verified qualifying plant and structural expenditure.",
+          "Pre-contract NRM1 and NRM2 schedules itemise Integral Features and specialist plant early so tax evidence is never lost inside unitemised lump sums."
+        ]
+      },
+      "improvement_vs_existing": {
+        "gap_type": "new_service_or_topic_expansion",
+        "competitor_evidence_url": "https://capextax.com/glossary/construction-contracts/",
+        "why_added": "Tax specialists like capextax.com (1,024 words) target capital allowances on construction contracts; pairing RICS QS cost segregation with NRM1/NRM2 contract structures captures high-net-worth commercial developer leads."
+      }
+    },
+    {
+      "url_path": "/services/cost-advice/two-stage-tender-and-pcsa-cost-auditing",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/cost-advice/two-stage-tender-and-pcsa-cost-auditing",
+      "page_role": "planned_money_spoke",
+      "dev_status": "planned_gap",
+      "live_audit_summary": {
+        "word_count": null,
+        "current_title": null,
+        "current_meta_description": null,
+        "current_h1": null,
+        "h2_count": null,
+        "h3_count": null,
+        "same_silo_links": 0,
+        "cross_silo_links": 0,
+        "current_schema_types": [],
+        "audit_findings": [
+          "not yet built"
+        ]
+      },
+      "primary_keyword": "two stage tender and pcsa cost auditing uk",
+      "secondary_keywords": [
+        "pre-construction services agreement pcsa cost audit",
+        "open book subcontract package auditing",
+        "stage 1 vs stage 2 tender cost control",
+        "jct pcsa commercial audit quantity surveyor",
+        "nec4 target cost stage 2 conversion audit"
+      ],
+      "ai_query_fanout": [
+        "How does two-stage tendering with a Pre-Construction Services Agreement (PCSA) work in UK construction?",
+        "What must a client quantity surveyor audit during Stage 2 open-book subcontract procurement?",
+        "How do contractors recover Stage 1 underbids during PCSA design development, and how do PQS audits stop it?",
+        "What commercial parameters (OH&P, preliminaries, fee caps, daywork rates) must be locked down in Stage 1?",
+        "How do you maintain commercial leverage and walk-away rights if Stage 2 exceeds the employer budget?"
+      ],
+      "search_intent": "transactional",
+      "content_type_profile": "main_service_page",
+      "recommended_title": "Two-Stage Tender & PCSA Cost Auditing | Costs & Contracts",
+      "recommended_meta_description": "Independent UK Stage 1-2 tender and PCSA cost auditing. Audit open-book subcontract packages, preliminaries, OH&P caps, and Stage 2 Contract Sum conversion.",
+      "recommended_h1": "Two-Stage Tender & PCSA Cost Auditing",
+      "target_word_count": 2900,
+      "bluf_answer_first": "Two-stage tendering appoints a preferred contractor under a Pre-Construction Services Agreement (PCSA) using fixed Stage 1 commercial parameters before auditing open-book supply chain packages to agree a Stage 2 Contract Sum or NEC4 Target Cost. Independent PQS cost auditing prevents Stage 1 low-balling recovery, affiliated-subcontractor mark-ups, and hidden preliminaries inflation.",
+      "uk_statutory_and_contract_anchors": [
+        "JCT Pre-Construction Services Agreement (General Contractor / Specialist) & JCT Design and Build 2024 Stage 2 conversion",
+        "NEC4 Engineering and Construction Contract Option C (Target Contract) / Secondary Option X22 (Early Contractor Involvement)",
+        "RICS Guidance Note: Tendering Strategies (Two-Stage Tendering & Open-Book Auditing)",
+        "Procurement Act 2023 Competitive Flexible Procedure (structured two-stage public procurement & IME)",
+        "Building Safety Act 2022 Gateway 2 collaborative PCSA design-freeze coordination"
+      ],
+      "information_gain_hooks": [
+        "Single-Stage vs Two-Stage + PCSA Commercial Risk Table (cost certainty timing, design overlap, monopoly leverage, audit intensity).",
+        "4-Point PCSA Open-Book Cost Audit Matrix (Subcontract Package 3-Bid Comparison, Preliminaries Resource & Salary Audit, Provisional Sum Conversion, PCSA Fee Timesheet Verification).",
+        "Stage 1 Commercial Guardrail Checklist (locked OH&P %, fixed prelims caps, design-risk boundaries, employer walk-away/retender rights).",
+        "Bound interactive tools: /tools/cost-plan and /tools/contract-finder."
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/cost-advice",
+        "sibling_spokes": [
+          "/services/cost-advice/producing-pricing-documentation",
+          "/services/cost-advice/cost-planning-and-analysis",
+          "/services/cost-advice/cost-certainty-and-effective-cost-management",
+          "/services/cost-advice/design-and-buildability"
+        ],
+        "bound_guides": [
+          "/guides/nec-contracts-explained",
+          "/guides/jct-contracts-explained"
+        ],
+        "bound_tools": [
+          "/tools/cost-plan",
+          "/tools/contract-finder"
+        ],
+        "cross_silo_escalation": [
+          "/services/contract-management/tender-process"
+        ],
+        "cannibalization_action": "Owns client-side open-book commercial auditing of Stage 1->PCSA->Stage 2 cost build-ups; complements /services/contract-management/tender-process (general tender execution) and /services/project-management/pre-construction-services-agreement-pcsa-management (programme/PM governance)."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts (costsandcontracts.co.uk) is a UK construction commercial, quantity surveying, and contract consultancy serving employers, developers, contractors, and public bodies across pre-contract cost planning, contract management, and dispute avoidance.",
+        "page_topics_and_outcome": "Capture UK employers and project sponsors using two-stage JCT PCSA or NEC4 Option X22 ECI routes who need rigorous open-book package auditing before locking in the Stage 2 Contract Sum.",
+        "first_party_evidence": [
+          "Stage 1 commercial schedules lock down OH&P percentages, preliminaries caps, PCSA fees, and daywork rates prior to exclusivity.",
+          "Open-book Stage 2 audits require minimum three-bid package comparisons, scope-gap normalisation, and verification against affiliated supply chain entities.",
+          "Design-development change logs separate genuine employer brief changes from contractor Stage 1 pricing omissions before JCT or NEC4 execution."
+        ]
+      },
+      "improvement_vs_existing": {
+        "gap_type": "new_service_or_topic_expansion",
+        "competitor_evidence_url": "https://craftex.co.uk/blog/two-stage-tender-vs-single-stage",
+        "why_added": "Competitor craftex.co.uk ranks with a 2,754-word, 2-table two-stage tender comparison; adding a 2,900-word PCSA cost-auditing spoke directly fills the commercial open-book audit gap."
+      }
+    }
+  ]
+}

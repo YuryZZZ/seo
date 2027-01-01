@@ -238,7 +238,7 @@ def full_report(store: Store, own_domain: str, top_n: int = 10, country: str | N
     return {"own_domain": _safe_domain_of(own_domain), "top_n": top_n, "country": country,
             "data_caveat": ("Benchmarks describe pages that rank; matching them does not by itself "
                             "produce a ranking. Link authority and real-user signals are not in page audits."),
-            "leaderboard": board[:50],
+            "leaderboard": board,
             "keyword_gaps": keyword_gaps(store, own_domain, top_n, country, site_domain=site_domain)}
 
 

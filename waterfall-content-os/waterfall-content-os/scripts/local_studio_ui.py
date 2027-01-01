@@ -19,7 +19,7 @@ import html
 import json
 from pathlib import Path
 
-STUDIO_VERSION = "2.4.0"
+STUDIO_VERSION = "2.5.0"
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 _FIELD_LIBRARY_PATH = _REPO_ROOT / "data" / "imports" / "enterprise_v2" / "field_library_v2.json"
@@ -777,6 +777,7 @@ details.trace-payload-details summary {
       <input id="api_base_input" type="text" placeholder="(same origin)" aria-label="API Base URL">
     </label>
     <span id="local_config_badge" class="pill" title="Redacted local runtime config (GET /v2/local-config)"><span class="dot"></span>Config: idle</span>
+    <span id="silo_header_badge" class="pill" title="Search Silo (:8081) bridge status (GET /v2/silo/status)"><span class="dot"></span>Silo (:8081): idle</span>
     <span id="readiness_badge" class="pill"><span class="dot"></span>Readiness: idle</span>
     <button type="button" class="btn sm" id="btn_system_readiness" aria-label="Check System Readiness">System Readiness</button>
     <button type="button" class="btn sm" id="btn_wiring_audit" aria-label="Run 60-Column Wiring Audit">Column Wiring Audit</button>
@@ -882,6 +883,7 @@ __CONTENT_TYPE_OPTIONS__
       <button type="button" class="tab-btn" data-tab="batch" role="tab" aria-selected="false" aria-label="CSV and Excel Batch Runner Tab">CSV / Excel Batch Runner</button>
       <button type="button" class="tab-btn" data-tab="library" role="tab" aria-selected="false" aria-label="Saved Local Articles Library and Traces Tab">Saved Local Articles Library &amp; Traces</button>
       <button type="button" class="tab-btn" data-tab="graphs" role="tab" aria-selected="false" aria-label="Local Graphs Tab">Local Graphs</button>
+      <button type="button" class="tab-btn" data-tab="silo" role="tab" aria-selected="false" aria-label="Search Silo Tools Tab">Search Silo Tools (:8081)</button>
     </nav>
 
     <section id="panel_preview" class="tab-panel active" role="tabpanel">
@@ -1082,6 +1084,18 @@ __CONTENT_TYPE_OPTIONS__
           </div>
           <button type="button" class="btn sm" id="btn_load_sample_csv" aria-label="Load Sample 2-Row CSV">Load Sample 2-Row CSV</button>
         </div>
+        <div class="inline-form-grid" style="margin-bottom:10px;align-items:end;">
+          <div class="field" style="margin-bottom:0;grid-column:span 2;">
+            <label for="preloaded_batch_select">Preloaded Research Batch CSV</label>
+            <select id="preloaded_batch_select" name="preloaded_batch_select" aria-label="Select Preloaded Research Batch CSV">
+              <option value="">Loading preloaded batches...</option>
+            </select>
+          </div>
+          <div class="download-group" style="margin-bottom:0;">
+            <button type="button" class="btn sm" id="btn_load_preloaded_batch" aria-label="Load Selected Preloaded Batch CSV">Load Preloaded Batch</button>
+            <button type="button" class="btn sm" id="btn_refresh_preloaded_batches" aria-label="Refresh Preloaded Research Batches">Refresh Batches</button>
+          </div>
+        </div>
         <div class="field">
           <label for="batch_csv_text">CSV Rows (optional if uploading .xlsx)</label>
           <textarea id="batch_csv_text" name="batch_csv_text" style="min-height:110px;font-family:var(--mono);font-size:12px;" placeholder="content_type_profile,keyword,location,site_base_url,overall_site_description,page_topics_and_outcome"></textarea>
@@ -1227,6 +1241,65 @@ __CONTENT_TYPE_OPTIONS__
       <div class="card">
         <h3>Local Graph Result Payload</h3>
         <pre id="graph_result_json" class="code-box">Click "Refresh Local Graphs", "Run Article Graph", or "Run 5-Model Council Graph".</pre>
+      </div>
+    </section>
+
+    <section id="panel_silo" class="tab-panel" role="tabpanel">
+      <div class="card">
+        <div class="preview-toolbar">
+          <div>
+            <span class="section-title" style="margin:0;">Search Silo (:8081) Live Intelligence Suite</span>
+            <h3 style="margin:2px 0 0;">SERP, Research Brief, Site Audit, GEO 2027 &amp; Content Pack</h3>
+          </div>
+          <div class="download-group">
+            <span id="silo_panel_status_badge" class="pill"><span class="dot"></span>Silo (:8081): idle</span>
+            <button type="button" class="btn sm" id="btn_silo_status" aria-label="Check Search Silo Status">Check Silo Status</button>
+          </div>
+        </div>
+        <div class="inline-form-grid" style="margin-top:10px;">
+          <div class="field" style="margin-bottom:0;">
+            <label for="silo_domain_input">Target Domain / Site URL</label>
+            <input id="silo_domain_input" name="silo_domain_input" type="text" placeholder="Uses Site Base URL from Brief if blank">
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="silo_keyword_input">Keyword / Search Query</label>
+            <input id="silo_keyword_input" name="silo_keyword_input" type="text" placeholder="Uses Primary Keyword from Brief if blank">
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="silo_country_input">Country Code</label>
+            <input id="silo_country_input" name="silo_country_input" type="text" value="gb" placeholder="gb">
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="silo_top_n_input">Top N Competitors / URLs</label>
+            <input id="silo_top_n_input" name="silo_top_n_input" type="number" min="1" max="50" value="10">
+          </div>
+        </div>
+        <div class="download-group" style="margin-top:12px;">
+          <button type="button" class="btn primary sm" id="btn_silo_brief" aria-label="Fetch Research Brief from Search Silo">Fetch Research Brief</button>
+          <button type="button" class="btn sm" id="btn_silo_serp" aria-label="Run Live SERP Snapshot">Live SERP Snapshot</button>
+          <button type="button" class="btn sm" id="btn_silo_site_audit" aria-label="Run Search Silo Site Audit">Site Audit</button>
+          <button type="button" class="btn sm" id="btn_silo_geo2027" aria-label="Run GEO 2027 and AI Citations Check">GEO 2027 &amp; AI Citations</button>
+          <button type="button" class="btn sm" id="btn_silo_content_pack" aria-label="Fetch Site Content Pack">Site Content Pack</button>
+          <button type="button" class="btn sm" id="btn_silo_attach_brief" aria-label="Attach Search Silo Brief to Article Brief Form" disabled>Attach Brief to Article Form</button>
+        </div>
+        <div class="inline-form-grid" style="margin-top:12px;align-items:end;">
+          <div class="field" style="margin-bottom:0;grid-column:span 3;">
+            <label for="silo_preloaded_brief_select">Preloaded Saved Research Brief</label>
+            <select id="silo_preloaded_brief_select" name="silo_preloaded_brief_select" aria-label="Select Preloaded Research Brief">
+              <option value="">Loading preloaded briefs...</option>
+            </select>
+          </div>
+          <div class="download-group" style="margin-bottom:0;">
+            <button type="button" class="btn sm" id="btn_load_preloaded_brief" aria-label="Load Selected Preloaded Brief">Load Selected Brief</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="silo_summary_grid" class="metrics-grid"></div>
+
+      <div class="card">
+        <h3>Search Silo Tool Output</h3>
+        <pre id="silo_result_json" class="code-box">Run any Search Silo (:8081) tool above to inspect live SERP, Site Audit, GEO 2027, or Content Pack JSON.</pre>
       </div>
     </section>
 
@@ -2071,8 +2144,9 @@ __CONTENT_TYPE_OPTIONS__
       const circuitOpen = Boolean(p && p.circuit_open);
       const cls = circuitOpen ? "err" : (configured ? "ok" : "");
       const suffix = circuitOpen ? " (cooldown)" : (configured ? " ready" : " unset");
+      const modelSuffix = (p && typeof p.model_count === "number" && p.model_count > 0) ? (" (" + p.model_count + " models)") : "";
       const pill = document.createElement("span");
-      setDotPill(pill, cls ? ("pill " + cls) : "pill", name + suffix);
+      setDotPill(pill, cls ? ("pill " + cls) : "pill", name + suffix + modelSuffix);
       frag.appendChild(pill);
     });
     chipsEl.replaceChildren(frag);
@@ -2324,12 +2398,317 @@ __CONTENT_TYPE_OPTIONS__
       const comps = data.competitor_count != null ? data.competitor_count : 0;
       const shaShort = String(data.research_brief_sha256 || "").slice(0, 12);
       $("silo_brief_status").textContent = "Search Silo (:8081): attached (" + comps + " competitors, sha=" + shaShort + ")";
+      if ($("btn_silo_attach_brief")) $("btn_silo_attach_brief").disabled = false;
       setStatus("Search Silo brief attached: <strong>" + escHtml(data.own_domain || siteBaseUrl) + "</strong> (" + comps + " competitors).");
     } catch (err) {
       $("silo_brief_status").textContent = "Search Silo (:8081): error (" + err.message + ")";
       setStatus("Search Silo brief failed: <strong>" + escHtml(err.message) + "</strong>");
     } finally {
       $("btn_fetch_silo_brief").disabled = false;
+    }
+  }
+
+  function renderSiloSummaryCards(items) {
+    const grid = $("silo_summary_grid");
+    if (!grid) return;
+    if (!Array.isArray(items) || !items.length) {
+      grid.replaceChildren();
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    items.forEach((item) => {
+      const card = document.createElement("div");
+      card.className = "metric-card";
+      const k = document.createElement("div");
+      k.className = "k";
+      k.textContent = String(item.label || "");
+      const v = document.createElement("div");
+      v.className = "v";
+      v.style.fontSize = "14px";
+      v.textContent = String(item.value == null ? "—" : item.value);
+      card.appendChild(k);
+      card.appendChild(v);
+      frag.appendChild(card);
+    });
+    grid.replaceChildren(frag);
+  }
+
+  function getSiloInputs() {
+    const ownDomain = (($("silo_domain_input") && $("silo_domain_input").value) || $("site_base_url").value || "").trim();
+    const keyword = (($("silo_keyword_input") && $("silo_keyword_input").value) || $("keyword").value || "").trim();
+    const country = (($("silo_country_input") && $("silo_country_input").value) || "gb").trim() || "gb";
+    const rawTopN = Number(($("silo_top_n_input") && $("silo_top_n_input").value) || 10);
+    const topN = Math.max(1, Math.min(50, Number.isFinite(rawTopN) ? Math.round(rawTopN) : 10));
+    return { ownDomain, keyword, country, topN };
+  }
+
+  function attachSiloBriefToForm(data) {
+    if (!data || typeof data !== "object") return;
+    state.lastSiloBrief = data;
+    const comps = data.competitor_count != null ? data.competitor_count : 0;
+    const shaShort = String(data.research_brief_sha256 || "").slice(0, 12);
+    if ($("silo_brief_status")) {
+      $("silo_brief_status").textContent = "Search Silo (:8081): attached (" + comps + " competitors, sha=" + shaShort + ")";
+    }
+    if ($("btn_silo_attach_brief")) {
+      $("btn_silo_attach_brief").disabled = false;
+    }
+    if (data.own_domain && !$("site_base_url").value.trim()) {
+      $("site_base_url").value = /^https?:\\/\\//i.test(data.own_domain) ? data.own_domain : ("https://" + data.own_domain);
+    }
+    if (data.keyword && !$("keyword").value.trim()) {
+      $("keyword").value = data.keyword;
+    }
+  }
+
+  async function runSiloStatus(silent) {
+    if (!silent) setStatus("Checking Search Silo (:8081) via <strong>GET /v2/silo/status</strong>...");
+    try {
+      const data = await apiFetch("/v2/silo/status", { method: "GET" });
+      state.lastSiloStatus = data;
+      const online = Boolean(data && (data.reachable || data.status === "ok"));
+      const cls = online ? "pill ok" : "pill warn";
+      const label = online ? "Silo (:8081): online" : "Silo (:8081): offline";
+      if ($("silo_header_badge")) setDotPill($("silo_header_badge"), cls, label);
+      if ($("silo_panel_status_badge")) setDotPill($("silo_panel_status_badge"), cls, label);
+      if (!silent) {
+        $("silo_result_json").textContent = JSON.stringify(data, null, 2);
+        renderSiloSummaryCards([
+          { label: "Status", value: online ? "online" : "offline" },
+          { label: "Silo URL", value: data.silo_url || "http://127.0.0.1:8081" },
+          { label: "Providers Status", value: data.providers_status != null ? String(data.providers_status) : "—" }
+        ]);
+        setStatus("Search Silo (:8081) status: <strong>" + (online ? "online" : "offline") + "</strong>.");
+      }
+    } catch (err) {
+      if ($("silo_header_badge")) setDotPill($("silo_header_badge"), "pill warn", "Silo (:8081): offline");
+      if ($("silo_panel_status_badge")) setDotPill($("silo_panel_status_badge"), "pill warn", "Silo (:8081): offline");
+      if (!silent) {
+        $("silo_result_json").textContent = JSON.stringify({ status: "offline", error: err.message }, null, 2);
+        setStatus("Search Silo (:8081) status check failed: <strong>" + escHtml(err.message) + "</strong>");
+      }
+    }
+  }
+
+  async function runSiloTool(endpoint, buttonId, label, payload, summarizeFn) {
+    const btn = $(buttonId);
+    if (btn) btn.disabled = true;
+    setStatus("Running <strong>POST " + escHtml(endpoint) + "</strong> (" + escHtml(label) + ")...");
+    try {
+      const data = await apiFetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      state.lastSiloToolResult = data;
+      $("silo_result_json").textContent = JSON.stringify(data, null, 2);
+      if (typeof summarizeFn === "function") {
+        renderSiloSummaryCards(summarizeFn(data));
+      }
+      setStatus("Search Silo <strong>" + escHtml(label) + "</strong> completed.");
+      return data;
+    } catch (err) {
+      $("silo_result_json").textContent = JSON.stringify({ endpoint: endpoint, error: err.message }, null, 2);
+      setStatus("Search Silo " + escHtml(label) + " failed: <strong>" + escHtml(err.message) + "</strong>");
+      return null;
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function runSiloTabBrief() {
+    const { ownDomain, keyword, topN } = getSiloInputs();
+    if (!ownDomain || !keyword) {
+      setStatus("Enter both <strong>Target Domain</strong> and <strong>Keyword</strong> (or fill them in the Article Brief) for Research Brief.");
+      return;
+    }
+    const data = await runSiloTool(
+      "/v2/silo/brief",
+      "btn_silo_brief",
+      "Research Brief",
+      { own_domain: ownDomain, keyword: keyword, top_n: topN },
+      (d) => [
+        { label: "Domain", value: d.own_domain || ownDomain },
+        { label: "Keyword", value: d.keyword || keyword },
+        { label: "Competitors", value: d.competitor_count != null ? d.competitor_count : 0 },
+        { label: "SHA-256", value: String(d.research_brief_sha256 || "").slice(0, 12) || "—" }
+      ]
+    );
+    if (data && data.research_brief_path) {
+      attachSiloBriefToForm(data);
+    }
+  }
+
+  async function runSiloSerp() {
+    const { ownDomain, keyword, country } = getSiloInputs();
+    if (!keyword) {
+      setStatus("Enter a <strong>Keyword / Search Query</strong> (or fill Primary Keyword in the Article Brief) for Live SERP.");
+      return;
+    }
+    await runSiloTool(
+      "/v2/silo/serp",
+      "btn_silo_serp",
+      "Live SERP Snapshot",
+      { q: keyword, keyword: keyword, country: country, own_domain: ownDomain },
+      (d) => {
+        const serp = d.serp && typeof d.serp === "object" ? d.serp : d;
+        const results = Array.isArray(serp.results) ? serp.results : (Array.isArray(serp.organic) ? serp.organic : []);
+        return [
+          { label: "Query", value: d.query || keyword },
+          { label: "Country", value: country },
+          { label: "Results", value: results.length }
+        ];
+      }
+    );
+  }
+
+  async function runSiloSiteAudit() {
+    const { ownDomain, topN } = getSiloInputs();
+    if (!ownDomain) {
+      setStatus("Enter a <strong>Target Domain / Site URL</strong> (or fill Site Base URL in the Article Brief) for Site Audit.");
+      return;
+    }
+    await runSiloTool(
+      "/v2/silo/site-audit",
+      "btn_silo_site_audit",
+      "Site Audit",
+      { site: ownDomain, own_domain: ownDomain, limit: topN },
+      (d) => [
+        { label: "Site", value: d.own_domain || d.site || ownDomain },
+        { label: "Status", value: d.status || "ok" }
+      ]
+    );
+  }
+
+  async function runSiloGeo2027() {
+    const { ownDomain, keyword, country, topN } = getSiloInputs();
+    if (!ownDomain || !keyword) {
+      setStatus("Enter both <strong>Target Domain</strong> and <strong>Keyword</strong> for GEO 2027 & AI Citations.");
+      return;
+    }
+    await runSiloTool(
+      "/v2/silo/geo2027",
+      "btn_silo_geo2027",
+      "GEO 2027 & AI Citations",
+      { own_domain: ownDomain, keyword: keyword, country: country, top_n: topN },
+      (d) => [
+        { label: "Domain", value: d.own_domain || ownDomain },
+        { label: "Keyword", value: d.keyword || keyword },
+        { label: "Status", value: d.status || "ok" }
+      ]
+    );
+  }
+
+  async function runSiloContentPack() {
+    const { ownDomain } = getSiloInputs();
+    if (!ownDomain) {
+      setStatus("Enter a <strong>Target Domain / Site URL</strong> for Site Content Pack.");
+      return;
+    }
+    await runSiloTool(
+      "/v2/silo/content-pack",
+      "btn_silo_content_pack",
+      "Site Content Pack",
+      { own_domain: ownDomain },
+      (d) => [
+        { label: "Domain", value: d.own_domain || ownDomain },
+        { label: "Status", value: d.status || "ok" }
+      ]
+    );
+  }
+
+  async function refreshPreloadedPacks(silent) {
+    const batchSel = $("preloaded_batch_select");
+    const briefSel = $("silo_preloaded_brief_select");
+    try {
+      const data = await apiFetch("/v2/silo/preloaded-packs", { method: "GET" });
+      const batches = Array.isArray(data && data.batches) ? data.batches : [];
+      const briefs = Array.isArray(data && data.briefs) ? data.briefs : [];
+      if (batchSel) {
+        const opts = [];
+        if (!batches.length) {
+          const emptyOpt = document.createElement("option");
+          emptyOpt.value = "";
+          emptyOpt.textContent = "No preloaded CSV batches found";
+          opts.push(emptyOpt);
+        } else {
+          batches.forEach((b) => {
+            const opt = document.createElement("option");
+            opt.value = String(b.filename || "");
+            opt.textContent = String(b.filename || "") + " (" + String(b.row_count != null ? b.row_count : 0) + " rows)";
+            opts.push(opt);
+          });
+        }
+        batchSel.replaceChildren.apply(batchSel, opts);
+      }
+      if (briefSel) {
+        const bOpts = [];
+        if (!briefs.length) {
+          const emptyB = document.createElement("option");
+          emptyB.value = "";
+          emptyB.textContent = "No preloaded research briefs found";
+          bOpts.push(emptyB);
+        } else {
+          briefs.forEach((br) => {
+            const opt = document.createElement("option");
+            opt.value = String(br.filename || "");
+            opt.textContent = String(br.label || br.filename || "");
+            bOpts.push(opt);
+          });
+        }
+        briefSel.replaceChildren.apply(briefSel, bOpts);
+      }
+      if (!silent) {
+        setStatus("Preloaded packs refreshed: <strong>" + escHtml(batches.length) + " batches</strong>, <strong>" + escHtml(briefs.length) + " briefs</strong>.");
+      }
+    } catch (err) {
+      if (!silent) {
+        setStatus("Failed to load preloaded packs: <strong>" + escHtml(err.message) + "</strong>");
+      }
+    }
+  }
+
+  async function loadSelectedPreloadedBatch() {
+    const batchSel = $("preloaded_batch_select");
+    const fname = batchSel ? String(batchSel.value || "").trim() : "";
+    if (!fname) {
+      setStatus("Select a preloaded CSV batch first.");
+      return;
+    }
+    try {
+      const data = await apiFetch("/v2/silo/preloaded-packs?batch=" + encodeURIComponent(fname), { method: "GET" });
+      if ($("batch_csv_text")) $("batch_csv_text").value = String(data.csv_text || "");
+      if ($("batch_file_status")) {
+        $("batch_file_status").textContent = "Loaded preloaded batch: " + fname + " (" + String(data.row_count || 0) + " rows)";
+      }
+      setStatus("Loaded preloaded batch <strong>" + escHtml(fname) + "</strong> (" + escHtml(data.row_count || 0) + " rows).");
+    } catch (err) {
+      setStatus("Failed to load preloaded batch: <strong>" + escHtml(err.message) + "</strong>");
+    }
+  }
+
+  async function loadSelectedPreloadedBrief() {
+    const briefSel = $("silo_preloaded_brief_select");
+    const fname = briefSel ? String(briefSel.value || "").trim() : "";
+    if (!fname) {
+      setStatus("Select a preloaded research brief first.");
+      return;
+    }
+    try {
+      const data = await apiFetch("/v2/silo/preloaded-packs?brief=" + encodeURIComponent(fname), { method: "GET" });
+      state.lastSiloBrief = data;
+      attachSiloBriefToForm(data);
+      if ($("silo_domain_input") && data.own_domain) $("silo_domain_input").value = String(data.own_domain);
+      if ($("silo_keyword_input") && data.keyword) $("silo_keyword_input").value = String(data.keyword);
+      if ($("silo_result_json")) $("silo_result_json").textContent = JSON.stringify(data.brief || data, null, 2);
+      renderSiloSummaryCards([
+        { label: "Keyword", value: data.keyword || "—" },
+        { label: "Domain", value: data.own_domain || "—" },
+        { label: "Competitors", value: data.competitor_count != null ? String(data.competitor_count) : "0" }
+      ]);
+      setStatus("Loaded preloaded brief for <strong>" + escHtml(data.keyword || fname) + "</strong>.");
+    } catch (err) {
+      setStatus("Failed to load preloaded brief: <strong>" + escHtml(err.message) + "</strong>");
     }
   }
 
@@ -3855,6 +4234,21 @@ __CONTENT_TYPE_OPTIONS__
   $("btn_ev_submit").addEventListener("click", runEvidenceInterviewSubmit);
   $("btn_ev_load_vault").addEventListener("click", runLoadEvidenceVault);
   $("btn_refresh_local_graphs").addEventListener("click", () => refreshLocalGraphsPanel(false));
+  $("btn_silo_status").addEventListener("click", () => runSiloStatus(false));
+  $("btn_silo_brief").addEventListener("click", runSiloTabBrief);
+  $("btn_silo_serp").addEventListener("click", runSiloSerp);
+  $("btn_silo_site_audit").addEventListener("click", runSiloSiteAudit);
+  $("btn_silo_geo2027").addEventListener("click", runSiloGeo2027);
+  $("btn_silo_content_pack").addEventListener("click", runSiloContentPack);
+  $("btn_load_preloaded_batch").addEventListener("click", loadSelectedPreloadedBatch);
+  $("btn_refresh_preloaded_batches").addEventListener("click", () => refreshPreloadedPacks(false));
+  $("btn_load_preloaded_brief").addEventListener("click", loadSelectedPreloadedBrief);
+  $("btn_silo_attach_brief").addEventListener("click", () => {
+    if (state.lastSiloBrief && state.lastSiloBrief.research_brief_path) {
+      attachSiloBriefToForm(state.lastSiloBrief);
+      setStatus("Attached Search Silo research brief to the Article Brief form.");
+    }
+  });
 
   function hydrateFromQueryParams() {
     try {
@@ -3915,6 +4309,8 @@ __CONTENT_TYPE_OPTIONS__
   refreshProviderStatusBar(true);
   runLocalConfig(true);
   refreshLocalGraphsPanel(true);
+  runSiloStatus(true);
+  refreshPreloadedPacks(true);
 })();
 </script>
 </body>

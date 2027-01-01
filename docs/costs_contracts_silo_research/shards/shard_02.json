@@ -1,0 +1,3159 @@
+{
+  "shard_id": 2,
+  "silo_key": "contract-management",
+  "silo_name": "Contract Management, JCT 2024 & NEC4 Advisory",
+  "commercial_tier": "Tier 1 — Core Money Silo",
+  "uk_serp_landscape": {
+    "queries_run": [
+      "UK construction contract administration JCT 2024 NEC4 commercial consultant service",
+      "UK extension of time loss and expense claim consultant JCT NEC4 construction",
+      "NEC4 Option A B C D E compensation event clause 61.3 UK consultant",
+      "construction contract termination insolvency JCT 2024 UK commercial advice",
+      "construction tender management service UK quantity surveyor pre contract"
+    ],
+    "top_competitor_domains": [
+      "danielcms.co.uk",
+      "scribecms.co.uk",
+      "ccm.co.uk",
+      "andertongables.co.uk",
+      "kemptoncarr.co.uk",
+      "purecm.co.uk",
+      "workman.co.uk",
+      "focuscs.co.uk",
+      "cm-contracts.co.uk",
+      "contract-svcs.co.uk",
+      "buildersai.co.uk",
+      "volarex.co.uk",
+      "builderexpert.uk",
+      "constructing-culture.co.uk",
+      "constructioncapital.co.uk",
+      "planman.app",
+      "bhangals.co.uk",
+      "livecosts.com",
+      "theccm.co.uk",
+      "zigaflow.com",
+      "nicholassurveyors.com",
+      "rics.org",
+      "basearchitecture.co.uk",
+      "thorntonandlowe.com",
+      "bondlloydconsulting.co.uk"
+    ],
+    "competitor_strengths": [
+      "Specialist construction law firms (fenwickelliott.com, hilldickinson.com, burges-salmon.com, simmons-simmons.com) publish authoritative clause-level analysis on JCT 2024 updates, CIGA 2020 insolvency triggers, and NEC4 Clause 61.3 time bars.",
+      "Boutique commercial consultancies and QS practices (rkaassociates.com, dmbquantitysurveying.com, kingsmeadconsultants.co.uk, matthewsroberts.com) articulate clear lifecycle commercial services spanning pre-contract procurement, CVRs, compensation events, and final accounts.",
+      "Claims and delay specialists (rowfield.co.uk, belasco-associates.co.uk) anchor EOT and Loss & Expense capability in SCL Delay and Disruption Protocol methodologies (Time Impact Analysis, Windows, Collapsed As-Built) and NEC4 Defined Cost substantiation.",
+      "Platform and clause-focused publishers (neccontract.com, sypro.co.uk, clause60.com, nec4engine.com) rank strongly for technical NEC4 Options A-E and Clause 13.7/61.3 compliance searches."
+    ],
+    "competitor_gaps_to_exploit": [
+      "Solicitor articles explain legal risk in abstract terms without operational notice templates, commercial fee models, or interactive calculators for NEC4 CE deadlines and JCT payment cycles.",
+      "Traditional UK QS practices write generic capability brochures lacking JCT 2024 statutory detail (Building Safety Act 2022 Golden Thread duties, mandatory collaborative working, Target Cost Contract 2024, CIGA 2020 Part A1 moratorium/Part 26A triggers).",
+      "Few UK consultancies serve both Employer-side Contract Administration/PQS tendering and Contractor/Subcontractor commercial protection with clearly separated service pages and practical record-keeping workflows.",
+      "Competitor service pages rarely embed interactive pre-consultation diagnostic tools (/tools/contract-finder, /tools/compensation-event, /tools/adjudication-dates) or passage-structured BLUF answers optimised for AI Overviews and Perplexity."
+    ],
+    "verified_serp_observations": [
+      "JCT 2024 SERPs centre on collaborative working obligations, Building Safety Act 2022 compliance, electronic notice provisions, Target Cost Contract (TCC 2024), and expanded Clause 8.1 insolvency definitions aligned with CIGA 2020.",
+      "NEC4 commercial consultant queries surface intense pain around Clause 61.3 eight-week time bars, Clause 13.7 standalone communication rules, Z-clause shortening of notice periods, and Option A-E Defined Cost vs Disallowed Cost.",
+      "EOT and Loss & Expense SERPs separate JCT time ('Relevant Events' avoiding LADs) from money ('Relevant Matters' requiring independent proof) versus NEC4 unified Compensation Events under Clause 60.1.",
+      "Insolvency and termination SERPs highlight extreme legal jeopardy around accidental repudiatory breach when serving JCT Clause 8 notices without verifying formal insolvency status or CIGA 2020 moratorium restrictions.",
+      "Pre-contract tender SERPs distinguish client-side BoQ/ITT preparation and arithmetical tender analysis from contractor bid-review and commercial qualification.",
+      "Measured Brave/page_audit benchmark across 20 UK URLs (19 ok, 1 HTTP 403): median 1552 words, max 3828 words (buildersai.co.uk; dmbquantitysurveying.com 3,457w; constructioncapital.co.uk 3,551w), median 9 H2s, 5/19 pages using HTML tables."
+    ],
+    "measured_benchmark": {
+      "serp_snapshots_count": 5,
+      "unique_competitor_domains_count": 45,
+      "urls_attempted": 20,
+      "audited_ok_count": 19,
+      "blocked_by_robots_count": 0,
+      "http_error_count": 1,
+      "median_word_count": 1552,
+      "max_word_count": 3828,
+      "median_h2_count": 9,
+      "pages_with_tables_count": 5,
+      "observed_schema_types": [
+        "AboutPage",
+        "Answer",
+        "Article",
+        "BlogPosting",
+        "BreadcrumbList",
+        "ContactPoint",
+        "Country",
+        "EntryPoint",
+        "FAQPage",
+        "FinancialService",
+        "GeoCoordinates",
+        "HomeAndConstructionBusiness",
+        "ImageObject",
+        "ItemPage",
+        "ListItem",
+        "Offer",
+        "Organization",
+        "Person",
+        "Place",
+        "PostalAddress",
+        "PropertyValue",
+        "PropertyValueSpecification",
+        "Question",
+        "ReadAction",
+        "SearchAction",
+        "Service",
+        "SoftwareApplication",
+        "UnitPriceSpecification",
+        "WebPage",
+        "WebSite"
+      ],
+      "top_measured_competitors": [
+        {
+          "url": "https://buildersai.co.uk/blog/construction-cost-overruns-uk",
+          "domain": "buildersai.co.uk",
+          "title": "Construction Cost Overruns UK: Causes and Early Warnings",
+          "meta_description": "Why construction jobs go over budget, how UK builders spot an overrun early with budgets by cost code and committed costs, and what to do about it.",
+          "word_count": 3828,
+          "h2_count": 11,
+          "tables": 3,
+          "schema_types": [
+            "Answer",
+            "Article",
+            "BreadcrumbList",
+            "FAQPage",
+            "ImageObject",
+            "ListItem",
+            "Offer",
+            "Organization",
+            "Person",
+            "Question",
+            "SoftwareApplication",
+            "UnitPriceSpecification",
+            "WebPage"
+          ]
+        },
+        {
+          "url": "https://constructioncapital.co.uk/guides/cost-overruns-development-finance",
+          "domain": "constructioncapital.co.uk",
+          "title": "Cost Overruns & Development Finance | UK Guide | Construction Capital",
+          "meta_description": "How to manage cost overruns on a development finance facility. Learn strategies to contain costs, negotiate with lenders, and protect your project from default.",
+          "word_count": 3551,
+          "h2_count": 12,
+          "tables": 2,
+          "schema_types": [
+            "Answer",
+            "Article",
+            "BreadcrumbList",
+            "Country",
+            "FAQPage",
+            "FinancialService",
+            "ListItem",
+            "Organization",
+            "Person",
+            "PostalAddress",
+            "PropertyValue",
+            "Question",
+            "WebPage"
+          ]
+        },
+        {
+          "url": "https://dmbquantitysurveying.com/blogs/news/construction-variations-explained",
+          "domain": "dmbquantitysurveying.com",
+          "title": "Construction Variations Explained | DMB Quantity Surveying",
+          "meta_description": "Construction variations explained for UK contractors: instructions, valuation methods, NEC and JCT changes, evidence, time impacts and worked examples.",
+          "word_count": 3457,
+          "h2_count": 27,
+          "tables": 0,
+          "schema_types": [
+            "BlogPosting",
+            "Country",
+            "Organization",
+            "WebPage"
+          ]
+        },
+        {
+          "url": "https://livecosts.com/blog/prevent-cost-overruns-in-construction/",
+          "domain": "livecosts.com",
+          "title": "How To Prevent Cost Overruns In Construction Projects?",
+          "meta_description": "Learn how to prevent cost overruns in construction with better budgeting, cost tracking, forecasting and early financial risk detection.",
+          "word_count": 2993,
+          "h2_count": 9,
+          "tables": 4,
+          "schema_types": [
+            "BlogPosting",
+            "ContactPoint",
+            "ImageObject",
+            "Organization",
+            "Person",
+            "Place",
+            "PostalAddress",
+            "WebPage",
+            "WebSite"
+          ]
+        },
+        {
+          "url": "https://www.volarex.co.uk/post/how-to-estimate-construction-project-losses-in-the-uk",
+          "domain": "volarex.co.uk",
+          "title": "How to Estimate Construction Project Losses in the UK",
+          "meta_description": "Learn how to estimate construction project losses step by step, from cost baselines and delay costs to evidence checklists and provisional sums for claims.",
+          "word_count": 2349,
+          "h2_count": 10,
+          "tables": 1,
+          "schema_types": [
+            "BlogPosting",
+            "ImageObject",
+            "ItemPage",
+            "Organization",
+            "Person",
+            "PostalAddress"
+          ]
+        }
+      ]
+    }
+  },
+  "silo_architecture_notes": "SHARD 02 (/services/contract-management) serves as a Tier 1 core commercial hub covering the full UK construction contract lifecycle under JCT 2024, NEC4 ECC/PSC, and the Housing Grants, Construction and Regeneration Act 1996 (as amended by LDEDCA 2009). Currently, all 16 live pages suffer from a flat 15-link intra-silo mesh, zero HTML tables, deprecated FAQPage schema, missing Person author/sameAs provenance, and low passage extractability (l4_909_depth_passed: false across 100% of live pages). Target architecture restructures the silo into a strict hub-and-spoke hierarchy: (1) Hub (/services/contract-management) routes users by contract suite (JCT 2024 vs NEC4 planned money spokes) and project stage (pre-contract, tender, implementation, execution, post-contract); (2) Each spoke limits intra-silo links to parent hub + 3-4 contextually adjacent siblings rather than blasting all 15 siblings; (3) Every page binds 1-2 interactive /tools/* calculators and 1-2 /guides/* explainers to establish topical authority and user utility; (4) Dual-persona boundaries are explicit: Employer/CA/PQS mandates vs Contractor/Subcontractor commercial protection, with clean escalation handoffs to /services/dispute-resolution and /services/quantity-surveying without keyword overlap.",
+  "cannibalization_resolutions": [
+    {
+      "cluster": "Tender Process vs Tender Service (plus PM/QS tender cousins)",
+      "competing_paths": [
+        "/services/contract-management/tender-process",
+        "/services/contract-management/tender-service",
+        "/services/project-management/tendering-process-management",
+        "/services/quantity-surveying/tender-award-recommendation",
+        "/services/quantity-surveying/tender-documentation"
+      ],
+      "action": "Persona & intent split: reposition /tender-process exclusively for Employer/Client-side tender administration and bid comparability (ITT assembly, contract inclusion, arithmetical checks, tender report), and reposition /tender-service exclusively for Contractor & Subcontractor bid review, Z-clause/amendment risk tagging, and commercial qualification; cross-link bid-to-award escalation to QS tender documentation/award pages and differentiate from PM scheduling.",
+      "rationale": "Both live pages currently use generic titles ('Tender Process' vs 'Tender Service') and compete for 'construction tender service UK'. Separating Employer-side ITT governance from Contractor-side bid protection eliminates intra-silo cannibalization while capturing both commercial buyer personas."
+    },
+    {
+      "cluster": "Contract Administration vs Contract Execution Phase vs Contract Implementation",
+      "competing_paths": [
+        "/services/contract-management/contract-administration",
+        "/services/contract-management/contract-execution-phase",
+        "/services/contract-management/contract-implementation",
+        "/services/project-management/employer-s-agent-services"
+      ],
+      "action": "Role-based differentiation: /contract-administration targets the formal statutory and JCT/NEC CA role (impartial certification, payment/pay less notices, instructions); /contract-implementation targets post-award mobilisation (conditions precedent, flow-down subcontracts, CEMAR/portal setup); /contract-execution-phase targets live monthly site-stage cycles (valuations, RFIs, NEC4 deemed acceptance controls). Cross-link Employer's Agent (JCT D&B specific) cleanly.",
+      "rationale": "Lifecycle pages risk overlapping with functional CA duties unless anchored to distinct triggers: signing-to-start (implementation), recurring monthly admin mechanics (execution), and formal named-agent certification authority (contract administration)."
+    },
+    {
+      "cluster": "Variations, Change Control & Adverse Cost Recovery",
+      "competing_paths": [
+        "/services/contract-management/cost-control-and-variation-management",
+        "/services/contract-management/dispute-resolution-and-change-control",
+        "/services/contract-management/adverse-cost-management",
+        "/services/project-management/change-order-management",
+        "/services/dispute-resolution/dispute-avoidance"
+      ],
+      "action": "Escalation ladder separation: /cost-control-and-variation-management owns day-to-day JCT variation valuation and NEC4 CE quotation logs; /dispute-resolution-and-change-control owns contested changes and pre-adjudication commercial deadlock resolution; /adverse-cost-management owns distressed/loss-making project turnaround and overspend recovery.",
+      "rationale": "Separating routine change pricing, deadlocked change disputes, and distressed-contract cost turnaround gives each URL a non-overlapping search intent (preventative vs contested vs turnaround)."
+    },
+    {
+      "cluster": "Delay Management vs Formal EOT & Loss and Expense Claims",
+      "competing_paths": [
+        "/services/contract-management/programme-and-delay-management",
+        "/services/contract-management/extension-of-time-and-loss-and-expense-claims",
+        "/services/dispute-resolution/claims-management",
+        "/services/project-management/programme-management-and-scheduling"
+      ],
+      "action": "Stage & intent split: /programme-and-delay-management owns live contemporaneous programme governance (NEC4 Accepted Programme Clause 31/32, early warnings, SCL record hygiene); planned money spoke /extension-of-time-and-loss-and-expense-claims owns high-intent formal JCT Relevant Event/Matter and NEC4 prolongation claim preparation and defence.",
+      "rationale": "Live programme management is preventative commercial investigation, whereas EOT & L&E claim consultancy is high-urgency transactional/dispute intent."
+    },
+    {
+      "cluster": "Contract Forms Overview vs JCT 2024 & NEC4 Specialist Spokes",
+      "competing_paths": [
+        "/services/contract-management/contract-types-and-forms",
+        "/services/contract-management/jct-2024-contract-advisory",
+        "/services/contract-management/nec4-contract-management-and-compensation-events"
+      ],
+      "action": "Funnel architecture: /contract-types-and-forms owns top-of-funnel form selection and comparison (JCT vs NEC4 vs FIDIC/bespoke, lump sum vs target cost); planned spokes /jct-2024-contract-advisory and /nec4-contract-management-and-compensation-events own suite-specific transactional advisory.",
+      "rationale": "Prevents the general forms comparison page from competing against suite-specific commercial intent for JCT 2024 and NEC4 ECC administration."
+    }
+  ],
+  "pages": [
+    {
+      "url_path": "/services/contract-management",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management",
+      "page_role": "silo_hub",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1481,
+        "current_title": "Construction contract management | Costs & Contracts",
+        "current_meta_description": "Instructions, valuations, extensions of time, changes and the final account, each recorded on time so it can be proved. Tell us where you stand.",
+        "current_h1": "Contract management",
+        "h2_count": 16,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 27,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "CollectionPage",
+          "Country",
+          "CreativeWork",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Deprecated FAQPage schema present",
+          "l4_909_depth_passed is false (extractability_ratio 0.28, single_sentence_section_ratio 0.52)",
+          "0 HTML tables on page",
+          "5 of 5 images missing alt attributes",
+          "has_author is false and same_as_links empty",
+          "Flat 15-link same-silo mesh dilutes hub-spoke priority"
+        ]
+      },
+      "primary_keyword": "construction contract management services UK",
+      "secondary_keywords": [
+        "JCT 2024 contract management consultant",
+        "NEC4 commercial contract management UK",
+        "outsourced construction contract administration",
+        "UK building contract advisory",
+        "subcontractor and employer contract management"
+      ],
+      "ai_query_fanout": [
+        "What does a UK construction contract management consultant do across pre-contract and post-contract stages?",
+        "How do JCT 2024 and NEC4 differ in day-to-day commercial contract management?",
+        "What statutory payment and notice deadlines apply under the Construction Act 1996?",
+        "When should an employer, main contractor, or subcontractor outsource contract management?",
+        "What records are required to substantiate variations, extensions of time, and final accounts in the UK?"
+      ],
+      "search_intent": "commercial_investigation",
+      "content_type_profile": "main_service_page",
+      "recommended_title": "Construction Contract Management UK | JCT 2024 & NEC4 Advice",
+      "recommended_meta_description": "Commercial construction contract management across JCT 2024 and NEC4 in the UK. Notices, valuations, changes, and final accounts kept provable and on time.",
+      "recommended_h1": "UK Construction Contract Management Services",
+      "target_word_count": 3200,
+      "bluf_answer_first": "UK construction contract management safeguards project margin and entitlement from pre-contract procurement through final account settlement. Under JCT 2024, NEC4 ECC, and the Construction Act 1996, commercial consultants enforce statutory Payment and Pay Less Notice cycles, protect against NEC4 Clause 61.3 eight-week time bars, and maintain contemporaneous records.",
+      "uk_statutory_and_contract_anchors": [
+        "Housing Grants, Construction and Regeneration Act 1996 (as amended by LDEDCA 2009)",
+        "Scheme for Construction Contracts (England and Wales) Regulations 1998",
+        "JCT 2024 Suite (D&B 2024, SBC 2024, IC 2024, Target Cost Contract 2024)",
+        "NEC4 Engineering and Construction Contract (ECC Options A-E, Clauses 13.7, 60.1, 61.3)",
+        "Building Safety Act 2022 (Golden Thread and dutyholder obligations)"
+      ],
+      "information_gain_hooks": [
+        "Lifecycle Matrix Table: Pre-Contract, Implementation, Execution, and Post-Contract deliverables mapped to JCT 2024 vs NEC4",
+        "Statutory & Contractual Notice Deadlines Table (HGCRA Payment/Pay Less Notices, NEC4 Cl.61.3 8-week bar, JCT EOT notices)",
+        "Persona Routing Grid: Employer/Client vs Main Contractor vs Specialist Subcontractor support scope",
+        "Interactive Tool Embeds: /tools/contract-finder and /tools/compensation-event"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services",
+        "sibling_spokes": [
+          "/services/contract-management/jct-2024-contract-advisory",
+          "/services/contract-management/nec4-contract-management-and-compensation-events",
+          "/services/contract-management/contract-administration",
+          "/services/contract-management/extension-of-time-and-loss-and-expense-claims"
+        ],
+        "bound_guides": [
+          "/guides/jct-contracts-explained",
+          "/guides/nec-contracts-explained"
+        ],
+        "bound_tools": [
+          "/tools/contract-finder",
+          "/tools/compensation-event"
+        ],
+        "cross_silo_escalation": [
+          "/services/dispute-resolution"
+        ],
+        "cannibalization_action": "Anchor as Tier 1 hub for all contract management spokes; replace flat 15-link list with structured stage-and-suite cards; differentiate from /services/project-management-for-builders/contract-management by targeting multi-party UK JCT/NEC4 statutory compliance."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "CollectionPage",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Position the Contract Management hub as the authoritative entry point for JCT 2024 and NEC4 commercial administration, routing buyers to contract-specific advisory, claims, and lifecycle spokes.",
+        "first_party_evidence": [
+          "Ground every workflow in exact JCT 2024 and NEC4 ECC clause sequences rather than generic project management advice.",
+          "Reference statutory Housing Grants, Construction and Regeneration Act 1996 (as amended by LDEDCA 2009) payment and adjudication mechanisms.",
+          "Integrate interactive first-party diagnostic tools (/tools/contract-finder and /tools/compensation-event) for immediate pre-enquiry triage."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Construction contract management | Costs & Contracts",
+        "title_after": "Construction Contract Management UK | JCT 2024 & NEC4 Advice",
+        "meta_before": "Instructions, valuations, extensions of time, changes and the final account, each recorded on time so it can be proved. Tell us where you stand.",
+        "meta_after": "Commercial construction contract management across JCT 2024 and NEC4 in the UK. Notices, valuations, changes, and final accounts kept provable and on time.",
+        "h1_before": "Contract management",
+        "h1_after": "UK Construction Contract Management Services",
+        "why_improved": "Fixes deprecated FAQPage schema, flat 15-link spray, 0 HTML tables, and adds JCT 2024 / NEC4 lifecycle matrix & interactive tools to outrank 1,363-1,566w UK service rivals.",
+        "competitor_reference_url": "https://www.andertongables.co.uk/construction-contract-management",
+        "competitor_word_count": 1363
+      }
+    },
+    {
+      "url_path": "/services/contract-management/adverse-cost-management",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management/adverse-cost-management",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1170,
+        "current_title": "Adverse Cost Management | Costs & Contracts",
+        "current_meta_description": "Find the cause of an overspend, recover what the contract allows and stop the rest growing.",
+        "current_h1": "Adverse cost management",
+        "h2_count": 14,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 28,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "CreativeWork",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Title too short (43 chars) and lacks UK construction commercial qualifier",
+          "Meta description too short (91 chars)",
+          "Deprecated FAQPage schema present",
+          "l4_909_depth_passed is false (fact_signals: 2, avg_section_words: 38.3)",
+          "0 HTML tables and 5/5 images missing alt"
+        ]
+      },
+      "primary_keyword": "construction cost overrun recovery UK",
+      "secondary_keywords": [
+        "adverse cost management construction",
+        "distressed construction contract turnaround",
+        "unrecovered variations and margin erosion",
+        "NEC4 disallowed cost mitigation",
+        "JCT loss and overspend audit UK"
+      ],
+      "ai_query_fanout": [
+        "How do you diagnose the root cause of a construction cost overrun before cutting scope?",
+        "What unbilled variations, preliminaries, or compensation events can be recovered mid-project?",
+        "How does NEC4 Disallowed Cost cause commercial leakage under Options C, D, and E?",
+        "When is a cost overrun a tender estimating gap versus a recoverable employer change?",
+        "How can a UK subcontractor stop negative cash flow on a loss-making contract?"
+      ],
+      "search_intent": "urgent_dispute",
+      "content_type_profile": "landing_page_sales",
+      "recommended_title": "Construction Cost Overrun & Adverse Cost Recovery UK",
+      "recommended_meta_description": "Stop margin erosion on distressed UK building contracts. Audit overspends, recover valid variations and NEC4 CEs, and ring-fence remaining project costs.",
+      "recommended_h1": "Adverse Cost Management & Overrun Recovery",
+      "target_word_count": 2600,
+      "bluf_answer_first": "Adverse cost management isolates the exact drivers of a live construction overspend—separating estimating gaps from uninstructed scope, disruption, and missed notices. Under JCT 2024 and NEC4 ECC, rapid CVR reconciliation recovers entitled variations, Relevant Matters, and Compensation Events while preventing NEC4 Disallowed Cost and unauthorised contra-charges.",
+      "uk_statutory_and_contract_anchors": [
+        "NEC4 ECC Clauses 11.2(26) & 52.1 (Defined Cost vs Disallowed Cost under Options C, D, and E)",
+        "JCT D&B 2024 Clauses 4.19-4.22 (Loss and Expense Relevant Matters)",
+        "HGCRA 1996 s.110A-111 (Payment Notice and Pay Less Notice protection against unlawful set-off)",
+        "RICS Guidance Note: Cost Analysis and Benchmarking / Cash Flow Forecasting"
+      ],
+      "information_gain_hooks": [
+        "Overspend Triage Matrix Table: Root Cause (Estimating Gap vs Scope Creep vs Disruption vs Disallowed Cost) and Contractual Recovery Route",
+        "72-Hour Commercial Turnaround Checklist for Distressed UK Contracts",
+        "NEC4 Disallowed Cost Leakage Audit Table (missing records, uncorrected defects, unapproved subcontracts)",
+        "Interactive Tool Embeds: /tools/job-margin and /tools/earned-value"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/contract-management",
+        "sibling_spokes": [
+          "/services/contract-management/cost-control-and-variation-management",
+          "/services/contract-management/contract-termination-and-insolvency-advisory",
+          "/services/contract-management/audit-trail-maintenance",
+          "/services/contract-management/extension-of-time-and-loss-and-expense-claims"
+        ],
+        "bound_guides": [
+          "/guides/construction-contra-charges-and-set-off",
+          "/guides/extension-of-time-and-loss-and-expense"
+        ],
+        "bound_tools": [
+          "/tools/job-margin",
+          "/tools/earned-value"
+        ],
+        "cross_silo_escalation": [
+          "/services/quantity-surveying/valuation"
+        ],
+        "cannibalization_action": "Own distressed-contract turnaround and overspend recovery; link routine variation pricing to /cost-control-and-variation-management and statutory valuation disputes to /services/quantity-surveying/valuation."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Convert urgent contractor and employer enquiries facing live margin collapse or budget overruns by showing a structured forensic CVR triage and contractual recovery plan.",
+        "first_party_evidence": [
+          "Separate irrecoverable estimating/productivity losses from contractually recoverable variations, Relevant Matters, and Compensation Events.",
+          "Apply NEC4 Clause 11.2(26) Disallowed Cost checks and HGCRA 1996 Pay Less Notice audits to stem immediate cash outflow.",
+          "Bind /tools/job-margin and /tools/earned-value calculators for rapid margin-at-completion diagnostics."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Adverse Cost Management | Costs & Contracts",
+        "title_after": "Construction Cost Overrun & Adverse Cost Recovery UK",
+        "meta_before": "Find the cause of an overspend, recover what the contract allows and stop the rest growing.",
+        "meta_after": "Stop margin erosion on distressed UK building contracts. Audit overspends, recover valid variations and NEC4 CEs, and ring-fence remaining project costs.",
+        "h1_before": "Adverse cost management",
+        "h1_after": "Adverse Cost Management & Overrun Recovery",
+        "why_improved": "Expands 43-char title and 91-char meta to UK commercial recovery intent, adds NEC4 Disallowed Cost & CVR triage tables, and targets 2,600w to compete against 2,349-3,828w overrun guides.",
+        "competitor_reference_url": "https://buildersai.co.uk/blog/construction-cost-overruns-uk",
+        "competitor_word_count": 3828
+      }
+    },
+    {
+      "url_path": "/services/contract-management/audit-trail-maintenance",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management/audit-trail-maintenance",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1165,
+        "current_title": "Audit Trail Maintenance | Costs & Contracts",
+        "current_meta_description": "A contract audit trail is the dated record of what was instructed, agreed, done and paid.",
+        "current_h1": "Audit trail maintenance",
+        "h2_count": 15,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 27,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "CreativeWork",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Title too short (43 chars) and meta description too short (89 chars)",
+          "Deprecated FAQPage schema present",
+          "l4_909_depth_passed is false (extractability_ratio 0.25, fact_signals 2)",
+          "0 HTML tables and 5/5 images missing alt"
+        ]
+      },
+      "primary_keyword": "construction contract audit trail UK",
+      "secondary_keywords": [
+        "contemporaneous construction records management",
+        "NEC4 clause 13.7 communications compliance",
+        "JCT site diary and instruction log",
+        "Building Safety Act golden thread records",
+        "adjudication evidence preparation records"
+      ],
+      "ai_query_fanout": [
+        "What contemporaneous records are essential to win a UK construction adjudication?",
+        "How does NEC4 Clause 13.7 affect emails, WhatsApp messages, and meeting minutes?",
+        "How do you reconstruct a missing construction contract audit trail retrospectively?",
+        "What Golden Thread record requirements apply under the Building Safety Act 2022?",
+        "What is the best naming convention and register structure for JCT and NEC4 correspondence?"
+      ],
+      "search_intent": "commercial_investigation",
+      "content_type_profile": "technical_deep_dive",
+      "recommended_title": "Construction Contract Audit Trail & Records Management UK",
+      "recommended_meta_description": "Build adjudication-ready construction audit trails under JCT 2024, NEC4 Cl.13.7, and the Building Safety Act. Provable notices, instructions, and site logs.",
+      "recommended_h1": "Contract Audit Trail & Contemporaneous Records",
+      "target_word_count": 1850,
+      "bluf_answer_first": "A UK construction audit trail links every instruction, notice, site diary, and valuation to provable service dates. Under NEC4 Clause 13.7, informal emails or meeting minutes do not count as valid notices, while the SCL Delay Protocol and Building Safety Act 2022 require structured, immutable contemporaneous records to substantiate claims.",
+      "uk_statutory_and_contract_anchors": [
+        "NEC4 ECC Clause 13.1-13.7 (Written, separate communications and CDE/portal notice service)",
+        "JCT 2024 Clause 1.7 (Electronic notices and provable service provisions)",
+        "Building Safety Act 2022 & Higher-Risk Buildings Regulations 2023 (Golden Thread digital record-keeping)",
+        "Society of Construction Law (SCL) Delay and Disruption Protocol 2nd Ed. (Core Principle 1: Contemporaneous Records)"
+      ],
+      "information_gain_hooks": [
+        "Evidentiary Weight Table: Contemporary Site Diaries & Signed Daywork Sheets vs Retrospective Witness Statements",
+        "NEC4 Clause 13.7 & JCT 2024 Notice Service Checklist (Portal/CDE vs Email vs Recorded Delivery)",
+        "Retrospective Audit Trail Reconstruction Workflow for Live Distressed Projects",
+        "Bound Guide & Tool: /guides/quantum-and-delay-evidence-checklist and /tools/higher-risk-building"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/contract-management",
+        "sibling_spokes": [
+          "/services/contract-management/contract-administration",
+          "/services/contract-management/programme-and-delay-management",
+          "/services/contract-management/site-visits",
+          "/services/contract-management/risk-management-and-compliance"
+        ],
+        "bound_guides": [
+          "/guides/quantum-and-delay-evidence-checklist",
+          "/guides/building-safety-act-2022-commercial-impact"
+        ],
+        "bound_tools": [
+          "/tools/higher-risk-building",
+          "/tools/adjudication-dates"
+        ],
+        "cross_silo_escalation": [
+          "/services/dispute-resolution/documentary-dispute-resolution"
+        ],
+        "cannibalization_action": "Own day-to-day commercial record governance, Clause 13.7 communication hygiene, and Golden Thread auditability; escalate formal dispute bundles to /services/dispute-resolution/documentary-dispute-resolution."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Demonstrate how structured naming rules, Clause 13.7 standalone communications, and Golden Thread registers protect claim recoverability and adjudication defence.",
+        "first_party_evidence": [
+          "Explain NEC4 Clause 13.7's strict requirement for separate notifications over buried meeting-minute items.",
+          "Reference SCL Delay and Disruption Protocol (2nd Edition) record standards and JCT 2024 Clause 1.7 electronic notice rules.",
+          "Provide a concrete audit-trail self-test and retrospective reconstruction sequence for projects starting mid-stream."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Audit Trail Maintenance | Costs & Contracts",
+        "title_after": "Construction Contract Audit Trail & Records Management UK",
+        "meta_before": "A contract audit trail is the dated record of what was instructed, agreed, done and paid.",
+        "meta_after": "Build adjudication-ready construction audit trails under JCT 2024, NEC4 Cl.13.7, and the Building Safety Act. Provable notices, instructions, and site logs.",
+        "h1_before": "Audit trail maintenance",
+        "h1_after": "Contract Audit Trail & Contemporaneous Records",
+        "why_improved": "Expands 43-char title/89-char meta, lifts fact_signals from 2 using NEC4 Cl.13.7, JCT Cl.1.7, and BSA 2022 Golden Thread record tables.",
+        "competitor_reference_url": "https://www.volarex.co.uk/post/how-to-estimate-construction-project-losses-in-the-uk",
+        "competitor_word_count": 2349
+      }
+    },
+    {
+      "url_path": "/services/contract-management/contract-administration",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management/contract-administration",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1348,
+        "current_title": "Contract Administration | Costs & Contracts",
+        "current_meta_description": "Contract administration is the formal job of running a building contract: issuing instructions, assessing payments, deciding extensions of time and certifying…",
+        "current_h1": "Contract administration",
+        "h2_count": 14,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 28,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "CreativeWork",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Title too short (43 chars); meta description 159 chars and truncated with ellipsis",
+          "Deprecated FAQPage schema present",
+          "l4_909_depth_passed is false (single_sentence_section_ratio 0.522, fact_signals 4)",
+          "0 HTML tables and 5/5 images missing alt"
+        ]
+      },
+      "primary_keyword": "construction contract administrator service UK",
+      "secondary_keywords": [
+        "JCT contract administrator consultant",
+        "NEC4 project manager service UK",
+        "interim payment certification JCT",
+        "impartial contract administration duties",
+        "pay less notice administration UK"
+      ],
+      "ai_query_fanout": [
+        "What is the difference between a JCT Contract Administrator, an Employer's Agent, and an NEC4 Project Manager?",
+        "When must a Contract Administrator act as the Employer's agent versus an impartial certifier?",
+        "What happens under the Construction Act if a Payment Notice or Pay Less Notice is issued late?",
+        "Who can act as Contract Administrator on a JCT Standard Building or Intermediate Building Contract?",
+        "How much does outsourced construction contract administration cost on UK projects?"
+      ],
+      "search_intent": "transactional",
+      "content_type_profile": "main_service_page",
+      "recommended_title": "Construction Contract Administrator Services UK | JCT & NEC4",
+      "recommended_meta_description": "Independent UK Contract Administration for JCT 2024 and NEC4. Impartial certification, timely Payment and Pay Less Notices, instructions, and EOT assessments.",
+      "recommended_h1": "UK Construction Contract Administration Services",
+      "target_word_count": 2400,
+      "bluf_answer_first": "A UK Contract Administrator formally runs a building contract—issuing instructions, assessing interim valuations, certifying Practical Completion, and deciding Extensions of Time. Under Costain v Bechtel and Sutcliffe v Thackrah, the administrator owes a legal duty to act fairly and impartially when certifying, while meeting strict Construction Act payment notice deadlines.",
+      "uk_statutory_and_contract_anchors": [
+        "Sutcliffe v Thackrah [1974] AC 727 & Costain Ltd v Bechtel Ltd [2005] EWHC 1018 (TCC) (duty of impartiality when certifying)",
+        "HGCRA 1996 s.110A-111 (5-day Payment Notice and Pay Less Notice statutory deadlines)",
+        "JCT SBC 2024 / IC 2024 (Contract Administrator powers and duties)",
+        "NEC4 ECC Clauses 10.1, 14, 50, 61-65 (Project Manager role and mutual trust & co-operation)"
+      ],
+      "information_gain_hooks": [
+        "Role Comparison Table: JCT Contract Administrator vs JCT D&B Employer's Agent vs NEC4 Project Manager",
+        "Dual-Duty Legal Boundary Box: Employer Agency Actions vs Impartial Certification Duties",
+        "Statutory Payment Calendar: Due Date -> 5-Day Payment Notice -> Prescribed Period -> Final Date for Payment",
+        "Interactive Tool Embeds: /tools/valuation and /tools/late-payment-interest"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/contract-management",
+        "sibling_spokes": [
+          "/services/contract-management/jct-2024-contract-advisory",
+          "/services/contract-management/nec4-contract-management-and-compensation-events",
+          "/services/contract-management/contract-execution-phase",
+          "/services/contract-management/post-contract-phase"
+        ],
+        "bound_guides": [
+          "/guides/pay-less-notice-template-and-deadlines",
+          "/guides/smash-and-grab-adjudication"
+        ],
+        "bound_tools": [
+          "/tools/valuation",
+          "/tools/late-payment-interest"
+        ],
+        "cross_silo_escalation": [
+          "/services/project-management/employer-s-agent-services"
+        ],
+        "cannibalization_action": "Target JCT SBC/IC Contract Administrator and NEC4 PM mandates; route JCT Design & Build Employer's Agent queries to /services/project-management/employer-s-agent-services."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Win client-side Contract Administrator and NEC4 Project Manager appointments by demonstrating strict statutory notice compliance and impartial certification rigour.",
+        "first_party_evidence": [
+          "Cite Sutcliffe v Thackrah and Costain v Bechtel on the legal boundary between Employer agency and impartial certification.",
+          "Map exact HGCRA 1996 s.110A-111 notice windows to prevent smash-and-grab adjudication exposure.",
+          "Embed /tools/valuation and /tools/late-payment-interest to operationalise interim certificate checks."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Contract Administration | Costs & Contracts",
+        "title_after": "Construction Contract Administrator Services UK | JCT & NEC4",
+        "meta_before": "Contract administration is the formal job of running a building contract: issuing instructions, assessing payments, deciding extensions of time and certifying…",
+        "meta_after": "Independent UK Contract Administration for JCT 2024 and NEC4. Impartial certification, timely Payment and Pay Less Notices, instructions, and EOT assessments.",
+        "h1_before": "Contract administration",
+        "h1_after": "UK Construction Contract Administration Services",
+        "why_improved": "Fixes truncated 159-char meta and 43-char title, adds Sutcliffe/Costain impartiality boundary and HGCRA s.110A-111 payment calendar to beat thin 423-774w UK CA pages.",
+        "competitor_reference_url": "https://workman.co.uk/how-we-can-help/building-consultancy/contract-administration/",
+        "competitor_word_count": 423
+      }
+    },
+    {
+      "url_path": "/services/contract-management/contract-execution-phase",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management/contract-execution-phase",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1269,
+        "current_title": "Contract Execution Phase | Costs & Contracts",
+        "current_meta_description": "The execution phase runs from the start on site to practical completion.",
+        "current_h1": "Contract execution phase",
+        "h2_count": 15,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 27,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "CreativeWork",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Title too short (44 chars) and meta description severely under-length (72 chars)",
+          "Deprecated FAQPage schema present",
+          "l4_909_depth_passed is false (avg_section_words 41.3, fact_signals 3)",
+          "0 HTML tables and 5/5 images missing alt"
+        ]
+      },
+      "primary_keyword": "construction contract execution phase management UK",
+      "secondary_keywords": [
+        "live site commercial management UK",
+        "monthly valuation and payment cycle JCT",
+        "NEC4 deemed acceptance silence risks",
+        "RFI and technical query commercial tracking",
+        "practical completion commercial readiness"
+      ],
+      "ai_query_fanout": [
+        "What commercial controls must run every month during the construction execution phase?",
+        "What does Project Manager silence mean under NEC4 Clauses 61.4, 62.6, and 64.4?",
+        "How do you prevent unapproved RFIs from turning into late variation disputes?",
+        "What checks must happen before certifying Practical Completion under JCT 2024?",
+        "How should contractors and employers manage monthly CVRs and cash flow during site works?"
+      ],
+      "search_intent": "commercial_investigation",
+      "content_type_profile": "technical_deep_dive",
+      "recommended_title": "Contract Execution Phase | UK Monthly Commercial Control",
+      "recommended_meta_description": "Keep live UK site contracts on track from possession to Practical Completion. Monthly valuations, RFI tracking, and NEC4 deemed acceptance deadline controls.",
+      "recommended_h1": "Contract Execution Phase Commercial Control",
+      "target_word_count": 1850,
+      "bluf_answer_first": "The construction execution phase spans site possession to Practical Completion, governed by repeating monthly valuation, programme, and change cycles. Under NEC4 ECC, missed Project Manager response windows trigger deemed acceptance of compensation events under Clauses 61.4, 62.6, and 64.4, while JCT relies on disciplined interim payment and RFI-to-variation controls.",
+      "uk_statutory_and_contract_anchors": [
+        "NEC4 ECC Clauses 61.4, 62.6, 64.4 (Deemed acceptance after reminder notices)",
+        "NEC4 ECC Clauses 15 & 16 (Early Warnings and Risk Reduction Meetings)",
+        "JCT 2024 Clauses 2.30 & 4.7-4.14 (Practical Completion and Interim Payments)",
+        "HGCRA 1996 s.109-111 (Right to stage/interim payments and notice hygiene)"
+      ],
+      "information_gain_hooks": [
+        "Monthly Commercial Cycle Timeline Table: Application -> Valuation -> Payment Notice -> Pay Less Notice -> Early Warning Review",
+        "NEC4 'Silence = Deemed Acceptance' Trap Table (Clause, Trigger, Reminder Window, Commercial Consequence)",
+        "Practical Completion Readiness Commercial Checklist (snagging, O&M manuals, BSA Golden Thread handover, collateral warranties)",
+        "Interactive Tool Embeds: /tools/valuation and /tools/earned-value"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/contract-management",
+        "sibling_spokes": [
+          "/services/contract-management/contract-implementation",
+          "/services/contract-management/post-contract-phase",
+          "/services/contract-management/contract-administration",
+          "/services/contract-management/cost-control-and-variation-management"
+        ],
+        "bound_guides": [
+          "/guides/nec-contracts-explained",
+          "/guides/variation-orders-in-construction"
+        ],
+        "bound_tools": [
+          "/tools/valuation",
+          "/tools/earned-value"
+        ],
+        "cross_silo_escalation": [
+          "/services/quantity-surveying/compliance-check"
+        ],
+        "cannibalization_action": "Focus strictly on live site-stage recurring commercial cycles and NEC4 deemed acceptance controls; hand over signing-to-start mobilisation to /contract-implementation and completion-onwards to /post-contract-phase."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Equip project teams with a disciplined monthly execution cadence covering valuations, RFIs, early warnings, and NEC4 deemed acceptance safeguards.",
+        "first_party_evidence": [
+          "Detail NEC4 Clauses 61.4, 62.6, and 64.4 reminder-and-deemed-acceptance mechanics where silence binds the client.",
+          "Contrast monthly interim valuation rules with JCT Practical Completion readiness criteria.",
+          "Bind /tools/valuation and /tools/earned-value for monthly progress-to-value verification."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Contract Execution Phase | Costs & Contracts",
+        "title_after": "Contract Execution Phase | UK Monthly Commercial Control",
+        "meta_before": "The execution phase runs from the start on site to practical completion.",
+        "meta_after": "Keep live UK site contracts on track from possession to Practical Completion. Monthly valuations, RFI tracking, and NEC4 deemed acceptance deadline controls.",
+        "h1_before": "Contract execution phase",
+        "h1_after": "Contract Execution Phase Commercial Control",
+        "why_improved": "Replaces 72-char meta and 44-char title with monthly valuation, RFI, and NEC4 Cl.61.4/62.6/64.4 deemed-acceptance trap tables.",
+        "competitor_reference_url": "https://ccm.co.uk/",
+        "competitor_word_count": 1566
+      }
+    },
+    {
+      "url_path": "/services/contract-management/contract-implementation",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management/contract-implementation",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1192,
+        "current_title": "Contract Implementation | Costs & Contracts",
+        "current_meta_description": "Contract implementation is the handover between signing a construction contract and running it.",
+        "current_h1": "Contract implementation",
+        "h2_count": 15,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 28,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "CreativeWork",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Title too short (43 chars) and meta description too short (95 chars)",
+          "Deprecated FAQPage schema present",
+          "l4_909_depth_passed is false (avg_section_words 38.0, fact_signals 2)",
+          "0 HTML tables and 5/5 images missing alt"
+        ]
+      },
+      "primary_keyword": "construction contract implementation and mobilisation UK",
+      "secondary_keywords": [
+        "post-award contract handover checklist",
+        "back-to-back subcontract flow down UK",
+        "JCT contract conditions precedent checklist",
+        "NEC4 CEMAR portal mobilisation setup",
+        "performance bond and collateral warranty tracking"
+      ],
+      "ai_query_fanout": [
+        "What steps happen between signing a UK building contract and starting works on site?",
+        "How do main contractors pass JCT 2024 or NEC4 obligations down into back-to-back subcontracts?",
+        "What conditions precedent (bonds, PCGs, insurances, CDM F10) block the first interim payment?",
+        "How should Contract Data, Z-clauses, and payment calendars be loaded into CEMAR or contract portals?",
+        "What mistakes occur when a project starts on a Letter of Intent without formal implementation?"
+      ],
+      "search_intent": "commercial_investigation",
+      "content_type_profile": "technical_deep_dive",
+      "recommended_title": "Construction Contract Implementation & Mobilisation Setup UK",
+      "recommended_meta_description": "Bridge contract signing to site start on UK builds. Conditions precedent, back-to-back subcontract flow-down, insurance checks, and payment calendar setup.",
+      "recommended_h1": "Contract Implementation & Mobilisation Handover",
+      "target_word_count": 1850,
+      "bluf_answer_first": "Contract implementation turns a signed JCT 2024 or NEC4 contract into a live operating system before site mobilisation. It verifies conditions precedent—performance bonds, parent company guarantees, insurances, and CDM 2015 F10 notifications—while flowing main-contract notice periods down into back-to-back subcontracts and configuring payment calendars.",
+      "uk_statutory_and_contract_anchors": [
+        "Construction (Design and Management) Regulations 2015 (CDM 2015 Reg 6 F10 notification & Principal Contractor appointment)",
+        "JCT 2024 Design & Build Sub-Contract (DBSub) & NEC4 Engineering and Construction Subcontract (ECS) back-to-back periods",
+        "HGCRA 1996 s.110 (Prohibition of pay-when-paid and pay-when-certified clauses in subcontracts)",
+        "Building Safety Act 2022 Gateway 2 pre-construction approval checks for Higher-Risk Buildings"
+      ],
+      "information_gain_hooks": [
+        "Post-Signing Mobilisation Checklist Table: Bonds, PCGs, Insurances (CAR/PI/PL), Collateral Warranties, and CDM F10",
+        "Subcontract Flow-Down Period Comparison Table (Main Contract Window vs Back-to-Back Subcontract Window under JCT/NEC4)",
+        "Commercial Handover Pack Template (Contract Sum Analysis, Risk Register, Payment Schedule, Delegated Authority Matrix)",
+        "Interactive Tool Embeds: /tools/cdm-duties and /tools/higher-risk-building"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/contract-management",
+        "sibling_spokes": [
+          "/services/contract-management/pre-contract-phase",
+          "/services/contract-management/contract-execution-phase",
+          "/services/contract-management/risk-management-and-compliance",
+          "/services/contract-management/audit-trail-maintenance"
+        ],
+        "bound_guides": [
+          "/guides/jct-2024-vs-jct-2016-key-changes",
+          "/guides/building-safety-act-2022-commercial-impact"
+        ],
+        "bound_tools": [
+          "/tools/cdm-duties",
+          "/tools/higher-risk-building"
+        ],
+        "cross_silo_escalation": [
+          "/services/project-management-for-builders/contract-management"
+        ],
+        "cannibalization_action": "Own signing-to-start mobilisation, conditions precedent, and back-to-back subcontract flow-down; keep pre-signing negotiation on /pre-contract-phase and monthly site running on /contract-execution-phase."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Prevent post-award execution gaps by showing how pre-start conditions precedent, subcontract notice reductions, and digital payment schedules are set up cleanly.",
+        "first_party_evidence": [
+          "Highlight HGCRA 1996 s.110 invalidation of pay-when-certified subcontract clauses when passing main-contract terms down.",
+          "Include CDM 2015 F10 and Building Safety Act Gateway 2 pre-start gates in the mobilisation sequence.",
+          "Bind /tools/cdm-duties and /tools/higher-risk-building for immediate pre-start statutory verification."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Contract Implementation | Costs & Contracts",
+        "title_after": "Construction Contract Implementation & Mobilisation Setup UK",
+        "meta_before": "Contract implementation is the handover between signing a construction contract and running it.",
+        "meta_after": "Bridge contract signing to site start on UK builds. Conditions precedent, back-to-back subcontract flow-down, insurance checks, and payment calendar setup.",
+        "h1_before": "Contract implementation",
+        "h1_after": "Contract Implementation & Mobilisation Handover",
+        "why_improved": "Replaces 95-char meta and 43-char title with conditions-precedent checklist, HGCRA s.110 subcontract flow-down table, and CDM F10/Gateway 2 mobilisation workflow.",
+        "competitor_reference_url": "https://scribecms.co.uk/",
+        "competitor_word_count": 1050
+      }
+    },
+    {
+      "url_path": "/services/contract-management/contract-types-and-forms",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management/contract-types-and-forms",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1761,
+        "current_title": "Contract Types and Forms | Costs & Contracts",
+        "current_meta_description": "UK construction contracts differ in who designs the work, how the price is set and who carries the risk. JCT and NEC are the most common standard forms.",
+        "current_h1": "Contract types and forms",
+        "h2_count": 18,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 28,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "CreativeWork",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Title too short (44 chars); good meta description length (152 chars)",
+          "Deprecated FAQPage schema present",
+          "l4_909_depth_passed is false (fact_signals 4, single_sentence_section_ratio 0.444)",
+          "0 HTML tables and 5/5 images missing alt"
+        ]
+      },
+      "primary_keyword": "UK construction contract types JCT vs NEC4",
+      "secondary_keywords": [
+        "which JCT contract to use UK",
+        "NEC4 main options A B C D E explained",
+        "JCT Target Cost Contract 2024 vs NEC4 Option C",
+        "FIDIC vs JCT vs NEC construction contracts UK",
+        "lump sum vs target cost vs cost reimbursable UK"
+      ],
+      "ai_query_fanout": [
+        "How do you choose between JCT 2024 and NEC4 for a UK construction project?",
+        "What are the differences between JCT Design and Build, Standard Building, and Intermediate contracts?",
+        "How do NEC4 ECC Options A, B, C, D, and E allocate price and risk?",
+        "What does the new JCT Target Cost Contract 2024 change compared to NEC4 Option C?",
+        "When should UK clients avoid bespoke amendments or Z-clauses on standard forms?"
+      ],
+      "search_intent": "commercial_investigation",
+      "content_type_profile": "technical_deep_dive",
+      "recommended_title": "UK Construction Contracts | JCT 2024 vs NEC4 Options A-E",
+      "recommended_meta_description": "Compare UK construction contracts: JCT 2024 (D&B, SBC, IC, TCC) vs NEC4 ECC Options A-E. Design responsibility, pricing risk, and Z-clause pitfalls explained.",
+      "recommended_h1": "UK Construction Contract Types & Standard Forms",
+      "target_word_count": 2500,
+      "bluf_answer_first": "UK construction projects predominantly use JCT 2024 or NEC4 standard forms, selected by design responsibility, price mechanism, and risk appetite. JCT allocates risk prescriptively across Design & Build, Standard, Intermediate, and the new 2024 Target Cost Contract, whereas NEC4 ECC Options A–E link active project management to fixed, remeasured, target, or cost-reimbursable pricing.",
+      "uk_statutory_and_contract_anchors": [
+        "JCT 2024 Suite: Design and Build (DB 2024), Standard Building Contract (SBC 2024), Intermediate (IC 2024), Minor Works (MW 2024), Target Cost Contract (TCC 2024)",
+        "NEC4 ECC Options A (Activity Schedule), B (Bill of Quantities), C (Target Contract with Activity Schedule), D (Target Contract with BoQ), E (Cost Reimbursable)",
+        "NEC4 Professional Services Contract (PSC) & JCT Consultancy Agreement",
+        "FIDIC Red/Yellow/Silver Books (international/specialist EPC UK projects)"
+      ],
+      "information_gain_hooks": [
+        "Master Comparison Table: JCT 2024 (DB, SBC, IC, MW, TCC) vs NEC4 ECC (Options A-E) by Design Risk, Price Certainty, Admin Overhead, and Best-Fit Project",
+        "Schedule of Amendments & Z-Clause Red-Flag Checklist (fitness for purpose, ground risk shifts, shortened time bars)",
+        "Decision Tree Summary feeding directly into interactive /tools/contract-finder",
+        "Bound Guides: /guides/jct-contracts-explained and /guides/nec-contracts-explained"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/contract-management",
+        "sibling_spokes": [
+          "/services/contract-management/jct-2024-contract-advisory",
+          "/services/contract-management/nec4-contract-management-and-compensation-events",
+          "/services/contract-management/pre-contract-phase",
+          "/services/contract-management/tender-process"
+        ],
+        "bound_guides": [
+          "/guides/jct-contracts-explained",
+          "/guides/nec-contracts-explained"
+        ],
+        "bound_tools": [
+          "/tools/contract-finder",
+          "/tools/risk-allowance"
+        ],
+        "cross_silo_escalation": [
+          "/services/quantity-surveying/procurement-strategy-and-advice"
+        ],
+        "cannibalization_action": "Own cross-form comparison (JCT vs NEC4 vs FIDIC/bespoke); route deep JCT 2024 advisory to /jct-2024-contract-advisory, deep NEC4 Option/CE advisory to /nec4-contract-management-and-compensation-events, and broader procurement strategy to /services/quantity-surveying/procurement-strategy-and-advice."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Serve buyers comparing JCT 2024 and NEC4 forms prior to procurement, guiding them to the right standard form and specialist advisory spoke.",
+        "first_party_evidence": [
+          "Compare all five NEC4 ECC Main Options (A-E) alongside JCT 2024 DB, SBC, IC, MW, and Target Cost Contract 2024.",
+          "Explain how Schedule of Amendments and Z-clauses silently override standard risk allocation.",
+          "Embed /tools/contract-finder so visitors can test project parameters before booking a review."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Contract Types and Forms | Costs & Contracts",
+        "title_after": "UK Construction Contracts | JCT 2024 vs NEC4 Options A-E",
+        "meta_before": "UK construction contracts differ in who designs the work, how the price is set and who carries the risk. JCT and NEC are the most common standard forms.",
+        "meta_after": "Compare UK construction contracts: JCT 2024 (D&B, SBC, IC, TCC) vs NEC4 ECC Options A-E. Design responsibility, pricing risk, and Z-clause pitfalls explained.",
+        "h1_before": "Contract types and forms",
+        "h1_after": "UK Construction Contract Types & Standard Forms",
+        "why_improved": "Adds JCT 2024 (DB, SBC, IC, TCC) vs NEC4 ECC Options A-E comparison table and links directly to suite-specific planned money spokes.",
+        "competitor_reference_url": "https://danielcms.co.uk/",
+        "competitor_word_count": 685
+      }
+    },
+    {
+      "url_path": "/services/contract-management/cost-control-and-variation-management",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management/cost-control-and-variation-management",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1544,
+        "current_title": "Cost Control and Variation Management | Costs & Contracts",
+        "current_meta_description": "Variation management means recording each change to the work, agreeing what it costs and showing its effect on time.",
+        "current_h1": "Cost control and variation management",
+        "h2_count": 15,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 27,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "CreativeWork",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Title 57 chars (good); meta description too short (116 chars)",
+          "Deprecated FAQPage schema present",
+          "l4_909_depth_passed is false (single_sentence_section_ratio 0.5, fact_signals 6)",
+          "0 HTML tables and 5/5 images missing alt"
+        ]
+      },
+      "primary_keyword": "construction variation management and cost control UK",
+      "secondary_keywords": [
+        "JCT valuation rules for variations",
+        "NEC4 compensation event quotation assessment",
+        "written instruction before extra work JCT",
+        "construction change log and CVR control",
+        "variation vs compensation event pricing UK"
+      ],
+      "ai_query_fanout": [
+        "How are construction variations valued under JCT Valuation Rules (Contract Rates vs Star Rates vs Daywork)?",
+        "Why does NEC4 price Compensation Events using forecast Defined Cost plus Fee rather than BoQ rates?",
+        "What happens if a contractor carries out extra work on site without a written instruction?",
+        "How should a unified variation and change register link cost impact to programme time impact?",
+        "When do unagreed variations turn into formal final account or adjudication disputes?"
+      ],
+      "search_intent": "transactional",
+      "content_type_profile": "main_service_page",
+      "recommended_title": "Construction Variation Management & Cost Control UK | JCT",
+      "recommended_meta_description": "Value and agree construction variations cleanly under JCT Valuation Rules and NEC4 Defined Cost. Written instructions, change logs, and live cost control.",
+      "recommended_h1": "Cost Control & Variation Management",
+      "target_word_count": 2600,
+      "bluf_answer_first": "Effective UK variation management prevents unpriced scope creep from eroding project budgets or contractor margins. Under JCT 2024, variations require prior written instructions and follow strict Valuation Rules (contract rates, fair allowance, or daywork), whereas NEC4 assesses Compensation Events prospectively via forecast Defined Cost plus Fee.",
+      "uk_statutory_and_contract_anchors": [
+        "JCT D&B 2024 Clauses 3.9-3.11 & 5.2-5.7 / SBC Clauses 5.6-5.10 (Changes/Variations and Valuation Rules)",
+        "NEC4 ECC Clauses 60.1, 62, 63.1, 63.2 (Compensation Events, Quotations, and Defined Cost + Fee)",
+        "RICS NRM2 / SMM7 rules for fair rate build-ups and daywork verification",
+        "MT Hojgaard / Multiplex / common-law notice condition precedent principles on uninstructed works"
+      ],
+      "information_gain_hooks": [
+        "Variation Valuation Waterfall Table: JCT Valuation Rules Hierarchy vs NEC4 Defined Cost + Fee Assessment",
+        "Live Change Control Log Template (Ref, Instruction Date, Contractual Clause, Quoted Value, Agreed Value, Programme Impact)",
+        "Uninstructed Extra Work Risk Protocol (Oral Site Direction -> Confirmation of Verbal Instruction -> Cost Protection)",
+        "Interactive Tool Embeds: /tools/compensation-event and /tools/cost-plan"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/contract-management",
+        "sibling_spokes": [
+          "/services/contract-management/nec4-contract-management-and-compensation-events",
+          "/services/contract-management/dispute-resolution-and-change-control",
+          "/services/contract-management/adverse-cost-management",
+          "/services/contract-management/contract-execution-phase"
+        ],
+        "bound_guides": [
+          "/guides/variation-orders-in-construction",
+          "/guides/nec4-clause-61-3-time-bar-explained"
+        ],
+        "bound_tools": [
+          "/tools/compensation-event",
+          "/tools/cost-plan"
+        ],
+        "cross_silo_escalation": [
+          "/services/project-management/change-order-management"
+        ],
+        "cannibalization_action": "Own commercial variation valuation (JCT Valuation Rules & NEC4 Defined Cost) and cost control; route contested deadlocks to /dispute-resolution-and-change-control and PM workflow governance to /services/project-management/change-order-management."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Show clients and contractors how structured change logs, written instruction discipline, and JCT/NEC4 valuation mechanics eliminate end-of-job variation battles.",
+        "first_party_evidence": [
+          "Detail JCT Valuation Rules (contract rates -> analogous rates -> fair valuation -> daywork) against NEC4 Clause 63 Defined Cost + Fee.",
+          "Include an operational Confirmation of Verbal Instruction (CVI) safeguard before performing extra site work.",
+          "Bind /tools/compensation-event and /tools/cost-plan for live change impact estimation."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Cost Control and Variation Management | Costs & Contracts",
+        "title_after": "Construction Variation Management & Cost Control UK | JCT",
+        "meta_before": "Variation management means recording each change to the work, agreeing what it costs and showing its effect on time.",
+        "meta_after": "Value and agree construction variations cleanly under JCT Valuation Rules and NEC4 Defined Cost. Written instructions, change logs, and live cost control.",
+        "h1_before": "Cost control and variation management",
+        "h1_after": "Cost Control & Variation Management",
+        "why_improved": "Expands 116-char meta and targets 2,600w with JCT Valuation Rules vs NEC4 Defined Cost tables and CVI protocol to rival 3,457w UK variation guides.",
+        "competitor_reference_url": "https://dmbquantitysurveying.com/blogs/news/construction-variations-explained",
+        "competitor_word_count": 3457
+      }
+    },
+    {
+      "url_path": "/services/contract-management/dispute-resolution-and-change-control",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management/dispute-resolution-and-change-control",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1391,
+        "current_title": "Dispute Resolution and Change Control | Costs & Contracts",
+        "current_meta_description": "A clear route from a disagreement about change to a decision.",
+        "current_h1": "Dispute resolution and change control",
+        "h2_count": 15,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 28,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "CreativeWork",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Title 57 chars (good); meta description severely short (61 chars)",
+          "Deprecated FAQPage schema present",
+          "l4_909_depth_passed is false (single_sentence_section_ratio 0.5, avg_section_words 45.8)",
+          "0 HTML tables and 5/5 images missing alt"
+        ]
+      },
+      "primary_keyword": "construction change control dispute resolution UK",
+      "secondary_keywords": [
+        "contested variation valuation UK construction",
+        "NEC4 senior representatives dispute avoidance",
+        "JCT escalation before statutory adjudication",
+        "project manager assessment dispute NEC4",
+        "pre-adjudication commercial settlement UK"
+      ],
+      "ai_query_fanout": [
+        "How do you resolve a deadlocked variation or compensation event valuation without adjudication?",
+        "What is the mandatory Senior Representatives escalation step under NEC4 Option W2?",
+        "When does a disagreement over a change crystallise into a dispute under the Construction Act?",
+        "How do you narrow quantum gaps on contested variations using without-prejudice schedules?",
+        "When should a contested change be escalated to 28-day UK statutory adjudication?"
+      ],
+      "search_intent": "urgent_dispute",
+      "content_type_profile": "landing_page_sales",
+      "recommended_title": "Contested Change Control & Contract Dispute Resolution UK",
+      "recommended_meta_description": "Resolve deadlocked variations, NEC4 assessments, and payment disputes before costly escalation. Structured commercial negotiation and W2/adjudication prep.",
+      "recommended_h1": "Change Control & Contract Dispute Resolution",
+      "target_word_count": 1850,
+      "bluf_answer_first": "When variations, compensation events, or interim valuations hit deadlock, structured commercial change control resolves quantum gaps before formal proceedings. Under NEC4 Option W2 and JCT 2024, separating undisputed core value from contested items, complying with Senior Representative escalation steps, and testing crystallised positions avoids unnecessary 28-day adjudication.",
+      "uk_statutory_and_contract_anchors": [
+        "HGCRA 1996 s.108 (Statutory right to refer a dispute to adjudication 'at any time')",
+        "NEC4 Option W2 (Senior Representatives escalation and Adjudication in the UK)",
+        "JCT 2024 Section 9 (Mediation, Adjudication, and Arbitration/Litigation)",
+        "Scheme for Construction Contracts 1998 (28-day adjudication timetable)"
+      ],
+      "information_gain_hooks": [
+        "Contested Change Escalation Ladder Table: Undisputed Interim Payment -> Scott Schedule Narrowing -> Without-Prejudice Commercial Meeting -> W2 Senior Reps -> Statutory Adjudication",
+        "Dispute Crystallisation Checklist (Has a claim been clearly articulated and rejected/ignored?)",
+        "Variation Quantum Gap-Narrowing Schedule Template",
+        "Interactive Tool Embeds: /tools/adjudication-dates and /tools/compensation-event"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/contract-management",
+        "sibling_spokes": [
+          "/services/contract-management/cost-control-and-variation-management",
+          "/services/contract-management/adverse-cost-management",
+          "/services/contract-management/contract-termination-and-insolvency-advisory",
+          "/services/contract-management/extension-of-time-and-loss-and-expense-claims"
+        ],
+        "bound_guides": [
+          "/guides/adjudication-mediation-arbitration-compared",
+          "/guides/construction-adjudication-process"
+        ],
+        "bound_tools": [
+          "/tools/adjudication-dates",
+          "/tools/compensation-event"
+        ],
+        "cross_silo_escalation": [
+          "/services/dispute-resolution/dispute-avoidance"
+        ],
+        "cannibalization_action": "Focus on in-contract contested change deadlocks and NEC4 W2 / JCT Section 9 pre-referral resolution; escalate full formal adjudication representation to /services/dispute-resolution."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Give commercial directors and employers a practical pre-adjudication off-ramp for contested variations and CE assessments, while preparing clean crystallised files if adjudication becomes unavoidable.",
+        "first_party_evidence": [
+          "Explain NEC4 Option W2 Senior Representative escalation and HGCRA 1996 s.108 crystallisation rules.",
+          "Demonstrate 'agree what you can' ring-fencing so undisputed variation sums continue flowing in interim certificates.",
+          "Bind /tools/adjudication-dates and /tools/compensation-event for immediate timeline and notice checks."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Dispute Resolution and Change Control | Costs & Contracts",
+        "title_after": "Contested Change Control & Contract Dispute Resolution UK",
+        "meta_before": "A clear route from a disagreement about change to a decision.",
+        "meta_after": "Resolve deadlocked variations, NEC4 assessments, and payment disputes before costly escalation. Structured commercial negotiation and W2/adjudication prep.",
+        "h1_before": "Dispute resolution and change control",
+        "h1_after": "Change Control & Contract Dispute Resolution",
+        "why_improved": "Replaces 61-char meta with HGCRA s.108 crystallisation checklist, NEC4 W2 Senior Representative escalation ladder, and Scott Schedule gap-narrowing.",
+        "competitor_reference_url": "https://www.volarex.co.uk/post/how-to-estimate-construction-project-losses-in-the-uk",
+        "competitor_word_count": 2349
+      }
+    },
+    {
+      "url_path": "/services/contract-management/post-contract-phase",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management/post-contract-phase",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1197,
+        "current_title": "Post-Contract Phase | Costs & Contracts",
+        "current_meta_description": "The last stage of a construction contract covers defects, retention, the final account and handover documents.",
+        "current_h1": "Post-contract phase",
+        "h2_count": 15,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 28,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "CreativeWork",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Title too short (39 chars) and meta description too short (110 chars)",
+          "Deprecated FAQPage schema present",
+          "l4_909_depth_passed is false (avg_section_words 38.5, fact_signals 5)",
+          "0 HTML tables and 5/5 images missing alt"
+        ]
+      },
+      "primary_keyword": "post-contract phase closeout and retention UK",
+      "secondary_keywords": [
+        "defects rectification period management JCT",
+        "final account and retention release UK",
+        "JCT Design and Build 2024 final statement",
+        "certificate of making good defects UK",
+        "construction contract closeout handover checklist"
+      ],
+      "ai_query_fanout": [
+        "What commercial steps happen between Practical Completion and Final Certificate in a UK contract?",
+        "How does the JCT Design and Build 2024 Final Statement become conclusive if not disputed in time?",
+        "When is the first and second half of construction retention released under JCT and NEC4?",
+        "What happens if an employer refuses to release retention despite no outstanding defects schedule?",
+        "What handover documents (O&M, as-builts, Golden Thread) can legitimately hold up closeout?"
+      ],
+      "search_intent": "commercial_investigation",
+      "content_type_profile": "technical_deep_dive",
+      "recommended_title": "Post-Contract Closeout | Defects & Retention Release UK",
+      "recommended_meta_description": "Manage UK post-contract closeout cleanly under JCT 2024 and NEC4. Track defects rectification periods, retention release dates, and Final Statements.",
+      "recommended_h1": "Post-Contract Phase: Defects, Retention & Closeout",
+      "target_word_count": 1850,
+      "bluf_answer_first": "The post-contract closeout phase runs from Practical Completion through the Defects Liability Period to Final Account settlement and final retention release. Under JCT Design and Build 2024 Clause 4.24, the Final Statement becomes conclusive unless disputed within strict contractual deadlines, making disciplined defects tracking and retention recovery essential.",
+      "uk_statutory_and_contract_anchors": [
+        "JCT D&B 2024 Clauses 2.35-2.36 & 4.24 (Rectification Period, Notice of Completion of Making Good, Final Statement conclusivity)",
+        "NEC4 ECC Clauses 43-46 & 53 (Defects Date, Defect Correction Period, Final Assessment)",
+        "HGCRA 1996 s.110(1A)-(1D) (Prohibition on making retention release conditional on third-party/other-contract performance)",
+        "Building Safety Act 2022 & CDM 2015 Health & Safety File handover obligations"
+      ],
+      "information_gain_hooks": [
+        "Closeout Timeline Table: Practical Completion (50% Retention) -> Defects Rectification Period (6-12 Months) -> Making Good Certificate -> Final Account & Remaining 50% Retention",
+        "JCT 2024 Final Statement Conclusivity Warning & Notice Window Checklist",
+        "Handover Commercial Gate Table (As-Builts, O&M Manuals, CDM H&S File, Collateral Warranties, BSA Golden Thread)",
+        "Interactive Tool Embeds: /tools/valuation and /tools/late-payment-interest"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/contract-management",
+        "sibling_spokes": [
+          "/services/contract-management/contract-execution-phase",
+          "/services/contract-management/contract-administration",
+          "/services/contract-management/jct-2024-contract-advisory",
+          "/services/contract-management/audit-trail-maintenance"
+        ],
+        "bound_guides": [
+          "/guides/defects-rectification-period-and-retention",
+          "/guides/final-account-in-construction"
+        ],
+        "bound_tools": [
+          "/tools/valuation",
+          "/tools/late-payment-interest"
+        ],
+        "cross_silo_escalation": [
+          "/services/quantity-surveying/final-account-preparation"
+        ],
+        "cannibalization_action": "Own contractual closeout governance (defects period, Making Good certificates, retention release, JCT Final Statement conclusivity); route detailed final account quantum measurement to /services/quantity-surveying/final-account-preparation."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Help employers close out handover obligations cleanly and help contractors/subcontractors recover retention and prevent unintended JCT Final Statement conclusivity.",
+        "first_party_evidence": [
+          "Detail JCT Design and Build 2024 Clause 4.24 Final Statement conclusivity rules and NEC4 Clause 53 final assessment timelines.",
+          "Reference HGCRA 1996 s.110(1A)-(1D) ban on linking subcontract retention release to main-contract certification.",
+          "Bind /tools/late-payment-interest and /tools/valuation for overdue retention and final account verification."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Post-Contract Phase | Costs & Contracts",
+        "title_after": "Post-Contract Closeout | Defects & Retention Release UK",
+        "meta_before": "The last stage of a construction contract covers defects, retention, the final account and handover documents.",
+        "meta_after": "Manage UK post-contract closeout cleanly under JCT 2024 and NEC4. Track defects rectification periods, retention release dates, and Final Statements.",
+        "h1_before": "Post-contract phase",
+        "h1_after": "Post-Contract Phase: Defects, Retention & Closeout",
+        "why_improved": "Expands 39-char title/110-char meta with JCT D&B 2024 Cl.4.24 Final Statement conclusivity timeline, retention release stages, and HGCRA s.110(1A) protections.",
+        "competitor_reference_url": "https://www.kemptoncarr.co.uk/services/contract-administration/",
+        "competitor_word_count": 774
+      }
+    },
+    {
+      "url_path": "/services/contract-management/pre-contract-phase",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management/pre-contract-phase",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1390,
+        "current_title": "Pre-Contract Phase | Costs & Contracts",
+        "current_meta_description": "The pre-contract phase is everything that happens before a construction contract is signed: choosing the route, defining the scope, agreeing the terms and…",
+        "current_h1": "Pre-contract phase",
+        "h2_count": 15,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 27,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "CreativeWork",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Title too short (38 chars); meta description 155 chars and truncated with ellipsis",
+          "Deprecated FAQPage schema present",
+          "l4_909_depth_passed is false (fact_signals 1, single_sentence_section_ratio 0.5)",
+          "0 HTML tables and 5/5 images missing alt"
+        ]
+      },
+      "primary_keyword": "pre-contract construction commercial management UK",
+      "secondary_keywords": [
+        "letter of intent construction risks UK",
+        "pre-contract risk allocation JCT NEC4",
+        "Employer's Requirements scope definition UK",
+        "pre-signing contract review and amendments",
+        "construction procurement route advisory UK"
+      ],
+      "ai_query_fanout": [
+        "What commercial tasks must be completed during the pre-contract phase before signing a building contract?",
+        "What are the legal and financial dangers of working under a Letter of Intent (LOI) in the UK?",
+        "How do you allocate ground conditions, design responsibility, and inflation risk pre-contract?",
+        "What happens when Employer's Requirements conflict with Contractor's Proposals under JCT D&B?",
+        "How long does pre-contract negotiation and contract engrossment take on UK projects?"
+      ],
+      "search_intent": "commercial_investigation",
+      "content_type_profile": "main_service_page",
+      "recommended_title": "Pre-Contract Phase | Scope, LOIs & Risk Allocation UK",
+      "recommended_meta_description": "De-risk UK construction contracts before signing. Settle Employer's Requirements, audit JCT/NEC4 amendments, cap Letters of Intent, and lock down scope.",
+      "recommended_h1": "Pre-Contract Phase Commercial Management",
+      "target_word_count": 1900,
+      "bluf_answer_first": "Pre-contract commercial management locks down scope, pricing, and risk allocation before construction starts on site. By reconciling Employer's Requirements against Contractor's Proposals, auditing JCT Schedules of Amendments or NEC4 Z-clauses, and capping Letters of Intent with strict expenditure and expiry limits, parties prevent post-signing variations and legal disputes.",
+      "uk_statutory_and_contract_anchors": [
+        "RTS Flexible Systems Ltd v Molkerei Alois Muller GmbH [2010] UKSC 14 (Letter of Intent & subject-to-contract risks)",
+        "JCT D&B 2024 Clauses 1.3 & 2.12-2.14 (Order of precedence: Contract vs ERs vs CPs discrepancy rules)",
+        "NEC4 ECC Contract Data Part 1 & Part 2 completion and Z-clause alignment",
+        "Building Safety Act 2022 Principal Designer / Principal Contractor pre-construction competence checks"
+      ],
+      "information_gain_hooks": [
+        "Pre-Signing Risk Allocation Table: Ground Risk, Design Liability, Inflation/Fluctuations, Utilities, and Statutory Approvals",
+        "Safe Letter of Intent (LOI) Guardrails Checklist (Financial Cap, Expiry Date, Scope Limit, Insurance & Incorporation)",
+        "Document Precedence & Discrepancy Audit Grid (ERs vs CPs vs Contract Sum Analysis)",
+        "Interactive Tool Embeds: /tools/contract-finder and /tools/risk-allowance"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/contract-management",
+        "sibling_spokes": [
+          "/services/contract-management/contract-types-and-forms",
+          "/services/contract-management/tender-process",
+          "/services/contract-management/contract-implementation",
+          "/services/contract-management/jct-2024-contract-advisory"
+        ],
+        "bound_guides": [
+          "/guides/jct-contracts-explained",
+          "/guides/jct-2024-vs-jct-2016-key-changes"
+        ],
+        "bound_tools": [
+          "/tools/contract-finder",
+          "/tools/risk-allowance"
+        ],
+        "cross_silo_escalation": [
+          "/services/quantity-surveying/clarifications-and-negotiations"
+        ],
+        "cannibalization_action": "Own pre-signing contract structuring, Letters of Intent, ER/CP alignment, and risk allocation; hand off formal tendering execution to /tender-process and post-signing mobilisation to /contract-implementation."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Attract pre-signing clients and contractors who need clear scope definition, LOI protection, and balanced JCT/NEC4 contract drafting before breaking ground.",
+        "first_party_evidence": [
+          "Reference UK Supreme Court RTS Flexible Systems v Molkerei Alois Muller principles on unexecuted contracts and Letters of Intent.",
+          "Include JCT D&B Employer's Requirements vs Contractor's Proposals discrepancy checks and NEC4 Contract Data Part 1/2 completion.",
+          "Bind /tools/contract-finder and /tools/risk-allowance for pre-contract risk sizing."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Pre-Contract Phase | Costs & Contracts",
+        "title_after": "Pre-Contract Phase | Scope, LOIs & Risk Allocation UK",
+        "meta_before": "The pre-contract phase is everything that happens before a construction contract is signed: choosing the route, defining the scope, agreeing the terms and…",
+        "meta_after": "De-risk UK construction contracts before signing. Settle Employer's Requirements, audit JCT/NEC4 amendments, cap Letters of Intent, and lock down scope.",
+        "h1_before": "Pre-contract phase",
+        "h1_after": "Pre-Contract Phase Commercial Management",
+        "why_improved": "Fixes truncated 155-char meta/38-char title, lifts fact_signals from 1 with RTS Flexible Systems LOI guardrails and ER/CP precedence audit.",
+        "competitor_reference_url": "https://www.purecm.co.uk/",
+        "competitor_word_count": 1188
+      }
+    },
+    {
+      "url_path": "/services/contract-management/programme-and-delay-management",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management/programme-and-delay-management",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1364,
+        "current_title": "Programme and Delay Management | Costs & Contracts",
+        "current_meta_description": "Delay management means keeping a realistic programme, giving notice as soon as something slips and showing cause and effect with records.",
+        "current_h1": "Programme and delay management",
+        "h2_count": 16,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 27,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "CreativeWork",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Title 50 chars (borderline); meta description slightly short (137 chars)",
+          "Deprecated FAQPage schema present",
+          "l4_909_depth_passed is false (single_sentence_section_ratio 0.48, fact_signals 5)",
+          "0 HTML tables and 5/5 images missing alt"
+        ]
+      },
+      "primary_keyword": "construction programme and delay management UK",
+      "secondary_keywords": [
+        "NEC4 accepted programme compliance clause 31 32",
+        "SCL delay and disruption protocol methodology",
+        "JCT 2024 extension of time assessment period",
+        "critical path delay tracking UK construction",
+        "early warning delay notice JCT NEC4"
+      ],
+      "ai_query_fanout": [
+        "How does NEC4 Clause 31 and 32 govern the Accepted Programme and 25% payment withholding?",
+        "What did JCT 2024 change for Extension of Time assessment periods and new Relevant Events?",
+        "Which SCL Delay Protocol analysis method suits prospective versus retrospective delay?",
+        "How does concurrent delay affect Extensions of Time and prolongation costs under English law?",
+        "What happens if a contractor fails to notify a delay event under NEC4 Clause 61.3?"
+      ],
+      "search_intent": "commercial_investigation",
+      "content_type_profile": "technical_deep_dive",
+      "recommended_title": "Construction Programme & Delay Management | NEC4 & JCT 2024",
+      "recommended_meta_description": "Maintain NEC4 Accepted Programmes and JCT 2024 delay records cleanly. Critical path tracking, early notices, and SCL Protocol delay analysis for UK builds.",
+      "recommended_h1": "Construction Programme & Delay Management",
+      "target_word_count": 2000,
+      "bluf_answer_first": "Live programme and delay management protects Completion Dates and defeats Liquidated Damages through disciplined baseline tracking and timely notices. Under NEC4 Clauses 31–32, failing to submit a compliant first programme triggers 25% payment withholding, while JCT 2024 shortens the EOT assessment window from 12 weeks to 8 weeks.",
+      "uk_statutory_and_contract_anchors": [
+        "NEC4 ECC Clauses 31, 32, 50.4 (Accepted Programme content, revisions, and 25% withholding before first programme)",
+        "NEC4 ECC Clause 61.3 (8-week Compensation Event notification time bar)",
+        "JCT 2024 Clause 2.28 (Shortened 8-week EOT decision window and expanded epidemic/statutory Relevant Events)",
+        "Society of Construction Law (SCL) Delay and Disruption Protocol 2nd Ed. (TIA, Windows, As-Planned vs As-Built, Collapsed As-Built)"
+      ],
+      "information_gain_hooks": [
+        "SCL Delay Analysis Method Selection Table: Prospective vs Retrospective, Data Needed, Strengths, and Adjudicator Weight",
+        "JCT 2024 vs NEC4 Programme & Delay Governance Comparison Table",
+        "NEC4 Clause 31.2 Accepted Programme Mandatory Content Checklist (float, time risk allowances, method statements, key dates)",
+        "Interactive Tool Embeds: /tools/compensation-event and /tools/earned-value"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/contract-management",
+        "sibling_spokes": [
+          "/services/contract-management/extension-of-time-and-loss-and-expense-claims",
+          "/services/contract-management/nec4-contract-management-and-compensation-events",
+          "/services/contract-management/audit-trail-maintenance",
+          "/services/contract-management/contract-execution-phase"
+        ],
+        "bound_guides": [
+          "/guides/nec4-clause-61-3-time-bar-explained",
+          "/guides/quantum-and-delay-evidence-checklist"
+        ],
+        "bound_tools": [
+          "/tools/compensation-event",
+          "/tools/earned-value"
+        ],
+        "cross_silo_escalation": [
+          "/services/project-management/programme-management-and-scheduling"
+        ],
+        "cannibalization_action": "Own live contractual programme compliance (NEC4 Clause 31/32, JCT 2024 EOT notice hygiene, SCL contemporaneous tracking); escalate formal retrospective claim compilation to planned spoke /extension-of-time-and-loss-and-expense-claims."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Position ongoing programme governance and early notice discipline as the preventative shield against LADs, NEC4 25% withholding, and 8-week Clause 61.3 time bars.",
+        "first_party_evidence": [
+          "Cite JCT 2024's reduction of the Contract Administrator/Employer EOT assessment period to 8 weeks and expanded Relevant Events.",
+          "Explain NEC4 Clause 50.4 25% Price for Work Done to Date retention if a compliant Clause 31.2 programme is missing.",
+          "Map SCL Delay and Disruption Protocol (2nd Ed.) prospective and retrospective methods to live project records."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Programme and Delay Management | Costs & Contracts",
+        "title_after": "Construction Programme & Delay Management | NEC4 & JCT 2024",
+        "meta_before": "Delay management means keeping a realistic programme, giving notice as soon as something slips and showing cause and effect with records.",
+        "meta_after": "Maintain NEC4 Accepted Programmes and JCT 2024 delay records cleanly. Critical path tracking, early notices, and SCL Protocol delay analysis for UK builds.",
+        "h1_before": "Programme and delay management",
+        "h1_after": "Construction Programme & Delay Management",
+        "why_improved": "Adds SCL Protocol 2nd Ed. method matrix, NEC4 Cl.31/32 & Cl.50.4 25% withholding table, and JCT 2024 8-week EOT change.",
+        "competitor_reference_url": "https://constructing-culture.co.uk/project-recovery/",
+        "competitor_word_count": 2127
+      }
+    },
+    {
+      "url_path": "/services/contract-management/risk-management-and-compliance",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management/risk-management-and-compliance",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1381,
+        "current_title": "Risk Management and Compliance | Costs & Contracts",
+        "current_meta_description": "Contract compliance means meeting two sets of duties: those you agreed in the contract, and those the law sets whatever the contract says.",
+        "current_h1": "Risk management and compliance",
+        "h2_count": 15,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 27,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "CreativeWork",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Title 50 chars (borderline); meta description 138 chars (2 chars under 140)",
+          "Deprecated FAQPage schema present",
+          "l4_909_depth_passed is false (extractability_ratio 0.333, single_sentence_section_ratio 0.5)",
+          "0 HTML tables and 5/5 images missing alt"
+        ]
+      },
+      "primary_keyword": "construction contract compliance and risk management UK",
+      "secondary_keywords": [
+        "statutory vs contractual duties UK construction",
+        "Building Safety Act 2022 contractual compliance",
+        "NEC4 early warning register management",
+        "CDM 2015 contract compliance checks",
+        "Construction Act non-excludable payment duties"
+      ],
+      "ai_query_fanout": [
+        "Which UK statutory construction duties cannot be contracted out of under JCT or NEC4?",
+        "How does the Building Safety Act 2022 affect JCT 2024 and NEC4 commercial risk registers?",
+        "How do you run an NEC4 Early Warning Register so it actually prevents cost escalation?",
+        "What happens commercially if a statutory CDM 2015 or Gateway 2 duty is missed on site?",
+        "How should a UK contractor or client size a project risk allowance?"
+      ],
+      "search_intent": "commercial_investigation",
+      "content_type_profile": "technical_deep_dive",
+      "recommended_title": "Construction Contract Risk & Statutory Compliance Advice UK",
+      "recommended_meta_description": "Manage UK contractual and non-excludable statutory duties under JCT 2024 and NEC4. CDM 2015, Building Safety Act 2022, HGCRA notices, and risk logs.",
+      "recommended_h1": "Contract Risk Management & Statutory Compliance",
+      "target_word_count": 1800,
+      "bluf_answer_first": "UK construction compliance spans two tracks: contractual terms agreed in JCT 2024 or NEC4, and non-excludable statutory laws that override any clause. Even heavily amended contracts cannot bypass HGCRA 1996 payment/adjudication rights, CDM 2015 safety duties, or Building Safety Act 2022 Gateway and Golden Thread controls.",
+      "uk_statutory_and_contract_anchors": [
+        "HGCRA 1996 / LDEDCA 2009 (Non-excludable payment notice and adjudication rules)",
+        "Building Safety Act 2022 & Higher-Risk Buildings (Descriptions and Supplementary Provisions) Regulations 2023",
+        "Construction (Design and Management) Regulations 2015 (CDM 2015)",
+        "NEC4 ECC Clause 15 (Early Warning Register and Early Warning Meetings)"
+      ],
+      "information_gain_hooks": [
+        "Two-Track Compliance Matrix Table: Non-Excludable Statutory Duties (HGCRA, CDM, BSA 2022, Defective Premises Act) vs Negotiable Contractual Risk Clauses",
+        "Actionable Risk & Compliance Register Template (Owner, Trigger Date, Mitigation Action, Costed Allowance)",
+        "Missed Statutory Duty Recovery & Escalation Protocol",
+        "Interactive Tool Embeds: /tools/risk-allowance, /tools/cdm-duties, and /tools/higher-risk-building"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/contract-management",
+        "sibling_spokes": [
+          "/services/contract-management/jct-2024-contract-advisory",
+          "/services/contract-management/contract-implementation",
+          "/services/contract-management/audit-trail-maintenance",
+          "/services/contract-management/pre-contract-phase"
+        ],
+        "bound_guides": [
+          "/guides/building-safety-act-2022-commercial-impact",
+          "/guides/jct-2024-vs-jct-2016-key-changes"
+        ],
+        "bound_tools": [
+          "/tools/risk-allowance",
+          "/tools/higher-risk-building"
+        ],
+        "cross_silo_escalation": [
+          "/services/risk-management/risk-monitoring-and-control"
+        ],
+        "cannibalization_action": "Focus on statutory vs contractual contract compliance (BSA 2022, HGCRA, CDM 2015, Early Warning Registers); route enterprise/technical risk modelling to /services/risk-management/risk-monitoring-and-control."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Demonstrate how linking statutory obligations (BSA 2022, CDM 2015, HGCRA 1996) to contract calendars and Early Warning Registers eliminates compliance blind spots.",
+        "first_party_evidence": [
+          "Distinguish non-excludable UK statutory duties (HGCRA 1996, CDM 2015, Building Safety Act 2022) from modifiable contract clauses.",
+          "Explain NEC4 Clause 15 Early Warning Register mechanics and date-driven compliance triggers.",
+          "Bind /tools/risk-allowance and /tools/higher-risk-building for immediate risk-reserve and HRB threshold checks."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Risk Management and Compliance | Costs & Contracts",
+        "title_after": "Construction Contract Risk & Statutory Compliance Advice UK",
+        "meta_before": "Contract compliance means meeting two sets of duties: those you agreed in the contract, and those the law sets whatever the contract says.",
+        "meta_after": "Manage UK contractual and non-excludable statutory duties under JCT 2024 and NEC4. CDM 2015, Building Safety Act 2022, HGCRA notices, and risk logs.",
+        "h1_before": "Risk management and compliance",
+        "h1_after": "Contract Risk Management & Statutory Compliance",
+        "why_improved": "Expands 138-char meta and adds non-excludable statutory matrix (HGCRA 1996, CDM 2015, BSA 2022) + NEC4 Cl.15 Early Warning Register.",
+        "competitor_reference_url": "https://constructioncapital.co.uk/guides/cost-overruns-development-finance",
+        "competitor_word_count": 3551
+      }
+    },
+    {
+      "url_path": "/services/contract-management/site-visits",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management/site-visits",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1156,
+        "current_title": "Site Visits | Costs & Contracts",
+        "current_meta_description": "A contract site visit checks progress, quality and records against what the contract requires and what has been claimed.",
+        "current_h1": "Site visits",
+        "h2_count": 14,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 28,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Title severely short (31 chars) and meta description too short (120 chars)",
+          "fact_signals is 0 and external_links is 0",
+          "Deprecated FAQPage schema present",
+          "l4_909_depth_passed is false (extractability_ratio 0.304, single_sentence_section_ratio 0.522)",
+          "0 HTML tables and 5/5 images missing alt"
+        ]
+      },
+      "primary_keyword": "construction contract site visit and valuation inspection UK",
+      "secondary_keywords": [
+        "commercial site progress inspection UK",
+        "quantity surveyor site valuation visit",
+        "contract administrator site inspection report",
+        "materials off site and site progress verification",
+        "pre-completion defects site walkdown UK"
+      ],
+      "ai_query_fanout": [
+        "What does a Contract Administrator or Quantity Surveyor check during a UK site visit?",
+        "How do site progress visits prevent over-certification on monthly interim valuations?",
+        "What evidence is required to verify materials on site or off site under JCT 2024?",
+        "What are the limits of a visual commercial site visit compared to intrusive structural testing?",
+        "When are site visits most critical (substructure, first-fix, M&E commissioning, pre-PC)?"
+      ],
+      "search_intent": "transactional",
+      "content_type_profile": "main_service_page",
+      "recommended_title": "Construction Contract Site Visits & Valuation Inspections UK",
+      "recommended_meta_description": "Independent UK contract site visits verifying progress, workmanship, materials on site, and interim valuation claims against your JCT or NEC4 programme.",
+      "recommended_h1": "Contract Site Visits & Progress Inspections",
+      "target_word_count": 1850,
+      "bluf_answer_first": "A commercial contract site visit verifies physical progress, workmanship, and site resources against interim payment applications and the Accepted Programme. Independent Contract Administrator and QS inspections under JCT 2024 and NEC4 prevent over-certification, confirm vesting of materials, and document contemporaneous site conditions before disputes arise.",
+      "uk_statutory_and_contract_anchors": [
+        "JCT 2024 Clauses 3.1-3.3 & 4.15 (Access to works, inspection rights, and Listed Items/materials on or off site)",
+        "NEC4 ECC Clauses 27 & 40-42 (Supervisor testing/inspection vs Project Manager progress & payment verification)",
+        "RICS Guidance Note: Interim Valuations and Payment (physical progress verification standards)",
+        "Building Regulations / Building Safety Act 2022 stage sign-off awareness"
+      ],
+      "information_gain_hooks": [
+        "Site Visit Verification Checklist Table: Physical Percentage Complete, Unfixed Materials Vesting, Labour/Plant Headcount, Defects & Non-Conformances",
+        "High-Impact Visit Milestones Guide (Enabling Works, Substructure, Weatherproof Envelope, M&E First-Fix, Pre-PC Snagging)",
+        "Scope Boundary Box: What Commercial Site Visits Prove vs Intrusive/Specialist Technical Testing",
+        "Interactive Tool Embeds: /tools/valuation and /tools/cdm-duties"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/contract-management",
+        "sibling_spokes": [
+          "/services/contract-management/contract-administration",
+          "/services/contract-management/contract-execution-phase",
+          "/services/contract-management/audit-trail-maintenance",
+          "/services/contract-management/post-contract-phase"
+        ],
+        "bound_guides": [
+          "/guides/quantum-and-delay-evidence-checklist",
+          "/guides/defects-rectification-period-and-retention"
+        ],
+        "bound_tools": [
+          "/tools/valuation",
+          "/tools/cdm-duties"
+        ],
+        "cross_silo_escalation": [
+          "/services/quality-control/quality-documentation"
+        ],
+        "cannibalization_action": "Focus on commercial/contractual site inspections (progress vs claimed valuation, materials vesting, delay verification); escalate technical QA/QC testing documentation to /services/quality-control/quality-documentation."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Attract employers, funders, and project managers needing independent site progress verification before releasing monthly stage payments or certifying completion.",
+        "first_party_evidence": [
+          "Explain JCT Clauses 4.15-4.16 Listed Items and materials-on-site verification requirements during valuation inspections.",
+          "Clarify the distinction between NEC4 Supervisor quality testing and commercial/CA progress inspections.",
+          "Specify exact deliverables from each visit: dated photo log, progress-vs-programme delta, and valuation certification notes."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Site Visits | Costs & Contracts",
+        "title_after": "Construction Contract Site Visits & Valuation Inspections UK",
+        "meta_before": "A contract site visit checks progress, quality and records against what the contract requires and what has been claimed.",
+        "meta_after": "Independent UK contract site visits verifying progress, workmanship, materials on site, and interim valuation claims against your JCT or NEC4 programme.",
+        "h1_before": "Site visits",
+        "h1_after": "Contract Site Visits & Progress Inspections",
+        "why_improved": "Replaces 31-char title and 0 fact_signals with JCT Cl.4.15 materials-vesting inspection table, NEC4 Supervisor boundary, and photo/progress log deliverables.",
+        "competitor_reference_url": "https://chpk.co.uk/contract-administration/",
+        "competitor_word_count": 582
+      }
+    },
+    {
+      "url_path": "/services/contract-management/tender-process",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management/tender-process",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1504,
+        "current_title": "Tender Process | Costs & Contracts",
+        "current_meta_description": "A construction tender should give you prices you can compare and a contract you can sign.",
+        "current_h1": "Tender process",
+        "h2_count": 15,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 28,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "CreativeWork",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Title too short (34 chars) and meta description too short (89 chars)",
+          "Direct keyword collision with /services/contract-management/tender-service",
+          "Deprecated FAQPage schema present",
+          "l4_909_depth_passed is false (single_sentence_section_ratio 0.5, fact_signals 5)",
+          "0 HTML tables and 5/5 images missing alt"
+        ]
+      },
+      "primary_keyword": "client-side construction tender management process UK",
+      "secondary_keywords": [
+        "employer invitation to tender pack UK",
+        "construction tender evaluation and comparison",
+        "single stage vs two stage tendering UK",
+        "RICS tendering procedure arithmetic check",
+        "including JCT NEC4 terms in ITT"
+      ],
+      "ai_query_fanout": [
+        "What stages make up a compliant UK construction tender process from ITT to contract award?",
+        "How do you compare contractor tender returns on a true like-for-like basis?",
+        "Why must the full JCT 2024 or NEC4 contract particulars be included inside the ITT pack?",
+        "When should UK employers use two-stage tendering instead of single-stage competitive tendering?",
+        "What red flags show an abnormally low or front-loaded construction tender?"
+      ],
+      "search_intent": "commercial_investigation",
+      "content_type_profile": "main_service_page",
+      "recommended_title": "Employer Construction Tender Process & Bid Evaluation UK",
+      "recommended_meta_description": "Run transparent UK construction tenders for employers and developers. ITT packs with JCT/NEC4 terms, like-for-like bid normalisation, and tender reports.",
+      "recommended_h1": "Client-Side Construction Tender Process Management",
+      "target_word_count": 1950,
+      "bluf_answer_first": "An employer-led UK construction tender process delivers comparable bids and an executable JCT 2024 or NEC4 contract without post-award surprises. By issuing complete Employer's Requirements, standardised pricing schedules, and draft Contract Particulars in the ITT—then running arithmetical checks and arising analyses—clients avoid artificially low bids that trigger claims.",
+      "uk_statutory_and_contract_anchors": [
+        "RICS Guidance Note: Tendering Strategies (Single-Stage, Two-Stage, Negotiated)",
+        "JCT Tendering Practice Note 2017 / JCT 2024 Pre-Contract Alignment",
+        "Procurement Act 2023 (for UK public-sector / contracting-authority tenders)",
+        "RICS NRM1 & NRM2 standardised elemental cost and BoQ pricing structure"
+      ],
+      "information_gain_hooks": [
+        "Single-Stage vs Two-Stage Tendering Comparison Table (Speed, Design Maturity, Price Certainty, Variation Risk)",
+        "Employer ITT Pack Completeness Checklist (Form of Tender, ERs, Pricing Doc, Draft JCT/NEC4 Particulars, Site Info)",
+        "Bid Normalisation & Unbalanced-Rate Detection Guide (Prelims check, front-loading, exclusions audit)",
+        "Interactive Tool Embeds: /tools/cost-plan and /tools/contract-finder"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/contract-management",
+        "sibling_spokes": [
+          "/services/contract-management/tender-service",
+          "/services/contract-management/pre-contract-phase",
+          "/services/contract-management/contract-types-and-forms",
+          "/services/contract-management/contract-implementation"
+        ],
+        "bound_guides": [
+          "/guides/jct-contracts-explained",
+          "/guides/nec-contracts-explained"
+        ],
+        "bound_tools": [
+          "/tools/cost-plan",
+          "/tools/contract-finder"
+        ],
+        "cross_silo_escalation": [
+          "/services/quantity-surveying/tender-award-recommendation"
+        ],
+        "cannibalization_action": "Reposition exclusively for Employer/Client-side ITT administration and bid comparison; cross-link contractor bid-preparation enquiries to /tender-service and formal QS award recommendation reports to /services/quantity-surveying/tender-award-recommendation."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Resolve cannibalization with /tender-service by focusing 100% on Employer/Client-side tender administration, like-for-like pricing comparison, and contract-ready ITT packs.",
+        "first_party_evidence": [
+          "Follow RICS Tendering Strategies and JCT Tendering Practice Note error-correction principles for fair bid comparison.",
+          "Require full JCT 2024 or NEC4 Contract Data/Particulars inside the ITT so qualifications are surfaced before award.",
+          "Bind /tools/cost-plan and /tools/contract-finder for pre-tender budget and form alignment."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Tender Process | Costs & Contracts",
+        "title_after": "Employer Construction Tender Process & Bid Evaluation UK",
+        "meta_before": "A construction tender should give you prices you can compare and a contract you can sign.",
+        "meta_after": "Run transparent UK construction tenders for employers and developers. ITT packs with JCT/NEC4 terms, like-for-like bid normalisation, and tender reports.",
+        "h1_before": "Tender process",
+        "h1_after": "Client-Side Construction Tender Process Management",
+        "why_improved": "Resolves tender-process vs tender-service collision by targeting Employer ITT packs, like-for-like normalisation, and RICS/Procurement Act 2023 controls.",
+        "competitor_reference_url": "https://www.cm-contracts.co.uk/",
+        "competitor_word_count": 855
+      }
+    },
+    {
+      "url_path": "/services/contract-management/tender-service",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management/tender-service",
+      "page_role": "commercial_subservice",
+      "dev_status": "live_unpublished_dev",
+      "live_audit_summary": {
+        "word_count": 1448,
+        "current_title": "Tender Service | Costs & Contracts",
+        "current_meta_description": "Our tender service is for contractors and subcontractors preparing a bid.",
+        "current_h1": "Tender service",
+        "h2_count": 15,
+        "h3_count": 9,
+        "same_silo_links": 15,
+        "cross_silo_links": 27,
+        "current_schema_types": [
+          "Answer",
+          "BreadcrumbList",
+          "Country",
+          "CreativeWork",
+          "EntryPoint",
+          "FAQPage",
+          "ListItem",
+          "Organization",
+          "Question",
+          "SearchAction",
+          "Service",
+          "Thing",
+          "WebPage",
+          "WebSite"
+        ],
+        "audit_findings": [
+          "Title too short (34 chars) and meta description severely under-length (73 chars)",
+          "Direct keyword collision with /services/contract-management/tender-process",
+          "Deprecated FAQPage schema present",
+          "l4_909_depth_passed is false (fact_signals 2, single_sentence_section_ratio 0.5)",
+          "0 HTML tables and 5/5 images missing alt"
+        ]
+      },
+      "primary_keyword": "contractor tender review and bid qualification service UK",
+      "secondary_keywords": [
+        "subcontractor bid contract review UK",
+        "construction tender qualification schedule",
+        "JCT amendment and NEC4 Z-clause tender check",
+        "bid or no-bid commercial risk assessment",
+        "contractor commercial estimating support UK"
+      ],
+      "ai_query_fanout": [
+        "What contractual traps should contractors and subcontractors check before submitting a UK tender?",
+        "How do you write commercial tender qualifications without getting your bid disqualified?",
+        "Which JCT Schedule of Amendments or NEC4 Z-clauses justify a bid/no-bid walk-away?",
+        "What pre-tender clarification questions protect margin on design responsibility and ground risk?",
+        "How do subcontractors check payment terms and set-off clauses during bidding?"
+      ],
+      "search_intent": "transactional",
+      "content_type_profile": "landing_page_sales",
+      "recommended_title": "Contractor Tender Review & Bid Qualification Service UK",
+      "recommended_meta_description": "Commercial tender support for UK contractors and subcontractors. Spot toxic JCT amendments and NEC4 Z-clauses, price risk fairly, and qualify bids cleanly.",
+      "recommended_h1": "Contractor & Subcontractor Tender Support Service",
+      "target_word_count": 1800,
+      "bluf_answer_first": "A contractor tender review service protects bid margin before you commit to a binding price. By auditing ITT documents for onerous JCT Schedules of Amendments, shortened NEC4 Z-clause time bars, transferred ground/design risk, and extended payment terms, contractors can raise targeted tender queries and draft clean commercial qualifications.",
+      "uk_statutory_and_contract_anchors": [
+        "JCT 2024 & Bespoke Subcontract Amendments (design fitness-for-purpose, single-point liability, cap exclusions)",
+        "NEC4 Z-Clauses & Subcontract (ECS) Time-Bar Shortening Audits",
+        "HGCRA 1996 s.110 (Compliance check on subcontract payment cycles and conditional payment bans)",
+        "Building Safety Act 2022 Higher-Risk Building liability & extended limitation periods (Defective Premises Act)"
+      ],
+      "information_gain_hooks": [
+        "Bid / No-Bid Contract Risk Scorecard Table (Red-Flag Amendments, Ground Risk, Design Liability, LAD Caps, Payment Terms)",
+        "Commercial Tender Qualification Template (Clause Reference, Risk Trigger, Proposed Pricing Exclusion / Alternative)",
+        "Top 10 Pre-Tender Clarification Questions to Submit Before Closing Date",
+        "Interactive Tool Embeds: /tools/job-margin and /tools/contract-finder"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/contract-management",
+        "sibling_spokes": [
+          "/services/contract-management/tender-process",
+          "/services/contract-management/pre-contract-phase",
+          "/services/contract-management/jct-2024-contract-advisory",
+          "/services/contract-management/nec4-contract-management-and-compensation-events"
+        ],
+        "bound_guides": [
+          "/guides/contractor-not-paying-subcontractor",
+          "/guides/nec4-clause-61-3-time-bar-explained"
+        ],
+        "bound_tools": [
+          "/tools/job-margin",
+          "/tools/contract-finder"
+        ],
+        "cross_silo_escalation": [
+          "/services/quantity-surveying/tender-documentation"
+        ],
+        "cannibalization_action": "Reposition exclusively for Contractor & Subcontractor bid preparation, contract risk tagging, and commercial qualifications; clearly link Employer-side ITT administration to /tender-process."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Resolve cannibalization with /tender-process by dedicating this page 100% to contractor/subcontractor bid risk screening, Z-clause spotting, and commercial qualification drafting.",
+        "first_party_evidence": [
+          "Identify specific UK tender red flags: NEC4 Z-clause time-bar reductions, uncapped LADs, fitness-for-purpose design warranties, and HGCRA-non-compliant payment clauses.",
+          "Provide structured bid/no-bid scoring and commercial qualification phrasing that preserves bid compliance.",
+          "Bind /tools/job-margin and /tools/contract-finder for pre-submission margin and form checks."
+        ]
+      },
+      "improvement_vs_existing": {
+        "title_before": "Tender Service | Costs & Contracts",
+        "title_after": "Contractor Tender Review & Bid Qualification Service UK",
+        "meta_before": "Our tender service is for contractors and subcontractors preparing a bid.",
+        "meta_after": "Commercial tender support for UK contractors and subcontractors. Spot toxic JCT amendments and NEC4 Z-clauses, price risk fairly, and qualify bids cleanly.",
+        "h1_before": "Tender service",
+        "h1_after": "Contractor & Subcontractor Tender Support Service",
+        "why_improved": "Resolves collision with tender-process by targeting Contractor/Subcontractor bid risk scoring, Z-clause checks, and commercial qualifications.",
+        "competitor_reference_url": "https://www.contract-svcs.co.uk/about-us",
+        "competitor_word_count": 664
+      }
+    },
+    {
+      "url_path": "/services/contract-management/jct-2024-contract-advisory",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management/jct-2024-contract-advisory",
+      "page_role": "planned_money_spoke",
+      "dev_status": "planned_gap",
+      "live_audit_summary": {
+        "word_count": null,
+        "current_title": null,
+        "current_meta_description": null,
+        "current_h1": null,
+        "h2_count": null,
+        "h3_count": null,
+        "same_silo_links": 0,
+        "cross_silo_links": 0,
+        "current_schema_types": [],
+        "audit_findings": [
+          "not yet built"
+        ]
+      },
+      "primary_keyword": "JCT 2024 contract advisory consultant UK",
+      "secondary_keywords": [
+        "JCT Design and Build 2024 commercial advice",
+        "JCT 2024 vs JCT 2016 changes consultant",
+        "JCT Target Cost Contract 2024 advisory",
+        "JCT 2024 Building Safety Act compliance",
+        "JCT 2024 collaborative working and CIGA 2020"
+      ],
+      "ai_query_fanout": [
+        "What are the major commercial changes in JCT 2024 compared to JCT 2016?",
+        "How does JCT 2024 incorporate Building Safety Act 2022 Principal Designer and Principal Contractor duties?",
+        "How does the shortened 8-week Extension of Time decision period work in JCT 2024?",
+        "What new Relevant Events and Relevant Matters were added in JCT Design and Build 2024?",
+        "When should UK projects use the new JCT Target Cost Contract (TCC 2024)?"
+      ],
+      "search_intent": "transactional",
+      "content_type_profile": "main_service_page",
+      "recommended_title": "JCT 2024 Contract Advisory UK | D&B, SBC, IC & Target Cost",
+      "recommended_meta_description": "Specialist UK JCT 2024 advisory across D&B, SBC, IC, and Target Cost Contract. Navigate BSA 2022 duties, 8-week EOTs, CIGA 2020 insolvency, and amendments.",
+      "recommended_h1": "JCT 2024 Contract Advisory & Administration",
+      "target_word_count": 2600,
+      "bluf_answer_first": "JCT 2024 modernises UK building contracts with mandatory collaborative working obligations, Building Safety Act 2022 dutyholder provisions, electronic notices, expanded CIGA 2020 insolvency triggers, and an 8-week Extension of Time assessment period. Specialist JCT 2024 advisory aligns Schedules of Amendments, valuations, and notices across D&B, SBC, IC, and Target Cost.",
+      "uk_statutory_and_contract_anchors": [
+        "JCT 2024 Suite (Design and Build 2024, Standard Building Contract 2024, Intermediate 2024, Target Cost Contract 2024)",
+        "JCT 2024 Article 3 / Clause 2.1 Collaborative Working, Sustainable Development & Environmental Considerations",
+        "Building Safety Act 2022 & CDM 2015 integrated dutyholder articles in JCT 2024",
+        "Corporate Insolvency and Governance Act 2020 (Part A1 Moratorium & Part 26A Restructuring Plan in Clause 8.1)",
+        "JCT 2024 Clause 2.28 (8-week EOT assessment) & Expanded Relevant Events / Relevant Matters (epidemics, statutory power changes)"
+      ],
+      "information_gain_hooks": [
+        "JCT 2016 vs JCT 2024 Side-by-Side Commercial Change Table (EOT 12w->8w, CIGA 2020, BSA 2022, Electronic Notices, Target Cost)",
+        "JCT 2024 Form Selector Matrix (DB 2024 vs SBC 2024 vs IC 2024 vs TCC 2024)",
+        "Schedule of Amendments Red-Flag Audit Checklist for Employers & Contractors",
+        "Interactive Tool Embeds: /tools/contract-finder and /tools/higher-risk-building"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/contract-management",
+        "sibling_spokes": [
+          "/services/contract-management/contract-types-and-forms",
+          "/services/contract-management/contract-administration",
+          "/services/contract-management/extension-of-time-and-loss-and-expense-claims",
+          "/services/contract-management/contract-termination-and-insolvency-advisory"
+        ],
+        "bound_guides": [
+          "/guides/jct-2024-vs-jct-2016-key-changes",
+          "/guides/jct-contracts-explained"
+        ],
+        "bound_tools": [
+          "/tools/contract-finder",
+          "/tools/higher-risk-building"
+        ],
+        "cross_silo_escalation": [
+          "/services/project-management/employer-s-agent-services"
+        ],
+        "cannibalization_action": "Primary Tier 1 money spoke for all JCT 2024 suite advisory; /contract-types-and-forms links down to this page for JCT-specific instruction rather than competing."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Capture high-intent UK searches for JCT 2024 commercial advisory, contract updates, Target Cost Contract setup, and Schedule of Amendments reviews.",
+        "first_party_evidence": [
+          "Detail exact JCT 2024 structural shifts: 12-week to 8-week EOT assessment window, CIGA 2020 Clause 8.1 triggers, and Building Safety Act dutyholder articles.",
+          "Explain practical commercial effects of the new JCT Target Cost Contract (TCC 2024) pain/gain share mechanics.",
+          "Bind /tools/contract-finder and /tools/higher-risk-building alongside /guides/jct-2024-vs-jct-2016-key-changes."
+        ]
+      },
+      "improvement_vs_existing": {
+        "gap_type": "new_service_or_topic_expansion",
+        "competitor_evidence_url": "https://www.ashfords.co.uk/insights/articles/jct-design-build-contract-2024-released-a-summary-guide-for-employers-and-contractors",
+        "why_added": "High-intent UK commercial gap for dedicated JCT 2024 advisory (DB, SBC, IC, Target Cost 2024, BSA 2022, CIGA 2020, 8-week EOT) not served as a standalone spoke."
+      }
+    },
+    {
+      "url_path": "/services/contract-management/nec4-contract-management-and-compensation-events",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management/nec4-contract-management-and-compensation-events",
+      "page_role": "planned_money_spoke",
+      "dev_status": "planned_gap",
+      "live_audit_summary": {
+        "word_count": null,
+        "current_title": null,
+        "current_meta_description": null,
+        "current_h1": null,
+        "h2_count": null,
+        "h3_count": null,
+        "same_silo_links": 0,
+        "cross_silo_links": 0,
+        "current_schema_types": [],
+        "audit_findings": [
+          "not yet built"
+        ]
+      },
+      "primary_keyword": "NEC4 compensation event consultant UK",
+      "secondary_keywords": [
+        "NEC4 ECC Options A B C D E management",
+        "NEC4 clause 61.3 eight week time bar advice",
+        "NEC4 Defined Cost and Fee quotations UK",
+        "NEC4 early warning and CE administration",
+        "NEC4 disallowed cost audit consultant"
+      ],
+      "ai_query_fanout": [
+        "How does NEC4 Clause 61.3's 8-week time bar work and when does the exception for PM instructions apply?",
+        "How are Compensation Events priced under NEC4 Options A, B, C, D, and E using Defined Cost?",
+        "Why must NEC4 communications be issued separately under Clause 13.7 rather than inside emails or minutes?",
+        "What are the deemed acceptance triggers under NEC4 Clauses 61.4, 62.6, and 64.4?",
+        "How do employers use Z-clauses to amend NEC4 notice windows and Disallowed Cost?"
+      ],
+      "search_intent": "transactional",
+      "content_type_profile": "main_service_page",
+      "recommended_title": "NEC4 Contract Management & Compensation Event Consultant UK",
+      "recommended_meta_description": "Specialist NEC4 ECC Options A-E commercial management. Protect against Cl.61.3 8-week time bars, price Defined Cost quotations, and manage CEMAR workflows.",
+      "recommended_h1": "NEC4 Contract Management & Compensation Events",
+      "target_word_count": 2800,
+      "bluf_answer_first": "NEC4 ECC management depends on strict notice compliance, prospective Defined Cost pricing, and live Accepted Programme updates across Options A–E. Under Clause 61.3, contractors lose all time and cost entitlement if a non-PM-instructed compensation event is not notified as a standalone Clause 13.7 notice within eight weeks of awareness.",
+      "uk_statutory_and_contract_anchors": [
+        "NEC4 ECC Main Options A, B, C, D, and E (Schedule of Cost Components & Short Schedule of Cost Components)",
+        "NEC4 ECC Clause 13.7 (Standalone communications rule) & Clause 15 (Early Warning Register)",
+        "NEC4 ECC Clause 60.1 (21 Compensation Events) & Clause 61.1 vs Clause 61.3 (PM instruction exception vs 8-week time bar)",
+        "NEC4 ECC Clauses 61.4, 62.3, 62.6, 63.1, 64.4 (Quotation assessment, dividing date, and deemed acceptance)",
+        "NEC4 ECC Option W2 (UK statutory dispute resolution via Senior Representatives and Adjudication)"
+      ],
+      "information_gain_hooks": [
+        "NEC4 Options A-E Commercial Mechanics Table (Pricing Basis, Risk Share, Defined Cost Schedule, CE Impact)",
+        "NEC4 Clause 61-65 Compensation Event Workflow & Strict Timescales Table (8w Cl.61.3 -> 1w Cl.61.4 -> 3w Cl.62.3 -> 2w Cl.62.6)",
+        "Clause 61.3 Time-Bar Survival & Z-Clause Audit Checklist",
+        "Interactive Tool Embeds: /tools/compensation-event and /tools/contract-finder"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/contract-management",
+        "sibling_spokes": [
+          "/services/contract-management/programme-and-delay-management",
+          "/services/contract-management/cost-control-and-variation-management",
+          "/services/contract-management/contract-types-and-forms",
+          "/services/contract-management/contract-administration"
+        ],
+        "bound_guides": [
+          "/guides/nec4-clause-61-3-time-bar-explained",
+          "/guides/nec-contracts-explained"
+        ],
+        "bound_tools": [
+          "/tools/compensation-event",
+          "/tools/contract-finder"
+        ],
+        "cross_silo_escalation": [
+          "/services/dispute-resolution/claims-management"
+        ],
+        "cannibalization_action": "Primary Tier 1 money spoke for NEC4 ECC/PSC advisory, Options A-E commercial mechanics, and Clause 61.3/62/63 Compensation Event execution."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Capture high-intent NEC4 PM, Contractor QS, and Subcontractor searches for Compensation Event pricing, Clause 61.3 time-bar protection, and Options A-E governance.",
+        "first_party_evidence": [
+          "Map the exact NEC4 Clauses 61.1-65.2 timeline including the 8-week Clause 61.3 bar, Clause 13.7 standalone notice rule, and PM-instruction exception.",
+          "Contrast Options A/B (Short Schedule of Cost Components) against Options C/D/E (Schedule of Cost Components & Disallowed Cost).",
+          "Embed /tools/compensation-event directly for live deadline and quotation workflow calculation."
+        ]
+      },
+      "improvement_vs_existing": {
+        "gap_type": "new_service_or_topic_expansion",
+        "competitor_evidence_url": "https://danielcms.co.uk/",
+        "why_added": "High-intent UK NEC4 ECC Options A-E & Clause 61.3 8-week time-bar commercial advisory gap evidenced by top-ranking NEC4 specialists."
+      }
+    },
+    {
+      "url_path": "/services/contract-management/extension-of-time-and-loss-and-expense-claims",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management/extension-of-time-and-loss-and-expense-claims",
+      "page_role": "planned_money_spoke",
+      "dev_status": "planned_gap",
+      "live_audit_summary": {
+        "word_count": null,
+        "current_title": null,
+        "current_meta_description": null,
+        "current_h1": null,
+        "h2_count": null,
+        "h3_count": null,
+        "same_silo_links": 0,
+        "cross_silo_links": 0,
+        "current_schema_types": [],
+        "audit_findings": [
+          "not yet built"
+        ]
+      },
+      "primary_keyword": "extension of time and loss and expense claim consultant UK",
+      "secondary_keywords": [
+        "JCT relevant events and relevant matters claim",
+        "construction prolongation and disruption claim UK",
+        "forensic delay analysis EOT defence",
+        "liquidated damages relief extension of time",
+        "Hudson and Emden formula head office overheads"
+      ],
+      "ai_query_fanout": [
+        "Why does an Extension of Time under JCT not automatically grant Loss and Expense?",
+        "How do you substantiate prolongation, thickening, and disruption costs in a UK construction claim?",
+        "What is the difference between Relevant Events and Relevant Matters in JCT 2024?",
+        "How do contractors defeat Liquidated and Ascertained Damages (LADs) using critical path delay analysis?",
+        "When can Hudson, Emden, or Eichleay formulae be used for unabsorbed head office overheads in England and Wales?"
+      ],
+      "search_intent": "urgent_dispute",
+      "content_type_profile": "landing_page_sales",
+      "recommended_title": "Extension of Time & Loss and Expense Claim Consultants UK",
+      "recommended_meta_description": "Substantiate or defend Extension of Time and Loss & Expense claims under JCT 2024 and NEC4. Critical path delay analysis, prolongation quantum, LAD relief.",
+      "recommended_h1": "Extension of Time & Loss and Expense Claims",
+      "target_word_count": 2600,
+      "bluf_answer_first": "Under UK JCT contracts, proving an Extension of Time via a Relevant Event relieves Liquidated Damages, whereas recovering money requires separately proving a Relevant Matter causes actual Loss and Expense. Combining SCL Protocol critical path delay analysis with auditable prolongation and disruption records turns disputed claims into recoverable settlements.",
+      "uk_statutory_and_contract_anchors": [
+        "JCT 2024 Clauses 2.26-2.29 (Relevant Events & 8-week EOT assessment) & Clauses 4.19-4.23 (Relevant Matters & Loss and Expense)",
+        "NEC4 ECC Clause 60.1 & Clause 63.5 (Combined time and Defined Cost assessment against Accepted Programme)",
+        "Society of Construction Law (SCL) Delay and Disruption Protocol 2nd Ed. (Concurrent Delay, Prolongation, Head Office Overheads)",
+        "Walter Lilly & Co Ltd v Mackay [2012] EWHC 1773 (TCC) & Adyard Abu Dhabi v SD Marine Services (cause, effect & global claim limits)"
+      ],
+      "information_gain_hooks": [
+        "JCT Time vs Money Separation Table: Relevant Events (LAD Relief Only) vs Relevant Matters (Prolongation & Disruption Recovery)",
+        "Quantum Substantiation Evidence Matrix (Site Prelims, Staff Time, Plant Hire, Subcontractor Claims, Measured Mile Disruption, Overheads)",
+        "EOT Claim & Defence Submission Structure (Liability -> Causation/Critical Path -> Quantum -> Statutory Compliance)",
+        "Interactive Tool Embeds: /tools/compensation-event and /tools/adjudication-dates"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/contract-management",
+        "sibling_spokes": [
+          "/services/contract-management/programme-and-delay-management",
+          "/services/contract-management/jct-2024-contract-advisory",
+          "/services/contract-management/nec4-contract-management-and-compensation-events",
+          "/services/contract-management/adverse-cost-management"
+        ],
+        "bound_guides": [
+          "/guides/extension-of-time-and-loss-and-expense",
+          "/guides/quantum-and-delay-evidence-checklist"
+        ],
+        "bound_tools": [
+          "/tools/compensation-event",
+          "/tools/adjudication-dates"
+        ],
+        "cross_silo_escalation": [
+          "/services/dispute-resolution/claims-management"
+        ],
+        "cannibalization_action": "Own high-intent EOT and Loss & Expense claim preparation and employer defence; differentiate from live programme governance (/programme-and-delay-management) and escalate formal adjudication claim bundles to /services/dispute-resolution/claims-management."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Win urgent claim-compilation and claim-defence mandates from contractors facing LADs or employers facing inflated prolongation claims.",
+        "first_party_evidence": [
+          "Contrast JCT's split between Relevant Events (time) and Relevant Matters (money) against NEC4's unified Compensation Event model.",
+          "Cite Walter Lilly v Mackay and SCL Delay Protocol (2nd Ed.) standards for causation, concurrent delay, and prolongation quantum.",
+          "Provide a granular quantum evidence checklist paired with /guides/extension-of-time-and-loss-and-expense."
+        ]
+      },
+      "improvement_vs_existing": {
+        "gap_type": "new_service_or_topic_expansion",
+        "competitor_evidence_url": "https://www.volarex.co.uk/post/how-to-estimate-construction-project-losses-in-the-uk",
+        "why_added": "High-urgency EOT & Loss & Expense claim preparation/defence spoke separating JCT Relevant Events/Matters from NEC4 Compensation Events."
+      }
+    },
+    {
+      "url_path": "/services/contract-management/contract-termination-and-insolvency-advisory",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management/contract-termination-and-insolvency-advisory",
+      "page_role": "planned_money_spoke",
+      "dev_status": "planned_gap",
+      "live_audit_summary": {
+        "word_count": null,
+        "current_title": null,
+        "current_meta_description": null,
+        "current_h1": null,
+        "h2_count": null,
+        "h3_count": null,
+        "same_silo_links": 0,
+        "cross_silo_links": 0,
+        "current_schema_types": [],
+        "audit_findings": [
+          "not yet built"
+        ]
+      },
+      "primary_keyword": "construction contract termination and insolvency advice UK",
+      "secondary_keywords": [
+        "JCT 2024 clause 8 termination for insolvency",
+        "contractor insolvency site security and step-in UK",
+        "CIGA 2020 construction moratorium termination",
+        "wrongful termination repudiatory breach construction",
+        "post-termination final account JCT NEC4"
+      ],
+      "ai_query_fanout": [
+        "How do you terminate a JCT 2024 building contract safely without committing repudiatory breach?",
+        "What did JCT 2024 Clause 8.1 add for CIGA 2020 Part A1 moratoriums and Part 26A restructuring plans?",
+        "What immediate steps must an employer take to secure the site, design IP, and subcontractors if a contractor enters administration?",
+        "What is the difference between JCT Default Notice two-stage termination and immediate Insolvency termination?",
+        "How does post-termination accounting and payment suspension work under JCT Section 8 and NEC4 Clause 90-93?"
+      ],
+      "search_intent": "urgent_dispute",
+      "content_type_profile": "landing_page_sales",
+      "recommended_title": "Construction Contract Termination & Insolvency Advice UK",
+      "recommended_meta_description": "Urgent UK commercial advice on JCT 2024 & NEC4 termination and contractor insolvency. CIGA 2020 checks, two-stage notices, site security, and final accounts.",
+      "recommended_h1": "Construction Contract Termination & Insolvency Advisory",
+      "target_word_count": 2400,
+      "bluf_answer_first": "Terminating a UK construction contract wrongly risks repudiatory breach and severe damages. Under JCT 2024 Section 8, default termination requires a strict two-stage Default Notice and cure period, whereas formal insolvency—now expanded for CIGA 2020 Part A1 moratoriums and Part 26A plans—permits immediate termination, suspending payments until post-termination completion accounting.",
+      "uk_statutory_and_contract_anchors": [
+        "JCT 2024 Section 8 (Clauses 8.1-8.12: CIGA 2020 expanded insolvency definition, Default Notice cure periods, payment suspension)",
+        "Corporate Insolvency and Governance Act 2020 (Part A1 Moratorium & Part 26A Restructuring Plans)",
+        "NEC4 ECC Clauses 90-93 (Termination Table, Reasons R1-R21, Procedures P1-P4, Amounts Due A1-A4)",
+        "Insolvency Act 1986 & HGCRA 1996 s.111(10) (statutory insolvency exception to Pay Less Notice obligations where contract provides)"
+      ],
+      "information_gain_hooks": [
+        "Termination Pathway Table: JCT Default Two-Stage Notice vs JCT Insolvency Immediate Notice vs NEC4 Reason R1-R21 Termination",
+        "Emergency 24-Hour Insolvency Action Checklist (Verify Gazette/Companies House Filing, Secure Site & Materials, Lock BIM/Design IP, Notify Funders & Insurers, Serve Notice Strictly per Clause 1.7)",
+        "Post-Termination Accounting Formula Comparison (Completion Cost + Direct Loss vs Contract Sum Balance)",
+        "Interactive Tool Embeds: /tools/adjudication-dates and /tools/valuation"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/contract-management",
+        "sibling_spokes": [
+          "/services/contract-management/jct-2024-contract-advisory",
+          "/services/contract-management/adverse-cost-management",
+          "/services/contract-management/dispute-resolution-and-change-control",
+          "/services/contract-management/post-contract-phase"
+        ],
+        "bound_guides": [
+          "/guides/jct-2024-vs-jct-2016-key-changes",
+          "/guides/final-account-in-construction"
+        ],
+        "bound_tools": [
+          "/tools/adjudication-dates",
+          "/tools/valuation"
+        ],
+        "cross_silo_escalation": [
+          "/services/dispute-resolution"
+        ],
+        "cannibalization_action": "Own high-urgency commercial termination, CIGA 2020 insolvency triage, site/IP preservation, and post-termination accounting; escalate formal solicitor litigation or adjudication defence to /services/dispute-resolution."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Capture emergency commercial enquiries when a main contractor or subcontractor shows distress or enters insolvency, guiding safe JCT 2024/NEC4 termination and completion cost accounting.",
+        "first_party_evidence": [
+          "Detail JCT 2024 Clause 8.1 alignment with CIGA 2020 Part A1 moratoriums and Part 26A restructuring plans.",
+          "Contrast two-stage default termination (Default Notice + cure period) with immediate insolvency termination and HGCRA s.111(10) payment suspension.",
+          "Include clear disclaimer and escalation boundary for specialist construction solicitor sign-off before serving termination notices."
+        ]
+      },
+      "improvement_vs_existing": {
+        "gap_type": "new_service_or_topic_expansion",
+        "competitor_evidence_url": "https://constructing-culture.co.uk/project-recovery/",
+        "why_added": "Urgent commercial gap covering JCT 2024 Clause 8 CIGA 2020 insolvency termination, two-stage Default Notices, and site/IP step-in protection."
+      }
+    },
+    {
+      "url_path": "/services/contract-management/letters-of-intent-drafting-and-cap-risk",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management/letters-of-intent-drafting-and-cap-risk",
+      "page_role": "planned_money_spoke",
+      "dev_status": "planned_gap",
+      "live_audit_summary": {
+        "word_count": null,
+        "current_title": null,
+        "current_meta_description": null,
+        "current_h1": null,
+        "h2_count": null,
+        "h3_count": null,
+        "same_silo_links": 0,
+        "cross_silo_links": 0,
+        "current_schema_types": [],
+        "audit_findings": [
+          "not yet built"
+        ]
+      },
+      "primary_keyword": "construction letter of intent drafting and cap risk UK",
+      "secondary_keywords": [
+        "letter of intent spend cap construction UK",
+        "Arcadis v AMEC letter of intent liability",
+        "JCT NEC4 letter of intent expiry risk",
+        "quantum meruit risk expired LOI construction",
+        "rolling letters of intent commercial danger"
+      ],
+      "ai_query_fanout": [
+        "What must a UK construction Letter of Intent include to cap spend and liability safely?",
+        "What did Arcadis v AMEC [2018] decide about liability caps in Letters of Intent?",
+        "What happens if work continues after a Letter of Intent spend cap or expiry date runs out?",
+        "How does an LOI transition retrospectively into a signed JCT 2024 or NEC4 contract?",
+        "Does the Construction Act 1996 statutory adjudication apply to a binding Letter of Intent?"
+      ],
+      "search_intent": "transactional",
+      "content_type_profile": "landing_page_sales",
+      "recommended_title": "Construction Letters of Intent | Drafting & Cap Risk UK",
+      "recommended_meta_description": "Protect UK builds starting on a Letter of Intent. Hard spend caps, liability limits, drop-dead dates, and clean transition into JCT 2024 or NEC4 contracts.",
+      "recommended_h1": "Construction Letters of Intent: Drafting & Cap Risk",
+      "target_word_count": 2000,
+      "bluf_answer_first": "A UK construction Letter of Intent authorises early works before main contract execution, but loose drafting risks accidental full contract formation, uncapped liability, or quantum meruit claims. Following RTS Flexible Systems and Arcadis v AMEC, safe LOIs enforce a hard spend cap, explicit liability cap, expiry date, and Construction Act compliance.",
+      "uk_statutory_and_contract_anchors": [
+        "RTS Flexible Systems Ltd v Molkerei Alois Muller GmbH [2010] UKSC 14 (unexecuted main contracts and subject-to-contract conduct)",
+        "Arcadis Consulting (UK) Ltd v AMEC (BSC) Ltd [2018] EWCA Civ 2222 (incorporation of liability caps under LOIs)",
+        "HGCRA 1996 s.104-108 (statutory payment and adjudication applicability to binding LOIs)",
+        "NEC4 Secondary Option X18 & JCT 2024 retrospective supersedence clauses"
+      ],
+      "information_gain_hooks": [
+        "LOI Essential Clauses Table: Authorised Scope, Hard Spend Cap, Liability Cap, Drop-Dead Date, Retrospective Supersedence, HGCRA Payment Schedule",
+        "Rolling LOI Danger Matrix (Cap Exhaustion, Scope Creep, Expired Date Quantum Meruit Exposure)",
+        "Pre-Issue Commercial Sign-Off Checklist (Insurances, Design Ownership, Formal Contract Engrossment Deadline)",
+        "Interactive Tool Embeds: /tools/contract-finder and /tools/risk-allowance"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/contract-management",
+        "sibling_spokes": [
+          "/services/contract-management/pre-contract-phase",
+          "/services/contract-management/schedule-of-amendments-and-z-clauses-review",
+          "/services/contract-management/contract-implementation",
+          "/services/contract-management/jct-2024-contract-advisory"
+        ],
+        "bound_guides": [
+          "/guides/jct-contracts-explained",
+          "/guides/nec-contracts-explained"
+        ],
+        "bound_tools": [
+          "/tools/contract-finder",
+          "/tools/risk-allowance"
+        ],
+        "cross_silo_escalation": [
+          "/services/dispute-resolution"
+        ],
+        "cannibalization_action": "Own transactional LOI drafting, spend/liability caps, and expired-LOI rescue; keep broad pre-signing procurement on /pre-contract-phase."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Capture urgent employer and contractor requests to draft, review, or regularise Letters of Intent before spend caps or expiry dates fail.",
+        "first_party_evidence": [
+          "Cite RTS Flexible Systems [2010] UKSC 14 and Arcadis v AMEC [2018] EWCA Civ 2222 on LOI contract formation and liability caps.",
+          "Include explicit JCT 2024 and NEC4 X18 interface terms so retrospective contract execution leaves zero coverage gap.",
+          "Bind /tools/contract-finder and /tools/risk-allowance for pre-execution exposure checks."
+        ]
+      },
+      "improvement_vs_existing": {
+        "gap_type": "new_service_or_topic_expansion",
+        "competitor_evidence_url": "https://www.fenwickelliott.com/knowledge-hub/insight/issue-69/",
+        "why_added": "Wave 2 commercial expansion capturing high-intent UK LOI drafting, cap exhaustion, and Arcadis/RTS risk queries."
+      }
+    },
+    {
+      "url_path": "/services/contract-management/schedule-of-amendments-and-z-clauses-review",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management/schedule-of-amendments-and-z-clauses-review",
+      "page_role": "planned_money_spoke",
+      "dev_status": "planned_gap",
+      "live_audit_summary": {
+        "word_count": null,
+        "current_title": null,
+        "current_meta_description": null,
+        "current_h1": null,
+        "h2_count": null,
+        "h3_count": null,
+        "same_silo_links": 0,
+        "cross_silo_links": 0,
+        "current_schema_types": [],
+        "audit_findings": [
+          "not yet built"
+        ]
+      },
+      "primary_keyword": "JCT schedule of amendments and NEC4 Z clauses review UK",
+      "secondary_keywords": [
+        "NEC4 Z clause risk review UK",
+        "JCT bespoke amendments red flag audit",
+        "construction contract review before signing UK",
+        "fitness for purpose PII trap JCT NEC4",
+        "condition precedent time bar Z clause"
+      ],
+      "ai_query_fanout": [
+        "What are the most dangerous JCT Schedule of Amendments clauses for UK contractors?",
+        "How do NEC4 Z clauses alter Clause 61.3 time bars, Disallowed Cost, and liability caps?",
+        "Why do fitness-for-purpose amendments invalidate Professional Indemnity Insurance?",
+        "How do bespoke concurrency and site-condition clauses shift risk before signing?",
+        "What does a commercial pre-signing contract amendment review deliver?"
+      ],
+      "search_intent": "transactional",
+      "content_type_profile": "main_service_page",
+      "recommended_title": "JCT Schedule of Amendments & NEC4 Z-Clause Review UK",
+      "recommended_meta_description": "Pre-signing commercial audit of JCT Schedules of Amendments and NEC4 Z clauses in the UK. Spot time bars, fitness-for-purpose traps, and hidden risk shifts.",
+      "recommended_h1": "JCT Schedule of Amendments & NEC4 Z-Clause Review",
+      "target_word_count": 2200,
+      "bluf_answer_first": "Employers routinely modify balanced standard forms via JCT Schedules of Amendments and NEC4 Secondary Option Z clauses. A pre-signing commercial review flags condition-precedent time bars, restricted Relevant Events, fitness-for-purpose design warranties threatening PI insurance, and bespoke Disallowed Cost rules before you price or execute the contract.",
+      "uk_statutory_and_contract_anchors": [
+        "JCT 2024 Schedule of Amendments (Clause 2.26 Relevant Events, concurrency, design liability, Clause 2.17)",
+        "NEC4 Secondary Option Z (amendments to Clauses 11.2, 60.1(12) physical conditions, 61.3 time bars, 80-84 indemnities)",
+        "Unfair Contract Terms Act 1977 (standard terms & exclusion clause reasonableness)",
+        "Building Safety Act 2022 & Defective Premises Act 1972 (15/30-year limitation and Gateway risk shifts)"
+      ],
+      "information_gain_hooks": [
+        "Amendment Risk Matrix Table: Clause Type (Time Bar, Concurrency, Ground Risk, Fitness for Purpose, Payment/Set-Off, BSA 2022) with Red-Flag Text and Commercial Counter-Drafting",
+        "PII & CAR Insurance Compatibility Check (Reasonable Skill & Care vs Fitness for Purpose)",
+        "48-Hour Contract Red-Flag Traffic-Light Report Sample",
+        "Interactive Tool Embeds: /tools/contract-finder and /tools/risk-allowance"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/contract-management",
+        "sibling_spokes": [
+          "/services/contract-management/pre-contract-phase",
+          "/services/contract-management/jct-2024-contract-advisory",
+          "/services/contract-management/nec4-contract-management-and-compensation-events",
+          "/services/contract-management/subcontract-flow-down-and-back-to-back-terms"
+        ],
+        "bound_guides": [
+          "/guides/jct-2024-vs-jct-2016-key-changes",
+          "/guides/nec4-clause-61-3-time-bar-explained"
+        ],
+        "bound_tools": [
+          "/tools/contract-finder",
+          "/tools/risk-allowance"
+        ],
+        "cross_silo_escalation": [
+          "/services/risk-management"
+        ],
+        "cannibalization_action": "Own bespoke JCT amendment and NEC4 Z-clause commercial audits; cross-link contractor tender-stage pricing to /tender-service."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Convert pre-execution review requests from contractors, subcontractors, and developers needing fast, commercial red-flag markups on amended JCT and NEC4 contracts.",
+        "first_party_evidence": [
+          "Catalogue specific UK amendment traps: shortened NEC4 Cl.61.3 windows, bespoke concurrency bans, and fitness-for-purpose PII exclusions.",
+          "Include Order of Precedence and internal contradiction checks between Z clauses and Core Clauses.",
+          "Pair with /tools/contract-finder and /tools/risk-allowance for risk-pricing calibration."
+        ]
+      },
+      "improvement_vs_existing": {
+        "gap_type": "new_service_or_topic_expansion",
+        "competitor_evidence_url": "https://ww3.rics.org/uk/en/journals/construction-journal/z-clause-nec-amendments-increase-contract-risks.html",
+        "why_added": "Wave 2 expansion capturing high-intent UK pre-signing review queries for JCT Schedules of Amendments and NEC4 Z clauses."
+      }
+    },
+    {
+      "url_path": "/services/contract-management/subcontract-flow-down-and-back-to-back-terms",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management/subcontract-flow-down-and-back-to-back-terms",
+      "page_role": "planned_money_spoke",
+      "dev_status": "planned_gap",
+      "live_audit_summary": {
+        "word_count": null,
+        "current_title": null,
+        "current_meta_description": null,
+        "current_h1": null,
+        "h2_count": null,
+        "h3_count": null,
+        "same_silo_links": 0,
+        "cross_silo_links": 0,
+        "current_schema_types": [],
+        "audit_findings": [
+          "not yet built"
+        ]
+      },
+      "primary_keyword": "back to back subcontract flow down terms UK construction",
+      "secondary_keywords": [
+        "JCT DBSub and SBCSub back to back drafting",
+        "NEC4 ECS 7 week compensation event flow down",
+        "subcontract pay when paid ban HGCRA 1996",
+        "staggered payment notice timetable subcontract",
+        "main contractor supply chain risk flow down UK"
+      ],
+      "ai_query_fanout": [
+        "How do you draft legally compliant back-to-back subcontracts under JCT 2024 and NEC4 ECS?",
+        "Why are pay-when-paid and pay-when-certified clauses void under the Construction Act 1996?",
+        "How do staggered payment timetables protect main contractors without breaching HGCRA s.110?",
+        "Why does NEC4 ECS reduce the Clause 61.3 Compensation Event window from 8 weeks to 7 weeks?",
+        "What happens if a main contractor fails to pass bespoke main-contract amendments down to subcontractors?"
+      ],
+      "search_intent": "commercial_investigation",
+      "content_type_profile": "technical_deep_dive",
+      "recommended_title": "Back-to-Back Subcontract Flow-Down Terms UK | JCT & NEC4",
+      "recommended_meta_description": "Align UK subcontracts cleanly with JCT 2024 and NEC4 main contracts. Staggered payment schedules, 7-week NEC4 ECS notice windows, and HGCRA s.110 compliance.",
+      "recommended_h1": "Subcontract Flow-Down & Back-to-Back Terms",
+      "target_word_count": 2100,
+      "bluf_answer_first": "True back-to-back subcontracting aligns notice windows, design liability, and remedies with the main contract without breaking UK law. Under HGCRA 1996 s.110 and s.113, pay-when-paid and pay-when-certified clauses are void outside upstream insolvency, so main contractors must use staggered assessment dates and shortened NEC4 ECS 7-week notice buffers.",
+      "uk_statutory_and_contract_anchors": [
+        "HGCRA 1996 s.110(1A)-(1D) & s.113 (Prohibition of pay-when-certified and pay-when-paid except insolvency)",
+        "NEC4 Engineering and Construction Subcontract (ECS) Clause 61.3 (7-week subcontractor notification vs 8-week ECC)",
+        "JCT 2024 Design & Build Sub-Contract (DBSub 2024) & Standard Building Sub-Contract (SBCSub 2024)",
+        "Scheme for Construction Contracts 1998 (implied payment terms when subcontract payment notices fail)"
+      ],
+      "information_gain_hooks": [
+        "Upstream vs Downstream Notice Buffer Table: ECC 8w -> ECS 7w, Main Assessment Date vs Subcontract Assessment Date, Independent Pay Less Notice Rule",
+        "Illegal vs Compliant Flow-Down Clause Comparison (Pay-When-Certified Void vs Staggered Due-Date Buffer)",
+        "Subcontract Alignment Audit Checklist (LD Proportionality, Liability Caps, Design Liability, Adjudication Mirroring)",
+        "Interactive Tool Embeds: /tools/adjudication-dates and /tools/valuation"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/contract-management",
+        "sibling_spokes": [
+          "/services/contract-management/contract-implementation",
+          "/services/contract-management/schedule-of-amendments-and-z-clauses-review",
+          "/services/contract-management/nec4-contract-management-and-compensation-events",
+          "/services/contract-management/jct-2024-contract-advisory"
+        ],
+        "bound_guides": [
+          "/guides/contractor-not-paying-subcontractor",
+          "/guides/pay-less-notice-template-and-deadlines"
+        ],
+        "bound_tools": [
+          "/tools/adjudication-dates",
+          "/tools/valuation"
+        ],
+        "cross_silo_escalation": [
+          "/services/project-management-for-builders/contract-management"
+        ],
+        "cannibalization_action": "Own main-to-subcontract legal/commercial flow-down alignment (JCT DBSub/SBCSub, NEC4 ECS, HGCRA s.110/113); keep mobilisation logistics on /contract-implementation."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Help main contractors eliminate upstream/downstream mismatch traps and help specialist subcontractors spot unlawful or disproportionate flow-down clauses.",
+        "first_party_evidence": [
+          "Detail exact HGCRA 1996 s.110(1A)-(1D) and s.113 prohibitions on conditional subcontract payment clauses.",
+          "Explain NEC4 ECS 7-week vs ECC 8-week Clause 61.3 buffer and independent downstream Pay Less Notice duties.",
+          "Bind /tools/adjudication-dates and /tools/valuation for payment schedule verification."
+        ]
+      },
+      "improvement_vs_existing": {
+        "gap_type": "new_service_or_topic_expansion",
+        "competitor_evidence_url": "https://www.pinsentmasons.com/",
+        "why_added": "Wave 2 expansion targeting high-demand UK supply-chain back-to-back drafting, NEC4 ECS time-bar buffers, and Construction Act subcontract payment rules."
+      }
+    },
+    {
+      "url_path": "/services/contract-management/collateral-warranties-third-party-rights-and-pcgs",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management/collateral-warranties-third-party-rights-and-pcgs",
+      "page_role": "planned_money_spoke",
+      "dev_status": "planned_gap",
+      "live_audit_summary": {
+        "word_count": null,
+        "current_title": null,
+        "current_meta_description": null,
+        "current_h1": null,
+        "h2_count": null,
+        "h3_count": null,
+        "same_silo_links": 0,
+        "cross_silo_links": 0,
+        "current_schema_types": [],
+        "audit_findings": [
+          "not yet built"
+        ]
+      },
+      "primary_keyword": "construction collateral warranties third party rights PCG UK",
+      "secondary_keywords": [
+        "collateral warranty vs third party rights construction",
+        "Abbey Healthcare v Simply Construct adjudication",
+        "parent company guarantee construction UK",
+        "net contribution clause and step-in rights UK",
+        "funder and tenant collateral warranty review"
+      ],
+      "ai_query_fanout": [
+        "What is the difference between a Collateral Warranty and Third Party Rights under the 1999 Act?",
+        "What did Abbey Healthcare v Simply Construct (2024) rule on statutory adjudication under collateral warranties?",
+        "How do step-in rights and net contribution clauses work in funder and tenant warranties?",
+        "When does an Employer need a Parent Company Guarantee (PCG) versus a Performance Bond?",
+        "How can main-contract variations accidentally discharge a Parent Company Guarantee?"
+      ],
+      "search_intent": "commercial_investigation",
+      "content_type_profile": "technical_deep_dive",
+      "recommended_title": "Collateral Warranties, Third Party Rights & PCGs UK",
+      "recommended_meta_description": "Manage UK construction collateral warranties, 1999 Act Third Party Rights, and PCGs. Step-in rights, net contribution, and Abbey Healthcare 2024 impacts.",
+      "recommended_h1": "Collateral Warranties, Third Party Rights & PCGs",
+      "target_word_count": 2000,
+      "bluf_answer_first": "Collateral warranties, Third Party Rights under the Contracts (Rights of Third Parties) Act 1999, and Parent Company Guarantees bridge English privity of contract for funders, tenants, purchasers, and employers. Following Abbey Healthcare v Simply Construct (2024), standard collateral warranties generally do not carry statutory adjudication rights under HGCRA 1996.",
+      "uk_statutory_and_contract_anchors": [
+        "Contracts (Rights of Third Parties) Act 1999 (Third Party Rights schedules in JCT 2024 and NEC4 Option Y(UK)3)",
+        "Abbey Healthcare (Mill Hill) Ltd v Simply Construct (UK) LLP [2024] UKSC 23 (collateral warranties outside HGCRA 1996 s.104)",
+        "JCT 2024 Part 2 / Section 7 (Third Party Rights and Collateral Warranties + Funder/Purchaser/Tenant packs)",
+        "Statute of Frauds 1677 s.4 & Deed execution requirements for Parent Company Guarantees (PCGs)"
+      ],
+      "information_gain_hooks": [
+        "Security Instrument Matrix Table: Collateral Warranty vs Third Party Rights (1999 Act) vs Parent Company Guarantee vs On-Demand Performance Bond",
+        "Warranty Negotiation Checklist (No Greater Liability, Equivalent Rights of Defence, Net Contribution Clause, Step-In Notice Windows, Assignment Limits)",
+        "PCG Discharge Prevention Guide (Variations, Extensions, and Parent Consent Rules)",
+        "Interactive Tool Embeds: /tools/contract-finder and /tools/risk-allowance"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/contract-management",
+        "sibling_spokes": [
+          "/services/contract-management/pre-contract-phase",
+          "/services/contract-management/contract-implementation",
+          "/services/contract-management/post-contract-phase",
+          "/services/contract-management/contract-termination-and-insolvency-advisory"
+        ],
+        "bound_guides": [
+          "/guides/jct-contracts-explained",
+          "/guides/defects-rectification-period-and-retention"
+        ],
+        "bound_tools": [
+          "/tools/contract-finder",
+          "/tools/risk-allowance"
+        ],
+        "cross_silo_escalation": [
+          "/services/risk-management/contractor-insolvency-vetting-bonds-and-pcgs"
+        ],
+        "cannibalization_action": "Own contractual drafting/negotiation of warranties, 1999 Act TPR notices, and PCG terms; cross-link contractor covenant vetting and bond sizing to risk-management."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Support developers, funders, and contractors negotiating warranty packs, NEC4 Y(UK)3 / JCT Third Party Rights, and PCGs without delaying payment or Practical Completion.",
+        "first_party_evidence": [
+          "Incorporate UK Supreme Court Abbey Healthcare v Simply Construct [2024] UKSC 23 ruling on collateral warranties and HGCRA adjudication.",
+          "Compare Collateral Warranties against Contracts (Rights of Third Parties) Act 1999 schedules and PCG co-extensiveness.",
+          "Detail practical payment-withholding conditions tied to overdue subcontractor warranties in JCT 2024."
+        ]
+      },
+      "improvement_vs_existing": {
+        "gap_type": "new_service_or_topic_expansion",
+        "competitor_evidence_url": "https://www.muckle-llp.com/insights/legal-commentary/collateral-warranties-tp-rights/",
+        "why_added": "Wave 2 expansion capturing high-volume UK developer/funder/contractor queries on collateral warranties, 1999 Act TPRs, PCGs, and Abbey Healthcare [2024]."
+      }
+    },
+    {
+      "url_path": "/services/contract-management/fidic-contract-advisory-uk",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management/fidic-contract-advisory-uk",
+      "page_role": "planned_money_spoke",
+      "dev_status": "planned_gap",
+      "live_audit_summary": {
+        "word_count": null,
+        "current_title": null,
+        "current_meta_description": null,
+        "current_h1": null,
+        "h2_count": null,
+        "h3_count": null,
+        "same_silo_links": 0,
+        "cross_silo_links": 0,
+        "current_schema_types": [],
+        "audit_findings": [
+          "not yet built"
+        ]
+      },
+      "primary_keyword": "FIDIC contract advisory consultant UK Red Yellow Silver",
+      "secondary_keywords": [
+        "FIDIC Red Yellow Silver Book UK law",
+        "FIDIC 2017 Clause 20.2 28 day time bar",
+        "FIDIC Particular Conditions HGCRA 1996 UK",
+        "FIDIC Engineer determination Clause 3.7",
+        "FIDIC DAAB vs UK statutory adjudication"
+      ],
+      "ai_query_fanout": [
+        "When are FIDIC Red, Yellow, and Silver Books used on UK construction and energy projects?",
+        "How must FIDIC Particular Conditions be amended to comply with the UK Construction Act 1996?",
+        "How does the strict 28-day notice time bar work under FIDIC 2017 Clause 20.2?",
+        "What is the difference between the Engineer role in Red/Yellow Books and the Silver Book Representative?",
+        "How does a FIDIC DAAB interact with the statutory right to adjudicate in England and Wales?"
+      ],
+      "search_intent": "transactional",
+      "content_type_profile": "main_service_page",
+      "recommended_title": "FIDIC Contract Advisory UK | Red, Yellow & Silver Books",
+      "recommended_meta_description": "UK FIDIC commercial advisory for Red, Yellow, and Silver Books. Align Particular Conditions with HGCRA 1996, manage 28-day Cl.20.2 bars, and DAAB steps.",
+      "recommended_h1": "FIDIC Contract Advisory Services (UK)",
+      "target_word_count": 2100,
+      "bluf_answer_first": "FIDIC Red, Yellow, and Silver Books govern UK energy, process plant, and privately financed infrastructure projects. Because FIDIC 2017 enforces strict 28-day Clause 20.2 notice bars and standing DAAB tiers, UK deployments require tailored Particular Conditions aligning payment notices and DAAB procedures with HGCRA 1996 statutory adjudication.",
+      "uk_statutory_and_contract_anchors": [
+        "FIDIC 2017 Rainbow Suite (Red Book Construction, Yellow Book Plant & Design-Build, Silver Book EPC/Turnkey)",
+        "FIDIC 2017 Clause 3.7 (Engineer Determinations) & Clause 20.2 (28-day Notice of Claim time bar)",
+        "FIDIC Clause 21 (Dispute Avoidance/Adjudication Board - DAAB) vs HGCRA 1996 s.108 right to adjudicate at any time",
+        "HGCRA 1996 s.109-111 & Scheme for Construction Contracts 1998 (required Particular Conditions for UK operations)"
+      ],
+      "information_gain_hooks": [
+        "FIDIC Red vs Yellow vs Silver Book UK Comparison Table (Design Ownership, Ground Risk, Payment Basis, Administration Role)",
+        "UK Statutory Alignment Checklist for FIDIC Particular Conditions (Payment Notices, Pay Less Notices, Statutory Adjudication Carve-Out)",
+        "FIDIC 2017 Clause 20.2 Claim Notice & Substantiation Timeline (28d Notice -> 84d Fully Detailed Claim -> Engineer Determination)",
+        "Interactive Tool Embeds: /tools/contract-finder and /tools/adjudication-dates"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/contract-management",
+        "sibling_spokes": [
+          "/services/contract-management/contract-types-and-forms",
+          "/services/contract-management/schedule-of-amendments-and-z-clauses-review",
+          "/services/contract-management/extension-of-time-and-loss-and-expense-claims",
+          "/services/contract-management/dispute-resolution-and-change-control"
+        ],
+        "bound_guides": [
+          "/guides/construction-adjudication-process",
+          "/guides/adjudication-mediation-arbitration-compared"
+        ],
+        "bound_tools": [
+          "/tools/contract-finder",
+          "/tools/adjudication-dates"
+        ],
+        "cross_silo_escalation": [
+          "/services/dispute-resolution/claims-management"
+        ],
+        "cannibalization_action": "Own FIDIC Red/Yellow/Silver Book commercial advisory and UK HGCRA Particular Conditions alignment; cross-link from /contract-types-and-forms."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Capture UK energy, industrial, and international sponsor enquiries using FIDIC 2017 forms under English law who need Particular Conditions alignment and Clause 20.2 claim protection.",
+        "first_party_evidence": [
+          "Explain why unamended FIDIC payment and DAAB clauses clash with HGCRA 1996 s.108-111 on UK construction operations.",
+          "Map FIDIC 2017 Clause 20.2 28-day notice and 84-day fully detailed claim windows alongside Engineer Clause 3.7 determinations.",
+          "Contrast Red (Employer design/BoQ), Yellow (Design-Build), and Silver (EPC Turnkey, no Engineer) risk profiles."
+        ]
+      },
+      "improvement_vs_existing": {
+        "gap_type": "new_service_or_topic_expansion",
+        "competitor_evidence_url": "https://rkaassociates.com/fidic-claims-consultant",
+        "why_added": "Wave 2 expansion capturing UK EPC/infrastructure FIDIC Red/Yellow/Silver Book commercial advisory demand."
+      }
+    },
+    {
+      "url_path": "/services/contract-management/acceleration-and-supplemental-agreements",
+      "canonical_url": "https://www.costsandcontracts.co.uk/services/contract-management/acceleration-and-supplemental-agreements",
+      "page_role": "planned_money_spoke",
+      "dev_status": "planned_gap",
+      "live_audit_summary": {
+        "word_count": null,
+        "current_title": null,
+        "current_meta_description": null,
+        "current_h1": null,
+        "h2_count": null,
+        "h3_count": null,
+        "same_silo_links": 0,
+        "cross_silo_links": 0,
+        "current_schema_types": [],
+        "audit_findings": [
+          "not yet built"
+        ]
+      },
+      "primary_keyword": "construction acceleration and supplemental agreements UK",
+      "secondary_keywords": [
+        "NEC4 clause 36 acceleration quotation",
+        "JCT supplemental acceleration agreement deed",
+        "constructive acceleration construction claim UK",
+        "wrap up settlement EOT and acceleration",
+        "revised completion date and LAD reset UK"
+      ],
+      "ai_query_fanout": [
+        "Can an employer unilaterally instruct acceleration under JCT 2024 or NEC4?",
+        "How does NEC4 Clause 36 acceleration differ from a JCT Supplemental Acceleration Agreement?",
+        "What is constructive acceleration and when is it recoverable under English construction law?",
+        "What clauses must a Supplemental Acceleration Agreement include to avoid waiving future EOT rights?",
+        "Should a construction supplemental agreement be executed as a Deed under English law?"
+      ],
+      "search_intent": "transactional",
+      "content_type_profile": "landing_page_sales",
+      "recommended_title": "Construction Acceleration & Supplemental Agreements UK",
+      "recommended_meta_description": "Structure enforceable acceleration and supplemental agreements under JCT 2024 and NEC4 Cl.36. Wrap up past claims, reset completion dates, and protect LADs.",
+      "recommended_h1": "Acceleration & Supplemental Agreements Advisory",
+      "target_word_count": 2000,
+      "bluf_answer_first": "Neither JCT nor NEC4 allows unilateral acceleration instructions without contractor agreement. NEC4 Clause 36 enables agreed acceleration quotations, while JCT relies on negotiated Supplemental Agreements—often executed as deeds—that specify acceleration measures, lump-sum or cost-reimbursable fees, revised Completion Dates, LAD resets, and settlement boundaries for past versus future delays.",
+      "uk_statutory_and_contract_anchors": [
+        "NEC4 ECC Clause 36 (Project Manager/Contractor Acceleration Proposal, Quotation, and Revised Completion Date)",
+        "JCT 2024 Schedule 2 / Supplemental Provisions & Deed of Variation mechanics",
+        "Motherwell Bridge Construction Ltd v Micafil Vakuumtechnik [2002] EWHC 3199 (TCC) & Ascon Contracting v Alfred McAlpine (constructive acceleration / recovery claims)",
+        "Law of Property (Miscellaneous Provisions) Act 1989 (Execution as a Deed where fresh consideration is absent or complex liabilities alter)"
+      ],
+      "information_gain_hooks": [
+        "JCT Supplemental Agreement vs NEC4 Clause 36 Acceleration Comparison Table",
+        "Supplemental Agreement Core Clauses Checklist (Recitals, Revised Programme, Payment Trigger, Past-Claims Wrap-Up, Future EOT Preservation, LAD Reset)",
+        "Constructive Acceleration Evidentiary Test (Refused/Delayed EOT + Pressure to Maintain Original Date + Measurable Overtime/Shift Costs)",
+        "Interactive Tool Embeds: /tools/compensation-event and /tools/earned-value"
+      ],
+      "internal_linking": {
+        "parent_hub": "/services/contract-management",
+        "sibling_spokes": [
+          "/services/contract-management/programme-and-delay-management",
+          "/services/contract-management/extension-of-time-and-loss-and-expense-claims",
+          "/services/contract-management/nec4-contract-management-and-compensation-events",
+          "/services/contract-management/dispute-resolution-and-change-control"
+        ],
+        "bound_guides": [
+          "/guides/extension-of-time-and-loss-and-expense",
+          "/guides/quantum-and-delay-evidence-checklist"
+        ],
+        "bound_tools": [
+          "/tools/compensation-event",
+          "/tools/earned-value"
+        ],
+        "cross_silo_escalation": [
+          "/services/dispute-resolution/claims-management"
+        ],
+        "cannibalization_action": "Own negotiated acceleration, NEC4 Clause 36 quotations, supplemental deeds, and constructive acceleration claims; cross-link retrospective EOT claims to /extension-of-time-and-loss-and-expense-claims."
+      },
+      "target_jsonld_types": [
+        "Organization",
+        "Service",
+        "WebPage",
+        "BreadcrumbList",
+        "Person"
+      ],
+      "waterfall_brief": {
+        "overall_site_description": "Costs & Contracts is a UK construction commercial, quantity surveying, contract management, and dispute advisory consultancy serving employers, main contractors, and specialist subcontractors.",
+        "page_topics_and_outcome": "Advise employers seeking earlier handover and contractors facing delayed-EOT pressure on structuring commercial acceleration deals and supplemental deeds cleanly.",
+        "first_party_evidence": [
+          "Distinguish NEC4 Clause 36 consensual acceleration quotations from JCT Supplemental Agreements and common-law constructive acceleration.",
+          "Specify deed execution safeguards and explicit preservation of future Employer-delay EOT rights after the agreement date.",
+          "Bind /tools/compensation-event and /tools/earned-value to test cost-versus-LAD trade-offs."
+        ]
+      },
+      "improvement_vs_existing": {
+        "gap_type": "new_service_or_topic_expansion",
+        "competitor_evidence_url": "https://www.pinsentmasons.com/out-law/guides/construction-projects-contractual-non-contractual-acceleration",
+        "why_added": "Wave 2 expansion capturing high-value UK acceleration agreement, NEC4 Clause 36, and constructive acceleration commercial mandates."
+      }
+    }
+  ]
+}

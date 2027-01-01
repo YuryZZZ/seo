@@ -123,6 +123,11 @@ OAUTH_STATE_COOKIE = "silo_oauth_state"
 OAUTH_STATE_TTL_S = 900
 
 COSTS_CONTRACTS_DOMAIN = "costs-and-contracts-30591337479.europe-west2.run.app"
+COSTS_CONTRACTS_DOMAINS = (
+    COSTS_CONTRACTS_DOMAIN,
+    "costsandcontracts.co.uk",
+    "www.costsandcontracts.co.uk",
+)
 COSTS_CONTRACTS_SITE = {
     "domain": COSTS_CONTRACTS_DOMAIN,
     "brand": "Costs & Contracts",
@@ -189,6 +194,9 @@ COSTS_CONTRACTS_DOCUMENTED_ARTIFACTS = {
         "scripts/generate_costs_contracts_framework.py",
         "scripts/validate_costs_contracts_outputs.py",
         "scripts/create_costs_contracts_subfolder.py",
+        "scripts/compile_and_ingest_costs_contracts_silo_research.py",
+        "scripts/audit_all_costs_contracts_competitors.py",
+        "scripts/build_costs_contracts_full_keyword_universe.py",
     ),
     "source": (
         "src/full_scale_cost_contracts.py",
@@ -210,7 +218,7 @@ COSTS_CONTRACTS_DOCUMENTED_ARTIFACTS = {
 
 
 def _is_costs_contracts_domain(dom: str) -> bool:
-    return str(dom or "").lower() == COSTS_CONTRACTS_DOMAIN
+    return str(dom or "").strip().lower() in COSTS_CONTRACTS_DOMAINS
 
 
 def _as_dict(value: Any) -> dict[str, Any]:
@@ -301,11 +309,11 @@ def build_site_developments(dom: str, pack: dict[str, Any]) -> Optional[dict[str
             "ai_citation_engines": sorted(ai_cites.keys()) if isinstance(ai_cites, dict) else [],
         })
 
-    lb_top: list[dict[str, Any]] = []
-    for row in leaderboard[:10]:
+    lb_all: list[dict[str, Any]] = []
+    for row in leaderboard:
         if not isinstance(row, dict):
             continue
-        lb_top.append({
+        lb_all.append({
             "domain": row.get("domain"),
             "is_own": bool(row.get("is_own")),
             "keywords_ranked": row.get("keywords_ranked"),
@@ -314,6 +322,7 @@ def build_site_developments(dom: str, pack: dict[str, Any]) -> Optional[dict[str
             "avg_position": row.get("avg_position"),
             "visibility": row.get("visibility"),
         })
+    lb_top = lb_all[:10]
 
     engines_raw = citation_report.get("engines") if isinstance(citation_report, dict) else {}
     engines_obj = engines_raw if isinstance(engines_raw, dict) else {}
@@ -336,14 +345,18 @@ def build_site_developments(dom: str, pack: dict[str, Any]) -> Optional[dict[str
             if item.get("is_own"):
                 own_flags[d_name] = True
     own_share = round(own_cited_in / total_queries, 3) if total_queries else None
-    top_cited = [
+    all_cited = [
         {"domain": d_name, "queries_cited_in": count, "is_own": bool(own_flags.get(d_name, False))}
-        for d_name, count in sorted(cited_counter.items(), key=lambda kv: (-kv[1], kv[0]))[:10]
+        for d_name, count in sorted(cited_counter.items(), key=lambda kv: (-kv[1], kv[0]))
     ]
+    top_cited = all_cited[:10]
+
+    site_info = dict(COSTS_CONTRACTS_SITE)
+    site_info["domain"] = str(dom or "").strip().lower() or COSTS_CONTRACTS_DOMAIN
 
     return {
         "available": True,
-        "site": dict(COSTS_CONTRACTS_SITE),
+        "site": site_info,
         "summary": {
             "briefs_count": len(brief_summaries),
             "briefs_with_v4_8": with_v48,
@@ -375,6 +388,7 @@ def build_site_developments(dom: str, pack: dict[str, Any]) -> Optional[dict[str
         "leaderboard_summary": {
             "total_domains": len(leaderboard),
             "top_domains": lb_top,
+            "all_domains": lb_all,
         },
         "ai_citation_summary": {
             "engines": ai_engines,
@@ -382,6 +396,7 @@ def build_site_developments(dom: str, pack: dict[str, Any]) -> Optional[dict[str
             "own_cited_in": own_cited_in,
             "own_citation_share": own_share,
             "top_cited_domains": top_cited,
+            "all_cited_domains": all_cited,
         },
         "roadmap": [dict(step) for step in COSTS_CONTRACTS_ROADMAP],
         "documented_baseline": {
@@ -626,6 +641,24 @@ def providers():
     return reg.status()
 
 
+def _record_run_safe(
+    store: Any,
+    step: str,
+    detail: dict[str, Any] | str | None = None,
+    *,
+    status: str = "ok",
+    site_domain: str | None = None,
+    started_at: str | None = None,
+) -> int | None:
+    """Persist a run/search audit record in job_runs without breaking minimal test stubs."""
+    if store is None or not hasattr(store, "record_run"):
+        return None
+    try:
+        return store.record_run(step, detail, status=status, site_domain=site_domain, started_at=started_at)
+    except Exception:
+        return None
+
+
 @api.get("/serp")
 def serp(q: str = Query(..., min_length=1, max_length=MAX_ITEM_CHARS),
          engines: str = Query("google,bing,duckduckgo,brave", max_length=200),
@@ -640,24 +673,57 @@ def serp(q: str = Query(..., min_length=1, max_length=MAX_ITEM_CHARS),
         raise HTTPException(422, f"at most {MAX_ENGINES} engines")
     names = _norm_engines(raw_names)
     country = _norm_country(country)
-    store = store_for(_require_own_domain(own_domain)) if save else None   # validated before any spend
+    # Preserve explicit save=True validation contract while always recording every search in DB
+    dom = _require_own_domain(own_domain) if save else (checked_domain(own_domain) if (own_domain or "").strip() else "")
+    store = store_for(dom) if dom else _vault_store()
     try:
         resps = reg.serp_multi(q, names, country=country)
-        if store is not None:
-            for r in resps:
-                store.save_serp(r, country)
+        for r in resps:
+            try:
+                store.save_serp(r, country, site_domain=dom or None)
+            except Exception:
+                pass
+        _record_run_safe(
+            store,
+            "serp",
+            {
+                "query": q,
+                "engines": names,
+                "country": country,
+                "results_count": sum(len(r.items) for r in resps),
+                "statuses": {r.engine: r.status for r in resps},
+            },
+            site_domain=dom or None,
+        )
         return [r.to_dict() for r in resps]
     finally:
-        if store is not None:
-            store.close()
+        store.close()
 
 
 @api.get("/audit")
-def audit(url: str = Query(..., max_length=2048)):
+def audit(url: str = Query(..., max_length=2048),
+          own_domain: Optional[str] = Query(None, max_length=MAX_DOMAIN_CHARS)):
     url = (url or "").strip()
     if not url:
         raise HTTPException(422, "url is required")
-    return audit_url(url)
+    dom = checked_domain(own_domain) if (own_domain or "").strip() else ""
+    result = audit_url(url)
+    store = store_for(dom) if dom else _vault_store()
+    try:
+        try:
+            store.save_audit(result)
+        except Exception:
+            pass
+        _record_run_safe(
+            store,
+            "page_audit",
+            {"url": url, "status": result.get("status"), "word_count": result.get("word_count")},
+            status="ok" if result.get("status") == "ok" else str(result.get("status") or "error"),
+            site_domain=dom or None,
+        )
+    finally:
+        store.close()
+    return result
 
 
 @api.post("/research")
@@ -672,6 +738,19 @@ def research(req: ResearchRequest):
         engines = [e for e in _norm_engines(req.engines) if e in ENGINES]          # the CLI drops unknown engines
         res = competitors.research(store, reg, keywords, dom, engines, country,
                                    top_n=req.top_n, audit=req.audit, page_speed=req.page_speed)
+        _record_run_safe(
+            store,
+            "research",
+            {
+                "keywords_count": len(keywords),
+                "engines": engines,
+                "country": country,
+                "urls_found": res.get("urls_found"),
+                "domains_found": res.get("domains_found"),
+                "audits": res.get("audits"),
+            },
+            site_domain=dom,
+        )
         try:
             from . import langfuse_logger
             langfuse_logger.log_trace_and_score(
@@ -742,7 +821,9 @@ def briefs(req: BriefsRequest):
     store = store_for(dom)
     try:
         out_dir = os.path.join(os.getenv("SEARCH_SILO_BRIEFS_DIR") or "briefs", dom)
-        return export_brief.export_briefs(store, dom, out_dir, req.top_n)
+        res = export_brief.export_briefs(store, dom, out_dir, req.top_n)
+        _record_run_safe(store, "export_briefs", {"top_n": req.top_n, "exported": res.get("exported") if isinstance(res, dict) else None}, site_domain=dom)
+        return res
     finally:
         store.close()
 
@@ -755,14 +836,20 @@ def site_audit_route(site: str = Query(..., min_length=1, max_length=MAX_SITE_CH
     site = (site or "").strip()
     if not site:
         raise HTTPException(422, "site is required")
-    store = store_for(_require_own_domain(own_domain)) if save else None
+    dom = _require_own_domain(own_domain) if save else (checked_domain(own_domain) if (own_domain or "").strip() else "")
+    store = store_for(dom) if dom else _vault_store()
     try:
         res = site_audit.audit_site(site, limit=limit, store=store)
         res.pop("results", None)            # the per-page list is large; the CLI drops it too
+        _record_run_safe(
+            store,
+            "site_audit",
+            {"site": site, "limit": limit, "pages_audited": res.get("pages_audited") or res.get("audited")},
+            site_domain=dom or None,
+        )
         return res
     finally:
-        if store is not None:
-            store.close()
+        store.close()
 
 
 @api.post("/import/gsc")
@@ -807,7 +894,9 @@ def volumes(req: VolumesRequest):
             raise HTTPException(422, "keywords are required")
     store = store_for(dom)
     try:
-        return competitors.fetch_volumes(store, reg, kws, country, language)
+        res = competitors.fetch_volumes(store, reg, kws, country, language)
+        _record_run_safe(store, "volumes", {"country": country, "keywords_count": len(kws) if kws else 0}, site_domain=dom)
+        return res
     finally:
         store.close()
 
@@ -825,7 +914,9 @@ def serp_features(req: SerpFeaturesRequest):
     try:
         if kws is None:
             kws = store.all_keywords(country)
-        return competitors.fetch_serp_features(store, reg, kws, dom, country)
+        res = competitors.fetch_serp_features(store, reg, kws, dom, country)
+        _record_run_safe(store, "serp_features", {"country": country, "keywords_count": len(kws or [])}, site_domain=dom)
+        return res
     finally:
         store.close()
 
@@ -835,7 +926,9 @@ def backlinks(req: BacklinksRequest):
     dom = checked_domain(req.own_domain)
     store = store_for(dom)
     try:
-        return competitors.fetch_backlinks(store, reg, dom, req.top)
+        res = competitors.fetch_backlinks(store, reg, dom, req.top)
+        _record_run_safe(store, "backlinks", {"top": req.top}, site_domain=dom)
+        return res
     finally:
         store.close()
 
@@ -865,6 +958,12 @@ def ai_citations(req: CitationRequest):
     store = store_for(dom)
     try:
         res = ai_visibility.citation_check(store, reg, queries, dom)
+        _record_run_safe(
+            store,
+            "ai_citations",
+            {"queries_count": len(queries), "engines": sorted((res.get("engines") or {}).keys()) if isinstance(res, dict) else []},
+            site_domain=dom,
+        )
         try:
             from . import langfuse_logger
             eng = res.get("engines") or {}
@@ -1791,6 +1890,17 @@ def create_silo_map(req: SiloMapRequest):
             reg=reg,
         )
         silo_map["db_id"] = store.save_silo_map(dom, req.brand_name, country, silo_map)
+        _record_run_safe(
+            store,
+            "silo_map",
+            {
+                "db_id": silo_map["db_id"],
+                "services_count": len(req.services or []),
+                "country": country,
+                "live_research": bool(req.live_research),
+            },
+            site_domain=dom or None,
+        )
         trace_id = langfuse_tracer.record_trace(
             name="search-silo.silo_map",
             input_data={"services": req.services, "own_domain": dom, "country": country, "live": req.live_research},
@@ -1817,7 +1927,7 @@ def site_content_pack(own_domain: str, country: Optional[str] = Query(None, max_
             "silo_map": store.latest_silo_map(dom),
             "content_briefs": store.list_content_briefs(dom, country=country),
             "generated_pages": store.list_generated_pages(dom),
-            "leaderboard": _as_list(competitors.leaderboard(store, dom, country=country))[:20],
+            "leaderboard": _as_list(competitors.leaderboard(store, dom, top_n=1000, country=country)),
             "ai_citation_report": ai_visibility.citation_report(store, dom),
         }
         pack["developments"] = build_site_developments(dom, pack)
@@ -1849,7 +1959,7 @@ def site_developments(own_domain: str, country: Optional[str] = Query(None, max_
             "silo_map": store.latest_silo_map(dom),
             "content_briefs": store.list_content_briefs(dom, country=country),
             "generated_pages": store.list_generated_pages(dom),
-            "leaderboard": _as_list(competitors.leaderboard(store, dom, country=country))[:20],
+            "leaderboard": _as_list(competitors.leaderboard(store, dom, top_n=1000, country=country)),
             "ai_citation_report": ai_visibility.citation_report(store, dom),
         }
         dev = build_site_developments(dom, pack)
@@ -1868,6 +1978,21 @@ def list_site_generated_pages(own_domain: str):
     store = store_for(dom)
     try:
         return {"site_domain": dom, "pages": store.list_generated_pages(dom)}
+    finally:
+        store.close()
+
+
+@api.get("/silo/runs")
+def list_recorded_runs(
+    own_domain: Optional[str] = Query(default=None, max_length=MAX_DOMAIN_CHARS),
+    limit: int = Query(50, ge=1, le=500),
+):
+    """List every recorded search, audit, and pipeline run stored in DB (job_runs)."""
+    dom = checked_domain(own_domain) if (own_domain or "").strip() else ""
+    store = store_for(dom) if dom else _vault_store()
+    try:
+        runs = store.list_runs(dom or None, limit=limit) if hasattr(store, "list_runs") else []
+        return {"site_domain": dom or None, "count": len(runs), "runs": runs}
     finally:
         store.close()
 
@@ -2051,6 +2176,12 @@ def generate_silo_page(req: GeneratePageRequest):
             flow_id=flow_id,
             trace_id=trace_id,
         )
+        _record_run_safe(
+            store,
+            "generate_page",
+            {"page_id": page_id, "slug": slug, "keyword": keyword, "backend": backend, "model": chosen_model},
+            site_domain=dom,
+        )
         response = {
             "id": page_id,
             "site_domain": dom,
@@ -2135,6 +2266,11 @@ def silo_chat(req: SiloChatRequest):
                 output_data={"reply_preview": reply[:500]},
                 metadata={"langflow_version": "1.14.1", "model": chosen_model},
             )
+            _cs = store_for(context["site_domain"]) if context.get("site_domain") else _vault_store()
+            try:
+                _record_run_safe(_cs, "silo_chat", {"backend": "langflow", "model": chosen_model, "message_preview": req.message[:200]}, site_domain=context.get("site_domain") or None)
+            finally:
+                _cs.close()
             return {"backend": "langflow", "flow_id": flow_id, "model": chosen_model, "reply": reply, "langfuse_trace_id": trace_id, "raw": raw}
 
     if not chosen_model.startswith("gemini-4-") and fastapi_llm.is_configured():

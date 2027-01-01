@@ -455,6 +455,9 @@ def build_service_specs(
         live_llm=config.live_llm,
         llm_proxy_url=config.llm_proxy_url,
     )
+    if silo_env.get("SEARCH_SILO_API_TOKEN"):
+        wf_env["SEARCH_SILO_API_TOKEN"] = silo_env["SEARCH_SILO_API_TOKEN"]
+    wf_env["SEARCH_SILO_URL"] = f"http://{host}:{config.search_silo_port}"
 
     return [
         ServiceSpec(
@@ -1318,9 +1321,26 @@ def _terminate_children(
     return terminate_processes(procs, grace_seconds=grace_seconds)
 
 
+def _maybe_preload_costs_contracts_silo_pack(runtime_dir: Path) -> None:
+    """Idempotently restore the saved Costs & Contracts Silo SEO research pack if DBs are empty."""
+    pack_path = REPO_ROOT / "docs" / "costs_contracts_silo_research" / "combined_silo_research_pack.json"
+    compiler_path = REPO_ROOT / "scripts" / "compile_and_ingest_costs_contracts_silo_research.py"
+    if not pack_path.exists() or not compiler_path.exists():
+        return
+    try:
+        mod = _load_module_from_path("cc_silo_research_preloader", compiler_path)
+        res = mod.ingest_saved_pack_to_runtime(runtime_dir, force=False)
+        dbs = res.get("databases") or {}
+        summary = ", ".join(f"{k}:{v.get('status')}" for k, v in dbs.items())
+        print(f"[local-stack] Costs & Contracts Silo pack preload: {res.get('status')} ({summary})", flush=True)
+    except Exception as exc:
+        print(f"[local-stack] WARN: Silo pack auto-preload skipped: {type(exc).__name__}: {exc}", flush=True)
+
+
 def run_serve(config: StackConfig) -> int:
     """Launch all 3 local services and supervise them until Ctrl-C / SIGTERM."""
     ensure_runtime_directories(config.runtime_dir)
+    _maybe_preload_costs_contracts_silo_pack(config.runtime_dir)
     specs = build_service_specs(config)
 
     print("Local SEO/GEO Stack (Zero GCP / Zero Paid APIs)", flush=True)

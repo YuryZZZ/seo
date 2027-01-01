@@ -700,6 +700,90 @@ class Store:
             (int(limit),),
         )
 
+    def record_run(
+        self,
+        step: str,
+        detail: dict[str, Any] | str | None = None,
+        *,
+        status: str = "ok",
+        site_domain: str | None = None,
+        started_at: str | None = None,
+    ) -> int:
+        """Record any search, audit, or pipeline run in job_runs (SQLite & Cloud SQL Postgres)."""
+        sdom = self.scope_domain(site_domain)
+        now = utcnow()
+        started = started_at or now
+        if isinstance(detail, dict):
+            detail_str = json.dumps(detail, default=str, allow_nan=False)[:8000]
+        elif detail is None:
+            detail_str = ""
+        else:
+            detail_str = str(detail)[:8000]
+        base_sql = (
+            "INSERT INTO job_runs (site_domain, steps_json, status, detail, created_at, started_at, finished_at) "
+            "VALUES (?,?,?,?,?,?,?)"
+        )
+        params = (
+            sdom,
+            json.dumps([str(step or "run")], allow_nan=False),
+            str(status or "ok")[:40],
+            detail_str,
+            now,
+            started,
+            now,
+        )
+        if self.is_postgres:
+            cur = self._exec(base_sql + " RETURNING id", params)
+            rid = int(cur.fetchone()["id"])
+            cur.close()
+        else:
+            cur = self._exec(base_sql, params)
+            rid = int(cur.lastrowid)
+        self.db.commit()
+        return rid
+
+    def list_runs(self, site_domain: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
+        """Return recent recorded searches and runs from job_runs, newest first."""
+        sdom = self.scope_domain(site_domain)
+        lim = max(1, min(int(limit), 500))
+        if sdom:
+            rows = self.query(
+                "SELECT id, site_domain, steps_json, status, detail, created_at, started_at, finished_at "
+                "FROM job_runs WHERE site_domain=? ORDER BY id DESC LIMIT ?",
+                (sdom, lim),
+            )
+        else:
+            rows = self.query(
+                "SELECT id, site_domain, steps_json, status, detail, created_at, started_at, finished_at "
+                "FROM job_runs ORDER BY id DESC LIMIT ?",
+                (lim,),
+            )
+        out: list[dict[str, Any]] = []
+        for r in rows:
+            steps_raw = r.get("steps_json")
+            try:
+                steps = json.loads(steps_raw) if isinstance(steps_raw, str) else (steps_raw or [])
+            except (TypeError, ValueError):
+                steps = []
+            det_raw = r.get("detail")
+            det_parsed: Any = det_raw
+            if isinstance(det_raw, str) and det_raw.startswith("{"):
+                try:
+                    det_parsed = json.loads(det_raw)
+                except ValueError:
+                    det_parsed = det_raw
+            out.append({
+                "id": r.get("id"),
+                "site_domain": r.get("site_domain"),
+                "steps": steps,
+                "status": r.get("status"),
+                "detail": det_parsed,
+                "created_at": r.get("created_at"),
+                "started_at": r.get("started_at"),
+                "finished_at": r.get("finished_at"),
+            })
+        return out
+
     def audited_recently(self, url: str, days: int = 7) -> bool:
         """True when `url` has an audit newer than `days` days. fetched_at is written by utcnow()
         as ISO-8601 with a 'T' and an offset; the cutoff is built in Python in that same format,
