@@ -721,7 +721,7 @@ def _parse_llm_questions_response(raw_response: Any) -> list[dict[str, Any]]:
 _INTERVIEW_PROMPT_CACHE: dict[tuple[str, str], tuple[float, str]] = {}
 _INTERVIEW_PROMPT_CACHE_TTL_S = 60.0
 _DEFAULT_INTERVIEW_PROMPT_PREFIX = (
-    "Generate concise, site-specific first-party evidence interview questions as JSON "
+    "Generate thorough, site-specific first-party evidence interview questions as JSON "
     '{"questions": [{"category": "...", "question": "...", "why_it_matters": "...", "answer_hint": "..."}]}.\n'
     "Rules: tailor every question to the exact brand, domain, services, locations, and target keyword below; "
     "cover every category in missing_categories; never fabricate facts or statistics."

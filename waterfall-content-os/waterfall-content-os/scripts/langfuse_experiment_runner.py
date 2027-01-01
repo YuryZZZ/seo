@@ -7,10 +7,10 @@ Runs controlled comparative trials across:
   - Pipeline steps (`field_id` across Stages 1..7)
   - Execution turns (`initial_draft`, `self_healing_repair`, `council_r1_draft`,
     `council_r2_critique`, `council_r3_synthesis`)
-  - Candidate models (healthy non-depleted models from tier candidate pools +
-    configured live fallback / Vertex foundation models; never LegalAI SFT)
+  - Candidate models (healthy non-depleted approved models from tier candidate pools +
+    configured live fallback env vars; never LegalAI SFT or unapproved models)
   - Dynamic `system_instruction` & `dynamic_prompt` variants (`baseline`,
-    `evolved_prod`, `candidate_hardened`, `candidate_concise_strict`), every
+    `evolved_prod`, `candidate_hardened`, `candidate_deep_grounded`), every
     variant verified for 100% dynamic skeleton integrity & zero subject leakage.
 
 Logs every trial trace, generation, latency, cost, and score to Langfuse,
@@ -102,12 +102,11 @@ def _make_evidence_qgen_field_def() -> dict[str, Any]:
         "execution_config": {
             "capability_tier": "extractor_tier",
             "temperature": 0.2,
-            "max_tokens": 4096,
         },
         "system_instruction": {
             "role": "First-party evidence interview strategist",
             "must_do": [
-                "Generate concise, site-specific questions covering every category in missing_categories.",
+                "Generate thorough, site-specific questions covering every category in missing_categories.",
                 "Anchor every question to the exact brand, domain, services, locations, and target keyword.",
             ],
             "must_not_do": [
@@ -116,39 +115,13 @@ def _make_evidence_qgen_field_def() -> dict[str, Any]:
             ],
         },
         "dynamic_prompt": (
-            "Generate concise, site-specific first-party evidence interview questions as JSON "
+            "Generate thorough, site-specific first-party evidence interview questions as JSON "
             '{"questions": [{"category": "...", "question": "...", "why_it_matters": "...", "answer_hint": "..."}]}.\n'
             "Rules: tailor every question to the exact brand, domain, services, locations, and target keyword below; "
             "cover every category in missing_categories; never fabricate facts or statistics."
         ),
     }
 
-
-def _build_scenario_verified_evidence(scenario: dict[str, Any]) -> list[dict[str, Any]]:
-    """Build realistic verified first-party evidence items grounded in the scenario domain."""
-    domain = str(scenario.get("domain") or "Enterprise Operations")
-    origin = str(scenario.get("site_base_url") or "https://example.com").rstrip("/")
-    kw = str(scenario.get("keyword") or domain)
-    return [
-        {
-            "type": "measurement",
-            "statement": f"Benchmark deployment for {kw} achieved 34% lower overhead across 18 production rollouts in 2026.",
-            "source": f"{origin}/benchmarks/2026",
-            "verified": True,
-        },
-        {
-            "type": "case_study",
-            "statement": f"Verified {domain} client case study documented 6-week payback and 99.95% SLA compliance.",
-            "source": f"{origin}/case-studies/primary",
-            "verified": True,
-        },
-        {
-            "type": "credential",
-            "statement": f"ISO 27001 / domain-accredited {domain} engineering team operating since 2019.",
-            "source": f"{origin}/about/credentials",
-            "verified": True,
-        },
-    ]
 
 TURN_TYPE_ALIASES: dict[str, str] = {
     "turn_0_initial": "initial_draft",
@@ -166,12 +139,6 @@ TURN_TYPE_ALIASES: dict[str, str] = {
 def normalize_turn_type(raw_turn: str | None) -> str:
     mapped = _normalize_turn_type(raw_turn or "initial_draft")
     return mapped if mapped in SUPPORTED_TURN_TYPES else "initial_draft"
-
-DEFAULT_VERTEX_FOUNDATION_MODELS: tuple[str, ...] = (
-    "gemini-3.1-pro-preview",
-    "gemini-3-flash-preview",
-    "gemini-2.5-flash",
-)
 
 _PROHIBITED_SFT_PREFIXES: tuple[str, ...] = ("legalai-", "legalai_")
 _PROHIBITED_SFT_EXACT: frozenset[str] = frozenset(
@@ -276,7 +243,7 @@ def _build_turn_prompt_variants(
     Build integrity-verified `(system_instruction, dynamic_prompt)` candidate variants
     for a `(field_id, turn_type)` target.
     """
-    requested = list(variant_names or ["baseline", "candidate_hardened", "candidate_concise_strict"])
+    requested = list(variant_names or ["baseline", "candidate_hardened", "candidate_deep_grounded"])
     evolver = _load_sibling("wf2_exp_evolver", "dynamic_prompt_evolver.py")
     runner = _load_sibling("wf2_exp_runner", "run_enterprise_waterfall_7stage.py")
 
@@ -352,7 +319,7 @@ def _build_turn_prompt_variants(
         si_ev_h = copy.deepcopy(base_si)
         md_ev_h = list(si_ev_h.get("must_do") or [])
         md_ev_h.append("Request verifiable figures, named credentials, dates, and URL/source references in every question.")
-        md_ev_h.append("Explain concisely why each answer strengthens L4-904 first-party evidence and E-E-A-T.")
+        md_ev_h.append("Explain clearly why each answer strengthens L4-904 first-party evidence and E-E-A-T.")
         si_ev_h["must_do"] = md_ev_h
         dp_ev_h = (
             f"{base_dp.rstrip()}\n"
@@ -379,7 +346,7 @@ def _build_turn_prompt_variants(
                 "explanation_depth_below_90: include practitioner heuristic, numeric example, and explicit trade-off",
             ],
             "council_r2_critique": [
-                "clarity_and_self_verification: deliver concise <=220-word defect-focused critique targeting schema, grounding, and rhythm",
+                "clarity_and_self_verification: deliver thorough defect-focused critique targeting schema, grounding, and rhythm",
             ],
             "council_r3_synthesis": [
                 "persuasion_and_cro_below_90: synthesize strongest verified claims, resolve every critique, and enforce exact output contract",
@@ -399,10 +366,10 @@ def _build_turn_prompt_variants(
                 "dynamic_prompt_evolver:structural_hardened",
             )
 
-    if "candidate_concise_strict" in requested:
-        si_strict = copy.deepcopy(base_si)
-        md = list(si_strict.get("must_do") or [])
-        mnd = list(si_strict.get("must_not_do") or [])
+    if "candidate_deep_grounded" in requested:
+        si_deep = copy.deepcopy(base_si)
+        md = list(si_deep.get("must_do") or [])
+        mnd = list(si_deep.get("must_not_do") or [])
         turn_directives = {
             "initial_draft": (
                 "Lead with the highest-signal verified fact or structured answer; keep every claim anchored to the dynamic intake context.",
@@ -420,9 +387,9 @@ def _build_turn_prompt_variants(
                 "\n- TURN DISCIPLINE (council_r1_draft): Maximize original domain specificity and contract compliance for Round 1.",
             ),
             "council_r2_critique": (
-                "Identify concrete schema, grounding, clarity, and rhythm defects in <=220 words with surgical fix instructions.",
-                "Never write vague praise or exceed the critique conciseness budget.",
-                "\n- TURN DISCIPLINE (council_r2_critique): Output crisp, actionable defect fixes ranked by severity.",
+                "Identify every concrete schema, grounding, clarity, and rhythm defect thoroughly with surgical fix instructions.",
+                "Never write vague praise or omit actionable defect fixes.",
+                "\n- TURN DISCIPLINE (council_r2_critique): Output thorough, actionable defect fixes ranked by severity.",
             ),
             "council_r3_synthesis": (
                 "Merge the highest-scoring verified elements from Round 1 and resolve every Round 2 critique into one clean contract-compliant payload.",
@@ -440,14 +407,14 @@ def _build_turn_prompt_variants(
             md.append(add_md)
         if add_mnd not in mnd:
             mnd.append(add_mnd)
-        si_strict["must_do"] = md
-        si_strict["must_not_do"] = mnd
-        dp_strict = f"{base_dp.rstrip()}{dp_suffix}"
+        si_deep["must_do"] = md
+        si_deep["must_not_do"] = mnd
+        dp_deep = f"{base_dp.rstrip()}{dp_suffix}"
         _register(
-            "candidate_concise_strict",
-            si_strict,
-            dp_strict,
-            f"turn_tuned_strict:{turn_type}",
+            "candidate_deep_grounded",
+            si_deep,
+            dp_deep,
+            f"turn_tuned_deep_grounded:{turn_type}",
         )
 
     if not variants:
@@ -467,25 +434,72 @@ def _build_turn_prompt_variants(
     return variants
 
 
+def get_approved_experiment_models(routing_config: dict[str, Any]) -> set[str]:
+    """
+    Return the strict set of approved experiment models derived exclusively from
+    `model_routing_config_v2.json` (`tiers.*.candidate_pool`, `primary`, `fallback`,
+    excluding `python_stdlib_tool`) plus configured `WATERFALL_*_FALLBACK_MODELS` env vars,
+    excluding prohibited LegalAI SFT models.
+    """
+    approved: set[str] = set()
+    tiers = (routing_config or {}).get("tiers") or {}
+    for tier_spec in tiers.values():
+        if not isinstance(tier_spec, dict):
+            continue
+        pool = list(tier_spec.get("candidate_pool") or [])
+        for key in ("primary", "fallback"):
+            if tier_spec.get(key):
+                pool.append(tier_spec[key])
+        for m in pool:
+            ms = str(m or "").strip()
+            if ms and ms != "python_stdlib_tool" and not _is_prohibited_model(ms):
+                approved.add(ms)
+    runner = _load_sibling("wf2_exp_runner", "run_enterprise_waterfall_7stage.py")
+    if runner is not None and hasattr(runner, "_get_emergency_fallback_models"):
+        for tier_name in ("reasoning_tier", "writer_tier", "judge_tier", "extractor_tier", None):
+            for m in runner._get_emergency_fallback_models(tier_name):
+                ms = str(m or "").strip()
+                if ms and ms != "python_stdlib_tool" and not _is_prohibited_model(ms):
+                    approved.add(ms)
+    return approved
+
+
 def resolve_experiment_candidate_models(
     field_def: dict[str, Any],
     routing_config: dict[str, Any],
     *,
     explicit_models: list[str] | None = None,
-    include_vertex_foundation: bool = True,
-    max_models: int = 4,
+    max_models: int | None = None,
     exclude_depleted: bool = True,
+    approved_models_override: set[str] | list[str] | tuple[str, ...] | None = None,
 ) -> list[str]:
     """
-    Build an ordered, deduplicated list of candidate models to benchmark for `field_def`.
-    Excludes prohibited LegalAI SFT models and (optionally) circuit-broken depleted models.
+    Build an ordered, deduplicated list of approved candidate models to benchmark for `field_def`.
+    Raises `ValueError` if any explicit model is prohibited or not in the approved model set.
+    Never injects unapproved models.
     """
     runner = _load_sibling("wf2_exp_runner", "run_enterprise_waterfall_7stage.py")
     is_depleted = getattr(runner, "is_model_depleted", lambda _m: False) if runner is not None else (lambda _m: False)
 
+    if approved_models_override is not None:
+        approved = {
+            str(m).strip()
+            for m in approved_models_override
+            if str(m or "").strip() and not _is_prohibited_model(str(m))
+        }
+    else:
+        approved = get_approved_experiment_models(routing_config)
+
     raw_pool: list[str] = []
-    if explicit_models:
-        raw_pool.extend(str(m).strip() for m in explicit_models if str(m or "").strip())
+    if explicit_models is not None:
+        cleaned = [str(m).strip() for m in explicit_models if str(m or "").strip()]
+        disallowed = [m for m in cleaned if m == "python_stdlib_tool" or _is_prohibited_model(m) or m not in approved]
+        if disallowed:
+            raise ValueError(
+                f"Unapproved or prohibited model(s) requested: {sorted(set(disallowed))}. "
+                f"Approved models: {sorted(approved)}"
+            )
+        raw_pool.extend(cleaned)
     else:
         ec = field_def.get("execution_config") or {}
         tier_aliases = routing_config.get("tier_aliases") or {}
@@ -500,13 +514,10 @@ def resolve_experiment_candidate_models(
             for m in runner._get_emergency_fallback_models(canon_tier):
                 if m:
                     raw_pool.append(str(m).strip())
-        if include_vertex_foundation:
-            for m in DEFAULT_VERTEX_FOUNDATION_MODELS:
-                raw_pool.append(m)
 
     deduped: list[str] = []
     for m in raw_pool:
-        if not m or m == "python_stdlib_tool" or _is_prohibited_model(m):
+        if not m or m == "python_stdlib_tool" or _is_prohibited_model(m) or m not in approved:
             continue
         if m not in deduped:
             deduped.append(m)
@@ -516,7 +527,9 @@ def resolve_experiment_candidate_models(
         if healthy:
             deduped = healthy
 
-    return deduped[: max(1, int(max_models))]
+    if max_models is not None:
+        return deduped[: max(1, int(max_models))]
+    return deduped
 
 
 def score_trial_output(
@@ -556,11 +569,7 @@ def score_trial_output(
     anti_slop_score = max(0.0, round(1.0 - 0.25 * slop_hits, 4))
 
     numeric_hits = len(_NUMERIC_PROOF_RE.findall(text))
-    if turn_type == "council_r2_critique":
-        # Concise actionable critique <= 220 words rewarded
-        len_score = 1.0 if 35 <= word_count <= 230 else (0.7 if word_count > 15 else 0.3)
-    else:
-        len_score = min(1.0, word_count / 60.0) if word_count > 0 else 0.0
+    len_score = min(1.0, word_count / 60.0) if word_count > 0 else 0.0
 
     struct_bonus = 0.0
     if isinstance(output_value, dict):
@@ -663,7 +672,7 @@ def _build_turn_execution_prompts(
         sys_r2 = (
             f"{rendered_system}\n\n"
             f"Council Round 2 (Cross-Critique) — Role: compliance_judge. "
-            f"Critique the candidate draft concisely (<=220 words) for factual grounding, hook clarity, "
+            f"Thoroughly critique the candidate draft for factual grounding, hook clarity, "
             f"concrete numbers/trade-offs, human rhythm, zero AI-slop, and strict `{output_type}` schema compliance."
         )
         prompt_r2 = (
@@ -771,8 +780,8 @@ def compare_experiment_runs(
         arm_rows.sort(
             key=lambda x: (
                 x["pass_rate"],
-                x["mean_composite"],
                 x["mean_quality"],
+                x["mean_composite"],
                 -x["p50_latency_ms"],
             ),
             reverse=True,
@@ -1214,8 +1223,8 @@ def run_langfuse_step_turn_experiment(
     models: list[str] | None = None,
     variant_names: list[str] | None = None,
     runs_per_arm: int = 2,
-    max_fields: int = 4,
-    max_models: int = 3,
+    max_fields: int | None = None,
+    max_models: int | None = None,
     content_type: str = "informational_blog",
     scenarios: list[dict[str, Any]] | None = None,
     dry_run: bool = True,
@@ -1228,6 +1237,7 @@ def run_langfuse_step_turn_experiment(
     lf_client: Any = None,
     executor_fn: Callable[[dict[str, Any], dict[str, Any], str, str, dict[str, Any]], Any] | None = None,
     experiment_id: str | None = None,
+    approved_models_override: set[str] | list[str] | tuple[str, ...] | None = None,
 ) -> dict[str, Any]:
     """
     Execute controlled multi-run experiments across steps (`field_ids`), turns (`turn_types`),
@@ -1250,7 +1260,7 @@ def run_langfuse_step_turn_experiment(
     rules = bundle["rules"]
 
     exp_id = str(experiment_id or f"lfexp-{uuid.uuid4().hex[:10]}")
-    eff_runs = max(1, min(10, int(runs_per_arm)))
+    eff_runs = max(1, int(runs_per_arm))
     eff_turns: list[str] = []
     for t in (turn_types or ["initial_draft"]):
         nt = _normalize_turn_type(t)
@@ -1280,7 +1290,7 @@ def run_langfuse_step_turn_experiment(
             if runner.is_deterministic_tool_field(fd):
                 continue
             selected_fields.append(fd)
-            if len(selected_fields) >= max(1, int(max_fields)):
+            if max_fields is not None and len(selected_fields) >= max(1, int(max_fields)):
                 break
 
     if not selected_fields:
@@ -1288,13 +1298,13 @@ def run_langfuse_step_turn_experiment(
 
     eff_scenarios = list(scenarios or _default_scenarios())
     # Pre-hydrate upstream deterministic pipeline state ONCE per scenario so Stages L2-L7
-    # have populated {{row.<dep_id>.<dep_name>}} tokens and verified first_party_evidence.
+    # have populated {{row.<dep_id>.<dep_name>}} tokens (zero fabricated first_party_evidence).
     max_target_stage = max((int(fd.get("waterfall_level", 1)) for fd in selected_fields), default=1)
     cached_upstream_by_sc: dict[str, dict[str, Any]] = {}
     for sc_idx, sc in enumerate(eff_scenarios):
         sc_key = str(sc.get("id") or f"sc-{sc_idx}")
         sc_type = str(sc.get("archetype") or content_type)
-        sc_ev = _build_scenario_verified_evidence(sc)
+        sc_ev = list(sc.get("first_party_evidence") or [])
         if max_target_stage > 1 and any(fd["field_id"] != EVIDENCE_QGEN_FIELD_ID for fd in selected_fields):
             try:
                 pre_pipe = runner.run_pipeline(
@@ -1346,6 +1356,7 @@ def run_langfuse_step_turn_experiment(
             routing,
             explicit_models=models,
             max_models=max_models,
+            approved_models_override=approved_models_override,
         )
 
         for turn_type in eff_turns:
@@ -1383,7 +1394,7 @@ def run_langfuse_step_turn_experiment(
                             site_description=str(sc.get("site_description") or ""),
                             initial_inputs={
                                 "site_base_url": str(sc.get("site_base_url") or "https://example.com"),
-                                "first_party_evidence": _build_scenario_verified_evidence(sc),
+                                "first_party_evidence": list(sc.get("first_party_evidence") or []),
                             },
                         )
                         pre_fields = cached_upstream_by_sc.get(sc_key)
@@ -1444,7 +1455,7 @@ def run_langfuse_step_turn_experiment(
                                     }
                                 elif turn_type == "council_r2_critique":
                                     raw_output = (
-                                        f"1. Grounding: add verified metrics (e.g. 34% lower overhead, 6-week payback) for {fid}. "
+                                        f"1. Grounding: cite only caller-supplied verified evidence for {fid}; emit INSUFFICIENT_DATA if absent. "
                                         f"2. Schema: populate every required key cleanly with zero markdown fences. "
                                         f"3. Rhythm: vary sentence cadence and remove filler clichés."
                                     )
@@ -1454,12 +1465,13 @@ def run_langfuse_step_turn_experiment(
                                 body: dict[str, Any] = {
                                     "model": model_id,
                                     "temperature": float(arm_cfg.get("temperature", 0.2)),
-                                    "max_tokens": int(arm_cfg.get("max_tokens", 8192)),
                                     "messages": [
                                         {"role": "system", "content": turn_sys},
                                         {"role": "user", "content": turn_prompt},
                                     ],
                                 }
+                                if str(model_id).startswith("claude") and arm_cfg.get("max_tokens") is not None:
+                                    body["max_tokens"] = int(arm_cfg["max_tokens"])
                                 if output_type == "json" and turn_type != "council_r2_critique" and not str(model_id).startswith("claude"):
                                     body["response_format"] = {"type": "json_object"}
                                 raw_resp = runner._invoke_proxy_model(
@@ -1725,12 +1737,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--models", help="Comma-separated explicit candidate models")
     p.add_argument(
         "--variants",
-        default="baseline,candidate_hardened,candidate_concise_strict",
+        default="baseline,candidate_hardened,candidate_deep_grounded",
         help="Comma-separated prompt variant names",
     )
     p.add_argument("--runs-per-arm", type=int, default=2, help="Number of runs per (model, variant) arm")
-    p.add_argument("--max-fields", type=int, default=4, help="Max fields when --fields not specified")
-    p.add_argument("--max-models", type=int, default=3, help="Max models per field")
+    p.add_argument("--max-fields", type=int, default=None, help="Optional cap on fields when --fields not specified (default: uncapped)")
+    p.add_argument("--max-models", type=int, default=None, help="Optional cap on models per field (default: uncapped)")
     p.add_argument("--live", action="store_true", help="Run live LLM + Langfuse trials (default: dry-run)")
     p.add_argument("--promote", action="store_true", help="Promote winning models & prompts to Langfuse/GCS")
     p.add_argument("--output-json", help="Optional path to write full JSON comparison report")

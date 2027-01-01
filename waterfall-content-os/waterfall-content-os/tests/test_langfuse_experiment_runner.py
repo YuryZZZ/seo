@@ -97,8 +97,8 @@ class TestLangfuseExperimentRunner(unittest.TestCase):
 
         def _fake_exec(fd: dict[str, Any], cfg: dict[str, Any], turn_sys: str, turn_prompt: str, state: dict[str, Any]) -> Any:
             val = runner.synthesize_dry_run_value(fd, state, turn_prompt)
-            # Make gemini-3-flash-preview + candidate_concise_strict clearly outperform baseline
-            if cfg.get("primary_model") == "gemini-2.5-flash" and "TURN DISCIPLINE" not in turn_prompt:
+            # Make glm-5.4 + candidate_deep_grounded clearly outperform baseline
+            if cfg.get("primary_model") == "qwen3.8-max-token-plan" and "TURN DISCIPLINE" not in turn_prompt:
                 # Inject AI-slop phrase to lower anti_slop_score on baseline
                 if isinstance(val, dict):
                     val = dict(val)
@@ -108,8 +108,8 @@ class TestLangfuseExperimentRunner(unittest.TestCase):
         report = exp.run_langfuse_step_turn_experiment(
             field_ids=["L1-905"],
             turn_types=["turn_0_initial", "turn_1_repair", "council_r2_critique"],
-            models=["gemini-3-flash-preview", "gemini-2.5-flash"],
-            variant_names=["baseline", "candidate_hardened", "candidate_concise_strict"],
+            models=["glm-5.4", "qwen3.8-max-token-plan"],
+            variant_names=["baseline", "candidate_hardened", "candidate_deep_grounded"],
             runs_per_arm=2,
             dry_run=False,
             promote_winners=True,
@@ -155,7 +155,7 @@ class TestLangfuseExperimentRunner(unittest.TestCase):
         # Verify turn-aware model routing honors turn_overrides
         policy_prompt = fake_lf.prompts["waterfall_v2.routing_policy.active"]["prompt"]
         cfg_t1 = runner.resolve_model_config(fdef, bundle["routing"], adaptive_policy=policy_prompt, turn_type="turn_1_repair")
-        self.assertIn(cfg_t1["primary_model"], ("gemini-3-flash-preview", "gemini-2.5-flash"))
+        self.assertIn(cfg_t1["primary_model"], ("glm-5.4", "qwen3.8-max-token-plan"))
         self.assertEqual(cfg_t1["decision_source"], "langfuse_experiment_winner")
 
     def test_cloudrun_experiment_endpoints_dispatch(self) -> None:
@@ -165,8 +165,8 @@ class TestLangfuseExperimentRunner(unittest.TestCase):
             {
                 "field_ids": ["L1-905"],
                 "turn_types": ["initial_draft", "self_healing_repair"],
-                "models": ["gemini-3-flash-preview", "gemini-2.5-flash"],
-                "variant_names": ["baseline", "candidate_concise_strict"],
+                "models": ["glm-5.4", "qwen3.8-max-token-plan"],
+                "variant_names": ["baseline", "candidate_deep_grounded"],
                 "runs_per_arm": 1,
                 "dry_run": True,
                 "promote_winners": True,
@@ -189,16 +189,24 @@ class TestLangfuseExperimentRunner(unittest.TestCase):
         encoded = json.dumps(resp_cmp, allow_nan=False)
         self.assertTrue(encoded.startswith("{"))
 
-    def test_prohibited_legalai_sft_models_are_filtered(self) -> None:
+    def test_unapproved_and_prohibited_models_are_rejected(self) -> None:
         bundle = runner.load_enterprise_bundle()
         fdef = bundle["fields_by_id"]["L1-905"]
+        for bad_model in ("gemini-2.5-flash", "gemini-3-flash-preview", "claude-haiku-5-5", "legalai-v19.6", "v18"):
+            with self.assertRaises(ValueError, msg=f"Expected ValueError for {bad_model}"):
+                exp.resolve_experiment_candidate_models(
+                    fdef,
+                    bundle["routing"],
+                    explicit_models=[bad_model],
+                    exclude_depleted=False,
+                )
         cands = exp.resolve_experiment_candidate_models(
             fdef,
             bundle["routing"],
-            explicit_models=["legalai-v19.6", "v18", "gemini-3-flash-preview", "gemini-2.5-flash"],
+            explicit_models=["glm-5.4", "qwen3.8-max-token-plan"],
             exclude_depleted=False,
         )
-        self.assertEqual(cands, ["gemini-3-flash-preview", "gemini-2.5-flash"])
+        self.assertEqual(cands, ["glm-5.4", "qwen3.8-max-token-plan"])
 
     def test_turn_aliases_and_negative_cloudrun_validation(self) -> None:
         self.assertEqual(exp._normalize_turn_type("turn_0_initial"), "initial_draft")
@@ -227,6 +235,14 @@ class TestLangfuseExperimentRunner(unittest.TestCase):
         )
         self.assertEqual(code_bad_sft, 400)
 
+        for unapproved in ("gemini-2.5-flash", "gemini-3-flash-preview", "claude-haiku-5-5"):
+            code_bad_m, _ = srv.dispatch_request(
+                "POST",
+                "/v2/langfuse/experiments/run",
+                {"field_ids": ["L1-905"], "models": [unapproved]},
+            )
+            self.assertEqual(code_bad_m, 400, f"Expected HTTP 400 for unapproved model {unapproved}")
+
         code_sr, sr = srv.dispatch_request("GET", "/v2/system-readiness")
         self.assertEqual(code_sr, 200)
         self.assertEqual(sr["endpoint_count"], 36)
@@ -239,13 +255,13 @@ class TestLangfuseExperimentRunner(unittest.TestCase):
         policy = {
             "field_overrides": {
                 "L1-905": {
-                    "primary_model": "gemini-3-flash-preview",
-                    "fallback_model": "gemini-2.5-flash",
+                    "primary_model": "glm-5.4",
+                    "fallback_model": "qwen3.8-max-token-plan",
                     "decision_source": "langfuse_experiment_winner",
                     "turn_overrides": {
                         "self_healing_repair": {
-                            "primary_model": "gemini-3.1-pro-preview",
-                            "fallback_model": "gemini-3-flash-preview",
+                            "primary_model": "glm-5.3",
+                            "fallback_model": "glm-5.4",
                             "decision_source": "langfuse_experiment_winner",
                         }
                     },
@@ -254,15 +270,15 @@ class TestLangfuseExperimentRunner(unittest.TestCase):
         }
         cfg_init = runner.resolve_model_config(fdef, bundle["routing"], adaptive_policy=policy, turn_type="turn_0_initial")
         cfg_rep = runner.resolve_model_config(fdef, bundle["routing"], adaptive_policy=policy, turn_type="turn_1_repair")
-        self.assertEqual(cfg_init["primary_model"], "gemini-3-flash-preview")
-        self.assertEqual(cfg_rep["primary_model"], "gemini-3.1-pro-preview")
+        self.assertEqual(cfg_init["primary_model"], "glm-5.4")
+        self.assertEqual(cfg_rep["primary_model"], "glm-5.3")
         self.assertEqual(cfg_rep["turn_type"], "self_healing_repair")
 
         seen_latencies: list[float] = []
 
         def _slow_call(fd: dict[str, Any], cfg: dict[str, Any], prompt: str, st: dict[str, Any]) -> Any:
             time.sleep(0.01)
-            cfg["_actual_model_used"] = "gemini-2.5-flash"
+            cfg["_actual_model_used"] = "qwen3.8-max-token-plan"
             return runner.synthesize_dry_run_value(fd, st, prompt)
 
         def _on_att(att: int, cfg: dict[str, Any], prompt: str, val: Any, vres: dict[str, Any]) -> None:
@@ -281,7 +297,7 @@ class TestLangfuseExperimentRunner(unittest.TestCase):
         )
         self.assertEqual(len(seen_latencies), 1)
         self.assertGreater(seen_latencies[0], 0.0)
-        self.assertEqual(out["attempt_history"][0]["model"], "gemini-2.5-flash")
+        self.assertEqual(out["attempt_history"][0]["model"], "qwen3.8-max-token-plan")
         self.assertGreater(out["attempt_history"][0]["latency_ms"], 0.0)
 
     def test_upstream_prehydration_and_evidence_qgen_promotion(self) -> None:
@@ -310,7 +326,7 @@ class TestLangfuseExperimentRunner(unittest.TestCase):
         res = exp.run_langfuse_step_turn_experiment(
             field_ids=["L4-901", "EVIDENCE-QGEN"],
             turn_types=["initial_draft", "evidence_interview_qgen"],
-            models=["gemini-3-flash-preview"],
+            models=["glm-5.4"],
             variant_names=["baseline", "candidate_hardened"],
             runs_per_arm=1,
             dry_run=False,
@@ -343,7 +359,7 @@ class TestLangfuseExperimentRunner(unittest.TestCase):
         self.assertIn("first-party evidence interview questions", loaded_prefix)
         ev_eng._INTERVIEW_PROMPT_CACHE.clear()
 
-    def test_optimizer_turn_overrides_gcs_merge_and_vertex_ranking(self) -> None:
+    def test_optimizer_turn_overrides_gcs_merge_and_ranking(self) -> None:
         import langfuse_model_optimizer as opt
 
         bundle = runner.load_enterprise_bundle()
@@ -352,7 +368,7 @@ class TestLangfuseExperimentRunner(unittest.TestCase):
                 "id": f"o-{i}",
                 "traceId": f"t-{i}",
                 "name": "waterfall_v2.L1-905",
-                "model": "gemini-3.1-pro-preview" if i < 2 else "gemini-2.5-flash",
+                "model": "glm-5.4" if i < 2 else "qwen3.8-max-token-plan",
                 "metadata": {
                     "field_id": "L1-905",
                     "capability_tier": "reasoning_tier",
@@ -383,24 +399,151 @@ class TestLangfuseExperimentRunner(unittest.TestCase):
             dry_run=True,
         )
         ov_l1 = pol["field_overrides"]["L1-905"]
-        self.assertEqual(ov_l1["primary_model"], "gemini-3.1-pro-preview")
-        self.assertEqual(ov_l1["turn_overrides"]["self_healing_repair"]["primary_model"], "gemini-3.1-pro-preview")
+        self.assertEqual(ov_l1["primary_model"], "glm-5.4")
+        self.assertEqual(ov_l1["turn_overrides"]["self_healing_repair"]["primary_model"], "glm-5.4")
 
         cur_pol = {"field_overrides": {"L1-905": {"decision_source": "field_langfuse_telemetry", "turn_overrides": {}}}}
         prior_snap = {
             "field_overrides": {
                 "L1-905": {
                     "decision_source": "langfuse_experiment_winner",
-                    "turn_overrides": {"council_r2_critique": {"primary_model": "gemini-3-flash-preview"}},
+                    "turn_overrides": {
+                        "council_r2_critique": {"primary_model": "glm-5.3"},
+                        "self_healing_repair": {"primary_model": "gemini-2.5-flash"},
+                        "council_r1_draft": {"primary_model": "claude-haiku-5-5"},
+                    },
                 }
             }
         }
-        merged_n = opt._merge_prior_gcs_routing_overrides(cur_pol, prior_snap)
-        self.assertEqual(merged_n, 1)
-        self.assertEqual(
-            cur_pol["field_overrides"]["L1-905"]["turn_overrides"]["council_r2_critique"]["primary_model"],
-            "gemini-3-flash-preview",
+        merged_n = opt._merge_prior_gcs_routing_overrides(
+            cur_pol,
+            prior_snap,
+            allowed_models={"glm-5.4", "glm-5.3"},
         )
+        self.assertEqual(merged_n, 1)
+        merged_turns = cur_pol["field_overrides"]["L1-905"]["turn_overrides"]
+        self.assertEqual(merged_turns["council_r2_critique"]["primary_model"], "glm-5.3")
+        self.assertNotIn("self_healing_repair", merged_turns)
+        self.assertNotIn("council_r1_draft", merged_turns)
+
+        opt_src = (SCRIPTS_DIR / "langfuse_model_optimizer.py").read_text(encoding="utf-8")
+        for banned_opt in ("_DEFAULT_LIVE_VERTEX_MODELS", "gemini-3.1-pro-preview", "gemini-3-flash-preview", "gemini-2.5-flash"):
+            self.assertNotIn(banned_opt, opt_src)
+
+    def test_zero_caps_and_no_fabricated_evidence(self) -> None:
+        import os
+        from unittest import mock
+
+        clean_env = {
+            k: v
+            for k, v in os.environ.items()
+            if k not in (
+                "WATERFALL_MAX_RUN_COST_USD",
+                "WATERFALL_MAX_RUN_BUDGET_USD",
+                "WATERFALL_MAX_RUN_REQUESTS",
+                "DIRECT_LLM_MAX_RUN_REQUESTS",
+            )
+        }
+        with mock.patch.dict(os.environ, clean_env, clear=True):
+            self.assertIsNone(runner.get_max_run_budget_usd())
+            self.assertIsNone(runner.get_max_run_requests())
+
+        exp_src = (SCRIPTS_DIR / "langfuse_experiment_runner.py").read_text(encoding="utf-8")
+        runner_src = (SCRIPTS_DIR / "run_enterprise_waterfall_7stage.py").read_text(encoding="utf-8")
+        for banned in ("<=220 words", "<= 220 words", "<=220-word", "34% lower overhead", "DEFAULT_VERTEX_FOUNDATION_MODELS", "_build_scenario_verified_evidence"):
+            self.assertNotIn(banned, exp_src)
+        self.assertNotIn("<= 220 words", runner_src)
+        self.assertNotIn("<=220 words", runner_src)
+        self.assertNotIn("gemini-3.1-pro-preview", runner.DEFAULT_SELFCHECK_MODELS)
+        self.assertNotIn("gemini-3-flash-preview", runner.DEFAULT_SELFCHECK_MODELS)
+        self.assertNotIn("gemini-2.5-flash", runner.DEFAULT_SELFCHECK_MODELS)
+        self.assertNotIn("claude-haiku-5-5", runner.DEFAULT_SELFCHECK_MODELS)
+        approval_src = (SCRIPTS_DIR / "run_5agent_prompt_approval.py").read_text(encoding="utf-8")
+        self.assertNotIn("<= 140 words", approval_src)
+        self.assertNotIn('payload["max_tokens"] = 4096', approval_src)
+
+        # Verify runs_per_arm=15 is NOT clamped in Python API or Cloud Run endpoint
+        captured_bodies: list[dict[str, Any]] = []
+        captured_evidence: list[Any] = []
+
+        def _capture_exec(fd: dict[str, Any], cfg: dict[str, Any], turn_sys: str, turn_prompt: str, state: dict[str, Any]) -> Any:
+            captured_evidence.append(state.get("initial_inputs", {}).get("first_party_evidence"))
+            return runner.synthesize_dry_run_value(fd, state, turn_prompt)
+
+        rep15 = exp.run_langfuse_step_turn_experiment(
+            field_ids=["L1-905"],
+            turn_types=["initial_draft"],
+            models=["deepseek-reasoner", "deepseek-chat"],
+            variant_names=["candidate_hardened", "candidate_deep_grounded"],
+            runs_per_arm=15,
+            dry_run=True,
+            persist_to_langfuse=False,
+            persist_to_gcs=False,
+            executor_fn=_capture_exec,
+            approved_models_override=["deepseek-reasoner", "deepseek-chat"],
+            experiment_id="exp-uncapped-15",
+        )
+        self.assertEqual(rep15["runs_per_arm"], 15)
+        self.assertEqual(rep15["total_trials"], 60)
+        self.assertTrue(all(ev == [] for ev in captured_evidence))
+
+        code15, resp15 = srv.dispatch_request(
+            "POST",
+            "/v2/langfuse/experiments/run",
+            {
+                "field_ids": ["L1-905"],
+                "turn_types": ["initial_draft"],
+                "models": ["glm-5.4"],
+                "variant_names": ["candidate_deep_grounded"],
+                "runs_per_arm": 15,
+                "dry_run": True,
+                "persist_to_langfuse": False,
+                "experiment_id": "srv-uncapped-15",
+            },
+        )
+        self.assertEqual(code15, 200, resp15)
+        self.assertEqual(resp15["runs_per_arm"], 15)
+        self.assertEqual(resp15["total_trials"], 15)
+
+        # Verify live request payload omits max_tokens for non-Claude models
+        def _fake_invoke(url: str, key: Any, body: dict[str, Any], **kwargs: Any) -> str:
+            captured_bodies.append(dict(body))
+            return json.dumps({"ok": True}, allow_nan=False)
+
+        exp_runner_mod = exp._load_sibling("wf2_exp_runner", "run_enterprise_waterfall_7stage.py")
+        assert exp_runner_mod is not None
+        with mock.patch.object(exp_runner_mod, "_invoke_proxy_model", side_effect=_fake_invoke):
+            exp.run_langfuse_step_turn_experiment(
+                field_ids=["L1-905"],
+                turn_types=["initial_draft"],
+                models=["deepseek-chat"],
+                variant_names=["baseline"],
+                runs_per_arm=1,
+                dry_run=False,
+                persist_to_langfuse=False,
+                persist_to_gcs=False,
+                approved_models_override=["deepseek-chat"],
+                experiment_id="exp-no-maxtok",
+            )
+        self.assertEqual(len(captured_bodies), 1)
+        self.assertNotIn("max_tokens", captured_bodies[0])
+
+        # Verify render_dynamic_prompt does not truncate long research_brief or source_text by default
+        bundle = runner.load_enterprise_bundle()
+        fdef_rb = bundle["fields_by_id"]["L2-102"]
+        big_text = "X" * 15000
+        rendered_big = runner.render_dynamic_prompt(
+            fdef_rb,
+            {
+                "keyword": "finops",
+                "source_text": big_text,
+                "research_brief": {"summary": "Y" * 20000},
+                "research_brief_status": "LOADED",
+            },
+            {},
+        )
+        self.assertIn(big_text, rendered_big)
+        self.assertIn("Y" * 20000, rendered_big)
 
 
 if __name__ == "__main__":

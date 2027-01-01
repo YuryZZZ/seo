@@ -186,10 +186,13 @@ def load_routing_override_from_gcs(
 def _merge_prior_gcs_routing_overrides(
     policy_result: dict[str, Any],
     prior_snapshot: dict[str, Any] | None,
+    *,
+    allowed_models: set[str] | None = None,
 ) -> int:
     """
     Merge learned telemetry-driven overrides from a prior GCS snapshot into `policy_result`
-    for any field whose current run fell back to `prior_baseline`. Returns count merged.
+    for any field whose current run fell back to `prior_baseline`. When `allowed_models` is
+    provided, skips any unapproved step-level or turn-level model override. Returns count merged.
     """
     if not isinstance(prior_snapshot, dict):
         return 0
@@ -211,18 +214,24 @@ def _merge_prior_gcs_routing_overrides(
         updated = dict(cur_ov)
         changed = False
         if cur_ov.get("decision_source") == "prior_baseline" and prev_src and prev_src != "prior_baseline":
-            for key in (
-                "primary_model",
-                "fallback_model",
-                "render_model",
-                "fallback_render_model",
-                "scene_render_mix",
-                "council_deliberation",
-            ):
-                if key in prev_ov and prev_ov[key] is not None:
-                    updated[key] = prev_ov[key]
-            updated["decision_source"] = f"{prev_src}+gcs_persisted"
-            changed = True
+            prev_primary = str(prev_ov.get("primary_model") or "").strip()
+            if allowed_models is None or (prev_primary and prev_primary in allowed_models):
+                for key in (
+                    "primary_model",
+                    "fallback_model",
+                    "render_model",
+                    "fallback_render_model",
+                    "scene_render_mix",
+                    "council_deliberation",
+                ):
+                    if key in prev_ov and prev_ov[key] is not None:
+                        if key == "fallback_model" and allowed_models is not None:
+                            fb_m = str(prev_ov[key] or "").strip()
+                            if fb_m not in allowed_models:
+                                continue
+                        updated[key] = prev_ov[key]
+                updated["decision_source"] = f"{prev_src}+gcs_persisted"
+                changed = True
         # Always preserve prior turn_overrides keys that were not freshly recomputed
         prev_turns = prev_ov.get("turn_overrides")
         if isinstance(prev_turns, dict) and prev_turns:
@@ -230,7 +239,15 @@ def _merge_prior_gcs_routing_overrides(
             turn_merged = False
             for t_key, t_val in prev_turns.items():
                 if t_key not in cur_turns and isinstance(t_val, dict):
-                    cur_turns[t_key] = t_val
+                    t_primary = str(t_val.get("primary_model") or "").strip()
+                    if allowed_models is not None and t_primary not in allowed_models:
+                        continue
+                    t_copy = dict(t_val)
+                    if allowed_models is not None and "fallback_model" in t_copy:
+                        t_fb = str(t_copy.get("fallback_model") or "").strip()
+                        if t_fb and t_fb not in allowed_models:
+                            t_copy["fallback_model"] = t_primary
+                    cur_turns[t_key] = t_copy
                     turn_merged = True
             if turn_merged:
                 updated["turn_overrides"] = cur_turns
@@ -342,11 +359,6 @@ _OPT_TURN_TYPE_ALIASES: dict[str, str] = {
     "council_r3_synthesis": "council_r3_synthesis",
     "evidence_interview_qgen": "evidence_interview_qgen",
 }
-_DEFAULT_LIVE_VERTEX_MODELS: tuple[str, ...] = (
-    "gemini-3.1-pro-preview",
-    "gemini-3-flash-preview",
-    "gemini-2.5-flash",
-)
 
 
 def _normalize_turn_type_opt(raw_turn: str | None) -> str:
@@ -390,9 +402,6 @@ def _runtime_fallback_models_for_tier(tier_name: str) -> list[str]:
             ):
                 continue
             out.append(mid)
-    for vm in _DEFAULT_LIVE_VERTEX_MODELS:
-        if vm not in out:
-            out.append(vm)
     return out
 
 
@@ -1353,7 +1362,7 @@ def optimize_routing_from_langfuse(
         cap_tier, cap_spec, render_tier, render_spec = _resolve_field_tiers(fdef, routing_config)
         modality = str(render_spec.get("modality") or cap_spec.get("modality") or ec.get("modality") or "text")
         cands = [c for c in (cap_spec.get("candidate_pool") or [cap_spec.get("primary"), cap_spec.get("fallback")]) if c]
-        # Dynamically include healthy runtime/Vertex fallback models that have live Langfuse telemetry
+        # Dynamically include healthy configured runtime fallback models that have live Langfuse telemetry
         for rc in _runtime_fallback_models_for_tier(cap_tier):
             if rc not in cands and raw_global_model.get(rc):
                 cands.append(rc)
@@ -1634,8 +1643,25 @@ def optimize_routing_from_langfuse(
         else (not dry_run and bool(os.environ.get("K_SERVICE")))
     )
     if should_sync_gcs:
+        approved_models: set[str] = set()
+        for t_spec in (routing_config.get("tiers") or {}).values():
+            if not isinstance(t_spec, dict):
+                continue
+            for m in [*(t_spec.get("candidate_pool") or []), t_spec.get("primary"), t_spec.get("fallback")]:
+                ms = str(m or "").strip()
+                if ms and ms != "python_stdlib_tool":
+                    approved_models.add(ms)
+        for t_name in ("reasoning_tier", "writer_tier", "judge_tier", "extractor_tier"):
+            for m in _runtime_fallback_models_for_tier(t_name):
+                ms = str(m or "").strip()
+                if ms and ms != "python_stdlib_tool":
+                    approved_models.add(ms)
         prior_snapshot = load_routing_override_from_gcs(bucket=gcs_bucket, prefix=gcs_prefix)
-        merged_from_gcs = _merge_prior_gcs_routing_overrides(policy_result, prior_snapshot)
+        merged_from_gcs = _merge_prior_gcs_routing_overrides(
+            policy_result,
+            prior_snapshot,
+            allowed_models=approved_models,
+        )
         upload_resp = save_routing_override_to_gcs(policy_result, bucket=gcs_bucket, prefix=gcs_prefix)
         policy_result["gcs_routing_sync"] = {
             **upload_resp,

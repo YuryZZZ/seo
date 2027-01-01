@@ -2129,7 +2129,7 @@ def _lookup_template_token(
     key: str,
     context_by_name: dict[str, Any],
     context_by_id: dict[str, Any],
-    max_chars_per_ref: int = 16000,
+    max_chars_per_ref: int | None = None,
 ) -> str:
     """Resolve `{{ variable }}` or `{{row.<dep_id>.<dep_name>}}` with subject-independent base fallbacks."""
     val: Any = None
@@ -2204,16 +2204,20 @@ def _lookup_template_token(
         return f"[{key}:pending]"
     if isinstance(val, (dict, list)):
         text = json.dumps(val, ensure_ascii=False)
-        return text[:max_chars_per_ref] + ("..." if len(text) > max_chars_per_ref else "")
+        if max_chars_per_ref is not None and max_chars_per_ref > 0 and len(text) > max_chars_per_ref:
+            return text[:max_chars_per_ref] + "..."
+        return text
     text = str(val)
-    return text[:max_chars_per_ref] + ("..." if len(text) > max_chars_per_ref else "")
+    if max_chars_per_ref is not None and max_chars_per_ref > 0 and len(text) > max_chars_per_ref:
+        return text[:max_chars_per_ref] + "..."
+    return text
 
 
 def render_system_instruction(
     field_def: dict[str, Any],
     context_by_name: dict[str, Any],
     context_by_id: dict[str, Any],
-    max_chars_per_ref: int = 1500,
+    max_chars_per_ref: int | None = None,
 ) -> dict[str, Any] | str:
     """
     Dynamically hydrate a column's `system_instruction` skeleton using:
@@ -2265,7 +2269,7 @@ def render_dynamic_prompt(
     field_def: dict[str, Any],
     context_by_name: dict[str, Any],
     context_by_id: dict[str, Any] | None = None,
-    max_chars_per_ref: int = 5000,
+    max_chars_per_ref: int | None = None,
 ) -> str:
     """Substitute `{{ variable }}` and `{{row.<dep_id>.<dep_name>}}` placeholders using upstream same-row context."""
     if context_by_id is None:
@@ -2327,7 +2331,7 @@ def render_dynamic_prompt(
             brief_lines.append(f"- {label}: {val}")
     source_text = str(context_by_name.get("source_text") or "").strip()
     if source_text:
-        brief_lines.append(f"- Pasted source material: {source_text[:6000]}")
+        brief_lines.append(f"- Pasted source material: {source_text}")
     if brief_lines and (
         context_by_name.get("desired_outcome")
         or context_by_name.get("topic")
@@ -2358,10 +2362,9 @@ def render_dynamic_prompt(
         init_in_ctx = context_by_name.get("__initial_inputs__") if isinstance(context_by_name.get("__initial_inputs__"), dict) else {}
         pre_pub_gsc = _has_honest_pre_publish_gsc_allowance(init_in_ctx, rb if isinstance(rb, dict) else None)
         if isinstance(rb, dict) and rb:
-            rb_budget = max(max_chars_per_ref, 12000)
             rb_json = json.dumps(rb, ensure_ascii=False)
-            if len(rb_json) > rb_budget:
-                rb_json = rb_json[:rb_budget] + "..."
+            if max_chars_per_ref is not None and max_chars_per_ref > 0 and len(rb_json) > max_chars_per_ref:
+                rb_json = rb_json[:max_chars_per_ref] + "..."
             meta_str = ""
             if isinstance(rb_meta, dict) and rb_meta:
                 meta_clean = {k: v for k, v in rb_meta.items() if v not in (None, "", [])}
@@ -2434,9 +2437,14 @@ def render_dynamic_prompt(
             ev_data = context_by_name["__initial_inputs__"].get("first_party_evidence")
         if ev_data not in (None, "", [], {}):
             ev_txt = json.dumps(ev_data, ensure_ascii=False) if isinstance(ev_data, (dict, list)) else str(ev_data)
+            ev_out = (
+                ev_txt[:max_chars_per_ref]
+                if (max_chars_per_ref is not None and max_chars_per_ref > 0)
+                else ev_txt
+            )
             extras.append(
                 "FIRST-PARTY EVIDENCE (authoritative; use ONLY these verified facts, cases, numbers, and credentials):\n"
-                f"{ev_txt[:max(max_chars_per_ref, 8000)]}"
+                f"{ev_out}"
             )
         elif fid_cur == "L4-904":
             extras.append(
@@ -2465,7 +2473,7 @@ def render_dynamic_prompt(
             extras.append(
                 "VISUAL STYLE LOCK (MUST match L5-901 art direction across all images, illustrations, and video scenes — "
                 "same color hex palette, lighting mood, camera/lens style, illustration style tokens, and negative prompt rules):\n"
-                f"{art_txt[:4000]}"
+                f"{art_txt}"
             )
 
     target_render = context_by_name.get(f"__render_target_{fid_cur}__")
@@ -2494,10 +2502,15 @@ def render_dynamic_prompt(
             )
         else:
             prior_txt = json.dumps(prior, ensure_ascii=False) if isinstance(prior, (dict, list)) else str(prior or "")
+            prior_out = (
+                prior_txt[:max_chars_per_ref]
+                if (max_chars_per_ref is not None and max_chars_per_ref > 0)
+                else prior_txt
+            )
             extras.append(
                 f"REFINEMENT PASS {cur_pass}/{total_passes}: deepen and specialise the previous draft using "
                 "EVERY field drafted so far (upstream or downstream). Keep what is strong, fix what is vague.\n"
-                f"PREVIOUS DRAFT:\n{prior_txt[:max_chars_per_ref]}"
+                f"PREVIOUS DRAFT:\n{prior_out}"
             )
     if ":pending]" in rendered and not is_research_col:
         extras.append(
@@ -5043,14 +5056,10 @@ def _get_emergency_fallback_models(capability_tier: str | None = None) -> list[s
 
 
 DEFAULT_SELFCHECK_MODELS: tuple[str, ...] = (
-    "gemini-3.1-pro-preview",
-    "gemini-3-flash-preview",
-    "gemini-2.5-flash",
     "qwen3.8-max-token-plan",
     "qwen3.8-flash-token-plan",
     "claude-sonnet-5-6",
     "claude-opus-5-6",
-    "claude-haiku-5-5",
     "deepseek-chat",
     "deepseek-reasoner",
     "MiniMax-M1",
@@ -5093,7 +5102,7 @@ def run_provider_selfcheck(
                 {
                     "model": mid,
                     "temperature": 0.0,
-                    "max_tokens": 256 if mid.lower().startswith(("gemini-", "google/")) else 32,
+                    "max_tokens": 32,
                     "messages": [{"role": "user", "content": "Reply OK"}],
                 },
                 timeout_s=timeout_s,
@@ -5175,8 +5184,8 @@ def _compute_retry_delay_s(
     return min(cap, exp_delay * random.uniform(0.5, 1.5))
 
 
-DEFAULT_MAX_RUN_BUDGET_USD: float = 5.0
-DEFAULT_MAX_RUN_REQUESTS: int = 500
+DEFAULT_MAX_RUN_BUDGET_USD: float | None = None
+DEFAULT_MAX_RUN_REQUESTS: int | None = None
 _ACTIVE_RUN_ID_VAR: contextvars.ContextVar[str] = contextvars.ContextVar("wf_active_run_id", default="default")
 _DIRECT_BUDGET_LOCK = threading.Lock()
 _DIRECT_RUN_BUDGETS: dict[str, dict[str, Any]] = {}
@@ -5213,8 +5222,8 @@ class DirectBudgetExceededError(RuntimeError):
     """Raised when direct://in-project execution hits per-run or per-caller USD budget cap."""
 
 
-def get_max_run_budget_usd() -> float:
-    """Return enforceable per-run USD cap for direct://in-project mode (`WATERFALL_MAX_RUN_COST_USD` or `WATERFALL_MAX_RUN_BUDGET_USD`, default $5.00)."""
+def get_max_run_budget_usd() -> float | None:
+    """Return optional per-run USD cap for direct://in-project mode (`WATERFALL_MAX_RUN_COST_USD` or `WATERFALL_MAX_RUN_BUDGET_USD`; uncapped when unset)."""
     raw = str(
         os.environ.get("WATERFALL_MAX_RUN_COST_USD")
         or os.environ.get("WATERFALL_MAX_RUN_BUDGET_USD")
@@ -5241,8 +5250,8 @@ def get_max_caller_budget_usd() -> float | None:
         return None
 
 
-def get_max_run_requests() -> int:
-    """Return enforceable per-run request cap for direct://in-project mode (`WATERFALL_MAX_RUN_REQUESTS` / `DIRECT_LLM_MAX_RUN_REQUESTS`, default 500)."""
+def get_max_run_requests() -> int | None:
+    """Return optional per-run request cap for direct://in-project mode (`WATERFALL_MAX_RUN_REQUESTS` / `DIRECT_LLM_MAX_RUN_REQUESTS`; uncapped when unset)."""
     raw = str(
         os.environ.get("WATERFALL_MAX_RUN_REQUESTS")
         or os.environ.get("DIRECT_LLM_MAX_RUN_REQUESTS")
@@ -5415,7 +5424,7 @@ def _enforce_direct_budget_preflight(
         caller_spent = float(caller_rec.get("spent_usd") or 0.0)
         run_calls = int(run_rec.get("calls") or 0)
         caller_calls = int(caller_rec.get("calls") or 0)
-    if max_run <= 0.0 or run_spent >= max_run or (run_spent + est_min_cost) > max_run:
+    if max_run is not None and (max_run <= 0.0 or run_spent >= max_run or (run_spent + est_min_cost) > max_run):
         raise DirectBudgetExceededError(
             f"Direct provider run budget exceeded ({context_label}): run_id={run_id} "
             f"spent_usd=${run_spent:.6f} + est_min=${est_min_cost:.6f} > cap=${max_run:.6f}"
@@ -5427,7 +5436,7 @@ def _enforce_direct_budget_preflight(
             f"Direct provider caller budget exceeded ({context_label}): caller={caller_service} "
             f"spent_usd=${caller_spent:.6f} + est_min=${est_min_cost:.6f} > cap=${max_caller:.6f}"
         )
-    if max_run_reqs <= 0 or run_calls >= max_run_reqs:
+    if max_run_reqs is not None and (max_run_reqs <= 0 or run_calls >= max_run_reqs):
         raise DirectBudgetExceededError(
             f"Direct provider run request cap exceeded ({context_label}): run_id={run_id} "
             f"calls={run_calls} >= cap={max_run_reqs}"
@@ -5556,7 +5565,7 @@ def _invoke_proxy_model(
             if raw_max_tokens is not None:
                 eff_max_tokens = max(1, min(int(raw_max_tokens), model_cap))
             else:
-                eff_max_tokens = min(8192, model_cap)
+                eff_max_tokens = model_cap
 
             new_payload: dict[str, Any] = {
                 "model": wire_model,
@@ -5570,11 +5579,8 @@ def _invoke_proxy_model(
             if sys_parts:
                 new_payload["system"] = "\n\n".join(sys_parts)
             cur_payload = new_payload
-        elif wlow.startswith("google/"):
-            cur_payload["max_tokens"] = max(1, min(int(cur_payload.get("max_tokens") or 8192), 65536))
         elif wlow.startswith("minimax-"):
             cur_payload.pop("response_format", None)
-            cur_payload["max_tokens"] = max(1, min(int(cur_payload.get("max_tokens") or 8192), 16384))
     else:
         bearer = _resolve_proxy_bearer(api_key, endpoint_url)
         target_url = _resolve_proxy_endpoint(endpoint_url)
@@ -5984,8 +5990,6 @@ def execute_council_deliberation(
                 if str(cand_m).startswith("claude"):
                     if max_tokens:
                         proxy_body["max_tokens"] = int(max_tokens)
-                elif not thinking_enabled:
-                    proxy_body["max_tokens"] = max(int(max_tokens or 4096), 4096)
                 _apply_provider_thinking_control(proxy_body, cand_m, thinking_enabled)
                 if enforce_json_format and not str(cand_m).startswith("claude"):
                     proxy_body["response_format"] = {"type": "json_object"}
@@ -6092,7 +6096,7 @@ def execute_council_deliberation(
 
         r2_system = (
             f"Council Round 2 (Cross-Critique) — Role: {role}. "
-            f"Critique every Round 1 draft concisely (<= 220 words) for factual grounding, 3-second hook clarity, "
+            f"Thoroughly critique every Round 1 draft for factual grounding, 3-second hook clarity, "
             f"concrete numbers/examples/trade-offs, persuasion/CRO risk-reversal, human sentence rhythm, zero AI-slop, and strict JSON schema compliance."
         )
         r2_prompt = (
@@ -6209,8 +6213,6 @@ def make_http_llm_executor(
             if str(cand_m).startswith("claude"):
                 if model_cfg.get("max_tokens") is not None:
                     body["max_tokens"] = int(model_cfg["max_tokens"])
-            elif not cand_thinking:
-                body["max_tokens"] = max(int(model_cfg.get("max_tokens") or 4096), 4096)
             _apply_provider_thinking_control(body, cand_m, cand_thinking)
             if field_def.get("output_type") == "json" and not str(cand_m).startswith("claude"):
                 body["response_format"] = {"type": "json_object"}
@@ -6272,7 +6274,7 @@ def execute_batched_wave_group(
             "output_type": fd.get("output_type", "json"),
             "output_contract": _describe_output_contract(fd),
             "objective": obj_text,
-            "prompt": j["rendered_prompt"][:2500],
+            "prompt": j["rendered_prompt"],
         })
 
     sys_msg = (
@@ -6325,7 +6327,6 @@ def execute_batched_wave_group(
             if first_cfg.get("max_tokens") is not None:
                 body["max_tokens"] = int(first_cfg["max_tokens"])
         else:
-            body["max_tokens"] = 16384
             body["response_format"] = {"type": "json_object"}
         _apply_provider_thinking_control(body, cand_m, thinking_enabled)
         t_b0 = time.perf_counter()
@@ -7865,7 +7866,7 @@ def run_pipeline(
         raise ValueError(
             f"Invalid stage range: start_stage={start_stage}, end_stage={end_stage} (must satisfy 1 <= start <= end <= 7)"
         )
-    refinement_passes = max(1, min(int(refinement_passes or 1), 3))
+    refinement_passes = max(1, int(refinement_passes or 1))
 
     eff_date = analysis_date or date.today().isoformat()
 

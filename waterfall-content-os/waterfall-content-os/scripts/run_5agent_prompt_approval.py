@@ -185,7 +185,6 @@ def _call_llm_proxy(
         ],
     }
     if not thinking_enabled:
-        payload["max_tokens"] = 4096
         payload["thinking"] = {"type": "disabled"}
 
     max_attempts = 3
@@ -314,7 +313,7 @@ def run_approval_for_column(
                 )
             return agent, tier_name, primary_model, verdict
 
-        sys_p = f"You are {agent['role']}. Responsibility: {agent['responsibility']} Be concise (<= 140 words)."
+        sys_p = f"You are {agent['role']}. Responsibility: {agent['responsibility']} Provide a thorough, actionable verdict."
         usr_obj: dict[str, Any] = {
             "field_id": fid,
             "field_name": fname,

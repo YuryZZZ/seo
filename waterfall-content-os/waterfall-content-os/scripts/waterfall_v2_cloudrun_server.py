@@ -2492,10 +2492,10 @@ def dispatch_request(
         try:
             runs_raw = payload.get("runs_per_arm", 2)
             if isinstance(runs_raw, bool):
-                raise ValueError("runs_per_arm must be an integer between 1 and 10.")
+                raise ValueError("runs_per_arm must be a positive integer.")
             runs_per_arm = int(runs_raw)
-            if runs_per_arm < 1 or runs_per_arm > 10:
-                raise ValueError(f"runs_per_arm must be between 1 and 10, got {runs_per_arm}.")
+            if runs_per_arm < 1:
+                raise ValueError(f"runs_per_arm must be >= 1, got {runs_per_arm}.")
 
             raw_turns = payload.get("turn_types")
             norm_turns: list[str] | None = None
@@ -2521,6 +2521,8 @@ def dispatch_request(
                     raise ValueError("All requested models are prohibited SFT models.")
 
             dry_run_val = bool(payload.get("dry_run", True))
+            raw_max_fields = payload.get("max_fields")
+            raw_max_models = payload.get("max_models")
             res = exp_mod.run_langfuse_step_turn_experiment(
                 field_ids=payload.get("field_ids"),
                 stage_levels=payload.get("stage_levels"),
@@ -2528,8 +2530,8 @@ def dispatch_request(
                 models=raw_models,
                 variant_names=payload.get("variant_names"),
                 runs_per_arm=runs_per_arm,
-                max_fields=int(payload.get("max_fields", 4)),
-                max_models=int(payload.get("max_models", 3)),
+                max_fields=int(raw_max_fields) if raw_max_fields is not None else None,
+                max_models=int(raw_max_models) if raw_max_models is not None else None,
                 content_type=str(payload.get("content_type") or "informational_blog"),
                 scenarios=payload.get("scenarios") if isinstance(payload.get("scenarios"), list) else None,
                 dry_run=dry_run_val,
