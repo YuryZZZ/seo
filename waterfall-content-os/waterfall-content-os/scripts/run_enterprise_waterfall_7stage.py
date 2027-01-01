@@ -6634,6 +6634,11 @@ def make_http_llm_executor(
         active_candidates = [cm for cm in candidates if not is_model_depleted(cm)]
         if active_candidates:
             candidates = active_candidates
+        exclude_models = {str(m) for m in (model_cfg.get("_exclude_models") or ()) if m}
+        if exclude_models:
+            non_excluded = [cm for cm in candidates if cm not in exclude_models]
+            if non_excluded:
+                candidates = non_excluded
         thinking_enabled = bool((model_cfg.get("thinking") or {}).get("enabled", False))
         override_si = model_cfg.get("_override_rendered_system_instruction")
         if override_si is not None:
@@ -7078,6 +7083,13 @@ def _format_validation_errors(errors: list[Any]) -> list[str]:
     return out
 
 
+HIGH_OUTPUT_JSON_REPAIR_MODELS: tuple[str, ...] = (
+    "claude-sonnet-5-6",
+    "deepseek-reasoner",
+    "claude-opus-5-6",
+)
+
+
 def build_repair_prompt(
     rendered_prompt: str,
     failed_attempt: int,
@@ -7085,11 +7097,23 @@ def build_repair_prompt(
     output_type: str | None,
 ) -> str:
     """Append an explicit validation-failure repair instruction to the original prompt."""
+    err_blob = " ".join(str(e) for e in (errors or []))
+    json_repair_note = ""
+    if any(
+        tok in err_blob
+        for tok in ("Unterminated string", "Invalid JSON string", "VAL_JSON_VALID")
+    ):
+        json_repair_note = (
+            " Your previous JSON output was truncated or had a syntax error. "
+            "Return ONE complete, compact, syntactically valid JSON object "
+            "(escape all double quotes inside strings, avoid redundant whitespace or padding, "
+            "and ensure every array and brace is cleanly closed)."
+        )
     return (
         f"{rendered_prompt}\n\n"
         f"VALIDATION FAILED ON ATTEMPT {failed_attempt}: {errors}. "
         f"Fix every error above strictly without introducing AI-slop clichés "
-        f"or breaking output_type={output_type}."
+        f"or breaking output_type={output_type}.{json_repair_note}"
     )
 
 
@@ -7128,6 +7152,7 @@ def execute_field_with_self_healing(
     value: Any = None
     val_result: dict[str, Any] = {}
     attempt = 0
+    truncated_models: set[str] = set()
 
     while True:
         attempt += 1
@@ -7189,6 +7214,29 @@ def execute_field_with_self_healing(
                 if orig_primary and orig_primary != fallback:
                     cfg["fallback_model"] = orig_primary
                 cfg["repair_model_switched"] = True
+        err_blob = " ".join(formatted_errs)
+        is_json_truncation = any(
+            tok in err_blob for tok in ("Unterminated string", "Invalid JSON string")
+        )
+        if is_json_truncation:
+            if actual_model:
+                truncated_models.add(str(actual_model))
+            cfg["_exclude_models"] = sorted(truncated_models)
+            cur_primary = str(cfg.get("primary_model") or "")
+            if cur_primary in truncated_models or (cur_primary and is_model_depleted(cur_primary)):
+                esc_m = next(
+                    (
+                        m
+                        for m in HIGH_OUTPUT_JSON_REPAIR_MODELS
+                        if m not in truncated_models and not is_model_depleted(m)
+                    ),
+                    None,
+                )
+                if esc_m is not None:
+                    cfg["primary_model"] = esc_m
+                    cfg["repair_model_switched"] = True
+                    if esc_m.startswith("claude"):
+                        cfg["max_tokens"] = max(int(cfg.get("max_tokens") or 16384), 32768)
 
     return {
         "value": value,

@@ -274,3 +274,62 @@ def test_system_readiness_endpoint_count_preserved() -> None:
     code, resp = srv.dispatch_request("GET", "/v2/system-readiness", {})
     assert code == 200
     assert resp["endpoint_count"] == 36
+
+
+def test_json_truncation_repair_escalates_away_from_8k_model_to_high_output_approved_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bundle = wf.load_enterprise_bundle()
+    l5_909 = bundle["fields_by_id"]["L5-909"]
+
+    monkeypatch.setattr(
+        wf,
+        "is_model_depleted",
+        lambda m: str(m) == "qwen3.8-flash-token-plan",
+    )
+
+    seen_cfgs: list[dict[str, Any]] = []
+    seen_prompts: list[str] = []
+
+    def _fake_call(
+        fdef: dict[str, Any],
+        cfg: dict[str, Any],
+        prompt: str,
+        st: dict[str, Any],
+    ) -> Any:
+        seen_cfgs.append(dict(cfg))
+        seen_prompts.append(prompt)
+        if len(seen_cfgs) == 1:
+            cfg["_actual_model_used"] = "deepseek-chat"
+            return '{"summary":"x","items":[{"a":"cut off'
+        cfg["_actual_model_used"] = cfg["primary_model"]
+        return wf.synthesize_dry_run_value(fdef, st, prompt)
+
+    init_cfg = {
+        "primary_model": "deepseek-chat",
+        "fallback_model": "qwen3.8-flash-token-plan",
+        "temperature": 0.1,
+        "max_tokens": 16384,
+    }
+    st = wf.init_pipeline_state(
+        content_type="main_service_page",
+        keyword="uk construction adjudication",
+        location="United Kingdom",
+    )
+    outcome = wf.execute_field_with_self_healing(
+        l5_909,
+        init_cfg,
+        "Generate video prompts JSON.",
+        st,
+        call_fn=_fake_call,
+        rules=bundle["rules"],
+        max_repair_attempts=2,
+    )
+    assert outcome["validation"]["passed"] is True
+    assert outcome["repaired"] is True
+    assert outcome["attempts_used"] == 2
+    assert seen_cfgs[1]["primary_model"] == "claude-sonnet-5-6"
+    assert "deepseek-chat" in seen_cfgs[1]["_exclude_models"]
+    assert seen_cfgs[1]["max_tokens"] >= 32768
+    assert "truncated or had a syntax error" in seen_prompts[1]
+    assert "escape all double quotes inside strings" in seen_prompts[1]

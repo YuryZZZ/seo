@@ -3,7 +3,7 @@ substitutions:
   _REGION: europe-west2  # Canonical Cloud Run / Cloud SQL / Artifact Registry region
   _SERVICE_NAME: seo-waterfall-v2-runner
   _ARTIFACT_REPO: seo-waterfall
-  _TAG: v4-8-22
+  _TAG: v4-8-23
   _DATABASE_URL_SECRET: seo-waterfall-db-dsn
   # Vertex AI project override (leave blank to resolve strictly from PROJECT_ID / leadenrich-a2b9d).
   _VERTEX_PROJECT: ""
@@ -15,8 +15,8 @@ substitutions:
   _REASONING_FALLBACK_MODELS: glm-5.4,deepseek-reasoner,glm-5.3,qwen3.8-max-token-plan,qwen3.6-plus-token-plan,kimi-k2.5
   _WRITER_FALLBACK_MODELS: glm-5.4,deepseek-chat,glm-5.3,qwen3.8-max-token-plan,qwen3.6-plus-token-plan,kimi-k2.5
   _JUDGE_FALLBACK_MODELS: glm-5.4,deepseek-reasoner,glm-5.3,qwen3.8-max-token-plan,qwen3.6-plus-token-plan
-  _EXTRACTOR_FALLBACK_MODELS: glm-5.4,deepseek-chat,glm-5.3,qwen3.8-flash-token-plan,qwen3.6-plus-token-plan,kimi-k2.5
-  _EMERGENCY_FALLBACK_MODELS: glm-5.4,deepseek-chat,qwen3.8-flash-token-plan,qwen3.8-max-token-plan,qwen3.6-plus-token-plan,kimi-k2.5,dola-seed-2.0-lite,gpt-4.1-mini
+  _EXTRACTOR_FALLBACK_MODELS: glm-5.4,deepseek-chat,deepseek-reasoner,glm-5.3,qwen3.8-flash-token-plan,qwen3.6-plus-token-plan,kimi-k2.5
+  _EMERGENCY_FALLBACK_MODELS: glm-5.4,deepseek-chat,deepseek-reasoner,qwen3.8-flash-token-plan,qwen3.8-max-token-plan,qwen3.6-plus-token-plan,kimi-k2.5,dola-seed-2.0-lite,gpt-4.1-mini
   _CLOUDSQL_INSTANCE: costs-and-contracts
   _SECRET_BINDINGS: ANTHROPIC_API_KEY=ANTHROPIC_API_KEY:latest,OPENAI_API_KEY=OPENAI_API_KEY:latest,QWEN_TOKEN_PLAN_API_KEY=QWEN_TOKEN_PLAN_API_KEY:latest,QWEN_API_KEY=QWEN_API_KEY:latest,DEEPSEEK_API_KEY=DEEPSEEK_API_KEY:latest,MINIMAX_API_KEY=MINIMAX_API_KEY:latest,ZAI_API_KEY=ZAI_API_KEY:latest,MOONSHOT_API_KEY=MOONSHOT_API_KEY:latest,BYTEPLUS_API_KEY=BYTEPLUS_API_KEY:latest,LANGFUSE_HOST=SEO_LANGFUSE_HOST:latest,LANGFUSE_PUBLIC_KEY=SEO_LANGFUSE_PUBLIC_KEY:latest,LANGFUSE_SECRET_KEY=SEO_LANGFUSE_SECRET_KEY:latest
 
