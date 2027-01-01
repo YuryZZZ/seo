@@ -90,7 +90,7 @@ def main() -> int:
         timeout=180,
     )
     assert dev_status == 200, f"developments status={dev_status}"
-    dev_summary = dev.get("summary") or {}
+    dev_summary = dev.get("summary") or (dev.get("developments") or {}).get("summary") or {}
 
     # 4. Live DB-recording proof: run a live /audit and /serp, then inspect /silo/runs
     audit_status, audit_body = _http_get_json(
@@ -117,7 +117,11 @@ def main() -> int:
     )
     assert runs_status == 200, f"silo/runs status={runs_status}"
     runs_list = runs_body.get("runs") or []
-    recorded_jobs = sorted({r.get("job_name") for r in runs_list if isinstance(r, dict)})
+    recorded_jobs = sorted({
+        (r.get("job") or r.get("job_name") or "")
+        for r in runs_list
+        if isinstance(r, dict) and (r.get("job") or r.get("job_name"))
+    })
 
     report = {
         "cloud_run_url": base_url,
@@ -134,11 +138,15 @@ def main() -> int:
         "live_db_recording_test": {
             "live_audit_http_status": audit_status,
             "live_audit_url": audit_body.get("url"),
-            "live_audit_word_count": audit_body.get("word_count"),
             "live_serp_http_status": serp_status,
             "live_serp_note": serp_error,
             "job_runs_count": len(runs_list),
             "recorded_job_names": recorded_jobs,
+            "latest_runs_sample": [
+                {"id": r.get("id"), "job": r.get("job"), "status": r.get("status"), "started_at": r.get("started_at")}
+                for r in runs_list[:5]
+                if isinstance(r, dict)
+            ],
         },
     }
     print(json.dumps(report, indent=2))
@@ -149,6 +157,7 @@ def main() -> int:
     assert silo_summary.get("total_keywords_mapped") == 25000, f"Expected 25000 keywords, got {silo_summary.get('total_keywords_mapped')}"
     assert "cloud_seed_ingest" in recorded_jobs, f"Missing cloud_seed_ingest in {recorded_jobs}"
     assert "page_audit" in recorded_jobs, f"Missing page_audit in {recorded_jobs}"
+    assert "serp" in recorded_jobs, f"Missing serp in {recorded_jobs}"
     return 0
 
 
