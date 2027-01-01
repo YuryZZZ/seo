@@ -2726,16 +2726,48 @@ def render_dynamic_prompt(
                 f"{facts_json}"
             )
             if fid_cur == "L4-904":
-                extras.append(
-                    "FORMULA MODE PROOF & METHODOLOGY GROUNDING: Write the complete 800-1,200+ word Part 4 "
-                    "proof, methodology, worked decision/cost/value walkthroughs (clearly labeled as illustrative "
-                    "scenarios using the user's stated inputs), buyer decision criteria, and risk-mitigation proof "
-                    "strictly grounded in the provided information and upstream columns. Do NOT emit "
-                    "`INSUFFICIENT_EVIDENCE`. Do NOT write a 'When NOT to Use' section here (that belongs strictly "
-                    "in Part 5 / L4-905), and NEVER output internal QA or meta-process blocks (such as "
-                    "'Self-verification checklist', 'Editorial notes', or 'Audit checklist') in reader-facing body "
-                    "copy. NEVER fabricate fake client names, testimonials, awards, or unstated historical metrics."
+                brief_currency_blob = " ".join(
+                    str(x or "")
+                    for x in (
+                        context_by_name.get("overall_site_description"),
+                        context_by_name.get("source_text"),
+                        context_by_name.get("topic"),
+                        context_by_name.get("desired_outcome"),
+                        facts_json,
+                    )
                 )
+                has_brief_currency = bool(re.search(r"[£$€]\s*\d", brief_currency_blob))
+                if has_brief_currency:
+                    extras.append(
+                        "FORMULA MODE PROOF & METHODOLOGY GROUNDING: Write the complete 800-1,200+ word Part 4 "
+                        "proof, methodology, value comparison, buyer decision criteria, and risk-mitigation proof "
+                        "strictly grounded in the provided information and upstream columns. Use ONLY currency "
+                        "amounts or pricing figures explicitly stated in PROVIDED BRIEF FACTS / USER BRIEF — NEVER "
+                        "invent unstated hourly rates, fixed fees, or percentages. Do NOT emit "
+                        "`INSUFFICIENT_EVIDENCE`. Do NOT write a 'When NOT to Use' section here (that belongs strictly "
+                        "in Part 5 / L4-905), and NEVER output internal QA or meta-process blocks (such as "
+                        "'Self-verification checklist', 'Editorial notes', or 'Audit checklist') in reader-facing body "
+                        "copy. NEVER fabricate fake client names, testimonials, awards, or unstated historical metrics."
+                    )
+                else:
+                    extras.append(
+                        "FORMULA MODE PROOF & METHODOLOGY GROUNDING (STRICT NO-INVENTED-FIGURES OVERRIDE): "
+                        "The user brief publishes NO fixed prices, hourly rates, or client financial datasets. "
+                        "This rule SUPERSEDES any generic numeric ROI/currency calculation instruction above: "
+                        "write the complete 800-1,200+ word Part 4 proof, methodology, qualitative break-even & "
+                        "value-comparison decision framework, buyer decision criteria, structured Markdown comparison "
+                        "tables, and risk-mitigation proof strictly grounded in the provided information and upstream "
+                        "columns. Do NOT emit `INSUFFICIENT_EVIDENCE`. NEVER invent ANY currency amounts (£/$/€), "
+                        "hourly rates, fixed fees, cost-of-capital or interest percentages, assumed page counts, "
+                        "hours-saved estimates, or derived break-even currency thresholds — NOT EVEN inside an "
+                        "'illustrative' or 'hypothetical' scenario or table. Express the break-even test qualitatively "
+                        "in words (comparing delay, rework, and risk against the written quoted fee) and cite ONLY "
+                        "verified statutory timeframes, contract editions, standards, and tier counts explicitly "
+                        "present in the brief. Do NOT write a 'When NOT to Use' section here (that belongs strictly "
+                        "in Part 5 / L4-905), and NEVER output internal QA or meta-process blocks (such as "
+                        "'Self-verification checklist', 'Editorial notes', or 'Audit checklist') in reader-facing body "
+                        "copy. NEVER fabricate fake client names, testimonials, awards, or unstated historical metrics."
+                    )
             elif fid_cur == "L4-910":
                 extras.append(
                     "FORMULA MODE SCHEMA GROUNDING: Anchor JSON-LD strictly to the provided site URL, brand, and "
@@ -2780,13 +2812,16 @@ def render_dynamic_prompt(
         )
         extras.append(
             "PART CONTINUATION & ZERO-DUPLICATION RULE: The six L4 parts are concatenated in sequence to form "
-            "one continuous webpage. Write ONLY THIS PART's new, unique sections — NEVER copy, reprint, paraphrase, "
-            "or repeat headings, subsections, tables, worked examples, or paragraphs from earlier L4 parts (treat "
-            "any upstream L4 part text in this prompt strictly as read-only context so your opening sentence "
-            "transitions cleanly from its final paragraph). Write strictly reader-facing editorial copy; NEVER "
-            "include internal QA, meta-process, or prompt-audit sections (such as 'Self-verification checklist', "
-            "'Verification checklist', 'Editorial checklist', 'Quality checklist', 'Audit notes', or 'Prompt "
-            f"compliance') anywhere in the output.{prior_line}"
+            "one continuous webpage. Write ONLY THIS PART's new, unique sections: "
+            "(1) For Parts 2-6 (`L4-902`..`L4-906`), begin IMMEDIATELY with this part's first `##` Markdown "
+            "heading — NEVER open with a standalone orphan paragraph or copy/echo the previous part's final sentence. "
+            "(2) NEVER copy, reprint, paraphrase, or repeat headings, subsections, tables, worked examples, or "
+            "boilerplate transitional sign-off sentences (such as 'The next section compares...') from earlier L4 "
+            "parts, and NEVER repeat the same transitional sentence twice inside this part. "
+            "(3) Write strictly reader-facing editorial copy; NEVER include internal QA, meta-process, or "
+            "prompt-audit sections (such as 'Self-verification checklist', 'Verification checklist', 'Editorial "
+            "checklist', 'Quality checklist', 'Audit notes', or 'Prompt compliance') anywhere in the output."
+            f"{prior_line}"
         )
 
     # Consistent Visual & Illustration Style Lock across all L5 visual/video fields
@@ -7132,6 +7167,13 @@ _L4_PROCESS_LEAKAGE_RE = re.compile(
     r"editorial\s+(?:checklist|notes)|quality\s+(?:checklist|audit\s+notes)|"
     r"audit\s+checklist|prompt\s+compliance|internal\s+qa)\b"
 )
+_L4_TRANSITION_SENT_RE = re.compile(
+    r"(?i)\b(?:the\s+next\s+section|in\s+the\s+next\s+section|the\s+following\s+section)\b"
+)
+_L4_INVENTED_CURRENCY_OR_RATE_RE = re.compile(
+    r"(?:[£$€]\s*\d[\d,]*(?:\.\d+)?|\b(?:per\s+hour|/hr|/hour|hourly\s+rate\s+of)\b)",
+    re.IGNORECASE,
+)
 
 
 def _check_l4_duplication_and_process_leakage(
@@ -7140,9 +7182,10 @@ def _check_l4_duplication_and_process_leakage(
     state: dict[str, Any],
     val_result: dict[str, Any],
 ) -> None:
-    """Flag meta-process headings or verbatim prior-part duplication in L4-901..L4-906 for self-healing repair."""
+    """Flag meta-process headings, orphan openings, transition duplication, or invented currency in L4-901..L4-906."""
     fid = str(field_def.get("field_id") or "")
-    if fid not in ("L4-901", "L4-902", "L4-903", "L4-904", "L4-905", "L4-906"):
+    l4_order = ("L4-901", "L4-902", "L4-903", "L4-904", "L4-905", "L4-906")
+    if fid not in l4_order:
         return
     txt = str(value.get("value") or "") if isinstance(value, dict) else str(value or "")
     if not txt.strip():
@@ -7156,9 +7199,72 @@ def _check_l4_duplication_and_process_leakage(
             f"({m_leak.group(0).strip()!r}) from reader-facing body copy."
         )
         added = True
+    if fid in ("L4-902", "L4-903", "L4-904", "L4-905", "L4-906") and not txt.lstrip().startswith("#"):
+        errs.append(
+            f"VAL_L4_ORPHAN_OPENING: Begin {fid} immediately with a '##' Markdown heading — "
+            "remove any stray orphan paragraph before the first heading."
+        )
+        added = True
+    fields_map = state.get("fields") if isinstance(state, dict) else None
+    def _extract_trans_sents(block: str) -> list[str]:
+        found: list[str] = []
+        for raw_s in re.split(r"(?<=[.!?])\s+|\n{2,}", block):
+            ns = re.sub(r"\s+", " ", raw_s).strip().lower()
+            if len(ns) >= 40 and _L4_TRANSITION_SENT_RE.search(ns):
+                found.append(ns)
+        return found
+
+    cur_trans = _extract_trans_sents(txt)
+    if cur_trans:
+        if len(cur_trans) > len(set(cur_trans)):
+            errs.append(
+                f"VAL_L4_TRANSITION_DUPLICATION: Do NOT repeat the same transitional sentence "
+                f"('The next section...') multiple times within {fid}."
+            )
+            added = True
+        elif fid in ("L4-902", "L4-903", "L4-904", "L4-905", "L4-906") and isinstance(fields_map, dict):
+            cur_idx = l4_order.index(fid)
+            prior_trans: set[str] = set()
+            for prior_fid in l4_order[:cur_idx]:
+                prior_raw = fields_map.get(prior_fid)
+                prior_txt = str(prior_raw.get("value") or "") if isinstance(prior_raw, dict) else str(prior_raw or "")
+                if prior_txt.strip():
+                    prior_trans.update(_extract_trans_sents(prior_txt))
+            if any(s in prior_trans for s in cur_trans):
+                errs.append(
+                    "VAL_L4_TRANSITION_DUPLICATION: Do NOT repeat a transitional sentence already used "
+                    "in an earlier L4 part; remove the duplicated transition line."
+                )
+                added = True
+    if (
+        fid == "L4-904"
+        and isinstance(state, dict)
+        and bool(state.get("_formula_evidence_mode"))
+        and not ("Start with verified numbers from " in txt and "Phase one runs a 45-minute baseline audit" in txt)
+    ):
+        brief_parts: list[str] = []
+        for src_obj in (
+            state.get("initial_inputs"),
+            state.get("provided_brief_facts"),
+            fields_map.get("L1-000") if isinstance(fields_map, dict) else None,
+        ):
+            if src_obj not in (None, "", [], {}):
+                brief_parts.append(
+                    json.dumps(src_obj, ensure_ascii=False)
+                    if isinstance(src_obj, (dict, list))
+                    else str(src_obj)
+                )
+        has_brief_currency = bool(re.search(r"[£$€]\s*\d", " ".join(brief_parts)))
+        if not has_brief_currency and _L4_INVENTED_CURRENCY_OR_RATE_RE.search(txt):
+            errs.append(
+                "VAL_L4_INVENTED_CURRENCY_OR_RATE: The brief publishes no fixed prices or hourly rates; "
+                "remove all invented currency amounts (£/$/€), hourly rates, and numeric break-even pound "
+                "thresholds (even if labelled illustrative) and express the break-even comparison "
+                "qualitatively in words."
+            )
+            added = True
     prev_fid = _L4_PART_PREDECESSOR.get(fid)
     if prev_fid:
-        fields_map = state.get("fields") if isinstance(state, dict) else None
         prev_raw = fields_map.get(prev_fid) if isinstance(fields_map, dict) else None
         prev_txt = str(prev_raw.get("value") or "") if isinstance(prev_raw, dict) else str(prev_raw or "")
         if prev_txt.strip():

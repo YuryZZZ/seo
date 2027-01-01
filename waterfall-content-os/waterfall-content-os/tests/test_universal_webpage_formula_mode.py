@@ -387,11 +387,13 @@ def test_l4_render_prompt_includes_zero_duplication_and_prior_headings() -> None
     assert "buyer decision criteria" in prompt_904
     assert "Self-verification checklist" in prompt_904
     assert "verification checklists" not in prompt_904
+    assert "STRICT NO-INVENTED-FIGURES OVERRIDE" in prompt_904
 
     prompt_905 = wf.render_dynamic_prompt(bundle["fields_by_id"]["L4-905"], st)
     assert "PART CONTINUATION & ZERO-DUPLICATION RULE" in prompt_905
     assert "ALREADY COVERED HEADINGS IN EARLIER PARTS" in prompt_905
     assert "The commercial case for reviewing" in prompt_905
+    assert "begin IMMEDIATELY with this part's first" in prompt_905
 
 
 def test_l4_self_healing_catches_prior_part_duplication_and_process_leakage() -> None:
@@ -446,3 +448,117 @@ def test_l4_self_healing_catches_prior_part_duplication_and_process_leakage() ->
     err_blob = " ".join(str(e) for e in outcome["attempt_history"][0]["errors"])
     assert "VAL_L4_PROCESS_LEAKAGE" in err_blob
     assert "VAL_L4_PRIOR_PART_DUPLICATION" in err_blob
+
+
+def test_l4_self_healing_catches_invented_currency_orphan_opening_and_transition_duplication() -> None:
+    bundle = wf.load_enterprise_bundle()
+    l4_904 = bundle["fields_by_id"]["L4-904"]
+    l4_905 = bundle["fields_by_id"]["L4-905"]
+
+    # Part A: L4-904 invented currency when brief has no currency figures
+    st_a = wf.init_pipeline_state(
+        content_type="main_service_page",
+        keyword="uk construction adjudication",
+        location="United Kingdom",
+        site_description="UK construction contract advisory practice.",
+        source_text="Quote-driven fixed-scope advisory across three tiers.",
+        fill_all_columns=True,
+        formula_mode=True,
+    )
+    st_a["_formula_evidence_mode"] = True
+    clean_body = (
+        "Check every deadline early. "
+        "Contract teams reviewing payment notices under JCT and NEC forms compare the operational "
+        "cost of delayed decisions, missed notice windows, and avoidable rework against the written "
+        "quoted fee before choosing an engagement tier. "
+        "Clear records win disputes. "
+    ) * 14
+    clean_904 = (
+        "## Part 4: Qualitative Proof and Decision Criteria\n\n"
+        f"{clean_body}\n\n"
+        "### Buyer Decision Matrix\n\n"
+        f"{clean_body}\n"
+    )
+    bad_904 = (
+        "## Part 4: Benchmarking the Audit\n\n"
+        "Assume a £120,000 disputed sum at £65 per hour internal management cost.\n\n"
+        f"{clean_body}\n"
+    )
+    assert len(clean_904.split()) >= 650
+
+    calls_a: list[int] = []
+
+    def _fake_call_a(
+        fdef: dict[str, Any],
+        cfg: dict[str, Any],
+        prompt: str,
+        state: dict[str, Any],
+    ) -> Any:
+        calls_a.append(1)
+        return bad_904 if len(calls_a) == 1 else clean_904
+
+    outcome_a = wf.execute_field_with_self_healing(
+        l4_904,
+        {"primary_model": "deepseek-chat", "fallback_model": "claude-sonnet-5-6"},
+        "Write Part 4.",
+        st_a,
+        call_fn=_fake_call_a,
+        rules=bundle["rules"],
+        max_repair_attempts=2,
+    )
+    assert outcome_a["validation"]["passed"] is True
+    assert outcome_a["repaired"] is True
+    assert outcome_a["attempts_used"] == 2
+    err_blob_a = " ".join(str(e) for e in outcome_a["attempt_history"][0]["errors"])
+    assert "VAL_L4_INVENTED_CURRENCY_OR_RATE" in err_blob_a
+
+    # Part B: L4-905 orphan opening + duplicated transition sentence from L4-904
+    st_b = wf.init_pipeline_state(
+        content_type="main_service_page",
+        keyword="uk construction adjudication",
+        location="United Kingdom",
+        fill_all_columns=True,
+        formula_mode=True,
+    )
+    dup_trans = (
+        "The next section compares the three tiers on value rather than on price, "
+        "and walks through the consultative process."
+    )
+    st_b["fields"]["L4-904"] = {
+        "value": f"## Part 4: Proof\n\n### Unique Part 4 Heading\n\n{clean_body}\n\n{dup_trans}"
+    }
+    bad_905 = (
+        f"{dup_trans}\n\n"
+        "## Failure Modes and Troubleshooting\n\n"
+        f"{clean_body}\n\n"
+        f"{dup_trans}\n"
+    )
+
+    calls_b: list[int] = []
+
+    def _fake_call_b(
+        fdef: dict[str, Any],
+        cfg: dict[str, Any],
+        prompt: str,
+        state: dict[str, Any],
+    ) -> Any:
+        calls_b.append(1)
+        if len(calls_b) == 1:
+            return bad_905
+        return wf.synthesize_dry_run_value(fdef, state, prompt)
+
+    outcome_b = wf.execute_field_with_self_healing(
+        l4_905,
+        {"primary_model": "deepseek-chat", "fallback_model": "claude-sonnet-5-6"},
+        "Write Part 5.",
+        st_b,
+        call_fn=_fake_call_b,
+        rules=bundle["rules"],
+        max_repair_attempts=2,
+    )
+    assert outcome_b["validation"]["passed"] is True
+    assert outcome_b["repaired"] is True
+    assert outcome_b["attempts_used"] == 2
+    err_blob_b = " ".join(str(e) for e in outcome_b["attempt_history"][0]["errors"])
+    assert "VAL_L4_ORPHAN_OPENING" in err_blob_b
+    assert "VAL_L4_TRANSITION_DUPLICATION" in err_blob_b

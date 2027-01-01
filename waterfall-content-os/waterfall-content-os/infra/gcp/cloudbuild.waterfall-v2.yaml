@@ -3,7 +3,7 @@ substitutions:
   _REGION: europe-west2  # Canonical Cloud Run / Cloud SQL / Artifact Registry region
   _SERVICE_NAME: seo-waterfall-v2-runner
   _ARTIFACT_REPO: seo-waterfall
-  _TAG: v4-8-24
+  _TAG: v4-8-25
   _DATABASE_URL_SECRET: seo-waterfall-db-dsn
   # Vertex AI project override (leave blank to resolve strictly from PROJECT_ID / leadenrich-a2b9d).
   _VERTEX_PROJECT: ""
