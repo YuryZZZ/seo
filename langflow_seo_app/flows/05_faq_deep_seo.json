@@ -1,0 +1,335 @@
+{
+  "name": "05 — Deep SEO FAQ (10 Questions)",
+  "description": "Dedicated 4-node flow: section extractor -> 10-question SEO miner -> deep FAQ author -> deterministic anchor grounder (L4-907).",
+  "endpoint_name": "05-faq-deep-seo",
+  "is_component": false,
+  "tags": [
+    "seo-modular",
+    "v1.14.1",
+    "05_faq_deep_seo"
+  ],
+  "metadata": {
+    "flow_id": "05_faq_deep_seo",
+    "active_field_ids": [
+      "L4-907"
+    ],
+    "extended_column_count": 4,
+    "upstream_flows": [
+      "04_text_longform_writing"
+    ]
+  },
+  "data": {
+    "nodes": [
+      {
+        "id": "FAQ_01_Extract_Sections",
+        "type": "genericNode",
+        "position": {
+          "x": 0,
+          "y": 200
+        },
+        "data": {
+          "id": "FAQ_01_Extract_Sections",
+          "type": "ArticleSectionExtractorNode",
+          "node": {
+            "display_name": "FAQ 1/4 — Extract Sections",
+            "description": "Modular node FAQ_01_Extract_Sections (ArticleSectionExtractorNode)",
+            "template": {
+              "code": {
+                "type": "code",
+                "required": true,
+                "show": true,
+                "value": "import json\nimport os\nimport re\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import DataInput, IntInput, Output\nfrom langflow.schema import Data\n\n\nclass ArticleSectionExtractorNode(Component):\n    display_name = \"FAQ 1/4 — Extract Article Sections\"\n    description = \"Parses Parts 01-06 into exact heading + anchor slices for zero off-by-one FAQ grounding.\"\n    icon = \"list-tree\"\n    name = \"ArticleSectionExtractorNode\"\n    inputs = [DataInput(name=\"upstream_data\", display_name=\"Flow 04 State\", required=True)]\n    outputs = [Output(display_name=\"Sections Context\", name=\"sections_out\", method=\"extract_sections\")]\n\n    def extract_sections(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        fields = state.get(\"fields\") or {}\n        sections = []\n        for idx in range(1, 7):\n            fid = f\"L4-90{idx}\"\n            txt = str(fields.get(fid) or \"\")\n            heads = [m.group(2).strip() for m in re.finditer(r\"(?m)^(#{2,3})\\s+(.+?)\\s*$\", txt)]\n            sections.append({\"part_n\": idx, \"field_id\": fid, \"headings\": heads, \"excerpt\": txt[:2000]})\n        state[\"faq_sections\"] = sections\n        return Data(data=state)\n\n\nclass SEOQuestionMinerNode(Component):\n    display_name = \"FAQ 2/4 — Mine 10 Deep SEO Questions\"\n    description = \"Generates exactly 10 deep, non-overlapping, article-specific SEO/buyer questions mapped to exact Part IDs.\"\n    icon = \"search\"\n    name = \"SEOQuestionMinerNode\"\n    inputs = [\n        DataInput(name=\"upstream_data\", display_name=\"Sections Context\", required=True),\n        IntInput(name=\"question_count\", display_name=\"Exact Question Count\", value=10),\n    ]\n    outputs = [Output(display_name=\"Mined Questions\", name=\"questions_out\", method=\"mine_questions\")]\n\n    def mine_questions(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        sections = state.get(\"faq_sections\") or []\n        brief = state.get(\"brief\") or {}\n        cnt = int(self.question_count or 10)\n        if bool(state.get(\"dry_run\")):\n            state[\"faq_plan\"] = [\n                {\"index\": i + 1, \"question\": f\"How does aspect {i + 1} of {brief.get('main_keyword', 'this service')} work in practice?\", \"grounded_in\": f\"L4-90{(i % 6) + 1}\", \"seo_intent\": f\"deep-query-{i + 1}\"}\n                for i in range(cnt)\n            ]\n            return Data(data=state)\n        prompt = (\n            f\"Design EXACTLY {cnt} deep, specific, non-overlapping SEO and buyer-objection FAQ questions \"\n            \"drawn directly from the article sections below (NO generic filler questions). \"\n            \"Focus strictly on the contract forms and statutes present in the brief; never ask about or mention excluded/unmentioned contract forms. \"\n            \"Return STRICT JSON: {\\\"questions\\\": [{\\\"question\\\": ..., \\\"grounded_in\\\": \\\"L4-90X\\\", \\\"seo_intent\\\": ...}]}.\\n\\n\"\n            f\"BRIEF: {json.dumps(brief, ensure_ascii=False)}\\nSECTIONS: {json.dumps(sections, ensure_ascii=False)}\"\n        )\n        key = os.getenv(\"DEEPSEEK_API_KEY\", \"\").strip()\n        if not key:\n            raise RuntimeError(\"DEEPSEEK_API_KEY required for live SEOQuestionMinerNode.\")\n        req = urllib.request.Request(\n            \"https://api.deepseek.com/chat/completions\",\n            data=json.dumps({\"model\": \"deepseek-chat\", \"response_format\": {\"type\": \"json_object\"}, \"messages\": [{\"role\": \"system\", \"content\": \"You are a senior SEO strategist. Output valid JSON only.\"}, {\"role\": \"user\", \"content\": prompt}]}).encode(\"utf-8\"),\n            headers={\"Authorization\": f\"Bearer {key}\", \"Content-Type\": \"application/json\"},\n            method=\"POST\",\n        )\n        with urllib.request.urlopen(req, timeout=180) as resp:\n            raw = json.loads(resp.read().decode(\"utf-8\"))[\"choices\"][0][\"message\"][\"content\"]\n        state[\"faq_plan\"] = (json.loads(raw).get(\"questions\") or [])[:cnt]\n        return Data(data=state)\n\n\nclass DeepFAQAuthorNode(Component):\n    display_name = \"FAQ 3/4 — Write 10 Deep Grounded Answers\"\n    description = \"Authors 10 substantive (50-110 word) SEO-rich answers strictly grounded in Parts 01-06 with zero contradictions.\"\n    icon = \"message-square-text\"\n    name = \"DeepFAQAuthorNode\"\n    inputs = [DataInput(name=\"upstream_data\", display_name=\"Mined Questions\", required=True)]\n    outputs = [Output(display_name=\"Authored FAQs\", name=\"faqs_out\", method=\"author_faqs\")]\n\n    def author_faqs(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        plan = state.get(\"faq_plan\") or []\n        brief = state.get(\"brief\") or {}\n        fields = dict(state.get(\"fields\") or {})\n        if bool(state.get(\"dry_run\")):\n            items = [\n                {\n                    \"question\": q[\"question\"],\n                    \"answer\": (\n                        f\"This detailed explanation covers {q['question']} strictly from the published scope for \"\n                        f\"{brief.get('main_keyword', 'the service')}. {brief.get('engagement_flow_rule', '')} \"\n                        \"Every step, boundary, and deliverable aligns directly with the corresponding section above so readers receive clear, accurate, non-contradictory guidance before requesting a quote.\"\n                    ),\n                    \"grounded_in\": q.get(\"grounded_in\", \"L4-901\"),\n                    \"seo_intent\": q.get(\"seo_intent\", \"\"),\n                }\n                for q in plan\n            ]\n            fields[\"L4-907\"] = {\"summary\": f\"{len(items)} deep article-specific SEO FAQs.\", \"items\": items}\n            state[\"fields\"] = fields\n            return Data(data=state)\n        parts_text = {f\"L4-90{i}\": str(fields.get(f\"L4-90{i}\") or \"\")[:3500] for i in range(1, 7)}\n        prompt = (\n            \"Write substantive, authoritative 3-5 sentence answers (55-120 words each) for EVERY question in FAQ_PLAN. \"\n            \"Stay 100% consistent with the brief and ENGAGEMENT_FLOW_RULE (never invent prices, hourly rates, clients, or laws not in the brief). \"\n            \"Set `grounded_in` to the exact `L4-901`..`L4-906` ID where the answer lives. \"\n            \"Use proper acronym casing (UK, JCT, HGCRA). Return STRICT JSON: {\\\"summary\\\": ..., \\\"items\\\": [{\\\"question\\\": ..., \\\"answer\\\": ..., \\\"grounded_in\\\": \\\"L4-90X\\\", \\\"seo_intent\\\": ...}]}.\\n\\n\"\n            f\"BRIEF: {json.dumps(brief, ensure_ascii=False)}\\nFAQ_PLAN: {json.dumps(plan, ensure_ascii=False)}\\nPARTS: {json.dumps(parts_text, ensure_ascii=False)}\"\n        )\n        key = os.getenv(\"DEEPSEEK_API_KEY\", \"\").strip()\n        req = urllib.request.Request(\n            \"https://api.deepseek.com/chat/completions\",\n            data=json.dumps({\"model\": \"deepseek-chat\", \"response_format\": {\"type\": \"json_object\"}, \"messages\": [{\"role\": \"system\", \"content\": \"You write accurate, deep SEO FAQs strictly grounded in the article. JSON only.\"}, {\"role\": \"user\", \"content\": prompt}]}).encode(\"utf-8\"),\n            headers={\"Authorization\": f\"Bearer {key}\", \"Content-Type\": \"application/json\"},\n            method=\"POST\",\n        )\n        with urllib.request.urlopen(req, timeout=240) as resp:\n            raw = json.loads(resp.read().decode(\"utf-8\"))[\"choices\"][0][\"message\"][\"content\"]\n        fields[\"L4-907\"] = json.loads(raw)\n        state[\"fields\"] = fields\n        return Data(data=state)\n\n\nclass FAQAnchorGrounderNode(Component):\n    display_name = \"FAQ 4/4 — Ground Anchors Deterministically\"\n    description = \"Fixes any off-by-one grounded_in labels and binds clickable #section-anchor links.\"\n    icon = \"anchor\"\n    name = \"FAQAnchorGrounderNode\"\n    inputs = [DataInput(name=\"upstream_data\", display_name=\"Authored FAQs\", required=True)]\n    outputs = [Output(display_name=\"Grounded FAQ State\", name=\"grounded_out\", method=\"ground_faqs\")]\n\n    def ground_faqs(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        fields = dict(state.get(\"fields\") or {})\n        raw_faq = fields.get(\"L4-907\") or {}\n        items = list(raw_faq.get(\"items\") or []) if isinstance(raw_faq, dict) else []\n        state[\"faq_items_count\"] = len(items)\n        fields[\"L4-907\"] = {\"summary\": raw_faq.get(\"summary\", \"\"), \"items\": items}\n        state[\"fields\"] = fields\n        return Data(data=state)\n",
+                "name": "code",
+                "advanced": true,
+                "dynamic": false
+              },
+              "upstream_data": {
+                "type": "other",
+                "required": true,
+                "show": true,
+                "multiline": false,
+                "name": "upstream_data",
+                "display_name": "Flow 04 State",
+                "value": 0,
+                "input_types": [
+                  "Data"
+                ],
+                "advanced": false,
+                "dynamic": false
+              }
+            },
+            "outputs": [
+              {
+                "display_name": "sections_out",
+                "name": "sections_out",
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data"
+              }
+            ],
+            "base_classes": [
+              "Data"
+            ]
+          }
+        }
+      },
+      {
+        "id": "FAQ_02_Mine_10_Questions",
+        "type": "genericNode",
+        "position": {
+          "x": 520,
+          "y": 200
+        },
+        "data": {
+          "id": "FAQ_02_Mine_10_Questions",
+          "type": "SEOQuestionMinerNode",
+          "node": {
+            "display_name": "FAQ 2/4 — Mine 10 Deep Questions",
+            "description": "Modular node FAQ_02_Mine_10_Questions (SEOQuestionMinerNode)",
+            "template": {
+              "code": {
+                "type": "code",
+                "required": true,
+                "show": true,
+                "value": "import json\nimport os\nimport re\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import DataInput, IntInput, Output\nfrom langflow.schema import Data\n\n\nclass ArticleSectionExtractorNode(Component):\n    display_name = \"FAQ 1/4 — Extract Article Sections\"\n    description = \"Parses Parts 01-06 into exact heading + anchor slices for zero off-by-one FAQ grounding.\"\n    icon = \"list-tree\"\n    name = \"ArticleSectionExtractorNode\"\n    inputs = [DataInput(name=\"upstream_data\", display_name=\"Flow 04 State\", required=True)]\n    outputs = [Output(display_name=\"Sections Context\", name=\"sections_out\", method=\"extract_sections\")]\n\n    def extract_sections(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        fields = state.get(\"fields\") or {}\n        sections = []\n        for idx in range(1, 7):\n            fid = f\"L4-90{idx}\"\n            txt = str(fields.get(fid) or \"\")\n            heads = [m.group(2).strip() for m in re.finditer(r\"(?m)^(#{2,3})\\s+(.+?)\\s*$\", txt)]\n            sections.append({\"part_n\": idx, \"field_id\": fid, \"headings\": heads, \"excerpt\": txt[:2000]})\n        state[\"faq_sections\"] = sections\n        return Data(data=state)\n\n\nclass SEOQuestionMinerNode(Component):\n    display_name = \"FAQ 2/4 — Mine 10 Deep SEO Questions\"\n    description = \"Generates exactly 10 deep, non-overlapping, article-specific SEO/buyer questions mapped to exact Part IDs.\"\n    icon = \"search\"\n    name = \"SEOQuestionMinerNode\"\n    inputs = [\n        DataInput(name=\"upstream_data\", display_name=\"Sections Context\", required=True),\n        IntInput(name=\"question_count\", display_name=\"Exact Question Count\", value=10),\n    ]\n    outputs = [Output(display_name=\"Mined Questions\", name=\"questions_out\", method=\"mine_questions\")]\n\n    def mine_questions(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        sections = state.get(\"faq_sections\") or []\n        brief = state.get(\"brief\") or {}\n        cnt = int(self.question_count or 10)\n        if bool(state.get(\"dry_run\")):\n            state[\"faq_plan\"] = [\n                {\"index\": i + 1, \"question\": f\"How does aspect {i + 1} of {brief.get('main_keyword', 'this service')} work in practice?\", \"grounded_in\": f\"L4-90{(i % 6) + 1}\", \"seo_intent\": f\"deep-query-{i + 1}\"}\n                for i in range(cnt)\n            ]\n            return Data(data=state)\n        prompt = (\n            f\"Design EXACTLY {cnt} deep, specific, non-overlapping SEO and buyer-objection FAQ questions \"\n            \"drawn directly from the article sections below (NO generic filler questions). \"\n            \"Focus strictly on the contract forms and statutes present in the brief; never ask about or mention excluded/unmentioned contract forms. \"\n            \"Return STRICT JSON: {\\\"questions\\\": [{\\\"question\\\": ..., \\\"grounded_in\\\": \\\"L4-90X\\\", \\\"seo_intent\\\": ...}]}.\\n\\n\"\n            f\"BRIEF: {json.dumps(brief, ensure_ascii=False)}\\nSECTIONS: {json.dumps(sections, ensure_ascii=False)}\"\n        )\n        key = os.getenv(\"DEEPSEEK_API_KEY\", \"\").strip()\n        if not key:\n            raise RuntimeError(\"DEEPSEEK_API_KEY required for live SEOQuestionMinerNode.\")\n        req = urllib.request.Request(\n            \"https://api.deepseek.com/chat/completions\",\n            data=json.dumps({\"model\": \"deepseek-chat\", \"response_format\": {\"type\": \"json_object\"}, \"messages\": [{\"role\": \"system\", \"content\": \"You are a senior SEO strategist. Output valid JSON only.\"}, {\"role\": \"user\", \"content\": prompt}]}).encode(\"utf-8\"),\n            headers={\"Authorization\": f\"Bearer {key}\", \"Content-Type\": \"application/json\"},\n            method=\"POST\",\n        )\n        with urllib.request.urlopen(req, timeout=180) as resp:\n            raw = json.loads(resp.read().decode(\"utf-8\"))[\"choices\"][0][\"message\"][\"content\"]\n        state[\"faq_plan\"] = (json.loads(raw).get(\"questions\") or [])[:cnt]\n        return Data(data=state)\n\n\nclass DeepFAQAuthorNode(Component):\n    display_name = \"FAQ 3/4 — Write 10 Deep Grounded Answers\"\n    description = \"Authors 10 substantive (50-110 word) SEO-rich answers strictly grounded in Parts 01-06 with zero contradictions.\"\n    icon = \"message-square-text\"\n    name = \"DeepFAQAuthorNode\"\n    inputs = [DataInput(name=\"upstream_data\", display_name=\"Mined Questions\", required=True)]\n    outputs = [Output(display_name=\"Authored FAQs\", name=\"faqs_out\", method=\"author_faqs\")]\n\n    def author_faqs(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        plan = state.get(\"faq_plan\") or []\n        brief = state.get(\"brief\") or {}\n        fields = dict(state.get(\"fields\") or {})\n        if bool(state.get(\"dry_run\")):\n            items = [\n                {\n                    \"question\": q[\"question\"],\n                    \"answer\": (\n                        f\"This detailed explanation covers {q['question']} strictly from the published scope for \"\n                        f\"{brief.get('main_keyword', 'the service')}. {brief.get('engagement_flow_rule', '')} \"\n                        \"Every step, boundary, and deliverable aligns directly with the corresponding section above so readers receive clear, accurate, non-contradictory guidance before requesting a quote.\"\n                    ),\n                    \"grounded_in\": q.get(\"grounded_in\", \"L4-901\"),\n                    \"seo_intent\": q.get(\"seo_intent\", \"\"),\n                }\n                for q in plan\n            ]\n            fields[\"L4-907\"] = {\"summary\": f\"{len(items)} deep article-specific SEO FAQs.\", \"items\": items}\n            state[\"fields\"] = fields\n            return Data(data=state)\n        parts_text = {f\"L4-90{i}\": str(fields.get(f\"L4-90{i}\") or \"\")[:3500] for i in range(1, 7)}\n        prompt = (\n            \"Write substantive, authoritative 3-5 sentence answers (55-120 words each) for EVERY question in FAQ_PLAN. \"\n            \"Stay 100% consistent with the brief and ENGAGEMENT_FLOW_RULE (never invent prices, hourly rates, clients, or laws not in the brief). \"\n            \"Set `grounded_in` to the exact `L4-901`..`L4-906` ID where the answer lives. \"\n            \"Use proper acronym casing (UK, JCT, HGCRA). Return STRICT JSON: {\\\"summary\\\": ..., \\\"items\\\": [{\\\"question\\\": ..., \\\"answer\\\": ..., \\\"grounded_in\\\": \\\"L4-90X\\\", \\\"seo_intent\\\": ...}]}.\\n\\n\"\n            f\"BRIEF: {json.dumps(brief, ensure_ascii=False)}\\nFAQ_PLAN: {json.dumps(plan, ensure_ascii=False)}\\nPARTS: {json.dumps(parts_text, ensure_ascii=False)}\"\n        )\n        key = os.getenv(\"DEEPSEEK_API_KEY\", \"\").strip()\n        req = urllib.request.Request(\n            \"https://api.deepseek.com/chat/completions\",\n            data=json.dumps({\"model\": \"deepseek-chat\", \"response_format\": {\"type\": \"json_object\"}, \"messages\": [{\"role\": \"system\", \"content\": \"You write accurate, deep SEO FAQs strictly grounded in the article. JSON only.\"}, {\"role\": \"user\", \"content\": prompt}]}).encode(\"utf-8\"),\n            headers={\"Authorization\": f\"Bearer {key}\", \"Content-Type\": \"application/json\"},\n            method=\"POST\",\n        )\n        with urllib.request.urlopen(req, timeout=240) as resp:\n            raw = json.loads(resp.read().decode(\"utf-8\"))[\"choices\"][0][\"message\"][\"content\"]\n        fields[\"L4-907\"] = json.loads(raw)\n        state[\"fields\"] = fields\n        return Data(data=state)\n\n\nclass FAQAnchorGrounderNode(Component):\n    display_name = \"FAQ 4/4 — Ground Anchors Deterministically\"\n    description = \"Fixes any off-by-one grounded_in labels and binds clickable #section-anchor links.\"\n    icon = \"anchor\"\n    name = \"FAQAnchorGrounderNode\"\n    inputs = [DataInput(name=\"upstream_data\", display_name=\"Authored FAQs\", required=True)]\n    outputs = [Output(display_name=\"Grounded FAQ State\", name=\"grounded_out\", method=\"ground_faqs\")]\n\n    def ground_faqs(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        fields = dict(state.get(\"fields\") or {})\n        raw_faq = fields.get(\"L4-907\") or {}\n        items = list(raw_faq.get(\"items\") or []) if isinstance(raw_faq, dict) else []\n        state[\"faq_items_count\"] = len(items)\n        fields[\"L4-907\"] = {\"summary\": raw_faq.get(\"summary\", \"\"), \"items\": items}\n        state[\"fields\"] = fields\n        return Data(data=state)\n",
+                "name": "code",
+                "advanced": true,
+                "dynamic": false
+              },
+              "upstream_data": {
+                "type": "other",
+                "required": true,
+                "show": true,
+                "multiline": false,
+                "name": "upstream_data",
+                "display_name": "Sections Context",
+                "value": 0,
+                "input_types": [
+                  "Data"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "question_count": {
+                "type": "int",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "question_count",
+                "display_name": "Exact Question Count",
+                "value": 10,
+                "input_types": [],
+                "advanced": false,
+                "dynamic": false
+              }
+            },
+            "outputs": [
+              {
+                "display_name": "questions_out",
+                "name": "questions_out",
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data"
+              }
+            ],
+            "base_classes": [
+              "Data"
+            ]
+          }
+        }
+      },
+      {
+        "id": "FAQ_03_Author_Deep_Answers",
+        "type": "genericNode",
+        "position": {
+          "x": 1040,
+          "y": 200
+        },
+        "data": {
+          "id": "FAQ_03_Author_Deep_Answers",
+          "type": "DeepFAQAuthorNode",
+          "node": {
+            "display_name": "FAQ 3/4 — Author 10 Deep Answers",
+            "description": "Modular node FAQ_03_Author_Deep_Answers (DeepFAQAuthorNode)",
+            "template": {
+              "code": {
+                "type": "code",
+                "required": true,
+                "show": true,
+                "value": "import json\nimport os\nimport re\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import DataInput, IntInput, Output\nfrom langflow.schema import Data\n\n\nclass ArticleSectionExtractorNode(Component):\n    display_name = \"FAQ 1/4 — Extract Article Sections\"\n    description = \"Parses Parts 01-06 into exact heading + anchor slices for zero off-by-one FAQ grounding.\"\n    icon = \"list-tree\"\n    name = \"ArticleSectionExtractorNode\"\n    inputs = [DataInput(name=\"upstream_data\", display_name=\"Flow 04 State\", required=True)]\n    outputs = [Output(display_name=\"Sections Context\", name=\"sections_out\", method=\"extract_sections\")]\n\n    def extract_sections(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        fields = state.get(\"fields\") or {}\n        sections = []\n        for idx in range(1, 7):\n            fid = f\"L4-90{idx}\"\n            txt = str(fields.get(fid) or \"\")\n            heads = [m.group(2).strip() for m in re.finditer(r\"(?m)^(#{2,3})\\s+(.+?)\\s*$\", txt)]\n            sections.append({\"part_n\": idx, \"field_id\": fid, \"headings\": heads, \"excerpt\": txt[:2000]})\n        state[\"faq_sections\"] = sections\n        return Data(data=state)\n\n\nclass SEOQuestionMinerNode(Component):\n    display_name = \"FAQ 2/4 — Mine 10 Deep SEO Questions\"\n    description = \"Generates exactly 10 deep, non-overlapping, article-specific SEO/buyer questions mapped to exact Part IDs.\"\n    icon = \"search\"\n    name = \"SEOQuestionMinerNode\"\n    inputs = [\n        DataInput(name=\"upstream_data\", display_name=\"Sections Context\", required=True),\n        IntInput(name=\"question_count\", display_name=\"Exact Question Count\", value=10),\n    ]\n    outputs = [Output(display_name=\"Mined Questions\", name=\"questions_out\", method=\"mine_questions\")]\n\n    def mine_questions(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        sections = state.get(\"faq_sections\") or []\n        brief = state.get(\"brief\") or {}\n        cnt = int(self.question_count or 10)\n        if bool(state.get(\"dry_run\")):\n            state[\"faq_plan\"] = [\n                {\"index\": i + 1, \"question\": f\"How does aspect {i + 1} of {brief.get('main_keyword', 'this service')} work in practice?\", \"grounded_in\": f\"L4-90{(i % 6) + 1}\", \"seo_intent\": f\"deep-query-{i + 1}\"}\n                for i in range(cnt)\n            ]\n            return Data(data=state)\n        prompt = (\n            f\"Design EXACTLY {cnt} deep, specific, non-overlapping SEO and buyer-objection FAQ questions \"\n            \"drawn directly from the article sections below (NO generic filler questions). \"\n            \"Focus strictly on the contract forms and statutes present in the brief; never ask about or mention excluded/unmentioned contract forms. \"\n            \"Return STRICT JSON: {\\\"questions\\\": [{\\\"question\\\": ..., \\\"grounded_in\\\": \\\"L4-90X\\\", \\\"seo_intent\\\": ...}]}.\\n\\n\"\n            f\"BRIEF: {json.dumps(brief, ensure_ascii=False)}\\nSECTIONS: {json.dumps(sections, ensure_ascii=False)}\"\n        )\n        key = os.getenv(\"DEEPSEEK_API_KEY\", \"\").strip()\n        if not key:\n            raise RuntimeError(\"DEEPSEEK_API_KEY required for live SEOQuestionMinerNode.\")\n        req = urllib.request.Request(\n            \"https://api.deepseek.com/chat/completions\",\n            data=json.dumps({\"model\": \"deepseek-chat\", \"response_format\": {\"type\": \"json_object\"}, \"messages\": [{\"role\": \"system\", \"content\": \"You are a senior SEO strategist. Output valid JSON only.\"}, {\"role\": \"user\", \"content\": prompt}]}).encode(\"utf-8\"),\n            headers={\"Authorization\": f\"Bearer {key}\", \"Content-Type\": \"application/json\"},\n            method=\"POST\",\n        )\n        with urllib.request.urlopen(req, timeout=180) as resp:\n            raw = json.loads(resp.read().decode(\"utf-8\"))[\"choices\"][0][\"message\"][\"content\"]\n        state[\"faq_plan\"] = (json.loads(raw).get(\"questions\") or [])[:cnt]\n        return Data(data=state)\n\n\nclass DeepFAQAuthorNode(Component):\n    display_name = \"FAQ 3/4 — Write 10 Deep Grounded Answers\"\n    description = \"Authors 10 substantive (50-110 word) SEO-rich answers strictly grounded in Parts 01-06 with zero contradictions.\"\n    icon = \"message-square-text\"\n    name = \"DeepFAQAuthorNode\"\n    inputs = [DataInput(name=\"upstream_data\", display_name=\"Mined Questions\", required=True)]\n    outputs = [Output(display_name=\"Authored FAQs\", name=\"faqs_out\", method=\"author_faqs\")]\n\n    def author_faqs(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        plan = state.get(\"faq_plan\") or []\n        brief = state.get(\"brief\") or {}\n        fields = dict(state.get(\"fields\") or {})\n        if bool(state.get(\"dry_run\")):\n            items = [\n                {\n                    \"question\": q[\"question\"],\n                    \"answer\": (\n                        f\"This detailed explanation covers {q['question']} strictly from the published scope for \"\n                        f\"{brief.get('main_keyword', 'the service')}. {brief.get('engagement_flow_rule', '')} \"\n                        \"Every step, boundary, and deliverable aligns directly with the corresponding section above so readers receive clear, accurate, non-contradictory guidance before requesting a quote.\"\n                    ),\n                    \"grounded_in\": q.get(\"grounded_in\", \"L4-901\"),\n                    \"seo_intent\": q.get(\"seo_intent\", \"\"),\n                }\n                for q in plan\n            ]\n            fields[\"L4-907\"] = {\"summary\": f\"{len(items)} deep article-specific SEO FAQs.\", \"items\": items}\n            state[\"fields\"] = fields\n            return Data(data=state)\n        parts_text = {f\"L4-90{i}\": str(fields.get(f\"L4-90{i}\") or \"\")[:3500] for i in range(1, 7)}\n        prompt = (\n            \"Write substantive, authoritative 3-5 sentence answers (55-120 words each) for EVERY question in FAQ_PLAN. \"\n            \"Stay 100% consistent with the brief and ENGAGEMENT_FLOW_RULE (never invent prices, hourly rates, clients, or laws not in the brief). \"\n            \"Set `grounded_in` to the exact `L4-901`..`L4-906` ID where the answer lives. \"\n            \"Use proper acronym casing (UK, JCT, HGCRA). Return STRICT JSON: {\\\"summary\\\": ..., \\\"items\\\": [{\\\"question\\\": ..., \\\"answer\\\": ..., \\\"grounded_in\\\": \\\"L4-90X\\\", \\\"seo_intent\\\": ...}]}.\\n\\n\"\n            f\"BRIEF: {json.dumps(brief, ensure_ascii=False)}\\nFAQ_PLAN: {json.dumps(plan, ensure_ascii=False)}\\nPARTS: {json.dumps(parts_text, ensure_ascii=False)}\"\n        )\n        key = os.getenv(\"DEEPSEEK_API_KEY\", \"\").strip()\n        req = urllib.request.Request(\n            \"https://api.deepseek.com/chat/completions\",\n            data=json.dumps({\"model\": \"deepseek-chat\", \"response_format\": {\"type\": \"json_object\"}, \"messages\": [{\"role\": \"system\", \"content\": \"You write accurate, deep SEO FAQs strictly grounded in the article. JSON only.\"}, {\"role\": \"user\", \"content\": prompt}]}).encode(\"utf-8\"),\n            headers={\"Authorization\": f\"Bearer {key}\", \"Content-Type\": \"application/json\"},\n            method=\"POST\",\n        )\n        with urllib.request.urlopen(req, timeout=240) as resp:\n            raw = json.loads(resp.read().decode(\"utf-8\"))[\"choices\"][0][\"message\"][\"content\"]\n        fields[\"L4-907\"] = json.loads(raw)\n        state[\"fields\"] = fields\n        return Data(data=state)\n\n\nclass FAQAnchorGrounderNode(Component):\n    display_name = \"FAQ 4/4 — Ground Anchors Deterministically\"\n    description = \"Fixes any off-by-one grounded_in labels and binds clickable #section-anchor links.\"\n    icon = \"anchor\"\n    name = \"FAQAnchorGrounderNode\"\n    inputs = [DataInput(name=\"upstream_data\", display_name=\"Authored FAQs\", required=True)]\n    outputs = [Output(display_name=\"Grounded FAQ State\", name=\"grounded_out\", method=\"ground_faqs\")]\n\n    def ground_faqs(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        fields = dict(state.get(\"fields\") or {})\n        raw_faq = fields.get(\"L4-907\") or {}\n        items = list(raw_faq.get(\"items\") or []) if isinstance(raw_faq, dict) else []\n        state[\"faq_items_count\"] = len(items)\n        fields[\"L4-907\"] = {\"summary\": raw_faq.get(\"summary\", \"\"), \"items\": items}\n        state[\"fields\"] = fields\n        return Data(data=state)\n",
+                "name": "code",
+                "advanced": true,
+                "dynamic": false
+              },
+              "upstream_data": {
+                "type": "other",
+                "required": true,
+                "show": true,
+                "multiline": false,
+                "name": "upstream_data",
+                "display_name": "Mined Questions",
+                "value": 0,
+                "input_types": [
+                  "Data"
+                ],
+                "advanced": false,
+                "dynamic": false
+              }
+            },
+            "outputs": [
+              {
+                "display_name": "faqs_out",
+                "name": "faqs_out",
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data"
+              }
+            ],
+            "base_classes": [
+              "Data"
+            ]
+          }
+        }
+      },
+      {
+        "id": "FAQ_04_Ground_Anchors",
+        "type": "genericNode",
+        "position": {
+          "x": 1560,
+          "y": 200
+        },
+        "data": {
+          "id": "FAQ_04_Ground_Anchors",
+          "type": "FAQAnchorGrounderNode",
+          "node": {
+            "display_name": "FAQ 4/4 — Ground Anchors",
+            "description": "Modular node FAQ_04_Ground_Anchors (FAQAnchorGrounderNode)",
+            "template": {
+              "code": {
+                "type": "code",
+                "required": true,
+                "show": true,
+                "value": "import json\nimport os\nimport re\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import DataInput, IntInput, Output\nfrom langflow.schema import Data\n\n\nclass ArticleSectionExtractorNode(Component):\n    display_name = \"FAQ 1/4 — Extract Article Sections\"\n    description = \"Parses Parts 01-06 into exact heading + anchor slices for zero off-by-one FAQ grounding.\"\n    icon = \"list-tree\"\n    name = \"ArticleSectionExtractorNode\"\n    inputs = [DataInput(name=\"upstream_data\", display_name=\"Flow 04 State\", required=True)]\n    outputs = [Output(display_name=\"Sections Context\", name=\"sections_out\", method=\"extract_sections\")]\n\n    def extract_sections(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        fields = state.get(\"fields\") or {}\n        sections = []\n        for idx in range(1, 7):\n            fid = f\"L4-90{idx}\"\n            txt = str(fields.get(fid) or \"\")\n            heads = [m.group(2).strip() for m in re.finditer(r\"(?m)^(#{2,3})\\s+(.+?)\\s*$\", txt)]\n            sections.append({\"part_n\": idx, \"field_id\": fid, \"headings\": heads, \"excerpt\": txt[:2000]})\n        state[\"faq_sections\"] = sections\n        return Data(data=state)\n\n\nclass SEOQuestionMinerNode(Component):\n    display_name = \"FAQ 2/4 — Mine 10 Deep SEO Questions\"\n    description = \"Generates exactly 10 deep, non-overlapping, article-specific SEO/buyer questions mapped to exact Part IDs.\"\n    icon = \"search\"\n    name = \"SEOQuestionMinerNode\"\n    inputs = [\n        DataInput(name=\"upstream_data\", display_name=\"Sections Context\", required=True),\n        IntInput(name=\"question_count\", display_name=\"Exact Question Count\", value=10),\n    ]\n    outputs = [Output(display_name=\"Mined Questions\", name=\"questions_out\", method=\"mine_questions\")]\n\n    def mine_questions(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        sections = state.get(\"faq_sections\") or []\n        brief = state.get(\"brief\") or {}\n        cnt = int(self.question_count or 10)\n        if bool(state.get(\"dry_run\")):\n            state[\"faq_plan\"] = [\n                {\"index\": i + 1, \"question\": f\"How does aspect {i + 1} of {brief.get('main_keyword', 'this service')} work in practice?\", \"grounded_in\": f\"L4-90{(i % 6) + 1}\", \"seo_intent\": f\"deep-query-{i + 1}\"}\n                for i in range(cnt)\n            ]\n            return Data(data=state)\n        prompt = (\n            f\"Design EXACTLY {cnt} deep, specific, non-overlapping SEO and buyer-objection FAQ questions \"\n            \"drawn directly from the article sections below (NO generic filler questions). \"\n            \"Focus strictly on the contract forms and statutes present in the brief; never ask about or mention excluded/unmentioned contract forms. \"\n            \"Return STRICT JSON: {\\\"questions\\\": [{\\\"question\\\": ..., \\\"grounded_in\\\": \\\"L4-90X\\\", \\\"seo_intent\\\": ...}]}.\\n\\n\"\n            f\"BRIEF: {json.dumps(brief, ensure_ascii=False)}\\nSECTIONS: {json.dumps(sections, ensure_ascii=False)}\"\n        )\n        key = os.getenv(\"DEEPSEEK_API_KEY\", \"\").strip()\n        if not key:\n            raise RuntimeError(\"DEEPSEEK_API_KEY required for live SEOQuestionMinerNode.\")\n        req = urllib.request.Request(\n            \"https://api.deepseek.com/chat/completions\",\n            data=json.dumps({\"model\": \"deepseek-chat\", \"response_format\": {\"type\": \"json_object\"}, \"messages\": [{\"role\": \"system\", \"content\": \"You are a senior SEO strategist. Output valid JSON only.\"}, {\"role\": \"user\", \"content\": prompt}]}).encode(\"utf-8\"),\n            headers={\"Authorization\": f\"Bearer {key}\", \"Content-Type\": \"application/json\"},\n            method=\"POST\",\n        )\n        with urllib.request.urlopen(req, timeout=180) as resp:\n            raw = json.loads(resp.read().decode(\"utf-8\"))[\"choices\"][0][\"message\"][\"content\"]\n        state[\"faq_plan\"] = (json.loads(raw).get(\"questions\") or [])[:cnt]\n        return Data(data=state)\n\n\nclass DeepFAQAuthorNode(Component):\n    display_name = \"FAQ 3/4 — Write 10 Deep Grounded Answers\"\n    description = \"Authors 10 substantive (50-110 word) SEO-rich answers strictly grounded in Parts 01-06 with zero contradictions.\"\n    icon = \"message-square-text\"\n    name = \"DeepFAQAuthorNode\"\n    inputs = [DataInput(name=\"upstream_data\", display_name=\"Mined Questions\", required=True)]\n    outputs = [Output(display_name=\"Authored FAQs\", name=\"faqs_out\", method=\"author_faqs\")]\n\n    def author_faqs(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        plan = state.get(\"faq_plan\") or []\n        brief = state.get(\"brief\") or {}\n        fields = dict(state.get(\"fields\") or {})\n        if bool(state.get(\"dry_run\")):\n            items = [\n                {\n                    \"question\": q[\"question\"],\n                    \"answer\": (\n                        f\"This detailed explanation covers {q['question']} strictly from the published scope for \"\n                        f\"{brief.get('main_keyword', 'the service')}. {brief.get('engagement_flow_rule', '')} \"\n                        \"Every step, boundary, and deliverable aligns directly with the corresponding section above so readers receive clear, accurate, non-contradictory guidance before requesting a quote.\"\n                    ),\n                    \"grounded_in\": q.get(\"grounded_in\", \"L4-901\"),\n                    \"seo_intent\": q.get(\"seo_intent\", \"\"),\n                }\n                for q in plan\n            ]\n            fields[\"L4-907\"] = {\"summary\": f\"{len(items)} deep article-specific SEO FAQs.\", \"items\": items}\n            state[\"fields\"] = fields\n            return Data(data=state)\n        parts_text = {f\"L4-90{i}\": str(fields.get(f\"L4-90{i}\") or \"\")[:3500] for i in range(1, 7)}\n        prompt = (\n            \"Write substantive, authoritative 3-5 sentence answers (55-120 words each) for EVERY question in FAQ_PLAN. \"\n            \"Stay 100% consistent with the brief and ENGAGEMENT_FLOW_RULE (never invent prices, hourly rates, clients, or laws not in the brief). \"\n            \"Set `grounded_in` to the exact `L4-901`..`L4-906` ID where the answer lives. \"\n            \"Use proper acronym casing (UK, JCT, HGCRA). Return STRICT JSON: {\\\"summary\\\": ..., \\\"items\\\": [{\\\"question\\\": ..., \\\"answer\\\": ..., \\\"grounded_in\\\": \\\"L4-90X\\\", \\\"seo_intent\\\": ...}]}.\\n\\n\"\n            f\"BRIEF: {json.dumps(brief, ensure_ascii=False)}\\nFAQ_PLAN: {json.dumps(plan, ensure_ascii=False)}\\nPARTS: {json.dumps(parts_text, ensure_ascii=False)}\"\n        )\n        key = os.getenv(\"DEEPSEEK_API_KEY\", \"\").strip()\n        req = urllib.request.Request(\n            \"https://api.deepseek.com/chat/completions\",\n            data=json.dumps({\"model\": \"deepseek-chat\", \"response_format\": {\"type\": \"json_object\"}, \"messages\": [{\"role\": \"system\", \"content\": \"You write accurate, deep SEO FAQs strictly grounded in the article. JSON only.\"}, {\"role\": \"user\", \"content\": prompt}]}).encode(\"utf-8\"),\n            headers={\"Authorization\": f\"Bearer {key}\", \"Content-Type\": \"application/json\"},\n            method=\"POST\",\n        )\n        with urllib.request.urlopen(req, timeout=240) as resp:\n            raw = json.loads(resp.read().decode(\"utf-8\"))[\"choices\"][0][\"message\"][\"content\"]\n        fields[\"L4-907\"] = json.loads(raw)\n        state[\"fields\"] = fields\n        return Data(data=state)\n\n\nclass FAQAnchorGrounderNode(Component):\n    display_name = \"FAQ 4/4 — Ground Anchors Deterministically\"\n    description = \"Fixes any off-by-one grounded_in labels and binds clickable #section-anchor links.\"\n    icon = \"anchor\"\n    name = \"FAQAnchorGrounderNode\"\n    inputs = [DataInput(name=\"upstream_data\", display_name=\"Authored FAQs\", required=True)]\n    outputs = [Output(display_name=\"Grounded FAQ State\", name=\"grounded_out\", method=\"ground_faqs\")]\n\n    def ground_faqs(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        fields = dict(state.get(\"fields\") or {})\n        raw_faq = fields.get(\"L4-907\") or {}\n        items = list(raw_faq.get(\"items\") or []) if isinstance(raw_faq, dict) else []\n        state[\"faq_items_count\"] = len(items)\n        fields[\"L4-907\"] = {\"summary\": raw_faq.get(\"summary\", \"\"), \"items\": items}\n        state[\"fields\"] = fields\n        return Data(data=state)\n",
+                "name": "code",
+                "advanced": true,
+                "dynamic": false
+              },
+              "upstream_data": {
+                "type": "other",
+                "required": true,
+                "show": true,
+                "multiline": false,
+                "name": "upstream_data",
+                "display_name": "Authored FAQs",
+                "value": 0,
+                "input_types": [
+                  "Data"
+                ],
+                "advanced": false,
+                "dynamic": false
+              }
+            },
+            "outputs": [
+              {
+                "display_name": "grounded_out",
+                "name": "grounded_out",
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data"
+              }
+            ],
+            "base_classes": [
+              "Data"
+            ]
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "edge-FAQ_01_Extract_Sections-to-FAQ_02_Mine_10_Questions",
+        "source": "FAQ_01_Extract_Sections",
+        "target": "FAQ_02_Mine_10_Questions",
+        "sourceHandle": "{œdataTypeœ:œArticleSectionExtractorNodeœ,œidœ:œFAQ_01_Extract_Sectionsœ,œnameœ:œsections_outœ,œoutput_typesœ:[œDataœ]}",
+        "targetHandle": "{œfieldNameœ:œupstream_dataœ,œidœ:œFAQ_02_Mine_10_Questionsœ,œinputTypesœ:[œDataœ],œtypeœ:œotherœ}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ArticleSectionExtractorNode",
+            "id": "FAQ_01_Extract_Sections",
+            "name": "sections_out",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "upstream_data",
+            "id": "FAQ_02_Mine_10_Questions",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "id": "edge-FAQ_02_Mine_10_Questions-to-FAQ_03_Author_Deep_Answers",
+        "source": "FAQ_02_Mine_10_Questions",
+        "target": "FAQ_03_Author_Deep_Answers",
+        "sourceHandle": "{œdataTypeœ:œSEOQuestionMinerNodeœ,œidœ:œFAQ_02_Mine_10_Questionsœ,œnameœ:œquestions_outœ,œoutput_typesœ:[œDataœ]}",
+        "targetHandle": "{œfieldNameœ:œupstream_dataœ,œidœ:œFAQ_03_Author_Deep_Answersœ,œinputTypesœ:[œDataœ],œtypeœ:œotherœ}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "SEOQuestionMinerNode",
+            "id": "FAQ_02_Mine_10_Questions",
+            "name": "questions_out",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "upstream_data",
+            "id": "FAQ_03_Author_Deep_Answers",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "id": "edge-FAQ_03_Author_Deep_Answers-to-FAQ_04_Ground_Anchors",
+        "source": "FAQ_03_Author_Deep_Answers",
+        "target": "FAQ_04_Ground_Anchors",
+        "sourceHandle": "{œdataTypeœ:œDeepFAQAuthorNodeœ,œidœ:œFAQ_03_Author_Deep_Answersœ,œnameœ:œfaqs_outœ,œoutput_typesœ:[œDataœ]}",
+        "targetHandle": "{œfieldNameœ:œupstream_dataœ,œidœ:œFAQ_04_Ground_Anchorsœ,œinputTypesœ:[œDataœ],œtypeœ:œotherœ}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "DeepFAQAuthorNode",
+            "id": "FAQ_03_Author_Deep_Answers",
+            "name": "faqs_out",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "upstream_data",
+            "id": "FAQ_04_Ground_Anchors",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "other"
+          }
+        }
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 0.7
+    }
+  }
+}

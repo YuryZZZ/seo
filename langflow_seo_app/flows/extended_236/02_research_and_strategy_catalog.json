@@ -1,0 +1,261 @@
+{
+  "flow_id": "02_research_and_strategy",
+  "columns": [
+    {
+      "field_id": "L2-101",
+      "field_name": "search_intent",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": true
+    },
+    {
+      "field_id": "L2-102",
+      "field_name": "entity_and_competitor_gap_map",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "research",
+      "is_active": true
+    },
+    {
+      "field_id": "L2-901",
+      "field_name": "gsc_genai_surface_metrics",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "research",
+      "is_active": true
+    },
+    {
+      "field_id": "L2-902",
+      "field_name": "query_fan_out_lattice",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "research",
+      "is_active": true
+    },
+    {
+      "field_id": "L2-903",
+      "field_name": "discover_local_anti_clickbait_check",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "validation",
+      "is_active": true
+    },
+    {
+      "field_id": "L2-904",
+      "field_name": "device_segmented_cro_baseline",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "research",
+      "is_active": true
+    },
+    {
+      "field_id": "L2-103",
+      "field_name": "competitor_gaps",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L2-104",
+      "field_name": "audience_pain_points",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L2-105",
+      "field_name": "local_proof_points",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L2-106",
+      "field_name": "faq_candidates",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L2-107",
+      "field_name": "internal_link_targets",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L2-108",
+      "field_name": "offer_differentiators",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L2-109",
+      "field_name": "objection_map",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L2-110",
+      "field_name": "buying_stage_map",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L2-111",
+      "field_name": "service_area_insights",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L2-112",
+      "field_name": "pricing_expectations",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L2-113",
+      "field_name": "urgency_triggers",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L2-114",
+      "field_name": "trust_signal_inventory",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L2-115",
+      "field_name": "semantic_keyword_clusters",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L2-116",
+      "field_name": "question_clusters",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L2-117",
+      "field_name": "feature_benefit_map",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L2-118",
+      "field_name": "risk_reversal_options",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L2-119",
+      "field_name": "conversion_barriers",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L2-120",
+      "field_name": "entity_relationships",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L2-121",
+      "field_name": "local_serp_features",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L2-122",
+      "field_name": "competitive_message_map",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L2-123",
+      "field_name": "compliance_topics",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L2-124",
+      "field_name": "review_sentiment_summary",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L2-125",
+      "field_name": "voice_guardrails",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L2-126",
+      "field_name": "proof_gap_analysis",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L2-127",
+      "field_name": "media_needs_map",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L2-128",
+      "field_name": "repurposing_opportunities",
+      "section": "Strategy",
+      "waterfall_level": 2,
+      "field_mode": "derived",
+      "is_active": false
+    }
+  ]
+}

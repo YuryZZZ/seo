@@ -1,0 +1,101 @@
+{
+  "flow_id": "10_expansion_and_repurposing",
+  "columns": [
+    {
+      "field_id": "L7-601",
+      "field_name": "omnichannel_distribution_pack",
+      "section": "Expansion",
+      "waterfall_level": 7,
+      "field_mode": "derived",
+      "is_active": true
+    },
+    {
+      "field_id": "L7-604",
+      "field_name": "topic_cluster_spoke_expansion_plan",
+      "section": "Expansion",
+      "waterfall_level": 7,
+      "field_mode": "derived",
+      "is_active": true
+    },
+    {
+      "field_id": "L7-608",
+      "field_name": "content_freshness_and_decay_schedule",
+      "section": "Expansion",
+      "waterfall_level": 7,
+      "field_mode": "derived",
+      "is_active": true
+    },
+    {
+      "field_id": "L7-612",
+      "field_name": "langfuse_experiment_and_ab_test_plan",
+      "section": "Expansion",
+      "waterfall_level": 7,
+      "field_mode": "derived",
+      "is_active": true
+    },
+    {
+      "field_id": "L7-602",
+      "field_name": "neighborhood_variant_pack",
+      "section": "Expansion",
+      "waterfall_level": 7,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L7-603",
+      "field_name": "city_variant_pack",
+      "section": "Expansion",
+      "waterfall_level": 7,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L7-605",
+      "field_name": "blog_support_plan",
+      "section": "Expansion",
+      "waterfall_level": 7,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L7-606",
+      "field_name": "faq_support_plan",
+      "section": "Expansion",
+      "waterfall_level": 7,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L7-607",
+      "field_name": "review_generation_plan",
+      "section": "Expansion",
+      "waterfall_level": 7,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L7-609",
+      "field_name": "experiment_backlog",
+      "section": "Expansion",
+      "waterfall_level": 7,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L7-610",
+      "field_name": "localization_pack",
+      "section": "Expansion",
+      "waterfall_level": 7,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L7-611",
+      "field_name": "sales_enablement_pack",
+      "section": "Expansion",
+      "waterfall_level": 7,
+      "field_mode": "derived",
+      "is_active": false
+    }
+  ]
+}

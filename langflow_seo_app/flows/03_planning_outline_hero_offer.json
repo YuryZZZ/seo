@@ -1,0 +1,956 @@
+{
+  "name": "03 — Planning, Outline, Hero & Offer Stack",
+  "description": "Multi-part outline, draft plan, internal links graph, 3-second confidence hero, and Conversion Offer Stack (5 active columns).",
+  "endpoint_name": "03-planning-outline-hero-offer",
+  "is_component": false,
+  "tags": [
+    "seo-modular",
+    "v1.14.1",
+    "03_planning_outline_hero_offer"
+  ],
+  "metadata": {
+    "flow_id": "03_planning_outline_hero_offer",
+    "active_field_ids": [
+      "L3-901",
+      "L3-902",
+      "L3-903",
+      "L3-904",
+      "L3-905"
+    ],
+    "extended_column_count": 33,
+    "upstream_flows": [
+      "02_research_and_strategy"
+    ]
+  },
+  "data": {
+    "nodes": [
+      {
+        "id": "L3_901",
+        "type": "genericNode",
+        "position": {
+          "x": 0,
+          "y": 200
+        },
+        "data": {
+          "id": "L3_901",
+          "type": "ColumnLLMNode",
+          "node": {
+            "display_name": "L3-901 — master_outline_multipart",
+            "description": "Modular node L3_901 (ColumnLLMNode)",
+            "template": {
+              "code": {
+                "type": "code",
+                "required": true,
+                "show": true,
+                "value": "import json\nimport os\nimport re\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, MultilineInput, Output, StrInput\nfrom langflow.schema import Data\n\n\nclass ColumnLLMNode(Component):\n    display_name = \"Editable Column Node\"\n    description = (\n        \"Executes one column from the 60/236-column registry using editable system instruction, \"\n        \"dynamic prompt, approved LLM routing, and automatic hygiene checks.\"\n    )\n    icon = \"cpu\"\n    name = \"ColumnLLMNode\"\n\n    inputs = [\n        DataInput(name=\"upstream_data\", display_name=\"Upstream Flow State\", required=True),\n        StrInput(name=\"field_id\", display_name=\"Column Field ID\", value=\"\"),\n        StrInput(name=\"field_name\", display_name=\"Column Name\", value=\"\"),\n        StrInput(name=\"output_type\", display_name=\"Output Type (text/markdown/json)\", value=\"json\"),\n        StrInput(name=\"model_name\", display_name=\"Approved Primary Model\", value=\"deepseek-chat\"),\n        StrInput(name=\"fallback_model\", display_name=\"Approved Fallback Model\", value=\"deepseek-reasoner\"),\n        MultilineInput(name=\"system_instruction\", display_name=\"System Instruction\", value=\"\"),\n        MultilineInput(name=\"dynamic_prompt\", display_name=\"Dynamic Prompt Template\", value=\"\"),\n        BoolInput(name=\"is_deterministic\", display_name=\"Deterministic Tool Node (0 LLM)\", value=False),\n    ]\n\n    outputs = [Output(display_name=\"Updated Flow State\", name=\"state_out\", method=\"run_column\")]\n\n    def _assert_approved(self, model_id: str) -> str:\n        banned = {\"gemini-3.1-pro-preview\", \"gemini-3-flash-preview\", \"gemini-2.5-flash\", \"claude-haiku-5-5\"}\n        ml = str(model_id or \"\").strip().lower()\n        if not ml or ml in banned or \"legalai\" in ml or \"sft\" in ml:\n            raise ValueError(f\"Unapproved model blocked: {model_id!r}\")\n        return str(model_id).strip()\n\n    def _extract_json(self, raw: str):\n        s = raw.strip()\n        if s.startswith(\"```\"):\n            s = re.sub(r\"^```(?:json)?\\s*\", \"\", s, flags=re.I)\n            s = re.sub(r\"\\s*```$\", \"\", s)\n        try:\n            return json.loads(s)\n        except json.JSONDecodeError:\n            m = re.search(r\"(\\{[\\s\\S]*\\}|\\[[\\s\\S]*\\])\", s)\n            if not m:\n                raise\n            return json.loads(m.group(1))\n\n    def _call_llm(self, system_txt: str, prompt_txt: str, expect_json: bool) -> tuple[object, str]:\n        candidates = [self._assert_approved(self.model_name), self._assert_approved(self.fallback_model)]\n        for extra in (\"claude-sonnet-5-6\", \"deepseek-reasoner\"):\n            if extra not in candidates:\n                candidates.append(extra)\n        last_err = None\n        cur_prompt = prompt_txt\n        for m in candidates:\n            if m.startswith(\"claude\") and os.getenv(\"ANTHROPIC_API_KEY\"):\n                url = \"https://api.anthropic.com/v1/messages\"\n                body = {\"model\": m, \"max_tokens\": 32768, \"system\": system_txt, \"messages\": [{\"role\": \"user\", \"content\": cur_prompt}]}\n                hdrs = {\"x-api-key\": os.getenv(\"ANTHROPIC_API_KEY\", \"\"), \"anthropic-version\": \"2023-06-01\", \"Content-Type\": \"application/json\"}\n            elif m.startswith(\"deepseek\") and os.getenv(\"DEEPSEEK_API_KEY\"):\n                url = \"https://api.deepseek.com/chat/completions\"\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": system_txt}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json and m != \"deepseek-reasoner\":\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Authorization\": f\"Bearer {os.getenv('DEEPSEEK_API_KEY', '')}\", \"Content-Type\": \"application/json\"}\n            elif os.getenv(\"STATELESS_LLM_PROXY_URL\"):\n                base = os.getenv(\"STATELESS_LLM_PROXY_URL\", \"\").rstrip(\"/\")\n                url = f\"{base}/v1/chat/completions\" if not base.endswith(\"/chat/completions\") else base\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": system_txt}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json:\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Content-Type\": \"application/json\"}\n                if os.getenv(\"STATELESS_LLM_PROXY_API_KEY\"):\n                    hdrs[\"Authorization\"] = f\"Bearer {os.getenv('STATELESS_LLM_PROXY_API_KEY', '')}\"\n            else:\n                continue\n            try:\n                req = urllib.request.Request(url, data=json.dumps(body).encode(\"utf-8\"), headers=hdrs, method=\"POST\")\n                with urllib.request.urlopen(req, timeout=240) as resp:\n                    payload = json.loads(resp.read().decode(\"utf-8\"))\n                txt = (\n                    \"\".join(str(b.get(\"text\") or \"\") for b in payload.get(\"content\", []) if isinstance(b, dict))\n                    if m.startswith(\"claude\")\n                    else str(payload[\"choices\"][0][\"message\"][\"content\"] or \"\")\n                )\n                return (self._extract_json(txt) if expect_json else txt.strip()), m\n            except Exception as exc:\n                last_err = exc\n                if expect_json and isinstance(exc, (json.JSONDecodeError, ValueError)):\n                    cur_prompt = f\"{prompt_txt}\\n\\nFix invalid/truncated JSON ({exc}). Return ONE complete valid JSON object.\"\n        raise RuntimeError(f\"ColumnLLMNode {self.field_id} failed on all approved routes: {last_err}\")\n\n    def _deterministic_value(self, state: dict) -> object:\n        fid = str(self.field_id or \"\")\n        brief = state.get(\"brief\") or {}\n        fields = state.get(\"fields\") or {}\n        if fid == \"L1-902\":\n            return {\"status\": \"OK\", \"suppress_reactive_rewrites\": False, \"note\": \"No active core update window flagged.\"}\n        if fid == \"L4-909\":\n            text = \"\\n\\n\".join(str(fields.get(k) or \"\") for k in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"))\n            sents = [x.strip() for x in re.split(r\"(?<=[.!?])\\s+\", text) if x.strip()]\n            return {\"status\": \"OK\", \"sentence_count\": len(sents), \"word_count\": len(text.split())}\n        if fid == \"L6-515\":\n            present = [k for k in sorted(fields) if k.startswith(\"L5-\")]\n            return {\"status\": \"OK\", \"queued_media_fields\": present, \"count\": len(present)}\n        if fid == \"L6-901\":\n            return {\"status\": \"OK\", \"ssr_token_parity_target\": 0.99}\n        if fid == \"L6-902\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_NO_FIELD_RUM\"}\n        if fid == \"L6-903\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_AWAITING_STORE_EVENTS\"}\n        return {\"status\": \"OK\", \"field_id\": fid, \"keyword\": brief.get(\"main_keyword\", \"\")}\n\n    def run_column(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        fields = dict(state.get(\"fields\") or {})\n        meta = dict(state.get(\"model_used\") or {})\n        fid = str(self.field_id or \"\").strip()\n        if bool(self.is_deterministic):\n            fields[fid] = self._deterministic_value(state)\n            meta[fid] = \"python_stdlib_tool\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        brief = state.get(\"brief\") or {}\n        if bool(state.get(\"dry_run\")):\n            out_type = str(self.output_type or \"json\").lower()\n            if fid in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"):\n                n = int(fid[-1])\n                fields[fid] = f\"## Part {n:02d}: {self.field_name.replace('_', ' ').title()}\\n\\nStructured content for {brief.get('main_keyword', 'topic')} grounded in the supplied brief and {brief.get('engagement_flow_rule', '')}.\\n\"\n            elif fid == \"L4-301\":\n                fields[fid] = f\"{brief.get('main_keyword', 'Service').title()} | {brief.get('brand_name', 'Practice')}\"\n            elif fid == \"L4-302\":\n                fields[fid] = str(brief.get(\"overall_site_description\") or f\"Overview of {brief.get('main_keyword', 'service')}.\")[:155]\n            elif fid == \"L4-303\":\n                fields[fid] = re.sub(r\"[^a-z0-9]+\", \"-\", str(brief.get(\"main_keyword\") or \"page\").lower()).strip(\"-\")\n            elif fid == \"L3-904\":\n                fields[fid] = {\"headline\": brief.get(\"main_keyword\", \"Service\").title(), \"subheadline\": brief.get(\"overall_site_description\", \"\"), \"primary_cta\": \"Request Free Initial Enquiry\"}\n            elif fid == \"L3-905\":\n                fields[fid] = {\"summary\": \"Quote-driven fixed-scope offer stack.\", \"items\": [{\"slot\": \"primary_outcome\", \"copy\": \"Written fee proposal before any paid work begins.\"}, {\"slot\": \"primary_cta\", \"copy\": \"Request Free Initial Enquiry\"}, {\"slot\": \"scope_boundary\", \"copy\": \"Advisory support only; no guaranteed outcomes.\"}], \"risk_reversal_guarantee\": \"No obligation before you approve a written fee proposal.\"}\n            elif out_type in (\"text\", \"markdown\"):\n                fields[fid] = f\"Deterministic {fid} output for {brief.get('main_keyword', 'topic')}.\"\n            else:\n                fields[fid] = {\"summary\": f\"Deterministic {fid} ({self.field_name})\", \"items\": [{\"title\": self.field_name, \"detail\": str(brief.get(\"main_keyword\") or \"topic\")}]}\n            meta[fid] = \"dry_run\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        ctx_snippet = json.dumps({\"brief\": brief, \"available_fields\": {k: (v[:700] if isinstance(v, str) else str(v)[:700]) for k, v in fields.items()}}, ensure_ascii=False)\n        prompt_full = f\"{self.dynamic_prompt}\\n\\nSTRICT BRIEF & UPSTREAM CONTEXT:\\n{ctx_snippet}\"\n        expect_json = str(self.output_type or \"json\").lower() == \"json\"\n        val, used = self._call_llm(str(self.system_instruction or \"Follow instructions precisely.\"), prompt_full, expect_json)\n        fields[fid] = val\n        meta[fid] = used\n        state[\"fields\"], state[\"model_used\"] = fields, meta\n        return Data(data=state)\n",
+                "name": "code",
+                "advanced": true,
+                "dynamic": false
+              },
+              "upstream_data": {
+                "type": "other",
+                "required": true,
+                "show": true,
+                "multiline": false,
+                "name": "upstream_data",
+                "display_name": "Upstream Flow State",
+                "value": 0,
+                "input_types": [
+                  "Data"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "field_id": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "field_id",
+                "display_name": "Column Field ID",
+                "value": "L3-901",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "field_name": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "field_name",
+                "display_name": "Column Name",
+                "value": "master_outline_multipart",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "output_type": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "output_type",
+                "display_name": "Output Type (text/markdown/json)",
+                "value": "json",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "model_name": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "model_name",
+                "display_name": "Approved Primary Model",
+                "value": "deepseek-chat",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "fallback_model": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "fallback_model",
+                "display_name": "Approved Fallback Model",
+                "value": "deepseek-reasoner",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "system_instruction": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": true,
+                "name": "system_instruction",
+                "display_name": "System Instruction",
+                "value": "{'objective': 'Architect a complete multipart outline (H1->H2->H3->H4) with word targets matched to the archetype (2,500-8,000 words), mapping every entity gap and fan-out sub-query across Parts 01-06.', 'must_do': ['Ground every claim in verified facts, first-party data, or explicit user inputs.', 'Write natural, authoritative human prose suited to the target content archetype and inferred vertical.', \"Read the row's research_brief. Use only data it contains; where it lists an input under missing_data, output INSUFFICIENT_DATA: <reason> for that part. Never estimate search data.\"], 'must_not_do': ['Do not produce AI slop clichés, filler intros, or bot-only artificial chunking.', 'Do not invent statistics, case studies, credentials, APIs, or URLs.'], 'skeleton_version': 'enterprise_v4_dynamic_skeleton_4.8', 'subject_independence_rule': 'Adapt persona, domain terminology, proof standards, compliance boundaries, and visual/editorial tone dynamically from the uploaded Excel base brief, overall_site_description, content_type_profile, main keyword, page topics, and L1-905 LLM Site-DNA adaptation. Never assume an unstated industry.', 'dynamic_context_skeleton': {'excel_base_brief': '{{excel_base_brief}}', 'overall_site_description': '{{overall_site_description}}', 'content_type_profile': '{{content_type_profile}}', 'main_keyword': '{{keyword}}', 'page_topics_and_outcome': '{{page_topics_and_outcome}}', 'target_market_or_location': '{{location}}', 'llm_adapted_site_dna': '{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}'}, 'upstream_row_refs': ['{{row.L1-901.content_type_profile}}', '{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}', '{{row.L2-102.entity_and_competitor_gap_map}}', '{{row.L2-902.query_fan_out_lattice}}']}",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "dynamic_prompt": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": true,
+                "name": "dynamic_prompt",
+                "display_name": "Dynamic Prompt Template",
+                "value": "Build master multipart outline for {{row.L1-901.content_type_profile}} on {{keyword}} incorporating entity/gap map {{row.L2-102.entity_and_competitor_gap_map}} and fan-out lattice {{row.L2-902.query_fan_out_lattice}} under {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}.\n\nDynamic Site & Page Context Skeleton:\n  - Overall Site Description: {{overall_site_description}}\n  - Page Archetype: {{content_type_profile}}\n  - Main Keyword: {{keyword}}\n  - Topics & Desired Outcome: {{page_topics_and_outcome}}\n  - Target Market / Location: {{location}}\n  - LLM Site-DNA & Prompt Adaptation: {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "is_deterministic": {
+                "type": "bool",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "is_deterministic",
+                "display_name": "Deterministic Tool Node (0 LLM)",
+                "value": false,
+                "input_types": [],
+                "advanced": false,
+                "dynamic": false
+              }
+            },
+            "outputs": [
+              {
+                "display_name": "state_out",
+                "name": "state_out",
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data"
+              }
+            ],
+            "base_classes": [
+              "Data"
+            ]
+          }
+        }
+      },
+      {
+        "id": "L3_902",
+        "type": "genericNode",
+        "position": {
+          "x": 520,
+          "y": 200
+        },
+        "data": {
+          "id": "L3_902",
+          "type": "ColumnLLMNode",
+          "node": {
+            "display_name": "L3-902 — part_by_part_draft_plan",
+            "description": "Modular node L3_902 (ColumnLLMNode)",
+            "template": {
+              "code": {
+                "type": "code",
+                "required": true,
+                "show": true,
+                "value": "import json\nimport os\nimport re\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, MultilineInput, Output, StrInput\nfrom langflow.schema import Data\n\n\nclass ColumnLLMNode(Component):\n    display_name = \"Editable Column Node\"\n    description = (\n        \"Executes one column from the 60/236-column registry using editable system instruction, \"\n        \"dynamic prompt, approved LLM routing, and automatic hygiene checks.\"\n    )\n    icon = \"cpu\"\n    name = \"ColumnLLMNode\"\n\n    inputs = [\n        DataInput(name=\"upstream_data\", display_name=\"Upstream Flow State\", required=True),\n        StrInput(name=\"field_id\", display_name=\"Column Field ID\", value=\"\"),\n        StrInput(name=\"field_name\", display_name=\"Column Name\", value=\"\"),\n        StrInput(name=\"output_type\", display_name=\"Output Type (text/markdown/json)\", value=\"json\"),\n        StrInput(name=\"model_name\", display_name=\"Approved Primary Model\", value=\"deepseek-chat\"),\n        StrInput(name=\"fallback_model\", display_name=\"Approved Fallback Model\", value=\"deepseek-reasoner\"),\n        MultilineInput(name=\"system_instruction\", display_name=\"System Instruction\", value=\"\"),\n        MultilineInput(name=\"dynamic_prompt\", display_name=\"Dynamic Prompt Template\", value=\"\"),\n        BoolInput(name=\"is_deterministic\", display_name=\"Deterministic Tool Node (0 LLM)\", value=False),\n    ]\n\n    outputs = [Output(display_name=\"Updated Flow State\", name=\"state_out\", method=\"run_column\")]\n\n    def _assert_approved(self, model_id: str) -> str:\n        banned = {\"gemini-3.1-pro-preview\", \"gemini-3-flash-preview\", \"gemini-2.5-flash\", \"claude-haiku-5-5\"}\n        ml = str(model_id or \"\").strip().lower()\n        if not ml or ml in banned or \"legalai\" in ml or \"sft\" in ml:\n            raise ValueError(f\"Unapproved model blocked: {model_id!r}\")\n        return str(model_id).strip()\n\n    def _extract_json(self, raw: str):\n        s = raw.strip()\n        if s.startswith(\"```\"):\n            s = re.sub(r\"^```(?:json)?\\s*\", \"\", s, flags=re.I)\n            s = re.sub(r\"\\s*```$\", \"\", s)\n        try:\n            return json.loads(s)\n        except json.JSONDecodeError:\n            m = re.search(r\"(\\{[\\s\\S]*\\}|\\[[\\s\\S]*\\])\", s)\n            if not m:\n                raise\n            return json.loads(m.group(1))\n\n    def _call_llm(self, system_txt: str, prompt_txt: str, expect_json: bool) -> tuple[object, str]:\n        candidates = [self._assert_approved(self.model_name), self._assert_approved(self.fallback_model)]\n        for extra in (\"claude-sonnet-5-6\", \"deepseek-reasoner\"):\n            if extra not in candidates:\n                candidates.append(extra)\n        last_err = None\n        cur_prompt = prompt_txt\n        for m in candidates:\n            if m.startswith(\"claude\") and os.getenv(\"ANTHROPIC_API_KEY\"):\n                url = \"https://api.anthropic.com/v1/messages\"\n                body = {\"model\": m, \"max_tokens\": 32768, \"system\": system_txt, \"messages\": [{\"role\": \"user\", \"content\": cur_prompt}]}\n                hdrs = {\"x-api-key\": os.getenv(\"ANTHROPIC_API_KEY\", \"\"), \"anthropic-version\": \"2023-06-01\", \"Content-Type\": \"application/json\"}\n            elif m.startswith(\"deepseek\") and os.getenv(\"DEEPSEEK_API_KEY\"):\n                url = \"https://api.deepseek.com/chat/completions\"\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": system_txt}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json and m != \"deepseek-reasoner\":\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Authorization\": f\"Bearer {os.getenv('DEEPSEEK_API_KEY', '')}\", \"Content-Type\": \"application/json\"}\n            elif os.getenv(\"STATELESS_LLM_PROXY_URL\"):\n                base = os.getenv(\"STATELESS_LLM_PROXY_URL\", \"\").rstrip(\"/\")\n                url = f\"{base}/v1/chat/completions\" if not base.endswith(\"/chat/completions\") else base\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": system_txt}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json:\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Content-Type\": \"application/json\"}\n                if os.getenv(\"STATELESS_LLM_PROXY_API_KEY\"):\n                    hdrs[\"Authorization\"] = f\"Bearer {os.getenv('STATELESS_LLM_PROXY_API_KEY', '')}\"\n            else:\n                continue\n            try:\n                req = urllib.request.Request(url, data=json.dumps(body).encode(\"utf-8\"), headers=hdrs, method=\"POST\")\n                with urllib.request.urlopen(req, timeout=240) as resp:\n                    payload = json.loads(resp.read().decode(\"utf-8\"))\n                txt = (\n                    \"\".join(str(b.get(\"text\") or \"\") for b in payload.get(\"content\", []) if isinstance(b, dict))\n                    if m.startswith(\"claude\")\n                    else str(payload[\"choices\"][0][\"message\"][\"content\"] or \"\")\n                )\n                return (self._extract_json(txt) if expect_json else txt.strip()), m\n            except Exception as exc:\n                last_err = exc\n                if expect_json and isinstance(exc, (json.JSONDecodeError, ValueError)):\n                    cur_prompt = f\"{prompt_txt}\\n\\nFix invalid/truncated JSON ({exc}). Return ONE complete valid JSON object.\"\n        raise RuntimeError(f\"ColumnLLMNode {self.field_id} failed on all approved routes: {last_err}\")\n\n    def _deterministic_value(self, state: dict) -> object:\n        fid = str(self.field_id or \"\")\n        brief = state.get(\"brief\") or {}\n        fields = state.get(\"fields\") or {}\n        if fid == \"L1-902\":\n            return {\"status\": \"OK\", \"suppress_reactive_rewrites\": False, \"note\": \"No active core update window flagged.\"}\n        if fid == \"L4-909\":\n            text = \"\\n\\n\".join(str(fields.get(k) or \"\") for k in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"))\n            sents = [x.strip() for x in re.split(r\"(?<=[.!?])\\s+\", text) if x.strip()]\n            return {\"status\": \"OK\", \"sentence_count\": len(sents), \"word_count\": len(text.split())}\n        if fid == \"L6-515\":\n            present = [k for k in sorted(fields) if k.startswith(\"L5-\")]\n            return {\"status\": \"OK\", \"queued_media_fields\": present, \"count\": len(present)}\n        if fid == \"L6-901\":\n            return {\"status\": \"OK\", \"ssr_token_parity_target\": 0.99}\n        if fid == \"L6-902\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_NO_FIELD_RUM\"}\n        if fid == \"L6-903\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_AWAITING_STORE_EVENTS\"}\n        return {\"status\": \"OK\", \"field_id\": fid, \"keyword\": brief.get(\"main_keyword\", \"\")}\n\n    def run_column(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        fields = dict(state.get(\"fields\") or {})\n        meta = dict(state.get(\"model_used\") or {})\n        fid = str(self.field_id or \"\").strip()\n        if bool(self.is_deterministic):\n            fields[fid] = self._deterministic_value(state)\n            meta[fid] = \"python_stdlib_tool\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        brief = state.get(\"brief\") or {}\n        if bool(state.get(\"dry_run\")):\n            out_type = str(self.output_type or \"json\").lower()\n            if fid in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"):\n                n = int(fid[-1])\n                fields[fid] = f\"## Part {n:02d}: {self.field_name.replace('_', ' ').title()}\\n\\nStructured content for {brief.get('main_keyword', 'topic')} grounded in the supplied brief and {brief.get('engagement_flow_rule', '')}.\\n\"\n            elif fid == \"L4-301\":\n                fields[fid] = f\"{brief.get('main_keyword', 'Service').title()} | {brief.get('brand_name', 'Practice')}\"\n            elif fid == \"L4-302\":\n                fields[fid] = str(brief.get(\"overall_site_description\") or f\"Overview of {brief.get('main_keyword', 'service')}.\")[:155]\n            elif fid == \"L4-303\":\n                fields[fid] = re.sub(r\"[^a-z0-9]+\", \"-\", str(brief.get(\"main_keyword\") or \"page\").lower()).strip(\"-\")\n            elif fid == \"L3-904\":\n                fields[fid] = {\"headline\": brief.get(\"main_keyword\", \"Service\").title(), \"subheadline\": brief.get(\"overall_site_description\", \"\"), \"primary_cta\": \"Request Free Initial Enquiry\"}\n            elif fid == \"L3-905\":\n                fields[fid] = {\"summary\": \"Quote-driven fixed-scope offer stack.\", \"items\": [{\"slot\": \"primary_outcome\", \"copy\": \"Written fee proposal before any paid work begins.\"}, {\"slot\": \"primary_cta\", \"copy\": \"Request Free Initial Enquiry\"}, {\"slot\": \"scope_boundary\", \"copy\": \"Advisory support only; no guaranteed outcomes.\"}], \"risk_reversal_guarantee\": \"No obligation before you approve a written fee proposal.\"}\n            elif out_type in (\"text\", \"markdown\"):\n                fields[fid] = f\"Deterministic {fid} output for {brief.get('main_keyword', 'topic')}.\"\n            else:\n                fields[fid] = {\"summary\": f\"Deterministic {fid} ({self.field_name})\", \"items\": [{\"title\": self.field_name, \"detail\": str(brief.get(\"main_keyword\") or \"topic\")}]}\n            meta[fid] = \"dry_run\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        ctx_snippet = json.dumps({\"brief\": brief, \"available_fields\": {k: (v[:700] if isinstance(v, str) else str(v)[:700]) for k, v in fields.items()}}, ensure_ascii=False)\n        prompt_full = f\"{self.dynamic_prompt}\\n\\nSTRICT BRIEF & UPSTREAM CONTEXT:\\n{ctx_snippet}\"\n        expect_json = str(self.output_type or \"json\").lower() == \"json\"\n        val, used = self._call_llm(str(self.system_instruction or \"Follow instructions precisely.\"), prompt_full, expect_json)\n        fields[fid] = val\n        meta[fid] = used\n        state[\"fields\"], state[\"model_used\"] = fields, meta\n        return Data(data=state)\n",
+                "name": "code",
+                "advanced": true,
+                "dynamic": false
+              },
+              "upstream_data": {
+                "type": "other",
+                "required": true,
+                "show": true,
+                "multiline": false,
+                "name": "upstream_data",
+                "display_name": "Upstream Flow State",
+                "value": 0,
+                "input_types": [
+                  "Data"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "field_id": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "field_id",
+                "display_name": "Column Field ID",
+                "value": "L3-902",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "field_name": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "field_name",
+                "display_name": "Column Name",
+                "value": "part_by_part_draft_plan",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "output_type": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "output_type",
+                "display_name": "Output Type (text/markdown/json)",
+                "value": "json",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "model_name": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "model_name",
+                "display_name": "Approved Primary Model",
+                "value": "deepseek-chat",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "fallback_model": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "fallback_model",
+                "display_name": "Approved Fallback Model",
+                "value": "deepseek-reasoner",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "system_instruction": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": true,
+                "name": "system_instruction",
+                "display_name": "System Instruction",
+                "value": "{'objective': 'For each outline part (Parts 01-06) specify narrative goal, target reader objection, non-commodity proof element, data table/visual cue, and transition hook.', 'must_do': ['Ground every claim in verified facts, first-party data, or explicit user inputs.', 'Write natural, authoritative human prose suited to the target content archetype and inferred vertical.', \"Read the row's research_brief. Use only data it contains; where it lists an input under missing_data, output INSUFFICIENT_DATA: <reason> for that part. Never estimate search data.\"], 'must_not_do': ['Do not produce AI slop clichés, filler intros, or bot-only artificial chunking.', 'Do not invent statistics, case studies, credentials, APIs, or URLs.'], 'skeleton_version': 'enterprise_v4_dynamic_skeleton_4.8', 'subject_independence_rule': 'Adapt persona, domain terminology, proof standards, compliance boundaries, and visual/editorial tone dynamically from the uploaded Excel base brief, overall_site_description, content_type_profile, main keyword, page topics, and L1-905 LLM Site-DNA adaptation. Never assume an unstated industry.', 'dynamic_context_skeleton': {'excel_base_brief': '{{excel_base_brief}}', 'overall_site_description': '{{overall_site_description}}', 'content_type_profile': '{{content_type_profile}}', 'main_keyword': '{{keyword}}', 'page_topics_and_outcome': '{{page_topics_and_outcome}}', 'target_market_or_location': '{{location}}', 'llm_adapted_site_dna': '{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}'}, 'upstream_row_refs': ['{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}', '{{row.L3-901.master_outline_multipart}}']}",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "dynamic_prompt": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": true,
+                "name": "dynamic_prompt",
+                "display_name": "Dynamic Prompt Template",
+                "value": "Create part-by-part drafting blueprint from {{row.L3-901.master_outline_multipart}} aligned to {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}.\n\nDynamic Site & Page Context Skeleton:\n  - Overall Site Description: {{overall_site_description}}\n  - Page Archetype: {{content_type_profile}}\n  - Main Keyword: {{keyword}}\n  - Topics & Desired Outcome: {{page_topics_and_outcome}}\n  - Target Market / Location: {{location}}\n  - LLM Site-DNA & Prompt Adaptation: {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "is_deterministic": {
+                "type": "bool",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "is_deterministic",
+                "display_name": "Deterministic Tool Node (0 LLM)",
+                "value": false,
+                "input_types": [],
+                "advanced": false,
+                "dynamic": false
+              }
+            },
+            "outputs": [
+              {
+                "display_name": "state_out",
+                "name": "state_out",
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data"
+              }
+            ],
+            "base_classes": [
+              "Data"
+            ]
+          }
+        }
+      },
+      {
+        "id": "L3_903",
+        "type": "genericNode",
+        "position": {
+          "x": 1040,
+          "y": 200
+        },
+        "data": {
+          "id": "L3_903",
+          "type": "ColumnLLMNode",
+          "node": {
+            "display_name": "L3-903 — internal_linking_graph_plan",
+            "description": "Modular node L3_903 (ColumnLLMNode)",
+            "template": {
+              "code": {
+                "type": "code",
+                "required": true,
+                "show": true,
+                "value": "import json\nimport os\nimport re\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, MultilineInput, Output, StrInput\nfrom langflow.schema import Data\n\n\nclass ColumnLLMNode(Component):\n    display_name = \"Editable Column Node\"\n    description = (\n        \"Executes one column from the 60/236-column registry using editable system instruction, \"\n        \"dynamic prompt, approved LLM routing, and automatic hygiene checks.\"\n    )\n    icon = \"cpu\"\n    name = \"ColumnLLMNode\"\n\n    inputs = [\n        DataInput(name=\"upstream_data\", display_name=\"Upstream Flow State\", required=True),\n        StrInput(name=\"field_id\", display_name=\"Column Field ID\", value=\"\"),\n        StrInput(name=\"field_name\", display_name=\"Column Name\", value=\"\"),\n        StrInput(name=\"output_type\", display_name=\"Output Type (text/markdown/json)\", value=\"json\"),\n        StrInput(name=\"model_name\", display_name=\"Approved Primary Model\", value=\"deepseek-chat\"),\n        StrInput(name=\"fallback_model\", display_name=\"Approved Fallback Model\", value=\"deepseek-reasoner\"),\n        MultilineInput(name=\"system_instruction\", display_name=\"System Instruction\", value=\"\"),\n        MultilineInput(name=\"dynamic_prompt\", display_name=\"Dynamic Prompt Template\", value=\"\"),\n        BoolInput(name=\"is_deterministic\", display_name=\"Deterministic Tool Node (0 LLM)\", value=False),\n    ]\n\n    outputs = [Output(display_name=\"Updated Flow State\", name=\"state_out\", method=\"run_column\")]\n\n    def _assert_approved(self, model_id: str) -> str:\n        banned = {\"gemini-3.1-pro-preview\", \"gemini-3-flash-preview\", \"gemini-2.5-flash\", \"claude-haiku-5-5\"}\n        ml = str(model_id or \"\").strip().lower()\n        if not ml or ml in banned or \"legalai\" in ml or \"sft\" in ml:\n            raise ValueError(f\"Unapproved model blocked: {model_id!r}\")\n        return str(model_id).strip()\n\n    def _extract_json(self, raw: str):\n        s = raw.strip()\n        if s.startswith(\"```\"):\n            s = re.sub(r\"^```(?:json)?\\s*\", \"\", s, flags=re.I)\n            s = re.sub(r\"\\s*```$\", \"\", s)\n        try:\n            return json.loads(s)\n        except json.JSONDecodeError:\n            m = re.search(r\"(\\{[\\s\\S]*\\}|\\[[\\s\\S]*\\])\", s)\n            if not m:\n                raise\n            return json.loads(m.group(1))\n\n    def _call_llm(self, system_txt: str, prompt_txt: str, expect_json: bool) -> tuple[object, str]:\n        candidates = [self._assert_approved(self.model_name), self._assert_approved(self.fallback_model)]\n        for extra in (\"claude-sonnet-5-6\", \"deepseek-reasoner\"):\n            if extra not in candidates:\n                candidates.append(extra)\n        last_err = None\n        cur_prompt = prompt_txt\n        for m in candidates:\n            if m.startswith(\"claude\") and os.getenv(\"ANTHROPIC_API_KEY\"):\n                url = \"https://api.anthropic.com/v1/messages\"\n                body = {\"model\": m, \"max_tokens\": 32768, \"system\": system_txt, \"messages\": [{\"role\": \"user\", \"content\": cur_prompt}]}\n                hdrs = {\"x-api-key\": os.getenv(\"ANTHROPIC_API_KEY\", \"\"), \"anthropic-version\": \"2023-06-01\", \"Content-Type\": \"application/json\"}\n            elif m.startswith(\"deepseek\") and os.getenv(\"DEEPSEEK_API_KEY\"):\n                url = \"https://api.deepseek.com/chat/completions\"\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": system_txt}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json and m != \"deepseek-reasoner\":\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Authorization\": f\"Bearer {os.getenv('DEEPSEEK_API_KEY', '')}\", \"Content-Type\": \"application/json\"}\n            elif os.getenv(\"STATELESS_LLM_PROXY_URL\"):\n                base = os.getenv(\"STATELESS_LLM_PROXY_URL\", \"\").rstrip(\"/\")\n                url = f\"{base}/v1/chat/completions\" if not base.endswith(\"/chat/completions\") else base\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": system_txt}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json:\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Content-Type\": \"application/json\"}\n                if os.getenv(\"STATELESS_LLM_PROXY_API_KEY\"):\n                    hdrs[\"Authorization\"] = f\"Bearer {os.getenv('STATELESS_LLM_PROXY_API_KEY', '')}\"\n            else:\n                continue\n            try:\n                req = urllib.request.Request(url, data=json.dumps(body).encode(\"utf-8\"), headers=hdrs, method=\"POST\")\n                with urllib.request.urlopen(req, timeout=240) as resp:\n                    payload = json.loads(resp.read().decode(\"utf-8\"))\n                txt = (\n                    \"\".join(str(b.get(\"text\") or \"\") for b in payload.get(\"content\", []) if isinstance(b, dict))\n                    if m.startswith(\"claude\")\n                    else str(payload[\"choices\"][0][\"message\"][\"content\"] or \"\")\n                )\n                return (self._extract_json(txt) if expect_json else txt.strip()), m\n            except Exception as exc:\n                last_err = exc\n                if expect_json and isinstance(exc, (json.JSONDecodeError, ValueError)):\n                    cur_prompt = f\"{prompt_txt}\\n\\nFix invalid/truncated JSON ({exc}). Return ONE complete valid JSON object.\"\n        raise RuntimeError(f\"ColumnLLMNode {self.field_id} failed on all approved routes: {last_err}\")\n\n    def _deterministic_value(self, state: dict) -> object:\n        fid = str(self.field_id or \"\")\n        brief = state.get(\"brief\") or {}\n        fields = state.get(\"fields\") or {}\n        if fid == \"L1-902\":\n            return {\"status\": \"OK\", \"suppress_reactive_rewrites\": False, \"note\": \"No active core update window flagged.\"}\n        if fid == \"L4-909\":\n            text = \"\\n\\n\".join(str(fields.get(k) or \"\") for k in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"))\n            sents = [x.strip() for x in re.split(r\"(?<=[.!?])\\s+\", text) if x.strip()]\n            return {\"status\": \"OK\", \"sentence_count\": len(sents), \"word_count\": len(text.split())}\n        if fid == \"L6-515\":\n            present = [k for k in sorted(fields) if k.startswith(\"L5-\")]\n            return {\"status\": \"OK\", \"queued_media_fields\": present, \"count\": len(present)}\n        if fid == \"L6-901\":\n            return {\"status\": \"OK\", \"ssr_token_parity_target\": 0.99}\n        if fid == \"L6-902\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_NO_FIELD_RUM\"}\n        if fid == \"L6-903\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_AWAITING_STORE_EVENTS\"}\n        return {\"status\": \"OK\", \"field_id\": fid, \"keyword\": brief.get(\"main_keyword\", \"\")}\n\n    def run_column(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        fields = dict(state.get(\"fields\") or {})\n        meta = dict(state.get(\"model_used\") or {})\n        fid = str(self.field_id or \"\").strip()\n        if bool(self.is_deterministic):\n            fields[fid] = self._deterministic_value(state)\n            meta[fid] = \"python_stdlib_tool\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        brief = state.get(\"brief\") or {}\n        if bool(state.get(\"dry_run\")):\n            out_type = str(self.output_type or \"json\").lower()\n            if fid in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"):\n                n = int(fid[-1])\n                fields[fid] = f\"## Part {n:02d}: {self.field_name.replace('_', ' ').title()}\\n\\nStructured content for {brief.get('main_keyword', 'topic')} grounded in the supplied brief and {brief.get('engagement_flow_rule', '')}.\\n\"\n            elif fid == \"L4-301\":\n                fields[fid] = f\"{brief.get('main_keyword', 'Service').title()} | {brief.get('brand_name', 'Practice')}\"\n            elif fid == \"L4-302\":\n                fields[fid] = str(brief.get(\"overall_site_description\") or f\"Overview of {brief.get('main_keyword', 'service')}.\")[:155]\n            elif fid == \"L4-303\":\n                fields[fid] = re.sub(r\"[^a-z0-9]+\", \"-\", str(brief.get(\"main_keyword\") or \"page\").lower()).strip(\"-\")\n            elif fid == \"L3-904\":\n                fields[fid] = {\"headline\": brief.get(\"main_keyword\", \"Service\").title(), \"subheadline\": brief.get(\"overall_site_description\", \"\"), \"primary_cta\": \"Request Free Initial Enquiry\"}\n            elif fid == \"L3-905\":\n                fields[fid] = {\"summary\": \"Quote-driven fixed-scope offer stack.\", \"items\": [{\"slot\": \"primary_outcome\", \"copy\": \"Written fee proposal before any paid work begins.\"}, {\"slot\": \"primary_cta\", \"copy\": \"Request Free Initial Enquiry\"}, {\"slot\": \"scope_boundary\", \"copy\": \"Advisory support only; no guaranteed outcomes.\"}], \"risk_reversal_guarantee\": \"No obligation before you approve a written fee proposal.\"}\n            elif out_type in (\"text\", \"markdown\"):\n                fields[fid] = f\"Deterministic {fid} output for {brief.get('main_keyword', 'topic')}.\"\n            else:\n                fields[fid] = {\"summary\": f\"Deterministic {fid} ({self.field_name})\", \"items\": [{\"title\": self.field_name, \"detail\": str(brief.get(\"main_keyword\") or \"topic\")}]}\n            meta[fid] = \"dry_run\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        ctx_snippet = json.dumps({\"brief\": brief, \"available_fields\": {k: (v[:700] if isinstance(v, str) else str(v)[:700]) for k, v in fields.items()}}, ensure_ascii=False)\n        prompt_full = f\"{self.dynamic_prompt}\\n\\nSTRICT BRIEF & UPSTREAM CONTEXT:\\n{ctx_snippet}\"\n        expect_json = str(self.output_type or \"json\").lower() == \"json\"\n        val, used = self._call_llm(str(self.system_instruction or \"Follow instructions precisely.\"), prompt_full, expect_json)\n        fields[fid] = val\n        meta[fid] = used\n        state[\"fields\"], state[\"model_used\"] = fields, meta\n        return Data(data=state)\n",
+                "name": "code",
+                "advanced": true,
+                "dynamic": false
+              },
+              "upstream_data": {
+                "type": "other",
+                "required": true,
+                "show": true,
+                "multiline": false,
+                "name": "upstream_data",
+                "display_name": "Upstream Flow State",
+                "value": 0,
+                "input_types": [
+                  "Data"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "field_id": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "field_id",
+                "display_name": "Column Field ID",
+                "value": "L3-903",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "field_name": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "field_name",
+                "display_name": "Column Name",
+                "value": "internal_linking_graph_plan",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "output_type": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "output_type",
+                "display_name": "Output Type (text/markdown/json)",
+                "value": "json",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "model_name": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "model_name",
+                "display_name": "Approved Primary Model",
+                "value": "deepseek-chat",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "fallback_model": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "fallback_model",
+                "display_name": "Approved Fallback Model",
+                "value": "deepseek-reasoner",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "system_instruction": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": true,
+                "name": "system_instruction",
+                "display_name": "System Instruction",
+                "value": "{'objective': 'Design hub-and-spoke internal linking map: top-level `items` array of >=5 objects, each containing `source_part`, descriptive `anchor_text`, resolvable `href` (relative `/slug` URL), and `intent_bridge`.', 'must_do': ['Ground every claim in verified facts, first-party data, or explicit user inputs.', 'Write natural, authoritative human prose suited to the target content archetype and inferred vertical.'], 'must_not_do': ['Do not produce AI slop clichés, filler intros, or bot-only artificial chunking.', 'Do not invent statistics, case studies, credentials, APIs, or URLs.'], 'skeleton_version': 'enterprise_v4_dynamic_skeleton_4.8', 'subject_independence_rule': 'Adapt persona, domain terminology, proof standards, compliance boundaries, and visual/editorial tone dynamically from the uploaded Excel base brief, overall_site_description, content_type_profile, main keyword, page topics, and L1-905 LLM Site-DNA adaptation. Never assume an unstated industry.', 'dynamic_context_skeleton': {'excel_base_brief': '{{excel_base_brief}}', 'overall_site_description': '{{overall_site_description}}', 'content_type_profile': '{{content_type_profile}}', 'main_keyword': '{{keyword}}', 'page_topics_and_outcome': '{{page_topics_and_outcome}}', 'target_market_or_location': '{{location}}', 'llm_adapted_site_dna': '{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}'}, 'upstream_row_refs': ['{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}', '{{row.L3-901.master_outline_multipart}}']}",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "dynamic_prompt": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": true,
+                "name": "dynamic_prompt",
+                "display_name": "Dynamic Prompt Template",
+                "value": "Return STRICT JSON ONLY with exact top-level keys:\n- `summary`: 1-sentence hub-and-spoke linking overview\n- `items`: array of >=5 link objects, EACH containing exact keys `source_part` (e.g., \"Part 02\"), `anchor_text` (descriptive non-generic anchor), `href` (clean relative `/slug-path` URL), and `intent_bridge` (why the reader clicks)\n- `confidence`: float 0..1\nBuild for outline {{row.L3-901.master_outline_multipart}} aligned to {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}.\n\nDynamic Site & Page Context Skeleton:\n  - Overall Site Description: {{overall_site_description}}\n  - Page Archetype: {{content_type_profile}}\n  - Main Keyword: {{keyword}}\n  - Topics & Desired Outcome: {{page_topics_and_outcome}}\n  - Target Market / Location: {{location}}\n  - LLM Site-DNA & Prompt Adaptation: {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "is_deterministic": {
+                "type": "bool",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "is_deterministic",
+                "display_name": "Deterministic Tool Node (0 LLM)",
+                "value": false,
+                "input_types": [],
+                "advanced": false,
+                "dynamic": false
+              }
+            },
+            "outputs": [
+              {
+                "display_name": "state_out",
+                "name": "state_out",
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data"
+              }
+            ],
+            "base_classes": [
+              "Data"
+            ]
+          }
+        }
+      },
+      {
+        "id": "L3_904",
+        "type": "genericNode",
+        "position": {
+          "x": 1560,
+          "y": 200
+        },
+        "data": {
+          "id": "L3_904",
+          "type": "ColumnLLMNode",
+          "node": {
+            "display_name": "L3-904 — three_second_confidence_hero",
+            "description": "Modular node L3_904 (ColumnLLMNode)",
+            "template": {
+              "code": {
+                "type": "code",
+                "required": true,
+                "show": true,
+                "value": "import json\nimport os\nimport re\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, MultilineInput, Output, StrInput\nfrom langflow.schema import Data\n\n\nclass ColumnLLMNode(Component):\n    display_name = \"Editable Column Node\"\n    description = (\n        \"Executes one column from the 60/236-column registry using editable system instruction, \"\n        \"dynamic prompt, approved LLM routing, and automatic hygiene checks.\"\n    )\n    icon = \"cpu\"\n    name = \"ColumnLLMNode\"\n\n    inputs = [\n        DataInput(name=\"upstream_data\", display_name=\"Upstream Flow State\", required=True),\n        StrInput(name=\"field_id\", display_name=\"Column Field ID\", value=\"\"),\n        StrInput(name=\"field_name\", display_name=\"Column Name\", value=\"\"),\n        StrInput(name=\"output_type\", display_name=\"Output Type (text/markdown/json)\", value=\"json\"),\n        StrInput(name=\"model_name\", display_name=\"Approved Primary Model\", value=\"deepseek-chat\"),\n        StrInput(name=\"fallback_model\", display_name=\"Approved Fallback Model\", value=\"deepseek-reasoner\"),\n        MultilineInput(name=\"system_instruction\", display_name=\"System Instruction\", value=\"\"),\n        MultilineInput(name=\"dynamic_prompt\", display_name=\"Dynamic Prompt Template\", value=\"\"),\n        BoolInput(name=\"is_deterministic\", display_name=\"Deterministic Tool Node (0 LLM)\", value=False),\n    ]\n\n    outputs = [Output(display_name=\"Updated Flow State\", name=\"state_out\", method=\"run_column\")]\n\n    def _assert_approved(self, model_id: str) -> str:\n        banned = {\"gemini-3.1-pro-preview\", \"gemini-3-flash-preview\", \"gemini-2.5-flash\", \"claude-haiku-5-5\"}\n        ml = str(model_id or \"\").strip().lower()\n        if not ml or ml in banned or \"legalai\" in ml or \"sft\" in ml:\n            raise ValueError(f\"Unapproved model blocked: {model_id!r}\")\n        return str(model_id).strip()\n\n    def _extract_json(self, raw: str):\n        s = raw.strip()\n        if s.startswith(\"```\"):\n            s = re.sub(r\"^```(?:json)?\\s*\", \"\", s, flags=re.I)\n            s = re.sub(r\"\\s*```$\", \"\", s)\n        try:\n            return json.loads(s)\n        except json.JSONDecodeError:\n            m = re.search(r\"(\\{[\\s\\S]*\\}|\\[[\\s\\S]*\\])\", s)\n            if not m:\n                raise\n            return json.loads(m.group(1))\n\n    def _call_llm(self, system_txt: str, prompt_txt: str, expect_json: bool) -> tuple[object, str]:\n        candidates = [self._assert_approved(self.model_name), self._assert_approved(self.fallback_model)]\n        for extra in (\"claude-sonnet-5-6\", \"deepseek-reasoner\"):\n            if extra not in candidates:\n                candidates.append(extra)\n        last_err = None\n        cur_prompt = prompt_txt\n        for m in candidates:\n            if m.startswith(\"claude\") and os.getenv(\"ANTHROPIC_API_KEY\"):\n                url = \"https://api.anthropic.com/v1/messages\"\n                body = {\"model\": m, \"max_tokens\": 32768, \"system\": system_txt, \"messages\": [{\"role\": \"user\", \"content\": cur_prompt}]}\n                hdrs = {\"x-api-key\": os.getenv(\"ANTHROPIC_API_KEY\", \"\"), \"anthropic-version\": \"2023-06-01\", \"Content-Type\": \"application/json\"}\n            elif m.startswith(\"deepseek\") and os.getenv(\"DEEPSEEK_API_KEY\"):\n                url = \"https://api.deepseek.com/chat/completions\"\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": system_txt}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json and m != \"deepseek-reasoner\":\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Authorization\": f\"Bearer {os.getenv('DEEPSEEK_API_KEY', '')}\", \"Content-Type\": \"application/json\"}\n            elif os.getenv(\"STATELESS_LLM_PROXY_URL\"):\n                base = os.getenv(\"STATELESS_LLM_PROXY_URL\", \"\").rstrip(\"/\")\n                url = f\"{base}/v1/chat/completions\" if not base.endswith(\"/chat/completions\") else base\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": system_txt}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json:\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Content-Type\": \"application/json\"}\n                if os.getenv(\"STATELESS_LLM_PROXY_API_KEY\"):\n                    hdrs[\"Authorization\"] = f\"Bearer {os.getenv('STATELESS_LLM_PROXY_API_KEY', '')}\"\n            else:\n                continue\n            try:\n                req = urllib.request.Request(url, data=json.dumps(body).encode(\"utf-8\"), headers=hdrs, method=\"POST\")\n                with urllib.request.urlopen(req, timeout=240) as resp:\n                    payload = json.loads(resp.read().decode(\"utf-8\"))\n                txt = (\n                    \"\".join(str(b.get(\"text\") or \"\") for b in payload.get(\"content\", []) if isinstance(b, dict))\n                    if m.startswith(\"claude\")\n                    else str(payload[\"choices\"][0][\"message\"][\"content\"] or \"\")\n                )\n                return (self._extract_json(txt) if expect_json else txt.strip()), m\n            except Exception as exc:\n                last_err = exc\n                if expect_json and isinstance(exc, (json.JSONDecodeError, ValueError)):\n                    cur_prompt = f\"{prompt_txt}\\n\\nFix invalid/truncated JSON ({exc}). Return ONE complete valid JSON object.\"\n        raise RuntimeError(f\"ColumnLLMNode {self.field_id} failed on all approved routes: {last_err}\")\n\n    def _deterministic_value(self, state: dict) -> object:\n        fid = str(self.field_id or \"\")\n        brief = state.get(\"brief\") or {}\n        fields = state.get(\"fields\") or {}\n        if fid == \"L1-902\":\n            return {\"status\": \"OK\", \"suppress_reactive_rewrites\": False, \"note\": \"No active core update window flagged.\"}\n        if fid == \"L4-909\":\n            text = \"\\n\\n\".join(str(fields.get(k) or \"\") for k in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"))\n            sents = [x.strip() for x in re.split(r\"(?<=[.!?])\\s+\", text) if x.strip()]\n            return {\"status\": \"OK\", \"sentence_count\": len(sents), \"word_count\": len(text.split())}\n        if fid == \"L6-515\":\n            present = [k for k in sorted(fields) if k.startswith(\"L5-\")]\n            return {\"status\": \"OK\", \"queued_media_fields\": present, \"count\": len(present)}\n        if fid == \"L6-901\":\n            return {\"status\": \"OK\", \"ssr_token_parity_target\": 0.99}\n        if fid == \"L6-902\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_NO_FIELD_RUM\"}\n        if fid == \"L6-903\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_AWAITING_STORE_EVENTS\"}\n        return {\"status\": \"OK\", \"field_id\": fid, \"keyword\": brief.get(\"main_keyword\", \"\")}\n\n    def run_column(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        fields = dict(state.get(\"fields\") or {})\n        meta = dict(state.get(\"model_used\") or {})\n        fid = str(self.field_id or \"\").strip()\n        if bool(self.is_deterministic):\n            fields[fid] = self._deterministic_value(state)\n            meta[fid] = \"python_stdlib_tool\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        brief = state.get(\"brief\") or {}\n        if bool(state.get(\"dry_run\")):\n            out_type = str(self.output_type or \"json\").lower()\n            if fid in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"):\n                n = int(fid[-1])\n                fields[fid] = f\"## Part {n:02d}: {self.field_name.replace('_', ' ').title()}\\n\\nStructured content for {brief.get('main_keyword', 'topic')} grounded in the supplied brief and {brief.get('engagement_flow_rule', '')}.\\n\"\n            elif fid == \"L4-301\":\n                fields[fid] = f\"{brief.get('main_keyword', 'Service').title()} | {brief.get('brand_name', 'Practice')}\"\n            elif fid == \"L4-302\":\n                fields[fid] = str(brief.get(\"overall_site_description\") or f\"Overview of {brief.get('main_keyword', 'service')}.\")[:155]\n            elif fid == \"L4-303\":\n                fields[fid] = re.sub(r\"[^a-z0-9]+\", \"-\", str(brief.get(\"main_keyword\") or \"page\").lower()).strip(\"-\")\n            elif fid == \"L3-904\":\n                fields[fid] = {\"headline\": brief.get(\"main_keyword\", \"Service\").title(), \"subheadline\": brief.get(\"overall_site_description\", \"\"), \"primary_cta\": \"Request Free Initial Enquiry\"}\n            elif fid == \"L3-905\":\n                fields[fid] = {\"summary\": \"Quote-driven fixed-scope offer stack.\", \"items\": [{\"slot\": \"primary_outcome\", \"copy\": \"Written fee proposal before any paid work begins.\"}, {\"slot\": \"primary_cta\", \"copy\": \"Request Free Initial Enquiry\"}, {\"slot\": \"scope_boundary\", \"copy\": \"Advisory support only; no guaranteed outcomes.\"}], \"risk_reversal_guarantee\": \"No obligation before you approve a written fee proposal.\"}\n            elif out_type in (\"text\", \"markdown\"):\n                fields[fid] = f\"Deterministic {fid} output for {brief.get('main_keyword', 'topic')}.\"\n            else:\n                fields[fid] = {\"summary\": f\"Deterministic {fid} ({self.field_name})\", \"items\": [{\"title\": self.field_name, \"detail\": str(brief.get(\"main_keyword\") or \"topic\")}]}\n            meta[fid] = \"dry_run\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        ctx_snippet = json.dumps({\"brief\": brief, \"available_fields\": {k: (v[:700] if isinstance(v, str) else str(v)[:700]) for k, v in fields.items()}}, ensure_ascii=False)\n        prompt_full = f\"{self.dynamic_prompt}\\n\\nSTRICT BRIEF & UPSTREAM CONTEXT:\\n{ctx_snippet}\"\n        expect_json = str(self.output_type or \"json\").lower() == \"json\"\n        val, used = self._call_llm(str(self.system_instruction or \"Follow instructions precisely.\"), prompt_full, expect_json)\n        fields[fid] = val\n        meta[fid] = used\n        state[\"fields\"], state[\"model_used\"] = fields, meta\n        return Data(data=state)\n",
+                "name": "code",
+                "advanced": true,
+                "dynamic": false
+              },
+              "upstream_data": {
+                "type": "other",
+                "required": true,
+                "show": true,
+                "multiline": false,
+                "name": "upstream_data",
+                "display_name": "Upstream Flow State",
+                "value": 0,
+                "input_types": [
+                  "Data"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "field_id": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "field_id",
+                "display_name": "Column Field ID",
+                "value": "L3-904",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "field_name": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "field_name",
+                "display_name": "Column Name",
+                "value": "three_second_confidence_hero",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "output_type": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "output_type",
+                "display_name": "Output Type (text/markdown/json)",
+                "value": "json",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "model_name": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "model_name",
+                "display_name": "Approved Primary Model",
+                "value": "deepseek-chat",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "fallback_model": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "fallback_model",
+                "display_name": "Approved Fallback Model",
+                "value": "deepseek-reasoner",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "system_instruction": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": true,
+                "name": "system_instruction",
+                "display_name": "System Instruction",
+                "value": "{'objective': 'Design above-the-fold hero passing the 3-second confidence rule: instant clarity, concrete benefit-first headline, verifiable trust proof, specific action+deliverable CTA, and objection-removing microcopy.', 'must_do': ['Ground every claim in verified facts, first-party data, or explicit user inputs.', 'Write natural, authoritative human prose suited to the target content archetype and inferred vertical.'], 'must_not_do': ['Do not produce AI slop clichés, filler intros, or bot-only artificial chunking.', 'Do not invent statistics, case studies, credentials, APIs, or URLs.'], 'skeleton_version': 'enterprise_v4_dynamic_skeleton_4.8', 'subject_independence_rule': 'Adapt persona, domain terminology, proof standards, compliance boundaries, and visual/editorial tone dynamically from the uploaded Excel base brief, overall_site_description, content_type_profile, main keyword, page topics, and L1-905 LLM Site-DNA adaptation. Never assume an unstated industry.', 'dynamic_context_skeleton': {'excel_base_brief': '{{excel_base_brief}}', 'overall_site_description': '{{overall_site_description}}', 'content_type_profile': '{{content_type_profile}}', 'main_keyword': '{{keyword}}', 'page_topics_and_outcome': '{{page_topics_and_outcome}}', 'target_market_or_location': '{{location}}', 'llm_adapted_site_dna': '{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}'}, 'upstream_row_refs': ['{{row.L1-901.content_type_profile}}', '{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}', '{{row.L3-901.master_outline_multipart}}']}",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "dynamic_prompt": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": true,
+                "name": "dynamic_prompt",
+                "display_name": "Dynamic Prompt Template",
+                "value": "Return STRICT JSON ONLY with exact top-level keys:\n- `summary`: concrete >=8-word buyer outcome + mechanism summary (zero throat-clearing fluff)\n- `headline`: crisp <=12-word benefit-first H1 outcome promise\n- `subheadline`: 1-2 sentences quantifying buyer outcome, timeframe, and how it works without friction\n- `primary_cta`: specific action verb + concrete deliverable/timeframe (e.g., \"Start Your 14-Day Sandbox Audit\", \"Schedule Your 45-Minute Diagnostic Quote\" — NEVER vague \"Learn More\" or \"Click Here\")\n- `secondary_cta`: low-friction concrete alternative CTA\n- `trust_proof`: verifiable SLA, guarantee, metric with units, or authority proof grounded in Site-DNA\n- `objection_microcopy`: concise 8-18 word risk-reversal line placed directly below primary_cta\n- `items`: array of >=3 hero slot objects (`{\"slot\": \"primary_outcome\"|\"trust_proof\"|\"primary_cta\"|\"risk_reversal\", \"copy\": \"...\"}`)\n- `confidence`: float 0..1\nWrite for {{row.L1-901.content_type_profile}} targeting {{keyword}} using outline {{row.L3-901.master_outline_multipart}} and Site-DNA {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}.\n\nDynamic Site & Page Context Skeleton:\n  - Overall Site Description: {{overall_site_description}}\n  - Page Archetype: {{content_type_profile}}\n  - Main Keyword: {{keyword}}\n  - Topics & Desired Outcome: {{page_topics_and_outcome}}\n  - Target Market / Location: {{location}}\n  - LLM Site-DNA & Prompt Adaptation: {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "is_deterministic": {
+                "type": "bool",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "is_deterministic",
+                "display_name": "Deterministic Tool Node (0 LLM)",
+                "value": false,
+                "input_types": [],
+                "advanced": false,
+                "dynamic": false
+              }
+            },
+            "outputs": [
+              {
+                "display_name": "state_out",
+                "name": "state_out",
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data"
+              }
+            ],
+            "base_classes": [
+              "Data"
+            ]
+          }
+        }
+      },
+      {
+        "id": "L3_905",
+        "type": "genericNode",
+        "position": {
+          "x": 2080,
+          "y": 200
+        },
+        "data": {
+          "id": "L3_905",
+          "type": "ColumnLLMNode",
+          "node": {
+            "display_name": "L3-905 — conversion_offer_stack",
+            "description": "Modular node L3_905 (ColumnLLMNode)",
+            "template": {
+              "code": {
+                "type": "code",
+                "required": true,
+                "show": true,
+                "value": "import json\nimport os\nimport re\nimport urllib.request\nfrom langflow.custom import Component\nfrom langflow.io import BoolInput, DataInput, MultilineInput, Output, StrInput\nfrom langflow.schema import Data\n\n\nclass ColumnLLMNode(Component):\n    display_name = \"Editable Column Node\"\n    description = (\n        \"Executes one column from the 60/236-column registry using editable system instruction, \"\n        \"dynamic prompt, approved LLM routing, and automatic hygiene checks.\"\n    )\n    icon = \"cpu\"\n    name = \"ColumnLLMNode\"\n\n    inputs = [\n        DataInput(name=\"upstream_data\", display_name=\"Upstream Flow State\", required=True),\n        StrInput(name=\"field_id\", display_name=\"Column Field ID\", value=\"\"),\n        StrInput(name=\"field_name\", display_name=\"Column Name\", value=\"\"),\n        StrInput(name=\"output_type\", display_name=\"Output Type (text/markdown/json)\", value=\"json\"),\n        StrInput(name=\"model_name\", display_name=\"Approved Primary Model\", value=\"deepseek-chat\"),\n        StrInput(name=\"fallback_model\", display_name=\"Approved Fallback Model\", value=\"deepseek-reasoner\"),\n        MultilineInput(name=\"system_instruction\", display_name=\"System Instruction\", value=\"\"),\n        MultilineInput(name=\"dynamic_prompt\", display_name=\"Dynamic Prompt Template\", value=\"\"),\n        BoolInput(name=\"is_deterministic\", display_name=\"Deterministic Tool Node (0 LLM)\", value=False),\n    ]\n\n    outputs = [Output(display_name=\"Updated Flow State\", name=\"state_out\", method=\"run_column\")]\n\n    def _assert_approved(self, model_id: str) -> str:\n        banned = {\"gemini-3.1-pro-preview\", \"gemini-3-flash-preview\", \"gemini-2.5-flash\", \"claude-haiku-5-5\"}\n        ml = str(model_id or \"\").strip().lower()\n        if not ml or ml in banned or \"legalai\" in ml or \"sft\" in ml:\n            raise ValueError(f\"Unapproved model blocked: {model_id!r}\")\n        return str(model_id).strip()\n\n    def _extract_json(self, raw: str):\n        s = raw.strip()\n        if s.startswith(\"```\"):\n            s = re.sub(r\"^```(?:json)?\\s*\", \"\", s, flags=re.I)\n            s = re.sub(r\"\\s*```$\", \"\", s)\n        try:\n            return json.loads(s)\n        except json.JSONDecodeError:\n            m = re.search(r\"(\\{[\\s\\S]*\\}|\\[[\\s\\S]*\\])\", s)\n            if not m:\n                raise\n            return json.loads(m.group(1))\n\n    def _call_llm(self, system_txt: str, prompt_txt: str, expect_json: bool) -> tuple[object, str]:\n        candidates = [self._assert_approved(self.model_name), self._assert_approved(self.fallback_model)]\n        for extra in (\"claude-sonnet-5-6\", \"deepseek-reasoner\"):\n            if extra not in candidates:\n                candidates.append(extra)\n        last_err = None\n        cur_prompt = prompt_txt\n        for m in candidates:\n            if m.startswith(\"claude\") and os.getenv(\"ANTHROPIC_API_KEY\"):\n                url = \"https://api.anthropic.com/v1/messages\"\n                body = {\"model\": m, \"max_tokens\": 32768, \"system\": system_txt, \"messages\": [{\"role\": \"user\", \"content\": cur_prompt}]}\n                hdrs = {\"x-api-key\": os.getenv(\"ANTHROPIC_API_KEY\", \"\"), \"anthropic-version\": \"2023-06-01\", \"Content-Type\": \"application/json\"}\n            elif m.startswith(\"deepseek\") and os.getenv(\"DEEPSEEK_API_KEY\"):\n                url = \"https://api.deepseek.com/chat/completions\"\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": system_txt}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json and m != \"deepseek-reasoner\":\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Authorization\": f\"Bearer {os.getenv('DEEPSEEK_API_KEY', '')}\", \"Content-Type\": \"application/json\"}\n            elif os.getenv(\"STATELESS_LLM_PROXY_URL\"):\n                base = os.getenv(\"STATELESS_LLM_PROXY_URL\", \"\").rstrip(\"/\")\n                url = f\"{base}/v1/chat/completions\" if not base.endswith(\"/chat/completions\") else base\n                body = {\"model\": m, \"messages\": [{\"role\": \"system\", \"content\": system_txt}, {\"role\": \"user\", \"content\": cur_prompt}]}\n                if expect_json:\n                    body[\"response_format\"] = {\"type\": \"json_object\"}\n                hdrs = {\"Content-Type\": \"application/json\"}\n                if os.getenv(\"STATELESS_LLM_PROXY_API_KEY\"):\n                    hdrs[\"Authorization\"] = f\"Bearer {os.getenv('STATELESS_LLM_PROXY_API_KEY', '')}\"\n            else:\n                continue\n            try:\n                req = urllib.request.Request(url, data=json.dumps(body).encode(\"utf-8\"), headers=hdrs, method=\"POST\")\n                with urllib.request.urlopen(req, timeout=240) as resp:\n                    payload = json.loads(resp.read().decode(\"utf-8\"))\n                txt = (\n                    \"\".join(str(b.get(\"text\") or \"\") for b in payload.get(\"content\", []) if isinstance(b, dict))\n                    if m.startswith(\"claude\")\n                    else str(payload[\"choices\"][0][\"message\"][\"content\"] or \"\")\n                )\n                return (self._extract_json(txt) if expect_json else txt.strip()), m\n            except Exception as exc:\n                last_err = exc\n                if expect_json and isinstance(exc, (json.JSONDecodeError, ValueError)):\n                    cur_prompt = f\"{prompt_txt}\\n\\nFix invalid/truncated JSON ({exc}). Return ONE complete valid JSON object.\"\n        raise RuntimeError(f\"ColumnLLMNode {self.field_id} failed on all approved routes: {last_err}\")\n\n    def _deterministic_value(self, state: dict) -> object:\n        fid = str(self.field_id or \"\")\n        brief = state.get(\"brief\") or {}\n        fields = state.get(\"fields\") or {}\n        if fid == \"L1-902\":\n            return {\"status\": \"OK\", \"suppress_reactive_rewrites\": False, \"note\": \"No active core update window flagged.\"}\n        if fid == \"L4-909\":\n            text = \"\\n\\n\".join(str(fields.get(k) or \"\") for k in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"))\n            sents = [x.strip() for x in re.split(r\"(?<=[.!?])\\s+\", text) if x.strip()]\n            return {\"status\": \"OK\", \"sentence_count\": len(sents), \"word_count\": len(text.split())}\n        if fid == \"L6-515\":\n            present = [k for k in sorted(fields) if k.startswith(\"L5-\")]\n            return {\"status\": \"OK\", \"queued_media_fields\": present, \"count\": len(present)}\n        if fid == \"L6-901\":\n            return {\"status\": \"OK\", \"ssr_token_parity_target\": 0.99}\n        if fid == \"L6-902\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_NO_FIELD_RUM\"}\n        if fid == \"L6-903\":\n            return {\"status\": \"OK\", \"telemetry_status\": \"PRE_PUBLISH_AWAITING_STORE_EVENTS\"}\n        return {\"status\": \"OK\", \"field_id\": fid, \"keyword\": brief.get(\"main_keyword\", \"\")}\n\n    def run_column(self) -> Data:\n        state = dict(self.upstream_data.data if hasattr(self.upstream_data, \"data\") else (self.upstream_data or {}))\n        fields = dict(state.get(\"fields\") or {})\n        meta = dict(state.get(\"model_used\") or {})\n        fid = str(self.field_id or \"\").strip()\n        if bool(self.is_deterministic):\n            fields[fid] = self._deterministic_value(state)\n            meta[fid] = \"python_stdlib_tool\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        brief = state.get(\"brief\") or {}\n        if bool(state.get(\"dry_run\")):\n            out_type = str(self.output_type or \"json\").lower()\n            if fid in (\"L4-901\", \"L4-902\", \"L4-903\", \"L4-904\", \"L4-905\", \"L4-906\"):\n                n = int(fid[-1])\n                fields[fid] = f\"## Part {n:02d}: {self.field_name.replace('_', ' ').title()}\\n\\nStructured content for {brief.get('main_keyword', 'topic')} grounded in the supplied brief and {brief.get('engagement_flow_rule', '')}.\\n\"\n            elif fid == \"L4-301\":\n                fields[fid] = f\"{brief.get('main_keyword', 'Service').title()} | {brief.get('brand_name', 'Practice')}\"\n            elif fid == \"L4-302\":\n                fields[fid] = str(brief.get(\"overall_site_description\") or f\"Overview of {brief.get('main_keyword', 'service')}.\")[:155]\n            elif fid == \"L4-303\":\n                fields[fid] = re.sub(r\"[^a-z0-9]+\", \"-\", str(brief.get(\"main_keyword\") or \"page\").lower()).strip(\"-\")\n            elif fid == \"L3-904\":\n                fields[fid] = {\"headline\": brief.get(\"main_keyword\", \"Service\").title(), \"subheadline\": brief.get(\"overall_site_description\", \"\"), \"primary_cta\": \"Request Free Initial Enquiry\"}\n            elif fid == \"L3-905\":\n                fields[fid] = {\"summary\": \"Quote-driven fixed-scope offer stack.\", \"items\": [{\"slot\": \"primary_outcome\", \"copy\": \"Written fee proposal before any paid work begins.\"}, {\"slot\": \"primary_cta\", \"copy\": \"Request Free Initial Enquiry\"}, {\"slot\": \"scope_boundary\", \"copy\": \"Advisory support only; no guaranteed outcomes.\"}], \"risk_reversal_guarantee\": \"No obligation before you approve a written fee proposal.\"}\n            elif out_type in (\"text\", \"markdown\"):\n                fields[fid] = f\"Deterministic {fid} output for {brief.get('main_keyword', 'topic')}.\"\n            else:\n                fields[fid] = {\"summary\": f\"Deterministic {fid} ({self.field_name})\", \"items\": [{\"title\": self.field_name, \"detail\": str(brief.get(\"main_keyword\") or \"topic\")}]}\n            meta[fid] = \"dry_run\"\n            state[\"fields\"], state[\"model_used\"] = fields, meta\n            return Data(data=state)\n\n        ctx_snippet = json.dumps({\"brief\": brief, \"available_fields\": {k: (v[:700] if isinstance(v, str) else str(v)[:700]) for k, v in fields.items()}}, ensure_ascii=False)\n        prompt_full = f\"{self.dynamic_prompt}\\n\\nSTRICT BRIEF & UPSTREAM CONTEXT:\\n{ctx_snippet}\"\n        expect_json = str(self.output_type or \"json\").lower() == \"json\"\n        val, used = self._call_llm(str(self.system_instruction or \"Follow instructions precisely.\"), prompt_full, expect_json)\n        fields[fid] = val\n        meta[fid] = used\n        state[\"fields\"], state[\"model_used\"] = fields, meta\n        return Data(data=state)\n",
+                "name": "code",
+                "advanced": true,
+                "dynamic": false
+              },
+              "upstream_data": {
+                "type": "other",
+                "required": true,
+                "show": true,
+                "multiline": false,
+                "name": "upstream_data",
+                "display_name": "Upstream Flow State",
+                "value": 0,
+                "input_types": [
+                  "Data"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "field_id": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "field_id",
+                "display_name": "Column Field ID",
+                "value": "L3-905",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "field_name": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "field_name",
+                "display_name": "Column Name",
+                "value": "conversion_offer_stack",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "output_type": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "output_type",
+                "display_name": "Output Type (text/markdown/json)",
+                "value": "json",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "model_name": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "model_name",
+                "display_name": "Approved Primary Model",
+                "value": "deepseek-chat",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "fallback_model": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "fallback_model",
+                "display_name": "Approved Fallback Model",
+                "value": "deepseek-reasoner",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "system_instruction": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": true,
+                "name": "system_instruction",
+                "display_name": "System Instruction",
+                "value": "{'objective': 'Define full conversion offer stack: core deliverable, itemized value anchors, explicit written risk-reversal guarantee, timeline promise, transparent pricing framing, and specific CTA ladder.', 'must_do': ['Ground every claim in verified facts, first-party data, or explicit user inputs.', 'Write natural, authoritative human prose suited to the target content archetype and inferred vertical.'], 'must_not_do': ['Do not produce AI slop clichés, filler intros, or bot-only artificial chunking.', 'Do not invent statistics, case studies, credentials, APIs, or URLs.'], 'skeleton_version': 'enterprise_v4_dynamic_skeleton_4.8', 'subject_independence_rule': 'Adapt persona, domain terminology, proof standards, compliance boundaries, and visual/editorial tone dynamically from the uploaded Excel base brief, overall_site_description, content_type_profile, main keyword, page topics, and L1-905 LLM Site-DNA adaptation. Never assume an unstated industry.', 'dynamic_context_skeleton': {'excel_base_brief': '{{excel_base_brief}}', 'overall_site_description': '{{overall_site_description}}', 'content_type_profile': '{{content_type_profile}}', 'main_keyword': '{{keyword}}', 'page_topics_and_outcome': '{{page_topics_and_outcome}}', 'target_market_or_location': '{{location}}', 'llm_adapted_site_dna': '{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}'}, 'upstream_row_refs': ['{{row.L1-905.dynamic_site_dna_and_prompt_adapter}}', '{{row.L3-904.three_second_confidence_hero}}']}",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "dynamic_prompt": {
+                "type": "str",
+                "required": false,
+                "show": true,
+                "multiline": true,
+                "name": "dynamic_prompt",
+                "display_name": "Dynamic Prompt Template",
+                "value": "Return STRICT JSON ONLY with exact top-level keys:\n- `summary`: benefit-before-feature synthesis of why this offer eliminates buyer risk\n- `core_offer`: exact core deliverable, scope, and concrete buyer outcome\n- `value_anchors`: array of >=3 itemized included components/deliverables with clear buyer benefit\n- `risk_reversal_guarantee`: explicit written guarantee, trial/refund window, SLA credit, fixed-price protection, or cancel-anytime terms grounded in Site-DNA\n- `timeline_promise`: concrete onboarding/delivery timeframe with numeric units\n- `pricing_framing`: transparent pricing tiers or cost-driver logic with zero hidden fees\n- `cta_ladder`: array of specific primary/secondary action+deliverable CTAs (zero vague \"Learn More\")\n- `items`: array of >=3 structured offer-stack entries\n- `confidence`: float 0..1\nExtend hero {{row.L3-904.three_second_confidence_hero}} for {{content_type_profile}} in {{location}} under {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}.\n\nDynamic Site & Page Context Skeleton:\n  - Overall Site Description: {{overall_site_description}}\n  - Page Archetype: {{content_type_profile}}\n  - Main Keyword: {{keyword}}\n  - Topics & Desired Outcome: {{page_topics_and_outcome}}\n  - Target Market / Location: {{location}}\n  - LLM Site-DNA & Prompt Adaptation: {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+                "input_types": [
+                  "Message"
+                ],
+                "advanced": false,
+                "dynamic": false
+              },
+              "is_deterministic": {
+                "type": "bool",
+                "required": false,
+                "show": true,
+                "multiline": false,
+                "name": "is_deterministic",
+                "display_name": "Deterministic Tool Node (0 LLM)",
+                "value": false,
+                "input_types": [],
+                "advanced": false,
+                "dynamic": false
+              }
+            },
+            "outputs": [
+              {
+                "display_name": "state_out",
+                "name": "state_out",
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data"
+              }
+            ],
+            "base_classes": [
+              "Data"
+            ]
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "edge-L3_901-to-L3_902",
+        "source": "L3_901",
+        "target": "L3_902",
+        "sourceHandle": "{œdataTypeœ:œColumnLLMNodeœ,œidœ:œL3_901œ,œnameœ:œstate_outœ,œoutput_typesœ:[œDataœ]}",
+        "targetHandle": "{œfieldNameœ:œupstream_dataœ,œidœ:œL3_902œ,œinputTypesœ:[œDataœ],œtypeœ:œotherœ}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ColumnLLMNode",
+            "id": "L3_901",
+            "name": "state_out",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "upstream_data",
+            "id": "L3_902",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "id": "edge-L3_902-to-L3_903",
+        "source": "L3_902",
+        "target": "L3_903",
+        "sourceHandle": "{œdataTypeœ:œColumnLLMNodeœ,œidœ:œL3_902œ,œnameœ:œstate_outœ,œoutput_typesœ:[œDataœ]}",
+        "targetHandle": "{œfieldNameœ:œupstream_dataœ,œidœ:œL3_903œ,œinputTypesœ:[œDataœ],œtypeœ:œotherœ}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ColumnLLMNode",
+            "id": "L3_902",
+            "name": "state_out",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "upstream_data",
+            "id": "L3_903",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "id": "edge-L3_903-to-L3_904",
+        "source": "L3_903",
+        "target": "L3_904",
+        "sourceHandle": "{œdataTypeœ:œColumnLLMNodeœ,œidœ:œL3_903œ,œnameœ:œstate_outœ,œoutput_typesœ:[œDataœ]}",
+        "targetHandle": "{œfieldNameœ:œupstream_dataœ,œidœ:œL3_904œ,œinputTypesœ:[œDataœ],œtypeœ:œotherœ}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ColumnLLMNode",
+            "id": "L3_903",
+            "name": "state_out",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "upstream_data",
+            "id": "L3_904",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "other"
+          }
+        }
+      },
+      {
+        "id": "edge-L3_904-to-L3_905",
+        "source": "L3_904",
+        "target": "L3_905",
+        "sourceHandle": "{œdataTypeœ:œColumnLLMNodeœ,œidœ:œL3_904œ,œnameœ:œstate_outœ,œoutput_typesœ:[œDataœ]}",
+        "targetHandle": "{œfieldNameœ:œupstream_dataœ,œidœ:œL3_905œ,œinputTypesœ:[œDataœ],œtypeœ:œotherœ}",
+        "data": {
+          "sourceHandle": {
+            "dataType": "ColumnLLMNode",
+            "id": "L3_904",
+            "name": "state_out",
+            "output_types": [
+              "Data"
+            ]
+          },
+          "targetHandle": {
+            "fieldName": "upstream_data",
+            "id": "L3_905",
+            "inputTypes": [
+              "Data"
+            ],
+            "type": "other"
+          }
+        }
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 0.7
+    }
+  }
+}

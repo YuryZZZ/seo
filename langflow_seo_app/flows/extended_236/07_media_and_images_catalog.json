@@ -1,0 +1,277 @@
+{
+  "flow_id": "07_media_and_images",
+  "columns": [
+    {
+      "field_id": "L5-901",
+      "field_name": "visual_brand_art_direction",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "media",
+      "is_active": true
+    },
+    {
+      "field_id": "L5-902",
+      "field_name": "hero_image_prompt_pro",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "media",
+      "is_active": true
+    },
+    {
+      "field_id": "L5-903",
+      "field_name": "editorial_illustration_prompts",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "media",
+      "is_active": true
+    },
+    {
+      "field_id": "L5-904",
+      "field_name": "infographic_data_viz_spec",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "media",
+      "is_active": true
+    },
+    {
+      "field_id": "L5-905",
+      "field_name": "pdp_narrative_gallery_prompts",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "media",
+      "is_active": true
+    },
+    {
+      "field_id": "L5-906",
+      "field_name": "social_thumbnail_variants",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "media",
+      "is_active": true
+    },
+    {
+      "field_id": "L5-401",
+      "field_name": "hero_image_prompts",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-402",
+      "field_name": "supporting_image_prompts",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-403",
+      "field_name": "hero_image_alt",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-404",
+      "field_name": "social_excerpt",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-406",
+      "field_name": "image_prompt_pack_json",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-409",
+      "field_name": "reel_hook_lines",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-410",
+      "field_name": "thumbnail_text_options",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-411",
+      "field_name": "email_subject_lines",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-412",
+      "field_name": "email_preview_lines",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-413",
+      "field_name": "ad_headline_options",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-414",
+      "field_name": "ad_description_options",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-415",
+      "field_name": "gmb_post_copy",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-416",
+      "field_name": "review_request_copy",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-417",
+      "field_name": "sms_followup_copy",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-418",
+      "field_name": "push_notification_copy",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-419",
+      "field_name": "faq_social_cards",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-420",
+      "field_name": "quote_card_copy",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-421",
+      "field_name": "carousel_slide_copy",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-422",
+      "field_name": "infographic_brief",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-423",
+      "field_name": "podcast_snippet_angles",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-424",
+      "field_name": "webinar_outline",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-425",
+      "field_name": "newsletter_blurb",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-426",
+      "field_name": "remarketing_copy",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-427",
+      "field_name": "referral_program_copy",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-428",
+      "field_name": "lead_magnet_copy",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-429",
+      "field_name": "comparison_ad_copy",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-430",
+      "field_name": "seasonal_campaign_copy",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-431",
+      "field_name": "image_asset_manifest",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    }
+  ]
+}

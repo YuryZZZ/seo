@@ -1,0 +1,269 @@
+{
+  "flow_id": "03_planning_outline_hero_offer",
+  "columns": [
+    {
+      "field_id": "L3-901",
+      "field_name": "master_outline_multipart",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": true
+    },
+    {
+      "field_id": "L3-902",
+      "field_name": "part_by_part_draft_plan",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": true
+    },
+    {
+      "field_id": "L3-903",
+      "field_name": "internal_linking_graph_plan",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": true
+    },
+    {
+      "field_id": "L3-904",
+      "field_name": "three_second_confidence_hero",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "content",
+      "is_active": true
+    },
+    {
+      "field_id": "L3-905",
+      "field_name": "conversion_offer_stack",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "content",
+      "is_active": true
+    },
+    {
+      "field_id": "L3-201",
+      "field_name": "content_outline",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-202",
+      "field_name": "onpage_seo_brief",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-203",
+      "field_name": "schema_blueprint",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-204",
+      "field_name": "conversion_brief",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-205",
+      "field_name": "heading_plan",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-206",
+      "field_name": "section_word_budgets",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-207",
+      "field_name": "faq_plan",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-208",
+      "field_name": "internal_link_plan",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-209",
+      "field_name": "trust_module_plan",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-210",
+      "field_name": "media_plan",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-211",
+      "field_name": "cta_plan",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-212",
+      "field_name": "proof_plan",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-213",
+      "field_name": "comparison_plan",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-214",
+      "field_name": "service_process_plan",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-215",
+      "field_name": "pricing_plan",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-216",
+      "field_name": "local_angle_plan",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-217",
+      "field_name": "audience_segment_plan",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-218",
+      "field_name": "voice_application_plan",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-219",
+      "field_name": "lead_capture_plan",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-220",
+      "field_name": "schema_field_map",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-221",
+      "field_name": "review_quote_plan",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-222",
+      "field_name": "service_area_plan",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-223",
+      "field_name": "repurposing_plan",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-224",
+      "field_name": "qa_checklist",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-225",
+      "field_name": "publish_controls",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-226",
+      "field_name": "conversion_test_hypotheses",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-227",
+      "field_name": "video_shot_plan",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L3-228",
+      "field_name": "image_shot_plan",
+      "section": "Planning",
+      "waterfall_level": 3,
+      "field_mode": "derived",
+      "is_active": false
+    }
+  ]
+}

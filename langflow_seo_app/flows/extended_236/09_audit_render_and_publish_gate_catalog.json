@@ -1,0 +1,197 @@
+{
+  "flow_id": "09_audit_render_and_publish_gate",
+  "columns": [
+    {
+      "field_id": "L6-501",
+      "field_name": "editorial_and_factual_quality_report",
+      "section": "Audit",
+      "waterfall_level": 6,
+      "field_mode": "audit",
+      "is_active": true
+    },
+    {
+      "field_id": "L6-515",
+      "field_name": "multimodal_asset_production_queue",
+      "section": "Audit",
+      "waterfall_level": 6,
+      "field_mode": "deterministic_tool",
+      "is_active": true
+    },
+    {
+      "field_id": "L6-901",
+      "field_name": "ssr_raw_html_parity_check",
+      "section": "Audit",
+      "waterfall_level": 6,
+      "field_mode": "deterministic_tool",
+      "is_active": true
+    },
+    {
+      "field_id": "L6-502",
+      "field_name": "unified_publish_manifest",
+      "section": "Audit",
+      "waterfall_level": 6,
+      "field_mode": "deterministic_tool",
+      "is_active": true
+    },
+    {
+      "field_id": "L6-902",
+      "field_name": "cwv_field_p75_bundle",
+      "section": "Audit",
+      "waterfall_level": 6,
+      "field_mode": "deterministic_tool",
+      "is_active": true
+    },
+    {
+      "field_id": "L6-903",
+      "field_name": "shopify_web_pixel_audit",
+      "section": "Audit",
+      "waterfall_level": 6,
+      "field_mode": "deterministic_tool",
+      "is_active": true
+    },
+    {
+      "field_id": "L6-904",
+      "field_name": "pmax_governance_config",
+      "section": "Audit",
+      "waterfall_level": 6,
+      "field_mode": "audit",
+      "is_active": true
+    },
+    {
+      "field_id": "L6-503",
+      "field_name": "seo_risk_report",
+      "section": "Audit",
+      "waterfall_level": 6,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L6-504",
+      "field_name": "factual_risk_report",
+      "section": "Audit",
+      "waterfall_level": 6,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L6-505",
+      "field_name": "link_gap_report",
+      "section": "Audit",
+      "waterfall_level": 6,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L6-506",
+      "field_name": "schema_validation_report",
+      "section": "Audit",
+      "waterfall_level": 6,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L6-507",
+      "field_name": "brand_voice_report",
+      "section": "Audit",
+      "waterfall_level": 6,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L6-508",
+      "field_name": "conversion_readiness_report",
+      "section": "Audit",
+      "waterfall_level": 6,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L6-509",
+      "field_name": "local_relevance_report",
+      "section": "Audit",
+      "waterfall_level": 6,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L6-510",
+      "field_name": "accessibility_report",
+      "section": "Audit",
+      "waterfall_level": 6,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L6-511",
+      "field_name": "editor_handoff_notes",
+      "section": "Audit",
+      "waterfall_level": 6,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L6-512",
+      "field_name": "qa_signoff_checklist",
+      "section": "Audit",
+      "waterfall_level": 6,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L6-513",
+      "field_name": "cms_field_map",
+      "section": "Audit",
+      "waterfall_level": 6,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L6-514",
+      "field_name": "internal_link_bundle",
+      "section": "Audit",
+      "waterfall_level": 6,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L6-516",
+      "field_name": "experiment_seed_pack",
+      "section": "Audit",
+      "waterfall_level": 6,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L6-517",
+      "field_name": "revision_backlog",
+      "section": "Audit",
+      "waterfall_level": 6,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L6-518",
+      "field_name": "approval_matrix",
+      "section": "Audit",
+      "waterfall_level": 6,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L6-519",
+      "field_name": "release_notes",
+      "section": "Audit",
+      "waterfall_level": 6,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L6-520",
+      "field_name": "deployment_checklist",
+      "section": "Audit",
+      "waterfall_level": 6,
+      "field_mode": "derived",
+      "is_active": false
+    }
+  ]
+}

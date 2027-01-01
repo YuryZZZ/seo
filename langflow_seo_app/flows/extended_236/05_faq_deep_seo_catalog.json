@@ -1,0 +1,37 @@
+{
+  "flow_id": "05_faq_deep_seo",
+  "columns": [
+    {
+      "field_id": "L4-907",
+      "field_name": "faq_human_ux_section",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "content",
+      "is_active": true
+    },
+    {
+      "field_id": "L4-305",
+      "field_name": "faq_section",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-318",
+      "field_name": "faq_intro",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-346",
+      "field_name": "faq_schema_source",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    }
+  ]
+}

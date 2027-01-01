@@ -1,0 +1,45 @@
+{
+  "flow_id": "06_schema_and_commerce",
+  "columns": [
+    {
+      "field_id": "L4-910",
+      "field_name": "entity_schema_graph_2026",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": true
+    },
+    {
+      "field_id": "L4-911",
+      "field_name": "agentic_commerce_feed_attrs",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": true
+    },
+    {
+      "field_id": "L4-307",
+      "field_name": "schema_markup",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-347",
+      "field_name": "review_schema_source",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-348",
+      "field_name": "service_schema_source",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    }
+  ]
+}

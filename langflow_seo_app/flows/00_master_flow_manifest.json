@@ -1,0 +1,128 @@
+{
+  "app": "langflow_seo_app",
+  "langflow_target_version": "1.14.1",
+  "flow_count": 10,
+  "total_active_columns": 60,
+  "total_extended_columns": 236,
+  "flows": [
+    {
+      "flow_id": "01_preparation_intake_and_dna",
+      "title": "01 \u2014 Preparation, Intake & Site DNA",
+      "file": "01_preparation_intake_and_dna.json",
+      "node_count": 4,
+      "edge_count": 3,
+      "active_columns": 10,
+      "extended_columns": 22,
+      "upstream": []
+    },
+    {
+      "flow_id": "02_research_and_strategy",
+      "title": "02 \u2014 Research & Strategy",
+      "file": "02_research_and_strategy.json",
+      "node_count": 6,
+      "edge_count": 5,
+      "active_columns": 6,
+      "extended_columns": 32,
+      "upstream": [
+        "01_preparation_intake_and_dna"
+      ]
+    },
+    {
+      "flow_id": "03_planning_outline_hero_offer",
+      "title": "03 \u2014 Planning, Outline, Hero & Offer Stack",
+      "file": "03_planning_outline_hero_offer.json",
+      "node_count": 5,
+      "edge_count": 4,
+      "active_columns": 5,
+      "extended_columns": 33,
+      "upstream": [
+        "02_research_and_strategy"
+      ]
+    },
+    {
+      "flow_id": "04_text_longform_writing",
+      "title": "04 \u2014 Text & Long-Form Writing",
+      "file": "04_text_longform_writing.json",
+      "node_count": 11,
+      "edge_count": 10,
+      "active_columns": 11,
+      "extended_columns": 58,
+      "upstream": [
+        "03_planning_outline_hero_offer"
+      ]
+    },
+    {
+      "flow_id": "05_faq_deep_seo",
+      "title": "05 \u2014 Deep SEO FAQ (10 Questions)",
+      "file": "05_faq_deep_seo.json",
+      "node_count": 4,
+      "edge_count": 3,
+      "active_columns": 1,
+      "extended_columns": 4,
+      "upstream": [
+        "04_text_longform_writing"
+      ]
+    },
+    {
+      "flow_id": "06_schema_and_commerce",
+      "title": "06 \u2014 JSON-LD Schema & Commerce Feed",
+      "file": "06_schema_and_commerce.json",
+      "node_count": 2,
+      "edge_count": 1,
+      "active_columns": 2,
+      "extended_columns": 5,
+      "upstream": [
+        "05_faq_deep_seo"
+      ]
+    },
+    {
+      "flow_id": "07_media_and_images",
+      "title": "07 \u2014 Media & Images",
+      "file": "07_media_and_images.json",
+      "node_count": 6,
+      "edge_count": 5,
+      "active_columns": 6,
+      "extended_columns": 34,
+      "upstream": [
+        "06_schema_and_commerce"
+      ]
+    },
+    {
+      "flow_id": "08_video_script_and_voice",
+      "title": "08 \u2014 Video Script & Voice",
+      "file": "08_video_script_and_voice.json",
+      "node_count": 8,
+      "edge_count": 7,
+      "active_columns": 8,
+      "extended_columns": 12,
+      "upstream": [
+        "06_schema_and_commerce"
+      ]
+    },
+    {
+      "flow_id": "09_audit_render_and_publish_gate",
+      "title": "09 \u2014 Audit, Clean HTML5 Render & Publish Gate",
+      "file": "09_audit_render_and_publish_gate.json",
+      "node_count": 9,
+      "edge_count": 8,
+      "active_columns": 7,
+      "extended_columns": 24,
+      "upstream": [
+        "07_media_and_images",
+        "08_video_script_and_voice"
+      ]
+    },
+    {
+      "flow_id": "10_expansion_and_repurposing",
+      "title": "10 \u2014 Expansion & Repurposing",
+      "file": "10_expansion_and_repurposing.json",
+      "node_count": 4,
+      "edge_count": 3,
+      "active_columns": 4,
+      "extended_columns": 12,
+      "upstream": [
+        "09_audit_render_and_publish_gate"
+      ]
+    }
+  ]
+}

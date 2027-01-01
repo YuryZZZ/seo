@@ -1,0 +1,101 @@
+{
+  "flow_id": "08_video_script_and_voice",
+  "columns": [
+    {
+      "field_id": "L5-907",
+      "field_name": "video_creative_brief",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "media",
+      "is_active": true
+    },
+    {
+      "field_id": "L5-908",
+      "field_name": "video_scene_storyboard_json",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "media",
+      "is_active": true
+    },
+    {
+      "field_id": "L5-909",
+      "field_name": "video_ai_generation_prompts",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "media",
+      "is_active": true
+    },
+    {
+      "field_id": "L5-910",
+      "field_name": "voiceover_full_script_ssml",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "media",
+      "is_active": true
+    },
+    {
+      "field_id": "L5-911",
+      "field_name": "voice_casting_and_prosody_profile",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "media",
+      "is_active": true
+    },
+    {
+      "field_id": "L5-912",
+      "field_name": "audio_sound_design_and_music_spec",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "media",
+      "is_active": true
+    },
+    {
+      "field_id": "L5-913",
+      "field_name": "video_captions_srt_and_chapters",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "media",
+      "is_active": true
+    },
+    {
+      "field_id": "L5-914",
+      "field_name": "shortform_repurpose_cutdowns",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "media",
+      "is_active": true
+    },
+    {
+      "field_id": "L5-405",
+      "field_name": "video_prompts",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-407",
+      "field_name": "social_caption_pack",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-408",
+      "field_name": "short_video_script",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L5-432",
+      "field_name": "video_asset_manifest",
+      "section": "Media",
+      "waterfall_level": 5,
+      "field_mode": "derived",
+      "is_active": false
+    }
+  ]
+}

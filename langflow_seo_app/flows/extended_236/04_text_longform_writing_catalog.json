@@ -1,0 +1,469 @@
+{
+  "flow_id": "04_text_longform_writing",
+  "columns": [
+    {
+      "field_id": "L4-301",
+      "field_name": "seo_meta_title",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "content",
+      "is_active": true
+    },
+    {
+      "field_id": "L4-302",
+      "field_name": "seo_meta_description",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "content",
+      "is_active": true
+    },
+    {
+      "field_id": "L4-303",
+      "field_name": "canonical_url_slug",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": true
+    },
+    {
+      "field_id": "L4-901",
+      "field_name": "longform_part_01_intro_bluf",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "content",
+      "is_active": true
+    },
+    {
+      "field_id": "L4-902",
+      "field_name": "longform_part_02_core_deep_dive",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "content",
+      "is_active": true
+    },
+    {
+      "field_id": "L4-903",
+      "field_name": "longform_part_03_framework_or_process",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "content",
+      "is_active": true
+    },
+    {
+      "field_id": "L4-904",
+      "field_name": "longform_part_04_proof_cases_data",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "content",
+      "is_active": true
+    },
+    {
+      "field_id": "L4-905",
+      "field_name": "longform_part_05_pitfalls_and_advanced",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "content",
+      "is_active": true
+    },
+    {
+      "field_id": "L4-906",
+      "field_name": "longform_part_06_conclusion_cta",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "content",
+      "is_active": true
+    },
+    {
+      "field_id": "L4-908",
+      "field_name": "objection_snapping_microcopy",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "content",
+      "is_active": true
+    },
+    {
+      "field_id": "L4-909",
+      "field_name": "anti_chunking_rhythm_score",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "deterministic_tool",
+      "is_active": true
+    },
+    {
+      "field_id": "L4-304",
+      "field_name": "body_content",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-306",
+      "field_name": "call_to_action",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-308",
+      "field_name": "hero_intro",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-309",
+      "field_name": "problem_summary_section",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-310",
+      "field_name": "service_process_section",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-311",
+      "field_name": "trust_proof_section",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-312",
+      "field_name": "pricing_section",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-313",
+      "field_name": "emergency_section",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-314",
+      "field_name": "service_area_section",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-315",
+      "field_name": "why_choose_us_section",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-316",
+      "field_name": "objections_section",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-317",
+      "field_name": "review_quote_block",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-319",
+      "field_name": "closing_section",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-320",
+      "field_name": "sidebar_summary",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-321",
+      "field_name": "hero_subheadline",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-322",
+      "field_name": "primary_cta_label",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-323",
+      "field_name": "secondary_cta_label",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-324",
+      "field_name": "usp_strip",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-325",
+      "field_name": "benefits_grid",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-326",
+      "field_name": "service_checklist",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-327",
+      "field_name": "comparison_table_markdown",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-328",
+      "field_name": "local_case_study",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-329",
+      "field_name": "booking_steps",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-330",
+      "field_name": "guarantee_block",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-331",
+      "field_name": "compliance_block",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-332",
+      "field_name": "technical_detail_block",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-333",
+      "field_name": "customer_fit_section",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-334",
+      "field_name": "not_a_fit_section",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-335",
+      "field_name": "time_to_complete_section",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-336",
+      "field_name": "aftercare_section",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-337",
+      "field_name": "availability_block",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-338",
+      "field_name": "phone_script_snippet",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-339",
+      "field_name": "email_capture_offer",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-340",
+      "field_name": "breadcrumb_label",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-341",
+      "field_name": "og_title",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-342",
+      "field_name": "og_description",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-343",
+      "field_name": "x_title",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-344",
+      "field_name": "x_description",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-345",
+      "field_name": "hero_headline",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-349",
+      "field_name": "map_embed_note",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-350",
+      "field_name": "appointment_expectations",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-351",
+      "field_name": "emergency_callout_banner",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-352",
+      "field_name": "financing_options_block",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-353",
+      "field_name": "maintenance_plan_block",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-354",
+      "field_name": "brand_story_block",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-355",
+      "field_name": "author_bio_block",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    },
+    {
+      "field_id": "L4-356",
+      "field_name": "disclaimer_block",
+      "section": "Publish",
+      "waterfall_level": 4,
+      "field_mode": "derived",
+      "is_active": false
+    }
+  ]
+}

@@ -1,0 +1,181 @@
+{
+  "flow_id": "01_preparation_intake_and_dna",
+  "columns": [
+    {
+      "field_id": "L1-000",
+      "field_name": "excel_base_brief",
+      "section": "Inputs",
+      "waterfall_level": 1,
+      "field_mode": "input",
+      "is_active": true
+    },
+    {
+      "field_id": "L1-903",
+      "field_name": "overall_site_description",
+      "section": "Inputs",
+      "waterfall_level": 1,
+      "field_mode": "input",
+      "is_active": true
+    },
+    {
+      "field_id": "L1-901",
+      "field_name": "content_type_profile",
+      "section": "Inputs",
+      "waterfall_level": 1,
+      "field_mode": "input",
+      "is_active": true
+    },
+    {
+      "field_id": "L1-001",
+      "field_name": "keyword",
+      "section": "Core",
+      "waterfall_level": 1,
+      "field_mode": "input",
+      "is_active": true
+    },
+    {
+      "field_id": "L1-904",
+      "field_name": "page_topics_and_outcome",
+      "section": "Inputs",
+      "waterfall_level": 1,
+      "field_mode": "input",
+      "is_active": true
+    },
+    {
+      "field_id": "L1-002",
+      "field_name": "location",
+      "section": "GEO",
+      "waterfall_level": 1,
+      "field_mode": "input",
+      "is_active": true
+    },
+    {
+      "field_id": "L1-007",
+      "field_name": "site_base_url",
+      "section": "Inputs",
+      "waterfall_level": 1,
+      "field_mode": "input",
+      "is_active": true
+    },
+    {
+      "field_id": "L1-902",
+      "field_name": "google_update_window_tag",
+      "section": "Inputs",
+      "waterfall_level": 1,
+      "field_mode": "deterministic_tool",
+      "is_active": true
+    },
+    {
+      "field_id": "L1-905",
+      "field_name": "dynamic_site_dna_and_prompt_adapter",
+      "section": "Inputs",
+      "waterfall_level": 1,
+      "field_mode": "derived",
+      "is_active": true
+    },
+    {
+      "field_id": "L1-005",
+      "field_name": "audience_and_persona_profile",
+      "section": "Inputs",
+      "waterfall_level": 1,
+      "field_mode": "derived",
+      "is_active": true
+    },
+    {
+      "field_id": "L1-003",
+      "field_name": "service_data_json",
+      "section": "Inputs",
+      "waterfall_level": 1,
+      "field_mode": "input",
+      "is_active": false
+    },
+    {
+      "field_id": "L1-004",
+      "field_name": "persona_profile",
+      "section": "Inputs",
+      "waterfall_level": 1,
+      "field_mode": "input",
+      "is_active": false
+    },
+    {
+      "field_id": "L1-006",
+      "field_name": "brand_voice",
+      "section": "Inputs",
+      "waterfall_level": 1,
+      "field_mode": "input",
+      "is_active": false
+    },
+    {
+      "field_id": "L1-008",
+      "field_name": "primary_offer",
+      "section": "Inputs",
+      "waterfall_level": 1,
+      "field_mode": "input",
+      "is_active": false
+    },
+    {
+      "field_id": "L1-009",
+      "field_name": "service_category",
+      "section": "Inputs",
+      "waterfall_level": 1,
+      "field_mode": "input",
+      "is_active": false
+    },
+    {
+      "field_id": "L1-010",
+      "field_name": "price_positioning",
+      "section": "Inputs",
+      "waterfall_level": 1,
+      "field_mode": "input",
+      "is_active": false
+    },
+    {
+      "field_id": "L1-011",
+      "field_name": "service_radius",
+      "section": "Inputs",
+      "waterfall_level": 1,
+      "field_mode": "input",
+      "is_active": false
+    },
+    {
+      "field_id": "L1-012",
+      "field_name": "compliance_requirements",
+      "section": "Inputs",
+      "waterfall_level": 1,
+      "field_mode": "input",
+      "is_active": false
+    },
+    {
+      "field_id": "L1-013",
+      "field_name": "review_highlights",
+      "section": "Inputs",
+      "waterfall_level": 1,
+      "field_mode": "input",
+      "is_active": false
+    },
+    {
+      "field_id": "L1-014",
+      "field_name": "seasonality_notes",
+      "section": "Inputs",
+      "waterfall_level": 1,
+      "field_mode": "input",
+      "is_active": false
+    },
+    {
+      "field_id": "L1-015",
+      "field_name": "offer_constraints",
+      "section": "Inputs",
+      "waterfall_level": 1,
+      "field_mode": "input",
+      "is_active": false
+    },
+    {
+      "field_id": "L1-016",
+      "field_name": "competitor_examples",
+      "section": "Inputs",
+      "waterfall_level": 1,
+      "field_mode": "input",
+      "is_active": false
+    }
+  ]
+}
