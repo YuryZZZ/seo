@@ -6,30 +6,84 @@ import json
 import os
 import subprocess
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
 
 FLOWS_DIR = Path(__file__).resolve().parent / "flows"
 DEFAULT_LANGFLOW_URL = "https://langflow-v2-lbrrkcqwvq-uc.a.run.app"
+GCP_PROJECT = "leadenrich-a2b9d"
+GCP_REGION = "us-central1"
+GCP_SERVICE = "langflow-v2"
+
+
+def _gcloud_bin() -> str:
+    return "gcloud.cmd" if os.name == "nt" else "gcloud"
+
+
+def _oidc_token() -> str:
+    try:
+        return subprocess.check_output(
+            [_gcloud_bin(), "auth", "print-identity-token", "--quiet"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+    except Exception:
+        return ""
+
+
+def _read_langflow_superuser_creds() -> tuple[str, str]:
+    user = os.getenv("LANGFLOW_V2_SUPERUSER", "").strip()
+    pw = os.getenv("LANGFLOW_V2_SUPERUSER_PASSWORD", "").strip()
+    if user and pw:
+        return user, pw
+    raw = subprocess.check_output(
+        [
+            _gcloud_bin(), "run", "services", "describe", GCP_SERVICE,
+            f"--project={GCP_PROJECT}", f"--region={GCP_REGION}",
+            "--format=json(spec.template.spec.containers[0].env)", "--quiet",
+        ],
+        text=True,
+        stderr=subprocess.DEVNULL,
+    )
+    envs = json.loads(raw)["spec"]["template"]["spec"]["containers"][0].get("env") or []
+    env_map = {str(e.get("name")): str(e.get("value") or "") for e in envs if isinstance(e, dict) and "value" in e}
+    return env_map.get("LANGFLOW_SUPERUSER", "").strip(), env_map.get("LANGFLOW_SUPERUSER_PASSWORD", "").strip()
+
+
+def _login_langflow_jwt(base_url: str, oidc_tok: str) -> str:
+    user, pw = _read_langflow_superuser_creds()
+    if not (user and pw):
+        return ""
+    hdrs = {"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"}
+    if oidc_tok:
+        hdrs["Authorization"] = f"Bearer {oidc_tok}"
+    body = urllib.parse.urlencode({"username": user, "password": pw}).encode("utf-8")
+    req = urllib.request.Request(f"{base_url}/api/v1/login", data=body, headers=hdrs, method="POST")
+    with urllib.request.urlopen(req, timeout=240) as resp:
+        payload = json.loads(resp.read().decode("utf-8"))
+    return str(payload.get("access_token") or "").strip()
 
 
 def _headers(base_url: str) -> dict[str, str]:
     hdrs = {"Content-Type": "application/json", "Accept": "application/json"}
-    api_key = os.getenv("LANGFLOW_API_KEY", "").strip()
+    oidc_tok = _oidc_token() if ".run.app" in base_url else ""
+    api_key = os.getenv("LANGFLOW_V2_API_KEY", "").strip()
     if api_key:
+        if oidc_tok:
+            hdrs["X-Serverless-Authorization"] = f"Bearer {oidc_tok}"
         hdrs["x-api-key"] = api_key
-    if ".run.app" in base_url:
-        try:
-            tok = subprocess.check_output(
-                ["gcloud.cmd" if os.name == "nt" else "gcloud", "auth", "print-identity-token", "--quiet"],
-                text=True,
-                stderr=subprocess.DEVNULL,
-            ).strip()
-            if tok:
-                hdrs["Authorization"] = f"Bearer {tok}"
-        except Exception:
-            pass
+        return hdrs
+    lf_jwt = _login_langflow_jwt(base_url, oidc_tok)
+    if lf_jwt:
+        # Cloud Run strips X-Serverless-Authorization for IAM and forwards Authorization to Langflow
+        if oidc_tok:
+            hdrs["X-Serverless-Authorization"] = f"Bearer {oidc_tok}"
+        hdrs["Authorization"] = f"Bearer {lf_jwt}"
+        hdrs["Cookie"] = f"access_token_lf={lf_jwt}"
+    elif oidc_tok:
+        hdrs["Authorization"] = f"Bearer {oidc_tok}"
     return hdrs
 
 
@@ -42,7 +96,7 @@ def _req(url: str, method: str, hdrs: dict[str, str], payload: dict[str, Any] | 
 
 
 def deploy_all_flows(base_url: str | None = None) -> list[dict[str, Any]]:
-    target = (base_url or os.getenv("LANGFLOW_URL") or DEFAULT_LANGFLOW_URL).strip().rstrip("/")
+    target = (base_url or os.getenv("LANGFLOW_V2_URL") or DEFAULT_LANGFLOW_URL).strip().rstrip("/")
     hdrs = _headers(target)
     existing_raw = _req(f"{target}/api/v1/flows/?limit=200", "GET", hdrs)
     existing_list = existing_raw if isinstance(existing_raw, list) else existing_raw.get("flows", [])
