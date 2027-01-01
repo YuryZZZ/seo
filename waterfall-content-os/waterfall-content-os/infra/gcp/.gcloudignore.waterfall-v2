@@ -47,6 +47,7 @@ __pycache__/
 *.db-wal
 *.log
 .env*
+!/waterfall-content-os/waterfall-content-os/.env.local.example
 .pytest_cache/
 nul
 /docs/_build/
