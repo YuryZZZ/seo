@@ -5,11 +5,37 @@
 2. **`search-silo-jobs`** (Cloud Run Job): Scheduled batch runner (`python -m search_silo.jobs --config /config/sites.json`) plus a lightweight queue-poll trigger (`--poll-queue`).
 3. **Cloud SQL PostgreSQL**: Persistent multi-tenant backend (`SEARCH_SILO_DB=postgresql://...`) shared across API and Jobs via `site_domain` partitioning and `docs/schema_postgres.sql`.
 
-**Nothing in this repository deploys automatically on git commit.** Deployments run manually via `deploy-leadenrich.ps1` or `gcloud` CLI commands.
+**Nothing in this repository deploys automatically on git commit.** Deployments run manually via `deploy-redbuilt-websites.ps1` (active production project `redbuilt-websites`) or explicit `gcloud` CLI commands.
 
 ---
 
-## 1. Automated deployment with `deploy-leadenrich.ps1`
+## 1. Active Production Deployment: `redbuilt-websites` (`europe-west2`)
+
+`redbuilt-websites` hosts both the **Costs & Contracts** web app (`costs-and-contracts`) and **Search Silo** (`search-silo-api` + `search-silo-seed`) sharing Cloud SQL PostgreSQL 16 instance `redbuilt-websites:europe-west2:websites` (Private VPC `websites`, subnet `websites-run`, dedicated database `search_silo`).
+
+- **Live Service URL:** `https://search-silo-api-236059093063.europe-west2.run.app`
+- **Container Image:** `europe-west2-docker.pkg.dev/redbuilt-websites/costs-and-contracts/search-silo:latest`
+- **Service Account:** `costs-and-contracts@redbuilt-websites.iam.gserviceaccount.com`
+- **Secret Manager Secrets:** `seo-silo-db-dsn`, `seo-silo-api-token`, `seo-silo-vault-key`, `seo-silo-session-secret`, `seo-silo-sites-config`
+- **Cloud Run Sizing & Compression:** `--memory=1Gi`, `--timeout=300`, `GZipMiddleware(minimum_size=1024)` enabled in `search_silo/api.py` so the uncapped `37.9 MB` `/content-pack` payload streams cleanly under Cloud Run's 32 MiB HTTP/1.1 response limit.
+- **CORS:** `SEARCH_SILO_CORS_ORIGINS` allows `https://costs-and-contracts-ibqp4epapq-nw.a.run.app`, `https://www.costsandcontracts.co.uk`, and `https://costsandcontracts.co.uk`.
+
+```powershell
+# Build image, deploy search-silo-api, and update search-silo-seed job
+.\search-silo\deploy-redbuilt-websites.ps1
+
+# Deploy without rebuilding and execute the Cloud SQL seed job
+.\search-silo\deploy-redbuilt-websites.ps1 -SkipBuild -RunSeed
+
+# End-to-end live Cloud Run + Cloud SQL validation (zero secrets printed)
+.\venv\Scripts\python.exe scripts/validate_cloud_search_silo.py
+```
+
+---
+
+## 2. Legacy deployment script (`deploy-leadenrich.ps1` — Deprecated)
+
+> **Note:** Legacy GCP project `leadenrich-a2b9d` is currently blocked by `403 BILLING_DISABLED`. Use `deploy-redbuilt-websites.ps1` above for active deployments.
 
 `deploy-leadenrich.ps1` builds the container image (`Dockerfile`, Python 3.12 + `psycopg[binary]`), provisions Artifact Registry, creates the Cloud SQL database, uploads `sites.json` to Secret Manager, auto-provisions `seo-silo-vault-key` (`VAULT_ENCRYPTION_KEY`) and `seo-silo-session-secret` (`SESSION_SECRET_KEY`) if absent, binds Secret Manager secrets, deploys `search-silo-jobs`, configures two Cloud Scheduler jobs, and optionally deploys `search-silo-api` (`-DeployApi`).
 

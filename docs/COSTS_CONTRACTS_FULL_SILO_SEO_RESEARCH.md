@@ -2,6 +2,7 @@
 
 **Generated:** 2026-12-31T15:51:09.274521+00:00  
 **Canonical Site (Unpublished Dev):** `https://www.costsandcontracts.co.uk` (`costsandcontracts.co.uk`)  
+**Live Cloud Run Search Silo API (`redbuilt-websites`, `europe-west2`):** `https://search-silo-api-236059093063.europe-west2.run.app` (Cloud SQL PostgreSQL 16 DB `search_silo` on `redbuilt-websites:europe-west2:websites`, seeded via `search-silo-seed`, every live search/audit/run recorded in `job_runs` and queryable via `GET /silo/runs`)  
 **Total Coverage:** **281 pages** (**201** live unpublished development pages + **80** new service, sector & guide expansions) across **10 silos/shards**  
 **Full UK Keyword Universe:** **25,000 unique clean UK keywords** mapped 1-to-1 across all **281** canonical URLs (**281** primary + **1,653** live Google.co.uk Autocomplete + competitor title/H1 + JCT/NEC4/HGCRA/BSA/CDM/buyer/regional matrix)  
 **Real Live Competitor Proof (100% Uncapped):** **377** live UK SERP snapshots, **1,547** unique ranking/cited competitor domains (**0** truncated), **2,474** HTTP-200 HTML pages audited out of **2,868** unique competitor URLs (**unaudited: 0**), **358** Google-grounded AI search citation captures  
