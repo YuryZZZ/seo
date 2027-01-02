@@ -1325,6 +1325,7 @@ def _inject_vault_evidence_for_generate(
 
 
 _HANDOFF_PRIORITIES = frozenset({"high", "medium", "low"})
+_HANDOFF_COUNTRY_RE = re.compile(r"\A[a-z]{2}\Z")
 _HANDOFF_DOMAIN_HOST_RE = re.compile(
     r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$"
 )
@@ -1374,6 +1375,25 @@ def _validate_handoff_page_id(raw_page_id: Any) -> tuple[str, str | None]:
     if "/" in raw_page_id or "\\" in raw_page_id or ".." in raw_page_id:
         return "", "Query parameter 'page_id' contains invalid path characters."
     return raw_page_id, None
+
+
+def _validate_handoff_country(raw_country: Any) -> tuple[str, str | None]:
+    """Validate and normalize a handoff `country` query parameter to 2 lowercase ASCII letters."""
+    if raw_country is None or not isinstance(raw_country, str):
+        return "", "Query parameter 'country' must be a 2-letter lowercase ASCII country code (e.g. 'gb')."
+    cleaned = raw_country.strip().lower()
+    if not _HANDOFF_COUNTRY_RE.match(cleaned):
+        return "", "Query parameter 'country' must be a 2-letter lowercase ASCII country code (e.g. 'gb')."
+    return cleaned, None
+
+
+def _format_optional_handoff_int_header(val: Any) -> str | None:
+    if val is None or isinstance(val, bool):
+        return None
+    try:
+        return str(int(val))
+    except (TypeError, ValueError):
+        return None
 
 
 def _redact_handoff_error(err: Any, silo_mod: Any = None) -> str:
@@ -1486,6 +1506,76 @@ def handle_handoff_page_request(raw_qs: dict[str, list[str]]) -> tuple[int, dict
             "error": "Upstream Search Silo handoff page returned an unexpected payload.",
         }
     return 200, copy.deepcopy(raw_page)
+
+
+def handle_handoff_bundle_zip_request(raw_qs: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
+    """Read-only proxy for `local_search_silo_bridge.fetch_handoff_bundle_zip` returning raw ZIP bytes."""
+    raw_domain = raw_qs["domain"][-1] if raw_qs.get("domain") else None
+    domain, dom_err = _validate_handoff_domain(raw_domain)
+    if dom_err:
+        return 400, {"status": "error", "error": dom_err}
+
+    country: str | None = None
+    if "country" in raw_qs:
+        raw_country = raw_qs["country"][-1] if raw_qs["country"] else None
+        country, country_err = _validate_handoff_country(raw_country)
+        if country_err:
+            return 400, {"status": "error", "error": country_err}
+
+    silo_mod, err_resp = _load_silo_bridge_module("/v2/handoff/bundle.zip")
+    if err_resp is not None or silo_mod is None:
+        return err_resp or (501, {"status": "not_implemented", "error": "Search Silo bridge unavailable."})
+
+    try:
+        bundle_result = silo_mod.fetch_handoff_bundle_zip(domain, country=country)
+    except Exception as exc:
+        return 502, {"status": "error", "error": _redact_handoff_error(exc, silo_mod)}
+
+    if (
+        not isinstance(bundle_result, tuple)
+        or len(bundle_result) != 2
+        or not isinstance(bundle_result[0], (bytes, bytearray))
+        or not isinstance(bundle_result[1], dict)
+    ):
+        return 502, {
+            "status": "error",
+            "error": "Upstream Search Silo handoff bundle returned an unexpected payload.",
+        }
+
+    zip_bytes = bytes(bundle_result[0])
+    if not zip_bytes:
+        return 502, {
+            "status": "error",
+            "error": "Upstream Search Silo handoff bundle returned an empty ZIP payload.",
+        }
+
+    meta = bundle_result[1]
+    safe_domain = re.sub(r"[^A-Za-z0-9._-]+", "-", domain).strip(".-") or "site"
+    filename = _sanitize_content_disposition_filename(f"handoff-{safe_domain}.zip")
+    headers_out: dict[str, str] = {
+        "Content-Type": "application/zip",
+        "Content-Disposition": f'attachment; filename="{filename}"',
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+    }
+    total_pages_hdr = _format_optional_handoff_int_header(meta.get("x_handoff_total_pages"))
+    if total_pages_hdr is not None:
+        headers_out["X-Handoff-Total-Pages"] = total_pages_hdr
+    problems_count_hdr = _format_optional_handoff_int_header(meta.get("x_handoff_problems_count"))
+    if problems_count_hdr is not None:
+        headers_out["X-Handoff-Problems-Count"] = problems_count_hdr
+
+    return 200, {
+        "status": "ok",
+        "domain": domain,
+        "country": country,
+        "filename": filename,
+        "content_type": "application/zip",
+        "bytes": len(zip_bytes),
+        "meta": copy.deepcopy(meta),
+        "headers": headers_out,
+        "body_bytes": zip_bytes,
+    }
 
 
 def dispatch_local_request(
@@ -1698,6 +1788,15 @@ def dispatch_local_request(
             }
         raw_qs = urllib.parse.parse_qs(split.query, keep_blank_values=True)
         return handle_handoff_page_request(raw_qs)
+
+    if clean_path == "/v2/handoff/bundle.zip":
+        if method != "GET":
+            return 405, {
+                "status": "error",
+                "error": "GET /v2/handoff/bundle.zip is read-only.",
+            }
+        raw_qs = urllib.parse.parse_qs(split.query, keep_blank_values=True)
+        return handle_handoff_bundle_zip_request(raw_qs)
 
     if clean_path == "/v2/site-discovery":
         if method != "POST":
@@ -1968,13 +2067,14 @@ def build_local_handler(
                     qs = {}
                 if (
                     code == 200
-                    and clean_path == "/v2/published-artifacts/file"
+                    and clean_path in ("/v2/published-artifacts/file", "/v2/handoff/bundle.zip")
                     and isinstance(resp.get("body_bytes"), (bytes, bytearray))
                 ):
                     extra_hdrs: dict[str, str] = {}
                     resp_hdrs = resp.get("headers") if isinstance(resp.get("headers"), dict) else {}
-                    if "Content-Disposition" in resp_hdrs:
-                        extra_hdrs["Content-Disposition"] = str(resp_hdrs["Content-Disposition"])
+                    for hk, hv in resp_hdrs.items():
+                        if hv is not None:
+                            extra_hdrs[str(hk)] = str(hv)
                     self._send_bytes(
                         200,
                         bytes(resp["body_bytes"]),

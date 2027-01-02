@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Tests for read-only /v2/handoff/map and /v2/handoff/page endpoints in run_local_waterfall_server.py."""
+"""Tests for read-only /v2/handoff/map, /v2/handoff/page, and /v2/handoff/bundle.zip endpoints in run_local_waterfall_server.py."""
 
 from __future__ import annotations
 
 import copy
 import http.client
+import io
 import json
 import os
 import sys
@@ -13,6 +14,7 @@ import threading
 import types
 import unittest
 import urllib.parse
+import zipfile
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -71,6 +73,23 @@ class TestLocalWaterfallHandoffApi(unittest.TestCase):
             raw = resp.read().decode("utf-8")
             resp_headers = {k.lower(): v for k, v in resp.getheaders()}
             return resp.status, resp_headers, json.loads(raw)
+        finally:
+            conn.close()
+
+    def _request_bytes(
+        self,
+        method: str,
+        path: str,
+        *,
+        headers: dict[str, str] | None = None,
+    ) -> tuple[int, dict[str, str], bytes]:
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=15)
+        try:
+            conn.request(method, path, headers=dict(headers or {}))
+            resp = conn.getresponse()
+            raw = resp.read()
+            resp_headers = {k.lower(): v for k, v in resp.getheaders()}
+            return resp.status, resp_headers, raw
         finally:
             conn.close()
 
@@ -280,6 +299,139 @@ class TestLocalWaterfallHandoffApi(unittest.TestCase):
             self.assertEqual(status_502, 502)
             self.assertNotIn(secret_token, json.dumps(body_502))
             self.assertIn("[REDACTED]", body_502.get("error", ""))
+
+    def test_handoff_bundle_zip_download_headers_cors_and_country(self) -> None:
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("content_map.json", json.dumps({"site": "costsandcontracts.co.uk"}))
+            zf.writestr(
+                "page-jct-payment-notice.json",
+                json.dumps({"user_input": {"first_party_evidence": []}}),
+            )
+        expected_zip_bytes = buf.getvalue()
+        meta = {
+            "own_domain": "costsandcontracts.co.uk",
+            "zip_bytes": len(expected_zip_bytes),
+            "files_count": 2,
+            "has_content_map": True,
+            "x_handoff_total_pages": 2,
+            "x_handoff_problems_count": 0,
+        }
+
+        with mock.patch.object(
+            silo_bridge,
+            "fetch_handoff_bundle_zip",
+            return_value=(expected_zip_bytes, meta),
+        ) as mocked_zip:
+            status, hdrs, raw = self._request_bytes(
+                "GET",
+                "/v2/handoff/bundle.zip?domain=costsandcontracts.co.uk",
+                headers={"Origin": "http://127.0.0.1:8088"},
+            )
+            self.assertEqual(status, 200)
+            self.assertEqual(raw, expected_zip_bytes)
+            with zipfile.ZipFile(io.BytesIO(raw), "r") as zf_out:
+                self.assertEqual(zf_out.namelist(), ["content_map.json", "page-jct-payment-notice.json"])
+            self.assertEqual(hdrs.get("content-type"), "application/zip")
+            self.assertEqual(
+                hdrs.get("content-disposition"),
+                'attachment; filename="handoff-costsandcontracts.co.uk.zip"',
+            )
+            self.assertEqual(hdrs.get("cache-control"), "no-store")
+            self.assertEqual(hdrs.get("x-content-type-options"), "nosniff")
+            self.assertEqual(hdrs.get("x-handoff-total-pages"), "2")
+            self.assertEqual(hdrs.get("x-handoff-problems-count"), "0")
+            self.assertEqual(hdrs.get("access-control-allow-origin"), "http://127.0.0.1:8088")
+            mocked_zip.assert_called_with("costsandcontracts.co.uk", country=None)
+
+            status_gb, hdrs_gb, raw_gb = self._request_bytes(
+                "GET",
+                "/v2/handoff/bundle.zip?domain=https%3A%2F%2Fwww.costsandcontracts.co.uk%2Fservices&country=gb",
+                headers={"Origin": "https://evil.example"},
+            )
+            self.assertEqual(status_gb, 200)
+            self.assertEqual(raw_gb, expected_zip_bytes)
+            self.assertNotIn("access-control-allow-origin", hdrs_gb)
+            self.assertEqual(
+                hdrs_gb.get("content-disposition"),
+                'attachment; filename="handoff-www.costsandcontracts.co.uk.zip"',
+            )
+            mocked_zip.assert_called_with("www.costsandcontracts.co.uk", country="gb")
+
+            status_upper, _hdrs_upper, _raw_upper = self._request_bytes(
+                "GET",
+                "/v2/handoff/bundle.zip?domain=costsandcontracts.co.uk&country=GB",
+            )
+            self.assertEqual(status_upper, 200)
+            mocked_zip.assert_called_with("costsandcontracts.co.uk", country="gb")
+
+    def test_handoff_bundle_zip_validation_errors_and_method_guard(self) -> None:
+        bad_paths = [
+            "/v2/handoff/bundle.zip",
+            "/v2/handoff/bundle.zip?domain=",
+            "/v2/handoff/bundle.zip?domain=not_a_domain",
+            "/v2/handoff/bundle.zip?domain=../etc/passwd",
+            "/v2/handoff/bundle.zip?domain=ftp://example.com",
+            "/v2/handoff/bundle.zip?domain=costsandcontracts.co.uk&country=",
+            "/v2/handoff/bundle.zip?domain=costsandcontracts.co.uk&country=u",
+            "/v2/handoff/bundle.zip?domain=costsandcontracts.co.uk&country=usa",
+            "/v2/handoff/bundle.zip?domain=costsandcontracts.co.uk&country=12",
+            "/v2/handoff/bundle.zip?domain=costsandcontracts.co.uk&country=g1",
+            "/v2/handoff/bundle.zip?domain=costsandcontracts.co.uk&country=../",
+        ]
+        for path in bad_paths:
+            with self.subTest(path=path):
+                status, _hdrs, body = self._request_json("GET", path)
+                self.assertEqual(status, 400, f"Expected 400 for {path}, got {status}: {body}")
+                self.assertEqual(body.get("status"), "error")
+
+        status_post, _hdrs_post, body_post = self._request_json(
+            "POST",
+            "/v2/handoff/bundle.zip?domain=costsandcontracts.co.uk",
+            body={},
+        )
+        self.assertEqual(status_post, 405)
+        self.assertEqual(body_post.get("status"), "error")
+
+        status_del, _hdrs_del, body_del = self._request_json(
+            "DELETE",
+            "/v2/handoff/bundle.zip?domain=costsandcontracts.co.uk",
+        )
+        self.assertEqual(status_del, 405)
+        self.assertEqual(body_del.get("status"), "error")
+
+    def test_handoff_bundle_zip_upstream_error_returns_redacted_502(self) -> None:
+        secret_token = "silo-bundle-secret-55667788"
+        with mock.patch.dict(os.environ, {"SEARCH_SILO_API_TOKEN": secret_token}, clear=False):
+            with mock.patch.object(
+                silo_bridge,
+                "fetch_handoff_bundle_zip",
+                side_effect=RuntimeError(
+                    f"Search Silo handoff bundle request failed (HTTP 503): "
+                    f"token={secret_token} Bearer {secret_token}"
+                ),
+            ):
+                status, _hdrs, body = self._request_json(
+                    "GET",
+                    "/v2/handoff/bundle.zip?domain=costsandcontracts.co.uk&country=gb",
+                )
+        self.assertEqual(status, 502)
+        self.assertEqual(body.get("status"), "error")
+        dumped = json.dumps(body)
+        self.assertNotIn(secret_token, dumped)
+        self.assertIn("[REDACTED]", body.get("error", ""))
+
+        with mock.patch.object(
+            silo_bridge,
+            "fetch_handoff_bundle_zip",
+            return_value="unexpected-non-tuple",  # type: ignore[arg-type]
+        ):
+            status_bad, _hdrs_bad, body_bad = self._request_json(
+                "GET",
+                "/v2/handoff/bundle.zip?domain=costsandcontracts.co.uk",
+            )
+        self.assertEqual(status_bad, 502)
+        self.assertEqual(body_bad.get("status"), "error")
 
 
 if __name__ == "__main__":

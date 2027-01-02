@@ -100,6 +100,7 @@ Waterfall Local Server (`:8088`) exposes all 6 Search Silo (`:8081`) tools via `
 | `POST /v2/silo/content-pack` | `:8081/silo/site/{own_domain}/content-pack` | Site content pack for `own_domain` |
 | `GET /v2/handoff/map` | `:8081/silo/site/{own_domain}/handoff-map` | Read-only ordered handoff map (`?domain=<own_domain>[&priority=high\|medium\|low]`) |
 | `GET /v2/handoff/page` | `:8081/silo/site/{own_domain}/handoff-pages/{page_id}` | Read-only single handoff page (`?domain=<own_domain>&page_id=<id>`), preserving `user_input` & `research_brief` verbatim |
+| `GET /v2/handoff/bundle.zip` | `:8081/silo/site/{own_domain}/handoff-bundle.zip` | Read-only ZIP archive of all Search Silo handoff files (`?domain=<own_domain>[&country=<code>]`, emits `X-Handoff-Total-Pages`) |
 
 When `SEARCH_SILO_URL=https://search-silo-api-236059093063.europe-west2.run.app` (live `redbuilt-websites` Cloud Run API, GZip-enabled) is configured instead of `http://127.0.0.1:8081`, the same `/v2/silo/*` and `/v2/handoff/*` bridge routes target the live Cloud Run service.
 
@@ -110,6 +111,7 @@ When `SEARCH_SILO_URL=https://search-silo-api-236059093063.europe-west2.run.app`
 Open `http://127.0.0.1:8088/v2/studio` (press `Ctrl+Enter` in the brief form to run generation):
 - **Search Silo (`:8081`) Status Pill (`#silo_header_badge`)**: Live status badge in the Studio header updated via `GET /v2/silo/status`.
 - **Search Silo Tools Tab (`#panel_silo`)**: Run **Fetch Research Brief** (`POST /v2/silo/brief`), **Live SERP Snapshot** (`POST /v2/silo/serp`), **Site Audit** (`POST /v2/silo/site-audit`), **GEO 2027 & AI Citations** (`POST /v2/silo/geo2027`), and **Site Content Pack** (`POST /v2/silo/content-pack`), inspect JSON output, and attach briefs directly into the Article Brief form.
+- **Search Silo HANDOFF Map Browser (`#handoff_map_panel`)**: Browse ordered silo pages via **Load Handoff Map** (`GET /v2/handoff/map`), load any page verbatim into the Article Brief via **Load into Brief** (`GET /v2/handoff/page`), or export every handoff JSON/CSV/map file as `handoff-<domain>.zip` via **Download All (ZIP)** (`GET /v2/handoff/bundle.zip?domain=<own_domain>`).
 - **FastAPI Proxy & Model Catalog**: Inspect `stateless_llm_proxy` readiness (`21/21` models) and select models directly.
 - **Local Langflow Graphs (`#local_graphs_panel`)**: `GET /v2/local-graphs`, `POST /v2/local-graphs/run-article`, `POST /v2/local-graphs/run-council`.
 - **Additional Studio/Server Endpoints**:
@@ -120,6 +122,7 @@ Open `http://127.0.0.1:8088/v2/studio` (press `Ctrl+Enter` in the brief form to 
   - `GET http://127.0.0.1:8088/v2/published-artifacts` (and `/v2/published-artifacts/file?name=<rel_path>[&download=1]`)
   - `GET http://127.0.0.1:8088/v2/handoff/map?domain=<own_domain>[&priority=high|medium|low]`
   - `GET http://127.0.0.1:8088/v2/handoff/page?domain=<own_domain>&page_id=<page_id>`
+  - `GET http://127.0.0.1:8088/v2/handoff/bundle.zip?domain=<own_domain>[&country=<code>]`
   - `GET http://127.0.0.1:8088/v2/local/traces?limit=50` (alias `/v2/local-traces`)
 
 ---
@@ -255,6 +258,7 @@ pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode SiteAudit -HtmlFile 
 pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode ArticleGate -Article article.md -MinScore 70 -OutputJson .local_runtime/gate.json -Json
 pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Interview -SiteUrl https://example.com -Keyword "enterprise seo audit" -LocalFiles site_drop/ -AnswersFile answers.json -ExportEvidence .local_runtime/evidence.json -Json
 pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Pipeline -Keyword "enterprise seo audit" -SiteUrl https://example.com -EvidenceFile .local_runtime/evidence.json -OutputDir .local_runtime/pipeline_run -Json
+pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Pipeline -HandoffFile <path> -OutputDir .local_runtime/pipeline_handoff -Json
 pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Bundle -OutputDir .local_runtime/handoff -IncludeDoctor -Json
 pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Bundle -VerifyBundle .local_runtime/handoff -Json
 pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Handoff -Project <project> [-PageId <id>] [-Priority high|medium|low] [-DryRun|-Go]
@@ -268,6 +272,7 @@ python scripts/local_site_audit_cli.py --html-file article.html --url https://ex
 python scripts/local_article_gate_cli.py --article article.md --min-score 70 --output-json .local_runtime/gate.json --json
 python scripts/local_evidence_interview_cli.py --site-url https://example.com --keyword "enterprise seo audit" --local-files site_drop/ --answers-file answers.json --verify-extracted --export-evidence .local_runtime/evidence.json --json
 python scripts/local_run_offline_pipeline.py --keyword "enterprise seo audit" --url https://example.com --evidence-file .local_runtime/evidence.json --output-dir .local_runtime/pipeline_run --json
+python scripts/local_run_offline_pipeline.py --handoff-file <path> --output-dir .local_runtime/pipeline_handoff --json
 python scripts/local_export_bundle.py --output-dir .local_runtime/handoff --include-doctor --json
 python scripts/search_silo_pages.py run <project> [--page <id>] [--priority high|medium|low] [--dry-run | --go]
 ```

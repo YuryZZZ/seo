@@ -32,6 +32,7 @@ class _HandoffPanelDOMInspector(HTMLParser):
         self._current_select: str | None = None
         self.inline_event_attrs: list[tuple[str, str]] = []
         self.buttons_missing_aria: list[str] = []
+        self.button_aria_labels: dict[str, str] = {}
         self._in_handoff_table_head = False
         self._capture_th = False
         self._th_buf: list[str] = []
@@ -46,8 +47,12 @@ class _HandoffPanelDOMInspector(HTMLParser):
         el_id = ad.get("id", "")
         if el_id:
             self.ids.add(el_id)
-        if t == "button" and not ad.get("aria-label", "").strip():
-            self.buttons_missing_aria.append(el_id or "button")
+        if t == "button":
+            aria = ad.get("aria-label", "").strip()
+            if not aria:
+                self.buttons_missing_aria.append(el_id or "button")
+            elif el_id:
+                self.button_aria_labels[el_id] = aria
         if t == "select":
             self._current_select = el_id or ad.get("name", "")
             if self._current_select:
@@ -88,6 +93,7 @@ class TestLocalStudioHandoffPanel(unittest.TestCase):
             "handoff_map_panel",
             "handoff_status_badge",
             "btn_load_handoff_map",
+            "btn_download_handoff_zip",
             "handoff_domain_input",
             "handoff_priority_filter",
             "handoff_summary_badges",
@@ -112,13 +118,20 @@ class TestLocalStudioHandoffPanel(unittest.TestCase):
             self.dom.handoff_table_headers,
             ["page_id", "priority", "keyword", "serp_engines", "competitor_count", "valid", "Action"],
         )
-        for label in ("Load Handoff Map", "Load into Brief", "total_pages", "valid_pages", "handoff_problems_count"):
+        for label in ("Load Handoff Map", "Download All (ZIP)", "Load into Brief", "total_pages", "valid_pages", "handoff_problems_count"):
             self.assertIn(label, self.html, f"Missing Handoff panel label: {label!r}")
+        self.assertEqual(
+            self.dom.button_aria_labels.get("btn_download_handoff_zip"),
+            "Download all Search Silo handoff files as a ZIP archive",
+        )
 
     def test_handoff_routes_brief_mapping_and_empty_evidence_notice(self) -> None:
         for token in (
             "/v2/handoff/map?domain=",
             "/v2/handoff/page?domain=",
+            "/v2/handoff/bundle.zip?domain=",
+            "X-Handoff-Total-Pages",
+            "URL.revokeObjectURL",
             "0 owner statements — proof left blank",
             "first_party_evidence",
             "researchBrief.keyword",
@@ -151,6 +164,7 @@ class TestLocalStudioHandoffPanel(unittest.TestCase):
             "function renderHandoffMapTable",
             "async function runLoadHandoffMap",
             "async function runLoadHandoffPage",
+            "async function runDownloadHandoffZip",
         ):
             start = self.html.find(fn_name)
             self.assertNotEqual(start, -1, f"Missing Handoff JS function: {fn_name}")
@@ -161,10 +175,19 @@ class TestLocalStudioHandoffPanel(unittest.TestCase):
             body = self.html[start:end]
             for forbidden in ("innerHTML", "insertAdjacentHTML", "document.write("):
                 self.assertNotIn(forbidden, body, f"{fn_name} must never use {forbidden}")
-            if fn_name in ("async function runLoadHandoffMap", "async function runLoadHandoffPage"):
+            if fn_name in ("async function runLoadHandoffMap", "async function runLoadHandoffPage", "async function runDownloadHandoffZip"):
                 self.assertIn("try {", body)
                 self.assertIn("catch (err)", body)
                 self.assertIn("finally {", body)
+            if fn_name == "async function runDownloadHandoffZip":
+                ok_idx = body.find("if (!res.ok)")
+                blob_idx = body.find("res.blob()")
+                finally_idx = body.find("finally {")
+                revoke_idx = body.find("URL.revokeObjectURL")
+                self.assertNotEqual(ok_idx, -1)
+                self.assertNotEqual(blob_idx, -1)
+                self.assertLess(ok_idx, blob_idx, "res.ok check must precede res.blob()")
+                self.assertGreater(revoke_idx, finally_idx, "URL.revokeObjectURL cleanup must run in finally")
 
     def test_handoff_browser_js_execution_behavior(self) -> None:
         node_bin = shutil.which("node")
@@ -234,11 +257,30 @@ function makeEl(tag, id) {
       }
     },
     remove() {},
-    scrollIntoView() {}
+    scrollIntoView() {},
+    click() {
+      if (el.tagName === "A") {
+        downloadedAnchors.push({ href: el.href || "", download: el.download || "" });
+      }
+    }
   };
   if (id) elements.set(id, el);
   return el;
 }
+
+const downloadedAnchors = [];
+const createdObjectUrls = [];
+const revokedObjectUrls = [];
+globalThis.URL = class MockURL extends URL {
+  static createObjectURL(blob) {
+    const u = "blob:handoff-" + String(createdObjectUrls.length + 1) + "-" + String((blob && blob.size) || 0);
+    createdObjectUrls.push(u);
+    return u;
+  }
+  static revokeObjectURL(u) {
+    revokedObjectUrls.push(u);
+  }
+};
 
 const allIds = __ALL_IDS_JSON__;
 for (const id of allIds) makeEl("div", id);
@@ -263,6 +305,7 @@ globalThis.document = {
 };
 
 const fetchCalls = [];
+const blobCalls = [];
 let mockFailNext = false;
 const samplePagePayload = {
   _meta: { map_page: "page-alpha", priority: "high" },
@@ -285,7 +328,26 @@ globalThis.fetch = async (url) => {
     return {
       ok: false,
       status: 502,
-      async text() { return JSON.stringify({ status: "error", error: "Upstream unavailable" }); }
+      async text() { return JSON.stringify({ status: "error", error: "Upstream unavailable" }); },
+      async blob() {
+        blobCalls.push(String(url));
+        throw new Error("res.blob() must not be called when res.ok is false");
+      }
+    };
+  }
+  if (String(url).startsWith("/v2/handoff/bundle.zip")) {
+    return {
+      ok: true,
+      status: 200,
+      headers: {
+        get(name) {
+          return String(name || "").toLowerCase() === "x-handoff-total-pages" ? "12" : null;
+        }
+      },
+      async blob() {
+        blobCalls.push(String(url));
+        return { size: 128, type: "application/zip" };
+      }
     };
   }
   if (String(url).startsWith("/v2/handoff/map")) {
@@ -379,6 +441,24 @@ __STUDIO_JS__
   await loadMapBtn.listeners.click[0]();
   assert.equal(loadMapBtn.disabled, false);
   assert.equal(elements.get("handoff_status_badge").textContent, "Handoff Map: error");
+
+  // 6. Download All (ZIP) fetches /v2/handoff/bundle.zip, reads X-Handoff-Total-Pages, downloads & revokes URL
+  const dlZipBtn = elements.get("btn_download_handoff_zip");
+  await dlZipBtn.listeners.click[0]();
+  assert.ok(fetchCalls.includes("/v2/handoff/bundle.zip?domain=www.example-site.org"));
+  assert.equal(blobCalls.length, 1);
+  assert.equal(downloadedAnchors.length, 1);
+  assert.equal(downloadedAnchors[0].download, "handoff-www.example-site.org.zip");
+  assert.deepEqual(revokedObjectUrls, createdObjectUrls);
+  assert.equal(elements.get("handoff_status_badge").textContent, "Handoff ZIP: downloaded (12 pages)");
+  assert.equal(dlZipBtn.disabled, false);
+
+  // 7. Download All (ZIP) checks res.ok before res.blob() on error and reports via textContent
+  mockFailNext = true;
+  await dlZipBtn.listeners.click[0]();
+  assert.equal(blobCalls.length, 1);
+  assert.equal(dlZipBtn.disabled, false);
+  assert.ok(elements.get("handoff_status_badge").textContent.includes("Handoff ZIP: error (Upstream unavailable)"));
 })();
 """
         full_script = (

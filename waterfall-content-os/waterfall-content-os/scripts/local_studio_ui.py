@@ -1458,12 +1458,13 @@ __CONTENT_TYPE_OPTIONS__
     <section id="handoff_map_panel" class="card" aria-label="Search Silo HANDOFF Map Browser" style="margin-top:4px;">
       <div class="preview-toolbar" style="margin-bottom:10px;">
         <div>
-          <span class="section-title" style="margin:0;">Search Silo HANDOFF Map Browser (GET /v2/handoff/map &amp; /v2/handoff/page)</span>
+          <span class="section-title" style="margin:0;">Search Silo HANDOFF Map Browser (GET /v2/handoff/map, /v2/handoff/page &amp; /v2/handoff/bundle.zip)</span>
           <h3 style="margin:2px 0 0;">Browse Ordered Silo Pages &amp; Load Verbatim Briefs</h3>
         </div>
         <div class="download-group">
           <span id="handoff_status_badge" class="pill">Handoff Map: idle</span>
           <button type="button" class="btn primary sm" id="btn_load_handoff_map" aria-label="Load Handoff Map">Load Handoff Map</button>
+          <button type="button" class="btn sm" id="btn_download_handoff_zip" aria-label="Download all Search Silo handoff files as a ZIP archive">Download All (ZIP)</button>
         </div>
       </div>
 
@@ -3071,6 +3072,79 @@ __CONTENT_TYPE_OPTIONS__
     }
   }
 
+  async function runDownloadHandoffZip() {
+    const btn = $("btn_download_handoff_zip");
+    const badge = $("handoff_status_badge");
+    const domain = resolveHandoffDomain();
+    if (!domain) {
+      if (badge) {
+        badge.className = "pill warn";
+        badge.textContent = "Handoff ZIP: missing domain";
+      }
+      setStatus("Enter a <strong>Domain</strong> (or fill <strong>Site Base URL</strong>) before downloading the Handoff ZIP.");
+      return;
+    }
+
+    const safeDom = domain.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "site";
+    const path = "/v2/handoff/bundle.zip?domain=" + encodeURIComponent(domain);
+    const filename = "handoff-" + safeDom + ".zip";
+    let objectUrl = "";
+
+    if (btn) btn.disabled = true;
+    if (badge) {
+      badge.className = "pill";
+      badge.textContent = "Handoff ZIP: downloading...";
+    }
+    setStatus("Downloading Search Silo handoff archive via <strong>GET " + escHtml(path) + "</strong>...");
+    try {
+      const res = await fetch(apiUrl(path), { method: "GET" });
+      if (!res.ok) {
+        const text = await res.text();
+        let errData = {};
+        try { errData = text ? JSON.parse(text) : {}; } catch (_) { errData = {}; }
+        const errMsg = errData.error || errData.message || ("HTTP " + res.status);
+        throw new Error(errMsg);
+      }
+      const totalHeader = res.headers && typeof res.headers.get === "function"
+        ? res.headers.get("X-Handoff-Total-Pages")
+        : null;
+      const blob = await res.blob();
+      objectUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objectUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+
+      const totalPages = totalHeader != null && String(totalHeader).trim() !== ""
+        ? String(totalHeader).trim()
+        : null;
+      if (badge) {
+        badge.className = "pill ok";
+        badge.textContent = totalPages !== null
+          ? ("Handoff ZIP: downloaded (" + totalPages + " pages)")
+          : "Handoff ZIP: downloaded";
+      }
+      setStatus(
+        "Downloaded <strong>" + escHtml(filename) + "</strong>" +
+        (totalPages !== null ? (" (" + escHtml(totalPages) + " page(s))") : "") + "."
+      );
+    } catch (err) {
+      const errMsg = err && err.message ? err.message : String(err);
+      if (badge) {
+        badge.className = "pill err";
+        badge.textContent = "Handoff ZIP: error (" + errMsg.slice(0, 80) + ")";
+      }
+      setStatus("Handoff ZIP download failed: <strong>" + escHtml(errMsg) + "</strong>");
+    } finally {
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+      if (btn) btn.disabled = false;
+    }
+  }
+
   async function runCompileCmsPack() {
     const pr = state.lastMasterpiece && state.lastMasterpiece.pipeline_result;
     if (!pr) {
@@ -4603,6 +4677,7 @@ __CONTENT_TYPE_OPTIONS__
   $("btn_refresh_preloaded_batches").addEventListener("click", () => refreshPreloadedPacks(false));
   $("btn_load_preloaded_brief").addEventListener("click", loadSelectedPreloadedBrief);
   $("btn_load_handoff_map").addEventListener("click", runLoadHandoffMap);
+  $("btn_download_handoff_zip").addEventListener("click", runDownloadHandoffZip);
   $("handoff_priority_filter").addEventListener("change", () => {
     if (state.lastHandoffMap) runLoadHandoffMap();
   });
