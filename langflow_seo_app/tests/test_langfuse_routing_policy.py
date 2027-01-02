@@ -578,3 +578,81 @@ def test_promote_winners_only_if_better_guards_existing_winners(tmp_path: Path) 
     assert get_column_policy("L4-302", path=policy_path)["prompt_overlay"] == "Equal-score L4-302"
     assert get_column_policy("L4-904", path=policy_path)["score"] == 0.78
     assert get_column_policy("L2-101", path=policy_path)["score"] == 0.86
+
+
+def test_anti_invention_v4_and_tailored_l4_overlays(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import langflow_seo_app.langfuse_optimizer as opt
+
+    assert "anti_invention_v4" in opt.PROMPT_VARIANTS
+    v4 = opt.PROMPT_VARIANTS["anti_invention_v4"]
+    assert "48-hour" in v4
+    assert "10-15 pages" in v4
+    assert "s.108(2)(d)" in v4
+    assert "7-day" in v4 and "NOT statutory" in v4
+    assert "## " in v4
+
+    for fid in ("L4-901", "L4-902", "L4-903", "L4-904", "L4-905", "L4-906"):
+        assert fid in opt.FIELD_OVERLAYS
+        ov_v3 = opt.get_field_overlay(fid, "field_tailored_v3")
+        ov_v4 = opt.get_field_overlay(fid, "anti_invention_v4")
+        assert ov_v3 == opt.FIELD_OVERLAYS[fid]
+        assert ov_v3 in ov_v4
+        assert v4 in ov_v4
+        assert "EXACTLY 10" not in ov_v4
+        assert "45 and 60" not in ov_v4
+        if fid != "L4-901":
+            assert "## " in ov_v3
+
+    assert "16-word" in opt.FIELD_OVERLAYS["L4-901"]
+    assert "s.108(2)(d)" in opt.FIELD_OVERLAYS["L4-902"]
+    assert "When NOT to Use" in opt.FIELD_OVERLAYS["L4-905"]
+    assert "scorecard" in opt.FIELD_OVERLAYS["L4-906"]
+    assert "INSUFFICIENT_EVIDENCE" in opt.FIELD_OVERLAYS["L4-904"]
+    assert "Tier 1" in opt.FIELD_OVERLAYS["L4-904"]
+    assert "Tier 3" in opt.FIELD_OVERLAYS["L4-904"]
+
+    # Nested {{row.L4-903}} -> {{row.L4-902}} inside upstream snapshot must resolve completely
+    upstream = {
+        "L1-000": {
+            "main_keyword": "UK construction adjudication and contract advisory",
+            "target_market": "United Kingdom",
+            "overall_site_description": "Specialist UK JCT 2016/2024 advisory practice.",
+            "content_type_profile": "landing_page_sales",
+            "desired_outcome": "free confidential initial enquiry",
+        },
+        "L4-902": "## Statutory Framework\n\nHGCRA 1996 s.108(2)(d) rules.\n",
+        "L4-903": "## Scoping Process\n\n{{row.L4-902.longform_part_02_core_deep_dive}}\n",
+    }
+    snap_dir = tmp_path / "snap_v4"
+    snap_dir.mkdir()
+    (snap_dir / "10_expansion_and_repurposing.out.json").write_text(json.dumps(upstream), encoding="utf-8")
+    monkeypatch.setattr(opt, "LEADERBOARD_PATH", tmp_path / "lb_v4.json")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "dummy-anth")
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "dummy-ds")
+
+    seen_prompts: list[str] = []
+
+    def _fake_llm(*, system: str, prompt: str, model_id: str, fallback_model: str, expect_json: bool, trace_name: str = "") -> tuple[Any, str]:
+        if trace_name.startswith("langfuse.judge."):
+            return {
+                "judge_factual_grounding": 0.9,
+                "judge_cross_section_consistency": 0.9,
+                "judge_positioning_clarity": 0.9,
+                "judge_buyer_persuasion": 0.9,
+                "judge_human_editorial_quality": 0.9,
+                "rationale": "Grounded and clean.",
+            }, model_id
+        seen_prompts.append(prompt)
+        return "## Quote-Driven Fee Scoping\n\nQualitative scoping across Tier 1, Tier 2, and Tier 3.\n", model_id
+
+    monkeypatch.setattr(opt, "call_approved_llm", _fake_llm)
+    report = opt.run_benchmark(["L4-904"], ["deepseek-chat"], ["anti_invention_v4"], snapshot_dir=snap_dir, log_langfuse=False)
+    assert len(seen_prompts) == 1
+    assert "{{" not in seen_prompts[0]
+    assert "ANTI-INVENTION V4 GUARDRAILS" in seen_prompts[0]
+    assert report["winners"]["L4-904"]["prompt_variant"] == "anti_invention_v4"
+    assert report["winners"]["L4-904"]["prompt_overlay"] == opt.get_field_overlay("L4-904", "anti_invention_v4")
+

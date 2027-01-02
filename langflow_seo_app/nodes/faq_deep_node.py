@@ -2,24 +2,244 @@ import base64
 import json
 import os
 import re
+import sys
+import time
+import types
+import urllib.parse
 import urllib.request
 from langflow.custom import Component
 from langflow.io import DataInput, IntInput, MultilineInput, Output
 from langflow.schema import Data
 
+_UNAPPROVED_MODELS = frozenset({
+    "gemini-3.1-pro-preview",
+    "gemini-3-flash-preview",
+    "gemini-2.5-flash",
+    "claude-haiku-5-5",
+})
+_LEAKED_COLUMN_ID_RE = re.compile(r"\bL[1-7]-(?:\d{3}|90X)\b")
+_TEMPLATE_LEAK_RE = re.compile(r"\{\{\s*(?:row\.[^}]+|[^}]+)\}\}")
+_META_JARGON_RE = re.compile(r"\b(?:SEO\s+FAQs|grounded\s+in\s+Parts?\s*01\s*[-\u2013]\s*06)\b", re.IGNORECASE)
+_HGCRA_DOMAIN_RE = re.compile(r"\b(?:hgcra|1996|adjudication)\b", re.IGNORECASE)
+_HGCRA_7DAY_PATTERNS = (
+    re.compile(
+        r"\b(?:statutory|statutorily|hgcr?a[-\s]*(?:mandated|required|prescribed)|statute[-\s]*mandated|act[-\s]*mandated)"
+        r"\s+(?:7|seven)[-\s]+days?(?:\s+(?:period|deadline|window|timetable))?"
+        r"(?:\s+(?:for(?:\s+the)?|to\s+(?:serve|file|submit)(?:\s+the)?))?\s+(?:response|reply)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\b(?:7|seven)[-\s]+days?\s+(?:statutory|hgcr?a[-\s]*(?:mandated|required)|mandatory)\s+(?:response|reply)\b", re.IGNORECASE),
+    re.compile(
+        r"\b(?:response|reply)(?:\s*(?:/|or|and)\s*(?:response|reply))?(?:\s+(?:period|deadline|window|timeframe))?"
+        r"\s+(?:is|are)\s+(?:statutor(?:y|ily)|(?:mandated|required|fixed|set)\s+(?:by|under)\s+(?:the\s+)?(?:hgcra|act|statute))"
+        r"\s+(?:at|to|as)?\s*(?:7|seven)[-\s]+days?\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:7|seven)[-\s]+days?\s+(?:response|reply)(?:\s*(?:/|or|and)\s*(?:response|reply))?(?:\s+(?:period|deadline|window))?"
+        r"\s+(?:is\s+)?(?:statutor(?:y|ily)|(?:mandated|required)\s+(?:by|under)\s+(?:the\s+)?(?:hgcra|act|statute))\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:statute|hgcr?a(?:\s+1996)?|the\s+act)\s+(?:mandates|requires|prescribes|fixes|sets)"
+        r"\s+(?:a\s+)?(?:7|seven)[-\s]+days?\s+(?:response|reply)\b",
+        re.IGNORECASE,
+    ),
+)
+_HGCRA_NEG_BEFORE_RE = re.compile(r"\b(?:no|not|isn't|aren't|neither|without|never)\s+(?:a\s+)?$", re.IGNORECASE)
+_HGCRA_14DAY_CLAUSE_SPLIT_RE = re.compile(r";\s*|\b(?:whereas|while|although|though|but|however)\b", re.IGNORECASE)
+_HGCRA_14DAY_RE = re.compile(r"\b(?:14|fourteen)[-\s]*days?\b", re.IGNORECASE)
+_HGCRA_EXT_CTX_RE = re.compile(r"\b(?:exten\w*|28[-\s]*days?|decision|42[-\s]*days?)\b", re.IGNORECASE)
+_HGCRA_BOTH_CONSENT_RE = re.compile(
+    r"\b(?:both\s+parties(?:'|\u2019s|s')?\s+(?:consent|agreement)|consent\s+of\s+both\s+parties|"
+    r"agreement\s+of\s+both\s+parties|both\s+parties\s+(?:must|have\s+to|need\s+to)?\s*(?:consent|agree)|"
+    r"mutual\s+consent|joint\s+consent)\b",
+    re.IGNORECASE,
+)
+_HGCRA_BEYOND_14_RE = re.compile(
+    r"\b(?:beyond|more\s+than|over|exceeding|longer\s+than|greater\s+than|further)\b[^.!?;\n]{0,30}\b(?:14|fourteen)[-\s]*days?\b",
+    re.IGNORECASE,
+)
+_HGCRA_NO_BOTH_RE = re.compile(
+    r"\b(?:not|never|without|no\s+need\s+for|does\s+not\s+require|do\s+not\s+require|need\s+not)\b[^.!?;\n]{0,30}\b(?:both\s+parties|mutual|joint)\b",
+    re.IGNORECASE,
+)
 
-def _call_faq_llm(system: str, prompt: str) -> dict:
-    """Call approved LLM routes (DeepSeek, Anthropic, or STATELESS_LLM_PROXY_URL) for JSON FAQ nodes."""
+
+def _assert_approved_model(model_id: str) -> str:
+    m = str(model_id or "").strip()
+    ml = m.lower()
+    if not m or ml in _UNAPPROVED_MODELS or "legalai" in ml or "sft" in ml:
+        raise ValueError(f"Unapproved model blocked: {model_id!r}")
+    return m
+
+
+def _get_prompt_cache() -> dict[tuple[str, str, str], tuple[float, str]]:
+    mod_name = "_langflow_seo_prompt_cache"
+    mod = sys.modules.get(mod_name)
+    if mod is None:
+        mod = types.ModuleType(mod_name)
+        mod.store = {}
+        sys.modules[mod_name] = mod
+    store = getattr(mod, "store", None)
+    if not isinstance(store, dict):
+        store = {}
+        mod.store = store
+    return store
+
+
+def _fetch_langfuse_prompt(field_id: str, ttl_s: int = 300) -> str:
+    """Best-effort process-level cached fetch of production prompt overlay from Langfuse."""
+    fid = str(field_id or "").strip()
+    host = (os.getenv("LANGFUSE_HOST") or os.getenv("SEO_LANGFUSE_HOST") or "").strip().rstrip("/")
+    pk = (os.getenv("LANGFUSE_PUBLIC_KEY") or os.getenv("SEO_LANGFUSE_PUBLIC_KEY") or "").strip()
+    sk = (os.getenv("LANGFUSE_SECRET_KEY") or os.getenv("SEO_LANGFUSE_SECRET_KEY") or "").strip()
+    if not (fid and host and pk and sk):
+        return ""
+    cache_key = (host, pk, fid)
+    now = time.monotonic()
+    cache = _get_prompt_cache()
+    if ttl_s > 0:
+        hit = cache.get(cache_key)
+        if hit is not None and hit[0] > now:
+            return hit[1]
+    try:
+        auth = base64.b64encode(f"{pk}:{sk}".encode("utf-8")).decode("ascii")
+        prompt_name = fid if fid.startswith("seo-") else f"seo-{fid}"
+        encoded = urllib.parse.quote(prompt_name, safe="")
+        url = f"{host}/api/public/v2/prompts/{encoded}?label=production"
+        req = urllib.request.Request(
+            url,
+            headers={"Authorization": f"Basic {auth}", "Accept": "application/json"},
+            method="GET",
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        raw_prompt = payload.get("prompt") if isinstance(payload, dict) else ""
+        if isinstance(raw_prompt, list):
+            prompt_txt = "\n".join(str(m.get("content") or "") for m in raw_prompt if isinstance(m, dict)).strip()
+        else:
+            prompt_txt = str(raw_prompt or "").strip()
+        if prompt_txt:
+            if ttl_s > 0:
+                cache[cache_key] = (now + ttl_s, prompt_txt)
+            return prompt_txt
+    except Exception:
+        pass
+    return ""
+
+
+def _check_hgcra_misstatements(prose: str) -> list[str]:
+    if not _HGCRA_DOMAIN_RE.search(prose):
+        return []
+    errors: list[str] = []
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", prose) if s.strip()]
+    flagged_7day = False
+    flagged_14day = False
+    for sent in sentences:
+        if not flagged_7day:
+            for pat in _HGCRA_7DAY_PATTERNS:
+                m = pat.search(sent)
+                if m and not _HGCRA_NEG_BEFORE_RE.search(sent[: m.start()]):
+                    errors.append(
+                        f"VAL_HGCRA_STATUTORY_MISSTATEMENT: Framing 7-day Response/Reply as statutory/HGCRA-mandated ({m.group(0)!r})."
+                    )
+                    flagged_7day = True
+                    break
+        if not flagged_14day and _HGCRA_14DAY_RE.search(sent) and _HGCRA_EXT_CTX_RE.search(sent):
+            for clause in _HGCRA_14DAY_CLAUSE_SPLIT_RE.split(sent):
+                if (
+                    _HGCRA_14DAY_RE.search(clause)
+                    and _HGCRA_BOTH_CONSENT_RE.search(clause)
+                    and not _HGCRA_BEYOND_14_RE.search(clause)
+                    and not _HGCRA_NO_BOTH_RE.search(clause)
+                ):
+                    errors.append(
+                        "VAL_HGCRA_STATUTORY_MISSTATEMENT: Extending 28-day adjudication decision by up to 14 days "
+                        "only requires the referring party's consent (HGCRA s.108(2)(d)); both parties' consent is only needed beyond 14 days."
+                    )
+                    flagged_14day = True
+                    break
+    return errors
+
+
+def _validate_faq_payload(payload: object, expected_count: int) -> list[str]:
+    if not isinstance(payload, dict):
+        return ["VAL_FAQ_FORMAT: Response must be a JSON object with an 'items' list."]
+    items = payload.get("items")
+    if not isinstance(items, list):
+        return ["VAL_FAQ_FORMAT: Missing 'items' list in FAQ JSON response."]
+    errs: list[str] = []
+    if len(items) != expected_count:
+        errs.append(f"VAL_FAQ_COUNT: Expected exactly {expected_count} FAQ items, got {len(items)}.")
+    for idx, it in enumerate(items, start=1):
+        if not isinstance(it, dict):
+            errs.append(f"VAL_FAQ_ITEM: FAQ #{idx} must be a JSON object.")
+            continue
+        q = str(it.get("question") or "")
+        a = str(it.get("answer") or "")
+        qa = f"{q}\n{a}"
+        leaked_ids = sorted(set(_LEAKED_COLUMN_ID_RE.findall(qa)))
+        if leaked_ids:
+            errs.append(f"VAL_FACTUAL_META_LEAKAGE: FAQ #{idx} leaks internal column ID(s): {leaked_ids}.")
+        tmpl_hits = sorted(set(_TEMPLATE_LEAK_RE.findall(qa)))
+        if tmpl_hits:
+            errs.append(f"VAL_TEMPLATE_LEAK: FAQ #{idx} leaks unresolved template placeholder(s): {tmpl_hits}.")
+        meta_hits = sorted({m.group(0) for m in _META_JARGON_RE.finditer(qa)})
+        if meta_hits:
+            errs.append(f"VAL_FACTUAL_META_LEAKAGE: FAQ #{idx} leaks internal meta-jargon: {meta_hits}.")
+        for h_err in _check_hgcra_misstatements(qa):
+            errs.append(f"FAQ #{idx}: {h_err}")
+    return errs
+
+
+def _call_faq_llm(system: str, prompt: str, *, preferred_model: str = "deepseek-reasoner") -> dict:
+    """Call approved LLM routes (DeepSeek Reasoner primary, DeepSeek Chat, Anthropic, or STATELESS_LLM_PROXY_URL)."""
+    pref = _assert_approved_model(preferred_model)
     sys_msg = system if "json" in f"{system}\n{prompt}".lower() else f"{system}\n\nReturn valid JSON only."
-    routes = []
-    if os.getenv("DEEPSEEK_API_KEY", "").strip():
-        routes.append(("deepseek", "deepseek-chat", "https://api.deepseek.com/chat/completions"))
-    if os.getenv("ANTHROPIC_API_KEY", "").strip():
-        routes.append(("anthropic", "claude-sonnet-5-6", "https://api.anthropic.com/v1/messages"))
-    if os.getenv("STATELESS_LLM_PROXY_URL", "").strip():
-        base = os.getenv("STATELESS_LLM_PROXY_URL", "").strip().rstrip("/")
-        url = f"{base}/v1/chat/completions" if not base.endswith("/chat/completions") else base
-        routes.append(("proxy", "deepseek-chat", url))
+    ds_key = os.getenv("DEEPSEEK_API_KEY", "").strip()
+    anth_key = os.getenv("ANTHROPIC_API_KEY", "").strip()
+    proxy_base = os.getenv("STATELESS_LLM_PROXY_URL", "").strip().rstrip("/")
+    proxy_url = (f"{proxy_base}/v1/chat/completions" if not proxy_base.endswith("/chat/completions") else proxy_base) if proxy_base else ""
+
+    routes: list[tuple[str, str, str]] = []
+    seen_routes: set[tuple[str, str]] = set()
+
+    def _add_route(kind: str, model: str, url: str) -> None:
+        m = _assert_approved_model(model)
+        if (kind, m) not in seen_routes:
+            seen_routes.add((kind, m))
+            routes.append((kind, m, url))
+
+    if pref.startswith("claude"):
+        if anth_key:
+            _add_route("anthropic", pref, "https://api.anthropic.com/v1/messages")
+        if ds_key:
+            _add_route("deepseek", "deepseek-reasoner", "https://api.deepseek.com/chat/completions")
+            _add_route("deepseek", "deepseek-chat", "https://api.deepseek.com/chat/completions")
+        if proxy_url:
+            _add_route("proxy", pref, proxy_url)
+            _add_route("proxy", "deepseek-reasoner", proxy_url)
+            _add_route("proxy", "deepseek-chat", proxy_url)
+    elif pref.startswith("deepseek"):
+        if ds_key:
+            _add_route("deepseek", pref, "https://api.deepseek.com/chat/completions")
+            _add_route("deepseek", "deepseek-chat" if pref != "deepseek-chat" else "deepseek-reasoner", "https://api.deepseek.com/chat/completions")
+        if anth_key:
+            _add_route("anthropic", "claude-sonnet-5-6", "https://api.anthropic.com/v1/messages")
+        if proxy_url:
+            _add_route("proxy", pref, proxy_url)
+            if pref != "deepseek-chat":
+                _add_route("proxy", "deepseek-chat", proxy_url)
+    else:
+        if proxy_url:
+            _add_route("proxy", pref, proxy_url)
+        if ds_key:
+            _add_route("deepseek", "deepseek-reasoner", "https://api.deepseek.com/chat/completions")
+            _add_route("deepseek", "deepseek-chat", "https://api.deepseek.com/chat/completions")
+        if anth_key:
+            _add_route("anthropic", "claude-sonnet-5-6", "https://api.anthropic.com/v1/messages")
+
     if not routes:
         raise RuntimeError("No approved LLM key or STATELESS_LLM_PROXY_URL configured for FAQ node.")
     last_err = None
@@ -27,11 +247,13 @@ def _call_faq_llm(system: str, prompt: str) -> dict:
         try:
             if kind == "anthropic":
                 body = {"model": model, "max_tokens": 16384, "system": sys_msg, "messages": [{"role": "user", "content": prompt}]}
-                hdrs = {"x-api-key": os.getenv("ANTHROPIC_API_KEY", "").strip(), "anthropic-version": "2023-06-01", "Content-Type": "application/json"}
+                hdrs = {"x-api-key": anth_key, "anthropic-version": "2023-06-01", "Content-Type": "application/json"}
             else:
-                body = {"model": model, "response_format": {"type": "json_object"}, "messages": [{"role": "system", "content": sys_msg}, {"role": "user", "content": prompt}]}
+                body = {"model": model, "messages": [{"role": "system", "content": sys_msg}, {"role": "user", "content": prompt}]}
+                if model != "deepseek-reasoner":
+                    body["response_format"] = {"type": "json_object"}
                 hdrs = {"Content-Type": "application/json"}
-                tok = os.getenv("DEEPSEEK_API_KEY", "").strip() if kind == "deepseek" else os.getenv("STATELESS_LLM_PROXY_API_KEY", "").strip()
+                tok = ds_key if kind == "deepseek" else os.getenv("STATELESS_LLM_PROXY_API_KEY", "").strip()
                 if tok:
                     hdrs["Authorization"] = f"Bearer {tok}"
             req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=hdrs, method="POST")
@@ -161,15 +383,54 @@ class DeepFAQAuthorNode(Component):
             fields["L4-907"] = {"summary": f"{len(items)} deep article-specific SEO FAQs.", "items": items}
             state["fields"] = fields
             return Data(data=state)
-        parts_text = {f"L4-90{i}": str(fields.get(f"L4-90{i}") or "")[:3500] for i in range(1, 7)}
-        prompt = (
-            "Write substantive, authoritative 3-5 sentence answers (55-120 words each) for EVERY question in FAQ_PLAN. "
+        parts_text = {f"L4-90{i}": str(fields.get(f"L4-90{i}") or "") for i in range(1, 7)}
+        expected_count = int(state.get("faq_expected_count") or len(plan) or 10)
+        brief_blob = json.dumps(brief, ensure_ascii=False)
+        lf_overlay = _fetch_langfuse_prompt("L4-907", ttl_s=300)
+        state.setdefault("prompt_sources", {})["L4-907"] = "langfuse" if lf_overlay else "local_node"
+
+        base_system = "You write accurate, deep SEO FAQs strictly grounded in the article. JSON only."
+        extra_rules = [
+            "NO INTERNAL IDS OR JARGON: Never emit internal column IDs (L1-xxx..L7-xxx), unresolved {{row.*}} placeholders, or 'SEO FAQs' meta-jargon in any question or answer.",
+        ]
+        if _HGCRA_DOMAIN_RE.search(brief_blob):
+            extra_rules.append(
+                "HGCRA 1996 ACCURACY: A 7-day Response/Reply is NOT statutory (set by adjudicator directions; only Referral Notice has a 7-day statutory period). "
+                "Extending the 28-day decision by up to 14 days requires ONLY the referring party's consent (HGCRA s.108(2)(d)); both parties' consent is only needed beyond 14 days."
+            )
+        base_prompt = (
+            f"Write substantive, authoritative 3-5 sentence answers (55-120 words each) for EVERY question in FAQ_PLAN (EXACTLY {expected_count} items). "
             "Stay 100% consistent with the brief and ENGAGEMENT_FLOW_RULE (never invent prices, hourly rates, clients, or laws not in the brief). "
             "Set `grounded_in` to the exact `L4-901`..`L4-906` ID where the answer lives. "
-            "Use proper acronym casing (UK, JCT, HGCRA). Return STRICT JSON: {\"summary\": ..., \"items\": [{\"question\": ..., \"answer\": ..., \"grounded_in\": \"L4-90X\", \"seo_intent\": ...}]}.\n\n"
-            f"BRIEF: {json.dumps(brief, ensure_ascii=False)}\nFAQ_PLAN: {json.dumps(plan, ensure_ascii=False)}\nPARTS: {json.dumps(parts_text, ensure_ascii=False)}"
+            "Use proper acronym casing (UK, JCT, HGCRA). Return STRICT JSON: {\"summary\": ..., \"items\": [{\"question\": ..., \"answer\": ..., \"grounded_in\": \"L4-90X\", \"seo_intent\": ...}]}.\n"
+            + "\n".join(extra_rules)
+            + f"\n\nBRIEF: {brief_blob}\nFAQ_PLAN: {json.dumps(plan, ensure_ascii=False)}\nPARTS: {json.dumps(parts_text, ensure_ascii=False)}"
         )
-        fields["L4-907"] = _call_faq_llm("You write accurate, deep SEO FAQs strictly grounded in the article. JSON only.", prompt)
+        already_present = bool(
+            lf_overlay
+            and (
+                lf_overlay in base_prompt
+                or lf_overlay in base_system
+                or lf_overlay in str(state.get("system_instruction") or "")
+                or lf_overlay in str(state.get("dynamic_prompt") or "")
+            )
+        )
+        if lf_overlay and not already_present:
+            base_prompt = f"{base_prompt}\n\nLANGFUSE PRODUCTION OVERLAY:\n{lf_overlay}"
+
+        max_attempts = 3
+        cur_prompt = base_prompt
+        res: dict = {}
+        for attempt in range(max_attempts):
+            res = _call_faq_llm(base_system, cur_prompt, preferred_model="deepseek-reasoner")
+            faq_errs = _validate_faq_payload(res, expected_count)
+            if not faq_errs or attempt >= max_attempts - 1:
+                break
+            cur_prompt = (
+                f"{base_prompt}\n\nSELF-HEAL FIX REQUIRED (fix ALL items and return complete JSON with EXACTLY {expected_count} items):\n- "
+                + "\n- ".join(faq_errs)
+            )
+        fields["L4-907"] = res
         state["fields"] = fields
         return Data(data=state)
 

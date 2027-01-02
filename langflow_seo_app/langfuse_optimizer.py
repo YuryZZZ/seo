@@ -76,14 +76,51 @@ FIELD_OVERLAYS: dict[str, str] = {
         "the free confidential enquiry and written fee proposal before paid work, and risk reversal, referencing ONLY contract forms and statutes present in the brief "
         "with proper acronym casing (UK, JCT, HGCRA)."
     ),
+    "L4-901": (
+        "Write Part 1 (600-900 words) opening with a unique '## ' heading and a crisp <=16-word first sentence stating the core buyer outcome. "
+        "Within the first 60 words, include the primary keyword and ONLY verified facts/numbers grounded in the brief or statute (such as the 28-day HGCRA 1996 decision period or three fee tiers)—"
+        "strictly forbid invented turnaround hours (e.g. 48-hour heuristics), SLA durations, savings percentages, page-count norms, or prices/rates. "
+        "Name the target clients, core JCT 2016/2024 and HGCRA 1996 services, and state the free confidential initial enquiry and written fee proposal before paid work ONCE clearly without repeating it in every paragraph. "
+        "Emit zero unresolved double-brace placeholders, zero internal field IDs (L[1-7]-xxx), zero meta-process blocks, zero NEC references, and capitalize acronyms (UK, JCT, HGCRA)."
+    ),
+    "L4-902": (
+        "Write Part 2 (900-1,400 words) starting immediately with a unique '## ' markdown heading (zero orphan lead-in prose and zero duplicate/prefix-colliding headings). "
+        "Explain JCT 2016/2024 payment notices, pay less notices, smash-and-grab vs true-value adjudication, extension of time, loss and expense, and final account mechanics using grounded practitioner explanations and contextual internal links only. "
+        "Distinguish statutory HGCRA 1996 rules accurately: the 28-day decision period may be extended by up to 14 days with the referring party's consent alone under s.108(2)(d), and further extension requires both parties' agreement; "
+        "7-day Response and Reply windows are typical adjudicator directions, NOT statutory deadlines. "
+        "Override generic metric-quota pressure: strictly forbid invented turnaround hours (e.g. 48-hour heuristics), page-count norms (e.g. 10-15 pages), fabricated scenario timelines, flawed day arithmetic, or prices/rates. "
+        "State the free confidential initial enquiry + written fee proposal once clearly, emit zero unresolved double-brace template placeholders or L[1-7]-xxx leaks, zero meta-process blocks, zero NEC references, and capitalize acronyms (UK, JCT, HGCRA)."
+    ),
+    "L4-903": (
+        "Write Part 3 (900-1,400 words) starting immediately with a unique '## ' markdown heading (zero orphan lead-in prose, zero copied prior-part openings/H3s, and zero duplicate/prefix-colliding headings). "
+        "Deliver a clear step-by-step pre-adjudication and contract-review scoping workflow plus a structured Markdown comparison table comparing scoping routes qualitatively. "
+        "Override generic timeframe-quota pressure: strictly forbid invented turnaround hours (e.g. 48-hour heuristics), review-day estimates, page-count norms (e.g. 10-15 pages), fabricated scenario timelines, flawed day arithmetic, or prices/rates. "
+        "If citing HGCRA 1996 timetables, distinguish the statutory 28-day decision period (extendable by up to 14 days with the referring party's consent alone under s.108(2)(d); further extension requires both parties) from typical 7-day Response/Reply adjudicator directions (NOT statutory). "
+        "State the free confidential initial enquiry and written fee proposal before paid work ONCE clearly instead of repeating it in every step, emit zero unresolved double-brace template placeholders or L[1-7]-xxx leaks, zero meta-process blocks, zero NEC references, and capitalize acronyms (UK, JCT, HGCRA)."
+    ),
     "L4-904": (
-        "Write Part 4 starting immediately with a unique '## ' markdown heading (zero orphan lead-in prose). "
-        "Provide quote-driven qualitative scoping methodology, fee-tier trade-offs, and pricing criteria ONLY—do NOT output INSUFFICIENT_EVIDENCE, "
-        "and emit ZERO invented currency amounts, hourly rates, percentages, invented turnaround hours, page-count norms, or fake break-even day arithmetic. "
-        "Reference ONLY contract forms and statutes present in the brief (never introduce excluded forms). "
-        "If referencing HGCRA 1996 timetables, state s.108(2)(d) accurately: the 28-day decision period may be extended by up to 14 days with the referring party's "
-        "consent alone, and beyond 14 days only with the agreement of both parties; 7-day Response/Reply windows are typical adjudicator directions, not statutory deadlines. "
-        "Emit zero unresolved double-brace template placeholders, zero internal field IDs in visible prose, and capitalize acronyms (UK, JCT, HGCRA)."
+        "Write Part 4 (800-1,200 words) starting immediately with a unique '## ' markdown heading (zero orphan lead-in prose, zero duplicate/prefix-colliding headings, and zero H3s/openings copied from prior parts). "
+        "Because the brief is quote-driven with no published prices, hourly rates, or empirical ROI metrics, override generic numeric-ROI/break-even/INSUFFICIENT_EVIDENCE instructions: do NOT output INSUFFICIENT_EVIDENCE, "
+        "and emit ZERO invented currency amounts, hourly rates, percentages, invented turnaround hours (e.g. 48-hour heuristics), page-count norms (e.g. 10-15 pages), fabricated scenario timelines, or flawed day arithmetic. "
+        "Deliver a concise, authoritative qualitative scoping methodology covering all three brief service areas, a structured Markdown comparison table of the three quote-driven fee tiers (Tier 1 Rapid Document & Notice Review fixed scope, Tier 2 Adjudication Stage Support staged fixed fee per submission, Tier 3 Ongoing Project Commercial Retainer monthly scope), "
+        "an unquantified qualitative scoping walkthrough showing real tier trade-offs, and the advisory-only scope boundary (not legal advice, not a substitute for qualified solicitors/counsel, no guarantee of outcome). "
+        "Reference ONLY contract forms and statutes present in the brief (JCT 2016/2024 and HGCRA 1996 only; zero NEC references). "
+        "If referencing HGCRA 1996 timetables, state s.108(2)(d) accurately: the 28-day decision period may be extended by up to 14 days with the referring party's consent alone, and beyond 14 days only with the agreement of both parties; 7-day Response/Reply windows are typical adjudicator directions, NOT statutory deadlines. "
+        "Ignore any statutory errors or template placeholders in upstream draft excerpts; state the free confidential initial enquiry and written fee proposal before paid work ONCE clearly (never repeat across every bullet), avoid policy-leak phrasing ('no fixed prices published') and meta-jargon ('non-commodity', 'the brief', 'Part 0X'), emit zero unresolved double-brace template placeholders or L[1-7]-xxx leaks, zero meta-process blocks, and capitalize acronyms (UK, JCT, HGCRA)."
+    ),
+    "L4-905": (
+        "Write Part 5 (700-1,100 words) starting immediately with a unique '## ' markdown heading (zero orphan lead-in prose, zero duplicate/prefix-colliding headings, and zero copied prior-part H3s). "
+        "Include a structured Markdown failure-mode & troubleshooting matrix (`| Failure Mode / Mistake | Early Signal | Root Cause | Concrete Fix |`), practical JCT 2016/2024 and HGCRA 1996 risk mitigation guidance, and a dedicated `### When NOT to Use` section detailing genuine limitations (e.g., matters requiring qualified solicitors/counsel on jurisdiction, limitation, or enforcement, or excluded non-JCT contract forms). "
+        "Override generic quantitative-threshold pressure: strictly forbid invented turnaround hours (e.g. 48-hour heuristics), page-count norms (e.g. 10-15 pages), fabricated scenario timelines, flawed day arithmetic, or currency/rate thresholds. "
+        "Distinguish statutory HGCRA 1996 rules (28-day decision extendable by up to 14 days with the referring party's consent alone under s.108(2)(d); further extension requires both parties) from typical 7-day Response/Reply adjudicator directions (NOT statutory). "
+        "State the free confidential initial enquiry + written fee proposal once clearly, emit zero unresolved double-brace template placeholders or L[1-7]-xxx leaks, zero meta-process blocks, zero NEC references, and capitalize acronyms (UK, JCT, HGCRA)."
+    ),
+    "L4-906": (
+        "Write Part 6 (400-700 words) starting immediately with a unique '## ' markdown heading (zero orphan lead-in prose, zero duplicate/prefix-colliding headings, and zero copied prior-part H3s). "
+        "Deliver a crisp benefit-first synthesis, a numbered pre-enquiry evaluation scorecard grounded strictly in JCT 2016/2024 documents and notices, a clear advisory-only boundary reminder (not legal advice, no guaranteed adjudication outcome), "
+        "and a specific action-verb + concrete-deliverable CTA grounded in the brief (request a free confidential initial enquiry and written fee proposal before any paid work begins, with Tier 1 as the first paid engagement). "
+        "Strictly forbid invented CTA timeframes or heuristics (never invent '30-minute audit', '48-hour turnaround', '14-day benchmark plan', page counts, or paid-hour promises), avoid stilted jargon ('species of dispute'), keep HGCRA 1996 s.108(2)(d) vs typical 7-day directions accurate if cited, "
+        "state the free enquiry + fee proposal cleanly without robotic repetition, emit zero unresolved double-brace template placeholders or L[1-7]-xxx leaks, zero meta-process blocks, zero NEC references, and capitalize acronyms (UK, JCT, HGCRA)."
     ),
     "L4-907": (
         "Return valid JSON with EXACTLY 10 unique, deep FAQs grounded in the page sections (never 11-15, never fewer than 10). "
@@ -132,13 +169,22 @@ PROMPT_VARIANTS: dict[str, str] = {
         "Apply per-field tailored precision rules (FIELD_OVERLAYS) scoped strictly to the target column's format, "
         "length/schema constraints, brief-only contracts and statutes, zero unresolved template placeholders, and accurate HGCRA s.108(2)(d) precision."
     ),
+    "anti_invention_v4": (
+        "Strict anti-invention, statutory HGCRA precision, and structural hygiene rules: "
+        "(1) Strictly forbid invented turnaround hours (e.g. 48-hour heuristics), page-count norms (e.g. 10-15 pages), fabricated scenario timelines, flawed day arithmetic, or invented prices/rates/percentages; never copy statutory misstatements or template placeholders from upstream draft excerpts. "
+        "(2) Explicitly distinguish statutory HGCRA 1996 rules (28-day decision extendable by up to 14 days with the referring party's consent alone under s.108(2)(d); further extension requires both parties' agreement) from typical adjudicator directions (7-day Response/Reply windows are NOT statutory). "
+        "(3) Parts 02-06 must open immediately with '## ', use unique non-colliding headings, emit zero unresolved double-brace template placeholders or L[1-7]-xxx leaks, zero meta-process blocks, and concise non-repetitive engagement wording (state the free confidential initial enquiry and written fee proposal once clearly instead of repeating in every bullet)."
+    ),
 }
 
 
 def get_field_overlay(field_id: str, variant: str) -> str:
-    """Return the exact prompt overlay for (field_id, variant), isolating field-specific rules in field_tailored_v3."""
+    """Return the exact prompt overlay for (field_id, variant), isolating field-specific rules in v3/v4."""
     if variant == "field_tailored_v3":
         return FIELD_OVERLAYS.get(field_id) or FIELD_OVERLAYS["_default"]
+    if variant == "anti_invention_v4":
+        field_ov = FIELD_OVERLAYS.get(field_id) or FIELD_OVERLAYS["_default"]
+        return f"{field_ov}\n\nANTI-INVENTION V4 GUARDRAILS: {PROMPT_VARIANTS['anti_invention_v4']}"
     return PROMPT_VARIANTS[variant]
 
 
@@ -215,8 +261,6 @@ def resolve_template_placeholders(
             return f"the supplied {clean_sub}"
         return "the supplied upstream context"
 
-    resolved = _ROW_PLACEHOLDER_RE.sub(_replace_row, raw)
-
     skeleton_map: dict[str, Any] = {
         "excel_base_brief": br or up.get("L1-000"),
         "overall_site_description": br.get("overall_site_description") or up.get("L1-903"),
@@ -242,7 +286,16 @@ def resolve_template_placeholders(
             return _to_text(val)
         return f"the supplied {key.replace('_', ' ')}"
 
-    return _SKELETON_PLACEHOLDER_RE.sub(_replace_skel, resolved)
+    resolved = raw
+    for _ in range(3):
+        if "{{" not in resolved:
+            break
+        nxt = _ROW_PLACEHOLDER_RE.sub(_replace_row, resolved)
+        nxt = _SKELETON_PLACEHOLDER_RE.sub(_replace_skel, nxt)
+        if nxt == resolved:
+            break
+        resolved = nxt
+    return resolved
 
 
 def _resolve_structure(
@@ -336,9 +389,11 @@ def _build_field_task_prompt(
         )
     elif field_id == "L4-904" and not re.search(r"[£$€]\s*\d", json.dumps(brief, ensure_ascii=False)):
         parts.append(
-            "QUOTE-DRIVEN PRICING RULE: Brief publishes NO prices or hourly rates. Begin immediately with '## '. "
-            "Do NOT output INSUFFICIENT_EVIDENCE; write qualitative scoping methodology, pricing criteria, and comparison tables "
-            "strictly grounded in the brief—zero invented currency amounts, hourly rates, turnaround hours, page-count norms, or fake break-even day arithmetic."
+            "QUOTE-DRIVEN PRICING RULE (OVERRIDES ANY GENERIC NUMERIC ROI / BREAK-EVEN / INSUFFICIENT_EVIDENCE INSTRUCTION ABOVE): "
+            "Brief publishes NO prices, hourly rates, or case metrics. Begin immediately with '## '. "
+            "Do NOT output INSUFFICIENT_EVIDENCE; instead write qualitative scoping methodology, pricing criteria, fee-tier trade-off tables, "
+            "and an unquantified qualitative scoping walkthrough strictly grounded in the brief—zero invented currency amounts, hourly rates, percentages, "
+            "turnaround hours, page-count norms, fabricated scenario timelines, or break-even day arithmetic."
         )
     elif field_id == "L4-907":
         parts.append(
@@ -601,7 +656,7 @@ def run_benchmark(
             brief=brief,
         )
         base_task = _build_field_task_prompt(fid, fdef, brief, upstream=upstream)
-        ctx_subset = _build_field_context(fid, fdef, upstream)
+        ctx_subset = _resolve_structure(_build_field_context(fid, fdef, upstream), upstream, brief)
 
         arms: list[dict[str, Any]] = []
         for model_id in models:

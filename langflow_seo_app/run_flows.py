@@ -23,7 +23,7 @@ from langflow_seo_app.shared.faq_grounder import validate_deep_faqs
 from langflow_seo_app.shared.html5_renderer import render_deliverable
 from langflow_seo_app.shared.html_seo_auditor import audit_html_deliverable
 from langflow_seo_app.shared.llm_client import call_approved_llm
-from langflow_seo_app.shared.routing_policy import get_column_policy
+from langflow_seo_app.shared.routing_policy import resolve_live_column_policy
 from langflow_seo_app.shared.schema_2026 import validate_json_ld_graph
 from langflow_seo_app.shared.text_hygiene import check_l4_part_hygiene, compute_rhythm_metrics
 
@@ -138,14 +138,17 @@ def _exec_column_live_with_hygiene(node_tpl: dict[str, Any], state: dict[str, An
         state["fields"], state["model_used"] = fields, meta
         return state
 
-    pol = get_column_policy(fid)
+    pol = resolve_live_column_policy(fid, use_langfuse=bool(state.get("use_langfuse_prompts", True)))
+    state.setdefault("prompt_sources", {})[fid] = str(pol.get("prompt_source") or "local_json")
     expect_json = str(node_tpl.get("output_type", {}).get("value") or "json").lower() == "json"
     sys_txt = str(node_tpl.get("system_instruction", {}).get("value") or "Follow instructions accurately.")
     base_prompt = str(node_tpl.get("dynamic_prompt", {}).get("value") or "")
-    if pol.get("system_overlay") and pol["system_overlay"] not in sys_txt:
-        sys_txt = f"{sys_txt}\n\n{pol['system_overlay']}".strip()
-    if pol.get("prompt_overlay") and pol["prompt_overlay"] not in base_prompt:
-        base_prompt = f"{base_prompt}\n\n{pol['prompt_overlay']}".strip()
+    sys_overlay = str(pol.get("system_overlay") or "")
+    if sys_overlay and sys_overlay not in sys_txt:
+        sys_txt = f"{sys_txt}\n\n{sys_overlay}".strip()
+    overlay = str(pol.get("prompt_overlay") or "")
+    if overlay and overlay not in base_prompt:
+        base_prompt = f"{base_prompt}\n\n{overlay}".strip()
     prompt_full = _enrich_prompt_for_column(fid, base_prompt, brief, fields)
     ctx_obj = {k: (v[:2400] if isinstance(v, str) else v) for k, v in fields.items() if k in ("L1-000", "L1-901", "L1-903", "L1-905", "L2-101", "L3-901", "L3-902", "L3-904", "L3-905", "L4-301", "L4-302", "L4-303", "L4-901", "L4-902", "L4-903", "L4-904", "L4-905", "L4-906", "L5-901")}
     prompt_with_ctx = f"{prompt_full}\n\nUPSTREAM CONTEXT:\n{json.dumps({'brief': brief, 'fields': ctx_obj}, ensure_ascii=False)}"
@@ -201,7 +204,12 @@ def execute_flow(flow_path: Path, state: dict[str, Any], *, live: bool) -> dict[
                     if hasattr(inst, bk):
                         setattr(inst, bk, bv)
                 res = inst.build_context()
+                use_lf = state.get("use_langfuse_prompts", True)
+                prompt_sources = state.get("prompt_sources")
                 state = dict(res.data)
+                state["use_langfuse_prompts"] = use_lf
+                if prompt_sources is not None:
+                    state["prompt_sources"] = prompt_sources
             elif cls_name == "ColumnLLMNode":
                 state = dict(inst.run_column().data)
             elif cls_name == "ArticleSectionExtractorNode":
@@ -243,9 +251,20 @@ def execute_flow(flow_path: Path, state: dict[str, Any], *, live: bool) -> dict[
     return state
 
 
-def run_all_flows(intake_overrides: dict[str, Any], out_dir: Path, *, live: bool = False) -> dict[str, Any]:
+def run_all_flows(
+    intake_overrides: dict[str, Any],
+    out_dir: Path,
+    *,
+    live: bool = False,
+    use_langfuse_prompts: bool = True,
+) -> dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
-    state: dict[str, Any] = {"intake_overrides": {**intake_overrides, "dry_run": not live}, "dry_run": not live}
+    state: dict[str, Any] = {
+        "intake_overrides": {**intake_overrides, "dry_run": not live},
+        "dry_run": not live,
+        "use_langfuse_prompts": bool(use_langfuse_prompts),
+        "prompt_sources": {},
+    }
     for sp in FLOW_SPECS:
         fpath = FLOWS_DIR / f"{sp['flow_id']}.json"
         print(f"[run_flows] executing {sp['flow_id']} (live={live})...", flush=True)
@@ -285,6 +304,7 @@ def run_all_flows(intake_overrides: dict[str, Any], out_dir: Path, *, live: bool
         "l6_502": l6_502,
         "flow_timings_s": state.get("flow_timings_s") or {},
         "models_used": sorted(set((state.get("model_used") or {}).values())),
+        "prompt_sources": state.get("prompt_sources") or {},
         "out_dir": str(out_dir),
     }
     (out_dir / "run_summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -294,11 +314,12 @@ def run_all_flows(intake_overrides: dict[str, Any], out_dir: Path, *, live: bool
 def main() -> int:
     parser = argparse.ArgumentParser(description="Execute the 10 domain-grouped Langflow SEO flows.")
     parser.add_argument("--live", action="store_true", help="Call live approved LLMs (requires DEEPSEEK_API_KEY etc.).")
+    parser.add_argument("--no-langfuse-prompts", action="store_true", help="Disable live Langfuse prompt fetch and use local JSON policy only.")
     parser.add_argument("--brief-json", default="", help="Optional JSON file containing intake_overrides.")
     parser.add_argument("--output-dir", default=str(Path(__file__).resolve().parent / "output" / "run"))
     args = parser.parse_args()
     intake = json.loads(Path(args.brief_json).read_text(encoding="utf-8")) if args.brief_json else {}
-    summary = run_all_flows(intake, Path(args.output_dir), live=args.live)
+    summary = run_all_flows(intake, Path(args.output_dir), live=args.live, use_langfuse_prompts=not args.no_langfuse_prompts)
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0
 

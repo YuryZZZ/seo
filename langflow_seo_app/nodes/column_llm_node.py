@@ -2,7 +2,10 @@ import base64
 import json
 import os
 import re
+import sys
 import time
+import types
+import urllib.parse
 import urllib.request
 import uuid
 from langflow.custom import Component
@@ -64,9 +67,61 @@ _HGCRA_NO_BOTH_RE = re.compile(
     r"\b(?:not|never|without|no\s+need\s+for|does\s+not\s+require|do\s+not\s+require|need\s+not)\b[^.!?;\n]{0,30}\b(?:both\s+parties|mutual|joint)\b",
     re.IGNORECASE,
 )
-from langflow.custom import Component
-from langflow.io import BoolInput, DataInput, MultilineInput, Output, StrInput
-from langflow.schema import Data
+
+
+def _get_prompt_cache() -> dict[tuple[str, str, str], tuple[float, str]]:
+    mod_name = "_langflow_seo_prompt_cache"
+    mod = sys.modules.get(mod_name)
+    if mod is None:
+        mod = types.ModuleType(mod_name)
+        mod.store = {}
+        sys.modules[mod_name] = mod
+    store = getattr(mod, "store", None)
+    if not isinstance(store, dict):
+        store = {}
+        mod.store = store
+    return store
+
+
+def _fetch_langfuse_prompt(field_id: str, ttl_s: int = 300) -> str:
+    """Best-effort process-level cached fetch of production prompt overlay from Langfuse."""
+    fid = str(field_id or "").strip()
+    host = (os.getenv("LANGFUSE_HOST") or os.getenv("SEO_LANGFUSE_HOST") or "").strip().rstrip("/")
+    pk = (os.getenv("LANGFUSE_PUBLIC_KEY") or os.getenv("SEO_LANGFUSE_PUBLIC_KEY") or "").strip()
+    sk = (os.getenv("LANGFUSE_SECRET_KEY") or os.getenv("SEO_LANGFUSE_SECRET_KEY") or "").strip()
+    if not (fid and host and pk and sk):
+        return ""
+    cache_key = (host, pk, fid)
+    now = time.monotonic()
+    cache = _get_prompt_cache()
+    if ttl_s > 0:
+        hit = cache.get(cache_key)
+        if hit is not None and hit[0] > now:
+            return hit[1]
+    try:
+        auth = base64.b64encode(f"{pk}:{sk}".encode("utf-8")).decode("ascii")
+        prompt_name = fid if fid.startswith("seo-") else f"seo-{fid}"
+        encoded = urllib.parse.quote(prompt_name, safe="")
+        url = f"{host}/api/public/v2/prompts/{encoded}?label=production"
+        req = urllib.request.Request(
+            url,
+            headers={"Authorization": f"Basic {auth}", "Accept": "application/json"},
+            method="GET",
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        raw_prompt = payload.get("prompt") if isinstance(payload, dict) else ""
+        if isinstance(raw_prompt, list):
+            prompt_txt = "\n".join(str(m.get("content") or "") for m in raw_prompt if isinstance(m, dict)).strip()
+        else:
+            prompt_txt = str(raw_prompt or "").strip()
+        if prompt_txt:
+            if ttl_s > 0:
+                cache[cache_key] = (now + ttl_s, prompt_txt)
+            return prompt_txt
+    except Exception:
+        pass
+    return ""
 
 
 class ColumnLLMNode(Component):
@@ -563,7 +618,24 @@ class ColumnLLMNode(Component):
         elif fid == "L4-910":
             extra_rules.append("ZERO NULL PROPERTIES RULE: Never emit null values in JSON-LD; populate datePublished/dateModified and author cleanly.")
 
+        raw_sys = str(self.system_instruction or "")
+        raw_dyn = str(self.dynamic_prompt or "")
+        lf_overlay = _fetch_langfuse_prompt(fid, ttl_s=300) if fid else ""
+        state.setdefault("prompt_sources", {})[fid] = "langfuse" if lf_overlay else "local_node"
+
         prompt_full = f"{dyn_prompt}\n" + "\n".join(extra_rules) + f"\n\nSTRICT BRIEF & UPSTREAM CONTEXT:\n{ctx_snippet}"
+        already_present = bool(
+            lf_overlay
+            and (
+                lf_overlay in raw_sys
+                or lf_overlay in raw_dyn
+                or lf_overlay in sys_inst
+                or lf_overlay in dyn_prompt
+            )
+        )
+        if lf_overlay and not already_present:
+            resolved_overlay = self._resolve_templates(lf_overlay, fields, brief)
+            prompt_full = f"{prompt_full}\n\nLANGFUSE PRODUCTION OVERLAY:\n{resolved_overlay}"
         expect_json = str(self.output_type or "json").lower() == "json"
         max_attempts = 3 if fid in _PART_ORDER or fid in ("L4-301", "L4-302") else 1
         val: object = ""

@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -16,6 +17,20 @@ from langflow_seo_app.shared.llm_client import assert_model_approved
 DEFAULT_MODEL_ID = "deepseek-chat"
 DEFAULT_FALLBACK_MODEL = "deepseek-reasoner"
 DEFAULT_POLICY_PATH = Path(__file__).resolve().parents[1] / "config" / "optimal_routing_policy.json"
+DEFAULT_PROMPT_CACHE_TTL_S = 300
+
+_PROMPT_CACHE: dict[tuple[str, str], tuple[float, dict[str, Any]]] = {}
+_PROMPT_CACHE_LOCK = threading.Lock()
+
+
+def clear_prompt_cache(name: str | None = None) -> None:
+    """Clear cached Langfuse production prompts (all entries, or just those matching `name`)."""
+    with _PROMPT_CACHE_LOCK:
+        if name is None:
+            _PROMPT_CACHE.clear()
+        else:
+            for key in [k for k in _PROMPT_CACHE if k[1] == name]:
+                _PROMPT_CACHE.pop(key, None)
 
 
 def _default_fallback(model_id: str) -> str:
@@ -219,6 +234,7 @@ def push_prompt_to_langfuse(
     timeout_s: int = 15,
 ) -> dict[str, Any]:
     """Push a prompt version to Langfuse `/api/public/v2/prompts` without printing secrets."""
+    clear_prompt_cache(name)
     host, pk, sk = _langfuse_creds()
     if not (host and pk and sk):
         return {"synced": False, "name": name, "reason": "langfuse_creds_missing", "http_status": None}
@@ -265,12 +281,24 @@ def fetch_production_prompt(
     *,
     policy_path: Path | None = None,
     timeout_s: int = 15,
+    use_cache: bool = True,
+    ttl_s: float = DEFAULT_PROMPT_CACHE_TTL_S,
 ) -> dict[str, Any]:
     """Fetch production prompt from Langfuse `/api/public/v2/prompts`, falling back safely to local JSON."""
     host, pk, sk = _langfuse_creds()
     http_status: int | None = None
     reason = "langfuse_creds_missing"
     if host and pk and sk:
+        cache_key = (host, name)
+        if use_cache and ttl_s > 0:
+            with _PROMPT_CACHE_LOCK:
+                cached = _PROMPT_CACHE.get(cache_key)
+                if cached is not None:
+                    expires_at, payload = cached
+                    if time.monotonic() < expires_at:
+                        return {**payload, "labels": list(payload.get("labels") or ["production"])}
+                    _PROMPT_CACHE.pop(cache_key, None)
+
         encoded = urllib.parse.quote(name, safe="")
         url = f"{host}/api/public/v2/prompts/{encoded}?label=production"
         req = urllib.request.Request(
@@ -283,8 +311,8 @@ def fetch_production_prompt(
                 http_status = resp.status
                 data = json.loads(resp.read().decode("utf-8"))
                 prompt_val = data.get("prompt") if isinstance(data, dict) else None
-                if prompt_val:
-                    return {
+                if prompt_val and str(prompt_val).strip():
+                    result = {
                         "found": True,
                         "source": "langfuse",
                         "name": name,
@@ -293,6 +321,13 @@ def fetch_production_prompt(
                         "labels": data.get("labels", ["production"]),
                         "http_status": http_status,
                     }
+                    if use_cache and ttl_s > 0:
+                        with _PROMPT_CACHE_LOCK:
+                            _PROMPT_CACHE[cache_key] = (
+                                time.monotonic() + float(ttl_s),
+                                {**result, "labels": list(result.get("labels") or ["production"])},
+                            )
+                    return result
                 reason = "langfuse_empty_prompt"
         except urllib.error.HTTPError as exc:
             http_status = exc.code
@@ -329,3 +364,46 @@ def fetch_production_prompt(
         "http_status": http_status,
         "fallback_reason": reason,
     }
+
+
+def resolve_live_column_policy(
+    field_id: str,
+    *,
+    use_langfuse: bool = True,
+    policy_path: Path | None = None,
+    ttl_s: float = DEFAULT_PROMPT_CACHE_TTL_S,
+) -> dict[str, Any]:
+    """Resolve column policy with optional cached Langfuse production prompt overlay override."""
+    base = dict(get_column_policy(field_id, path=policy_path))
+    if not use_langfuse:
+        base["prompt_source"] = "local_json"
+        base["fallback_reason"] = "langfuse_disabled"
+        return base
+
+    host, pk, sk = _langfuse_creds()
+    if not (host and pk and sk):
+        base["prompt_source"] = "local_json"
+        base["fallback_reason"] = "langfuse_creds_missing"
+        return base
+
+    try:
+        lf_res = fetch_production_prompt(
+            f"seo-{field_id}",
+            policy_path=policy_path,
+            use_cache=True,
+            ttl_s=ttl_s,
+        )
+    except Exception as exc:
+        base["prompt_source"] = "local_json"
+        base["fallback_reason"] = f"{type(exc).__name__}: {exc}"
+        return base
+
+    if isinstance(lf_res, dict) and lf_res.get("source") == "langfuse" and str(lf_res.get("prompt") or "").strip():
+        base["prompt_overlay"] = str(lf_res["prompt"])
+        base["prompt_source"] = "langfuse"
+        base["langfuse_prompt_version"] = lf_res.get("version")
+        return base
+
+    base["prompt_source"] = "local_json"
+    base["fallback_reason"] = str((lf_res or {}).get("fallback_reason") or "langfuse_unavailable")
+    return base
