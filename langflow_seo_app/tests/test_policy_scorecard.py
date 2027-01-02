@@ -4,6 +4,8 @@ from __future__ import annotations
 import base64
 import io
 import json
+import os
+import subprocess
 import sys
 import urllib.error
 from pathlib import Path
@@ -312,6 +314,10 @@ def test_check_langfuse_missing_credentials_graceful(
     def _boom(*args: Any, **kwargs: Any) -> Any:
         raise AssertionError("HTTP call must not be made without credentials")
 
+    def _no_gcloud(*args: Any, **kwargs: Any) -> Any:
+        raise FileNotFoundError("gcloud not installed")
+
+    monkeypatch.setattr("subprocess.check_output", _no_gcloud)
     monkeypatch.setattr("urllib.request.urlopen", _boom)
 
     rc = ps.main(["--policy", str(policy_path), "--flows-dir", str(flows_dir), "--check-langfuse", "--json"])
@@ -391,4 +397,216 @@ def test_check_langfuse_http_200_404_500_and_zero_secret_leakage(
         assert pk not in text
         assert sk not in text
         assert b64_token not in text
+        assert "Authorization" not in text
+
+
+def test_check_langfuse_secret_manager_auto_hydration(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _clear_langfuse_env(monkeypatch)
+    flows_dir = tmp_path / "flows"
+    _write_synthetic_flows(flows_dir)
+    policy_path = tmp_path / "policy.json"
+    _write_synthetic_policy(policy_path)
+
+    fake_host = "https://sm-langfuse.example.test/"
+    fake_pk = "pk-lf-sm-public-111"
+    fake_sk = "sk-lf-sm-secret-222"
+    secret_values = {
+        "SEO_LANGFUSE_HOST": fake_host + "\n",
+        "SEO_LANGFUSE_PUBLIC_KEY": fake_pk + "\n",
+        "SEO_LANGFUSE_SECRET_KEY": fake_sk + "\n",
+    }
+    gcloud_calls: list[tuple[list[str], dict[str, Any]]] = []
+
+    monkeypatch.setattr("shutil.which", lambda name: r"C:\SDK\gcloud.cmd" if name == "gcloud.cmd" else None)
+
+    def _fake_check_output(cmd: list[str], **kwargs: Any) -> str:
+        gcloud_calls.append((list(cmd), dict(kwargs)))
+        for arg in cmd:
+            if arg.startswith("--secret="):
+                secret_name = arg.split("=", 1)[1]
+                return secret_values[secret_name]
+        raise AssertionError(f"Unexpected gcloud args: {cmd}")
+
+    expected_auth = "Basic " + base64.b64encode(f"{fake_pk}:{fake_sk}".encode("utf-8")).decode("ascii")
+    seen_requests: list[tuple[str, str | None]] = []
+
+    def _fake_urlopen(req: Any, timeout: int = 10) -> _FakeHTTPResponse:
+        seen_requests.append((req.full_url, req.headers.get("Authorization")))
+        return _FakeHTTPResponse(200, {"name": "prompt", "version": 7, "prompt": "Prod prompt"})
+
+    monkeypatch.setattr("subprocess.check_output", _fake_check_output)
+    monkeypatch.setattr("urllib.request.urlopen", _fake_urlopen)
+
+    rc_json = ps.main(["--policy", str(policy_path), "--flows-dir", str(flows_dir), "--check-langfuse", "--json"])
+    json_out = capsys.readouterr().out
+    assert rc_json == 0
+
+    rc_md = ps.main(["--policy", str(policy_path), "--flows-dir", str(flows_dir), "--check-langfuse"])
+    md_out = capsys.readouterr().out
+    assert rc_md == 0
+
+    # Verify gcloud calls, project, attribution env var, and in-memory-only behavior
+    assert len(gcloud_calls) == 6  # 3 secrets per invocation x 2 invocations
+    for cmd, kwargs in gcloud_calls:
+        assert cmd[0] == r"C:\SDK\gcloud.cmd"
+        assert cmd[1:5] == ["secrets", "versions", "access", "latest"]
+        assert "--project=leadenrich-a2b9d" in cmd
+        assert "--quiet" in cmd
+        assert kwargs.get("text") is True
+        assert kwargs.get("stderr") == subprocess.DEVNULL
+        assert (
+            kwargs["env"]["CLOUDSDK_METRICS_REQUEST_ATTRIBUTION"]
+            == "agent-skills/1.0 (skill:gcloud; plugin:google-cloud-developer)"
+        )
+
+    assert [u for u, _ in seen_requests[:3]] == [
+        "https://sm-langfuse.example.test/api/public/v2/prompts/seo-L1-905?label=production",
+        "https://sm-langfuse.example.test/api/public/v2/prompts/seo-L4-301?label=production",
+        "https://sm-langfuse.example.test/api/public/v2/prompts/seo-L4-302?label=production",
+    ]
+    assert all(auth == expected_auth for _, auth in seen_requests)
+
+    # Secrets must stay in-memory only and never mutate os.environ
+    for env_key in ("SEO_LANGFUSE_HOST", "SEO_LANGFUSE_PUBLIC_KEY", "SEO_LANGFUSE_SECRET_KEY"):
+        assert env_key not in os.environ
+
+    data = json.loads(json_out)
+    lf = data["langfuse_sync"]
+    assert lf["status"] == "ok"
+    assert lf["checked_count"] == 3
+    assert lf["synced_count"] == 3
+    assert lf["missing_count"] == 0
+    assert lf["error_count"] == 0
+
+    b64_token = base64.b64encode(f"{fake_pk}:{fake_sk}".encode("utf-8")).decode("ascii")
+    for text in (json_out, md_out, json.dumps(data)):
+        assert fake_pk not in text
+        assert fake_sk not in text
+        assert b64_token not in text
+        assert "Authorization" not in text
+
+
+def test_check_langfuse_skips_gcloud_when_env_vars_set(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _clear_langfuse_env(monkeypatch)
+    monkeypatch.setenv("SEO_LANGFUSE_HOST", "https://env-langfuse.example.test")
+    monkeypatch.setenv("SEO_LANGFUSE_PUBLIC_KEY", "pk-lf-env-123")
+    monkeypatch.setenv("SEO_LANGFUSE_SECRET_KEY", "sk-lf-env-456")
+
+    flows_dir = tmp_path / "flows"
+    _write_synthetic_flows(flows_dir)
+    policy_path = tmp_path / "policy.json"
+    _write_synthetic_policy(policy_path)
+
+    def _no_gcloud(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("gcloud must not be called when env vars are already set")
+
+    monkeypatch.setattr("subprocess.check_output", _no_gcloud)
+    monkeypatch.setattr(
+        "urllib.request.urlopen",
+        lambda req, timeout=10: _FakeHTTPResponse(200, {"version": 2, "prompt": "ok"}),
+    )
+
+    sc = ps.build_scorecard(policy_path=policy_path, flows_dir=flows_dir, check_langfuse=True)
+    assert sc["langfuse_sync"]["status"] == "ok"
+    assert sc["langfuse_sync"]["synced_count"] == 3
+
+
+def test_check_langfuse_no_secret_manager_skips_gcloud(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _clear_langfuse_env(monkeypatch)
+    flows_dir = tmp_path / "flows"
+    _write_synthetic_flows(flows_dir)
+    policy_path = tmp_path / "policy.json"
+    _write_synthetic_policy(policy_path)
+
+    def _no_gcloud(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("gcloud must not be called when --no-secret-manager is set")
+
+    def _no_http(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("HTTP call must not be made without credentials")
+
+    monkeypatch.setattr("subprocess.check_output", _no_gcloud)
+    monkeypatch.setattr("urllib.request.urlopen", _no_http)
+
+    rc = ps.main(
+        [
+            "--policy",
+            str(policy_path),
+            "--flows-dir",
+            str(flows_dir),
+            "--check-langfuse",
+            "--no-secret-manager",
+            "--json",
+        ]
+    )
+    assert rc == 0
+    cli_data = json.loads(capsys.readouterr().out)
+    assert cli_data["langfuse_sync"]["status"] == "skipped_no_credentials"
+
+    sc = ps.build_scorecard(
+        policy_path=policy_path,
+        flows_dir=flows_dir,
+        check_langfuse=True,
+        allow_secret_manager=False,
+    )
+    assert sc["langfuse_sync"]["status"] == "skipped_no_credentials"
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        FileNotFoundError("gcloud not found"),
+        subprocess.CalledProcessError(1, "gcloud", output="sensitive-stderr-token"),
+    ],
+)
+def test_check_langfuse_gcloud_errors_fallback_gracefully(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    exc: Exception,
+) -> None:
+    _clear_langfuse_env(monkeypatch)
+    flows_dir = tmp_path / "flows"
+    _write_synthetic_flows(flows_dir)
+    policy_path = tmp_path / "policy.json"
+    _write_synthetic_policy(policy_path)
+
+    def _fail_gcloud(*args: Any, **kwargs: Any) -> Any:
+        raise exc
+
+    def _no_http(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("HTTP call must not be made when gcloud fails")
+
+    monkeypatch.setattr("subprocess.check_output", _fail_gcloud)
+    monkeypatch.setattr("urllib.request.urlopen", _no_http)
+
+    rc_json = ps.main(["--policy", str(policy_path), "--flows-dir", str(flows_dir), "--check-langfuse", "--json"])
+    json_out = capsys.readouterr().out
+    assert rc_json == 0
+
+    rc_md = ps.main(["--policy", str(policy_path), "--flows-dir", str(flows_dir), "--check-langfuse"])
+    md_out = capsys.readouterr().out
+    assert rc_md == 0
+
+    data = json.loads(json_out)
+    assert data["langfuse_sync"] == {
+        "status": "skipped_no_credentials",
+        "checked_count": 0,
+        "synced_count": 0,
+        "missing_count": 0,
+        "error_count": 0,
+        "fields": {},
+    }
+    for text in (json_out, md_out):
+        assert "sensitive-stderr-token" not in text
         assert "Authorization" not in text

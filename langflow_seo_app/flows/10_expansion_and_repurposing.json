@@ -392,7 +392,7 @@
                 "multiline": true,
                 "name": "dynamic_prompt",
                 "display_name": "Dynamic Prompt Template",
-                "value": "Create topic-cluster spoke expansion plan from fan-out lattice {{row.L2-902.query_fan_out_lattice}}, link graph {{row.L3-903.internal_linking_graph_plan}}, and grounded FAQs {{row.L4-907.faq_human_ux_section}} under {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}.\n\nDynamic Site & Page Context Skeleton:\n  - Overall Site Description: {{overall_site_description}}\n  - Page Archetype: {{content_type_profile}}\n  - Main Keyword: {{keyword}}\n  - Topics & Desired Outcome: {{page_topics_and_outcome}}\n  - Target Market / Location: {{location}}\n  - LLM Site-DNA & Prompt Adaptation: {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+                "value": "Create topic-cluster spoke expansion plan from fan-out lattice {{row.L2-902.query_fan_out_lattice}}, link graph {{row.L3-903.internal_linking_graph_plan}}, and grounded FAQs {{row.L4-907.faq_human_ux_section}} under {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}.\n\nDynamic Site & Page Context Skeleton:\n  - Overall Site Description: {{overall_site_description}}\n  - Page Archetype: {{content_type_profile}}\n  - Main Keyword: {{keyword}}\n  - Topics & Desired Outcome: {{page_topics_and_outcome}}\n  - Target Market / Location: {{location}}\n  - LLM Site-DNA & Prompt Adaptation: {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}\n\nReturn ONE valid JSON object matching the topic_cluster_spoke_expansion_plan schema with required keys summary (string) and items (non-empty array of non-cannibalizing hub-and-spoke follow-up page plans with clean relative /slug-path URLs, target sub-query, intent boundary vs hub, and reciprocal internal link anchor_text), plus confidence (0..1). Ground every spoke topic, slug, and reciprocal link strictly in the fan-out lattice, internal linking graph, grounded FAQs, Site-DNA, and brief (expanding JCT 2016/2024 and HGCRA 1996 subtopics, quote-driven Tier 1-3 scoping, and free confidential initial enquiry flow under the advisory-only boundary). Use positive-scoping only (reference ONLY services, contract forms, and statutes present in the brief without echoing excluded contract-form terms or upstream exclusion notes), emit zero external URLs, zero invented traffic/search volumes, prices, hourly rates, turnaround hours, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized.",
                 "input_types": [
                   "Message"
                 ],
@@ -609,7 +609,7 @@
                 "multiline": true,
                 "name": "dynamic_prompt",
                 "display_name": "Dynamic Prompt Template",
-                "value": "Build content freshness and decay schedule using update window {{row.L1-902.google_update_window_tag}}, GenAI surface posture {{row.L2-901.gsc_genai_surface_metrics}}, publish manifest {{row.L6-502.unified_publish_manifest}}, and {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}.\n\nDynamic Site & Page Context Skeleton:\n  - Overall Site Description: {{overall_site_description}}\n  - Page Archetype: {{content_type_profile}}\n  - Main Keyword: {{keyword}}\n  - Topics & Desired Outcome: {{page_topics_and_outcome}}\n  - Target Market / Location: {{location}}\n  - LLM Site-DNA & Prompt Adaptation: {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+                "value": "Build content freshness and decay schedule using update window {{row.L1-902.google_update_window_tag}}, GenAI surface posture {{row.L2-901.gsc_genai_surface_metrics}}, publish manifest {{row.L6-502.unified_publish_manifest}}, and {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}.\n\nDynamic Site & Page Context Skeleton:\n  - Overall Site Description: {{overall_site_description}}\n  - Page Archetype: {{content_type_profile}}\n  - Main Keyword: {{keyword}}\n  - Topics & Desired Outcome: {{page_topics_and_outcome}}\n  - Target Market / Location: {{location}}\n  - LLM Site-DNA & Prompt Adaptation: {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}\n\nReturn ONE valid JSON object matching the content_freshness_and_decay_schedule schema with required keys summary (string) and items (non-empty array of update-window-safe freshness milestones, telemetry review cadences, and decay-prevention triggers), plus confidence (0..1). Respect the brief and upstream update-window posture (suppressing reactive rewrites during active Google core rollouts) and govern refresh checks around statutory/contract updates, SERP intent alignment, schema/FAQ integrity, and publish-gate readiness without echoing raw upstream gate error codes or excluded contract-form terms. Where first-party analytics baselines are absent from the brief, define qualitative review triggers without inventing GSC drop percentages, traffic numbers, prices, hourly rates, or turnaround hours. Use positive-scoping only, emit zero unresolved double-brace placeholders or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized.",
                 "input_types": [
                   "Message"
                 ],
@@ -781,7 +781,7 @@
                 "multiline": false,
                 "name": "model_name",
                 "display_name": "Approved Primary Model",
-                "value": "deepseek-chat",
+                "value": "deepseek-reasoner",
                 "input_types": [
                   "Message"
                 ],
@@ -796,7 +796,7 @@
                 "multiline": false,
                 "name": "fallback_model",
                 "display_name": "Approved Fallback Model",
-                "value": "deepseek-reasoner",
+                "value": "deepseek-chat",
                 "input_types": [
                   "Message"
                 ],
@@ -826,7 +826,7 @@
                 "multiline": true,
                 "name": "dynamic_prompt",
                 "display_name": "Dynamic Prompt Template",
-                "value": "Produce Langfuse & CRO A/B experiment plan for {{row.L4-301.seo_meta_title}} using quality report {{row.L6-501.editorial_and_factual_quality_report}}, publish manifest {{row.L6-502.unified_publish_manifest}}, and {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}.\n\nDynamic Site & Page Context Skeleton:\n  - Overall Site Description: {{overall_site_description}}\n  - Page Archetype: {{content_type_profile}}\n  - Main Keyword: {{keyword}}\n  - Topics & Desired Outcome: {{page_topics_and_outcome}}\n  - Target Market / Location: {{location}}\n  - LLM Site-DNA & Prompt Adaptation: {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+                "value": "Produce Langfuse & CRO A/B experiment plan for {{row.L4-301.seo_meta_title}} using quality report {{row.L6-501.editorial_and_factual_quality_report}}, publish manifest {{row.L6-502.unified_publish_manifest}}, and {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}.\n\nDynamic Site & Page Context Skeleton:\n  - Overall Site Description: {{overall_site_description}}\n  - Page Archetype: {{content_type_profile}}\n  - Main Keyword: {{keyword}}\n  - Topics & Desired Outcome: {{page_topics_and_outcome}}\n  - Target Market / Location: {{location}}\n  - LLM Site-DNA & Prompt Adaptation: {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}\n\nReturn ONE valid JSON object matching the langfuse_experiment_and_ab_test_plan schema with required keys summary (string) and items (non-empty array of segmented A/B CRO and Langfuse prompt/routing experiment hypotheses covering SEO title/CTR, hero/CTA clarity, desktop vs mobile enquiry-flow variants, and Langfuse quality-gate feedback metrics), plus confidence (0..1). Ground every hypothesis and test copy variant strictly in the brief's real positioning (JCT 2016/2024 and HGCRA 1996 advisory/drafting support, free confidential initial enquiry and written fee proposal before paid work, Tier 1-3 quote-driven scoping, advisory-only boundary, SEO title <= 60 chars). Use positive-scoping only (reference ONLY services, contract forms, and statutes present in the brief; NEVER echo excluded contract-form terms or raw upstream audit failure strings). Emit zero invented historical conversion rates, sample sizes, p-values, prices, hourly rates, turnaround hours, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized.",
                 "input_types": [
                   "Message"
                 ],

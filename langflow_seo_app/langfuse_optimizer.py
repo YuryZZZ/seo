@@ -164,10 +164,13 @@ FIELD_OVERLAYS: dict[str, str] = {
     ),
     "L2-901": (
         "Return ONE valid JSON object matching the gsc_genai_surface_metrics schema with required keys summary (string) and items (non-empty array of query-group posture objects), "
-        "plus query_groups (array of strings), ai_impression_share_posture (string), ctr_risk_notes (string), and confidence (0..1). "
-        "Summarize link-bearing AI Overview and AI Mode visibility posture vs commodity CTR absorption risk and non-commodity opportunity without counting unlinked mentions. "
-        "Where first-party Search Console metrics are absent from the brief, explicitly mark those metric fields with INSUFFICIENT_DATA: <reason>—never invent or estimate impressions, clicks, CTR percentages, search volumes, rankings, prices, hourly rates, or turnaround hours. "
-        "Reference ONLY services, contract forms, and statutes present in the brief (never introduce excluded contract forms), emit zero unresolved double-brace placeholders or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized."
+        "plus query_groups (non-empty array of brief-grounded query cluster strings), ai_impression_share_posture (string), ctr_risk_notes (string), and confidence (0..1). "
+        "Provide substantive UK practitioner strategy in summary, query_groups, items, ai_impression_share_posture, and ctr_risk_notes: map concrete query clusters grounded in the brief's services, contract forms, and statutes, "
+        "contrast commodity informational AI Overview CTR absorption risk against non-commodity commercial advisory opportunity (free confidential initial enquiry and written fee proposal before paid work; advisory-only boundary), "
+        "and exclude unlinked mentions from link-bearing visibility counts. Mark ONLY missing first-party numeric Search Console fields (impressions, clicks, ctr, position) as INSUFFICIENT_DATA: no first-party Search Console export supplied—"
+        "never replace strategic summary, query_groups, or CTR-risk prose with INSUFFICIENT_DATA, and never invent or estimate impressions, clicks, CTR percentages, search volumes, rankings, prices, hourly rates, or turnaround hours. "
+        "Use positive-scoping only (reference ONLY services, contract forms, and statutes present in the brief without echoing excluded contract-form terms), emit zero unresolved double-brace placeholders, zero meta-process references, and zero internal field IDs (L[1-7]-xxx), "
+        "and write crisp UK practitioner prose with UK and brief domain acronyms capitalized."
     ),
     "L2-902": (
         "Return ONE valid JSON object matching the query_fan_out_lattice schema with required keys summary (1-sentence string), sub_queries (array of at least 5 distinct secondary/tertiary query strings), "
@@ -184,11 +187,13 @@ FIELD_OVERLAYS: dict[str, str] = {
         "emit zero unresolved double-brace placeholders or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized."
     ),
     "L2-904": (
-        "Return ONE valid JSON object matching the device_segmented_cro_baseline schema with required keys summary (string) and items (non-empty array of unblended device-segmented CRO baseline objects), "
+        "Return ONE valid JSON object matching the device_segmented_cro_baseline schema with required keys summary (string) and items (non-empty array of 3-4 concise unblended desktop vs mobile CRO baseline objects), "
         "plus desktop_cvr_benchmark_pct ('4.5%-5.0%'), mobile_cvr_benchmark_pct ('2.0%-2.5%'), top_quartile_cvr_pct ('2.9%-4.1%+'), and confidence (0..1). "
-        "Keep desktop and mobile CVR baselines strictly separated (never blend device rates) and ground mobile-lift and enquiry friction levers in the page archetype and the brief's real conversion event "
-        "(free confidential initial enquiry and written fee proposal before any paid work). Reference ONLY services, contract forms, and statutes present in the brief (never introduce excluded contract forms), "
-        "never invent proprietary site analytics, conversion counts, prices, hourly rates, or turnaround hours beyond the stated benchmark ranges, emit zero unresolved double-brace placeholders or internal field IDs (L[1-7]-xxx), and capitalize UK and brief domain acronyms."
+        "In summary, state ONCE concisely that 4.5%-5.0% (desktop) and 2.0%-2.5% (mobile) are external B2B service-page reference bands (distinct from the 2.9%-4.1%+ cross-sector commerce reference band) and that no first-party site analytics are published; "
+        "never invent extra lift percentages, conversion counts, prices, hourly rates, or turnaround hours. "
+        "Write in natural, persuasive UK commercial prose for a main service and pricing page—NEVER echo pipeline jargon ('landing_page_sales', 'the brief', 'archetype', 'Site-DNA'), NEVER invent extra deliverable names, "
+        "and state the free confidential initial enquiry, written fee proposal before paid work, Tier 1-3 scoping, and advisory-only boundary ONCE cleanly without repeating them across every item. "
+        "Use positive-scoping only (reference ONLY JCT 2016/2024 and HGCRA 1996 services present in the brief without echoing excluded contract-form terms), emit zero unresolved double-brace placeholders or internal field IDs (L[1-7]-xxx), and capitalize UK and brief domain acronyms."
     ),
     "L3-901": (
         "Return ONE valid JSON object matching the master_outline_multipart schema with required keys summary (string) and items (non-empty array mapping Parts 01-06 with H2/H3/H4 hierarchy and word-count budgets aligned to the archetype), "
@@ -230,11 +235,71 @@ FIELD_OVERLAYS: dict[str, str] = {
         "Align visual tone, subject matter, and colour discipline strictly to the brand and site context in the brief without inventing credentials, prices, claims, turnaround times, "
         "unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx). Write in crisp UK practitioner prose and capitalize UK."
     ),
+    "L5-902": (
+        "Return ONE valid JSON object matching the hero_image_prompt_pro schema with required keys summary (string) and items (non-empty array covering 16:9, 1:1, and 4:5 aspect-ratio variants with subject, action, setting, camera/lens, lighting rig, rule-of-thirds composition, and colour grading), "
+        "plus negative_prompt (string), width (integer >= 1024), height (integer >= 1024), alt_text (string), filename_slug (lowercase hyphenated slug), and confidence (0..1). "
+        "Align every visual cue strictly to the brief's UK commercial context, Site-DNA, and brand art direction (document-led site-office/commercial scenes; zero courtroom/gavel clichés, zero garbled text/watermarks, zero fabricated image URLs). "
+        "Use positive-scoping only (reference ONLY services and contract forms present in the brief without echoing excluded contract-form terms or negative exclusions into prompts or negative_prompt), "
+        "emit zero invented prices, hourly rates, statistics, turnaround hours, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized."
+    ),
+    "L5-903": (
+        "Return ONE valid JSON object matching the editorial_illustration_prompts schema with required keys summary (string) and items (array of 5-6 custom editorial illustration prompts mapped 1:1 to major article parts with visual metaphor, foreground/background layers, style tokens, aspect ratio, caption, and descriptive alt_text), "
+        "plus negative_prompt (string), width (integer >= 500), height (integer >= 500), and confidence (0..1). "
+        "Lock style tokens and palette strictly to the brand art direction, outline/draft plan, and brief (zero fabricated image URLs, zero courtroom/gavel clichés, zero garbled text). "
+        "Use positive-scoping only (reference ONLY services and contract forms present in the brief without echoing excluded contract-form terms or negative exclusions into prompts or negative_prompt), "
+        "emit zero invented prices, hourly rates, statistics, turnaround hours, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized."
+    ),
+    "L5-904": (
+        "Return ONE valid JSON object matching the infographic_data_viz_spec schema with required keys summary (string) and items (non-empty array of infographic/diagram specs with chart_type, verified qualitative series/labels, annotation callouts, visual hierarchy prompt, responsive mobile layout, and accessible long-desc alt_text), "
+        "plus negative_prompt (string), width (integer >= 500), height (integer >= 500), and confidence (0..1). "
+        "Because the brief is quote-driven with no published prices or empirical ROI series, ground all diagrams strictly in verified qualitative structures from Part 04 (free confidential initial enquiry -> written fee proposal -> Tier 1-3 fee comparison matrix and statutory framework workflow) without inventing prices, hourly rates, percentages, turnaround hours, or fabricated URLs. "
+        "Use positive-scoping only (reference ONLY services, contract forms, and statutes present in the brief without echoing excluded contract-form terms into specs or negative_prompt), "
+        "emit zero unresolved double-brace placeholders or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized."
+    ),
+    "L5-905": (
+        "Return ONE valid JSON object matching the pdp_narrative_gallery_prompts schema with required keys summary (string) and items (array of exactly 4 CRO narrative gallery shots: (1) core utility, (2) real-world scale/context, (3) durability/fear-reversal proof, (4) close-up craftsmanship/specs), "
+        "plus negative_prompt (string), width (integer >= 500), height (integer >= 500), and confidence (0..1). "
+        "Ground every shot strictly in the conversion offer stack, brand art direction, Site-DNA, and brief (document-led commercial review packs, Tier 1-3 quote-driven scoping clarity, free confidential initial enquiry and written fee proposal before paid work, advisory-only boundary; zero fabricated image URLs). "
+        "Use positive-scoping only (reference ONLY services and contract forms present in the brief without echoing excluded contract-form terms into prompts or negative_prompt), "
+        "emit zero invented prices, hourly rates, turnaround hours, statistics, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized."
+    ),
+    "L5-906": (
+        "Return ONE valid JSON object matching the social_thumbnail_variants schema with required keys summary (string) and items (array of at least 5 distinct non-clickbait thumbnail hook variants for YouTube, Discover, and social creative-led retrieval with distinct composition, emotion, visual contrast, and zero clickbait deception), "
+        "plus negative_prompt (string), width (integer >= 500), height (integer >= 500), and confidence (0..1). "
+        "Ground every hook strictly in the brief, Part 06 CTA/synthesis, brand art direction, and advisory-only boundary (zero sensationalism, zero guaranteed outcomes, zero fabricated image URLs). "
+        "Use positive-scoping only (reference ONLY services and contract forms present in the brief without echoing excluded contract-form terms into prompts or negative_prompt), "
+        "emit zero invented prices, hourly rates, turnaround hours, statistics, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized."
+    ),
+    "L6-904": (
+        "Return ONE valid JSON object matching the pmax_governance_config schema with required keys summary (string) and items (non-empty array of PMax and AI Max paid media governance directives covering campaign priority rules, asset governance, and brand-safe AI Max exclusions), "
+        "plus generate_image_extraction ('OPTED_OUT'), exclude_first_party_customers (true), and confidence (0..1). "
+        "Ground every directive strictly in the brief's services, quote-driven Tier 1-3 commercial positioning, free confidential initial enquiry flow, and advisory-only boundary (zero outcome guarantees). "
+        "Use positive-scoping only: reference ONLY services, contract forms, and statutes present in the brief, and focus AI Max negative-keyword governance on off-intent commercial exclusions (e.g., DIY/residential queries, recruitment/jobs, free-template seekers, unrelated legal/court litigation) while NEVER echoing excluded construction contract-form terms or raw upstream exclusion lists. "
+        "Emit zero invented ad budgets, CPC/ROAS figures, prices, hourly rates, turnaround hours, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized."
+    ),
     "L7-601": (
         "Return ONE valid JSON object matching the omnichannel_distribution_pack schema with required keys summary (string) and items (non-empty array of channel-tagged assets covering newsletter blurbs, social carousel slides, executive summary posts, and short-form hook pairings), "
         "plus confidence (0..1). Repurpose strictly from verified facts, services, and scope present in the brief and upstream copy without introducing excluded frameworks, "
         "invented prices, rates, statistics, turnaround hours, or guaranteed outcomes. Keep engagement wording natural (free confidential initial enquiry and written fee proposal before paid work) "
         "in crisp UK practitioner tone, emit zero AI clichés, zero unresolved double-brace placeholders, and zero internal field IDs (L[1-7]-xxx), and capitalize UK and domain acronyms from the brief."
+    ),
+    "L7-604": (
+        "Return ONE valid JSON object matching the topic_cluster_spoke_expansion_plan schema with required keys summary (string) and items (non-empty array of non-cannibalizing hub-and-spoke follow-up page plans with clean relative /slug-path URLs, target sub-query, intent boundary vs hub, and reciprocal internal link anchor_text), "
+        "plus confidence (0..1). Ground every spoke topic, slug, and reciprocal link strictly in the fan-out lattice, internal linking graph, grounded FAQs, Site-DNA, and brief (expanding JCT 2016/2024 and HGCRA 1996 subtopics, quote-driven Tier 1-3 scoping, and free confidential initial enquiry flow under the advisory-only boundary). "
+        "Use positive-scoping only (reference ONLY services, contract forms, and statutes present in the brief without echoing excluded contract-form terms or upstream exclusion notes), "
+        "emit zero external URLs, zero invented traffic/search volumes, prices, hourly rates, turnaround hours, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized."
+    ),
+    "L7-608": (
+        "Return ONE valid JSON object matching the content_freshness_and_decay_schedule schema with required keys summary (string) and items (non-empty array of update-window-safe freshness milestones, telemetry review cadences, and decay-prevention triggers), "
+        "plus confidence (0..1). Respect the brief and upstream update-window posture (suppressing reactive rewrites during active Google core rollouts) and govern refresh checks around statutory/contract updates, SERP intent alignment, schema/FAQ integrity, and publish-gate readiness without echoing raw upstream gate error codes or excluded contract-form terms. "
+        "Where first-party analytics baselines are absent from the brief, define qualitative review triggers without inventing GSC drop percentages, traffic numbers, prices, hourly rates, or turnaround hours. "
+        "Use positive-scoping only, emit zero unresolved double-brace placeholders or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized."
+    ),
+    "L7-612": (
+        "Return ONE valid JSON object matching the langfuse_experiment_and_ab_test_plan schema with required keys summary (string) and items (non-empty array of segmented A/B CRO and Langfuse prompt/routing experiment hypotheses covering SEO title/CTR, hero/CTA clarity, desktop vs mobile enquiry-flow variants, and Langfuse quality-gate feedback metrics), "
+        "plus confidence (0..1). Ground every hypothesis and test copy variant strictly in the brief's real positioning (JCT 2016/2024 and HGCRA 1996 advisory/drafting support, free confidential initial enquiry and written fee proposal before paid work, Tier 1-3 quote-driven scoping, advisory-only boundary, SEO title <= 60 chars). "
+        "Use positive-scoping only (reference ONLY services, contract forms, and statutes present in the brief; NEVER echo excluded contract-form terms or raw upstream audit failure strings). "
+        "Emit zero invented historical conversion rates, sample sizes, p-values, prices, hourly rates, turnaround hours, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized."
     ),
     "_default": (
         "Provide concise, grounded output strictly scoped to the supplied brief and upstream context. "

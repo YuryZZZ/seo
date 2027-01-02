@@ -724,3 +724,40 @@ def test_cycle5_eight_overlays_present_and_isolated() -> None:
     assert "min_product_image_px" in opt.FIELD_OVERLAYS["L4-911"]
 
 
+def test_cycle6_nine_overlays_present_and_isolated() -> None:
+    import langflow_seo_app.langfuse_optimizer as opt
+
+    target_fields = (
+        "L5-902", "L5-903", "L5-904", "L5-905", "L5-906",
+        "L6-904", "L7-604", "L7-608", "L7-612",
+    )
+    for fid in target_fields:
+        assert fid in opt.FIELD_OVERLAYS
+        ov = opt.get_field_overlay(fid, "field_tailored_v3")
+        assert ov == opt.FIELD_OVERLAYS[fid]
+        assert ov != opt.FIELD_OVERLAYS["_default"]
+        assert "json" in ov.lower()
+        assert "double-brace" in ov.lower() or "{{" not in ov
+        # No cross-field rule soup from FAQs, SEO title length, or HGCRA timetable clauses
+        assert "EXACTLY 10" not in ov
+        assert "SEO FAQs" not in ov
+        assert "s.108(2)(d)" not in ov
+        assert "45 and 60" not in ov
+        # Positive-scoping only: no off-scope NEC term leakage
+        assert "NEC" not in ov
+
+    assert "hero_image_prompt_pro" in opt.FIELD_OVERLAYS["L5-902"]
+    assert "filename_slug" in opt.FIELD_OVERLAYS["L5-902"]
+    assert "editorial_illustration_prompts" in opt.FIELD_OVERLAYS["L5-903"]
+    assert "5-6" in opt.FIELD_OVERLAYS["L5-903"]
+    assert "infographic_data_viz_spec" in opt.FIELD_OVERLAYS["L5-904"]
+    assert "pdp_narrative_gallery_prompts" in opt.FIELD_OVERLAYS["L5-905"]
+    assert "social_thumbnail_variants" in opt.FIELD_OVERLAYS["L5-906"]
+    assert "pmax_governance_config" in opt.FIELD_OVERLAYS["L6-904"]
+    assert "OPTED_OUT" in opt.FIELD_OVERLAYS["L6-904"]
+    assert "topic_cluster_spoke_expansion_plan" in opt.FIELD_OVERLAYS["L7-604"]
+    assert "content_freshness_and_decay_schedule" in opt.FIELD_OVERLAYS["L7-608"]
+    assert "langfuse_experiment_and_ab_test_plan" in opt.FIELD_OVERLAYS["L7-612"]
+
+
+

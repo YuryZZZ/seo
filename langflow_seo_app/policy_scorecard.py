@@ -6,6 +6,8 @@ import argparse
 import base64
 import json
 import os
+import shutil
+import subprocess
 import sys
 import urllib.error
 import urllib.parse
@@ -17,6 +19,8 @@ APP_DIR = Path(__file__).resolve().parent
 DEFAULT_POLICY_PATH = APP_DIR / "config" / "optimal_routing_policy.json"
 DEFAULT_FLOWS_DIR = APP_DIR / "flows"
 MANIFEST_FILENAME = "00_master_flow_manifest.json"
+GCP_PROJECT = "leadenrich-a2b9d"
+_GCLOUD_ATTRIBUTION = "agent-skills/1.0 (skill:gcloud; plugin:google-cloud-developer)"
 _LLM_CUSTOM_NODE_TYPES = frozenset({"SEOQuestionMinerNode", "DeepFAQAuthorNode"})
 
 
@@ -144,17 +148,84 @@ def _load_flows(flows_dir: Path) -> list[dict[str, Any]]:
     return flows
 
 
-def _langfuse_credentials() -> tuple[str, str, str]:
-    """Read Langfuse credentials from SEO_LANGFUSE_* or LANGFUSE_* env vars."""
+def _hydrate_langfuse_creds_from_secret_manager(
+    host: str = "",
+    pk: str = "",
+    sk: str = "",
+    *,
+    timeout_s: int = 10,
+) -> tuple[str, str, str]:
+    """Fetch missing Langfuse creds in-memory from GCP Secret Manager without touching disk or printing."""
+    resolved = {
+        "SEO_LANGFUSE_HOST": host.strip().rstrip("/"),
+        "SEO_LANGFUSE_PUBLIC_KEY": pk.strip(),
+        "SEO_LANGFUSE_SECRET_KEY": sk.strip(),
+    }
+    missing = [k for k, v in resolved.items() if not v]
+    if not missing:
+        return (
+            resolved["SEO_LANGFUSE_HOST"],
+            resolved["SEO_LANGFUSE_PUBLIC_KEY"],
+            resolved["SEO_LANGFUSE_SECRET_KEY"],
+        )
+
+    bin_cmd = shutil.which("gcloud.cmd") or shutil.which("gcloud") or "gcloud"
+    env = {
+        **os.environ,
+        "CLOUDSDK_METRICS_REQUEST_ATTRIBUTION": _GCLOUD_ATTRIBUTION,
+    }
+    for secret_name in missing:
+        try:
+            val = subprocess.check_output(
+                [
+                    bin_cmd,
+                    "secrets",
+                    "versions",
+                    "access",
+                    "latest",
+                    f"--secret={secret_name}",
+                    f"--project={GCP_PROJECT}",
+                    "--quiet",
+                ],
+                text=True,
+                stderr=subprocess.DEVNULL,
+                env=env,
+                timeout=timeout_s,
+            ).strip()
+        except (OSError, subprocess.SubprocessError):
+            return "", "", ""
+        if not val:
+            return "", "", ""
+        resolved[secret_name] = val.rstrip("/") if secret_name == "SEO_LANGFUSE_HOST" else val
+
+    return (
+        resolved["SEO_LANGFUSE_HOST"],
+        resolved["SEO_LANGFUSE_PUBLIC_KEY"],
+        resolved["SEO_LANGFUSE_SECRET_KEY"],
+    )
+
+
+def _langfuse_credentials(*, allow_secret_manager: bool = True, timeout_s: int = 10) -> tuple[str, str, str]:
+    """Read Langfuse credentials from SEO_LANGFUSE_* or LANGFUSE_* env vars, with optional Secret Manager fallback."""
     host = (os.getenv("SEO_LANGFUSE_HOST") or os.getenv("LANGFUSE_HOST") or "").strip().rstrip("/")
     pk = (os.getenv("SEO_LANGFUSE_PUBLIC_KEY") or os.getenv("LANGFUSE_PUBLIC_KEY") or "").strip()
     sk = (os.getenv("SEO_LANGFUSE_SECRET_KEY") or os.getenv("LANGFUSE_SECRET_KEY") or "").strip()
-    return host, pk, sk
+    if (host and pk and sk) or not allow_secret_manager:
+        return host, pk, sk
+    return _hydrate_langfuse_creds_from_secret_manager(host, pk, sk, timeout_s=timeout_s)
 
 
-def _check_langfuse_prompts(field_ids: list[str], *, timeout_s: int = 10) -> dict[str, Any]:
+def _check_langfuse_prompts(
+    field_ids: list[str],
+    *,
+    timeout_s: int = 10,
+    allow_secret_manager: bool = True,
+) -> dict[str, Any]:
     """Read-only GET check against Langfuse production prompts without exposing secrets."""
-    host, pk, sk = _langfuse_credentials()
+    host, pk, sk = _langfuse_credentials(
+        allow_secret_manager=allow_secret_manager,
+        timeout_s=timeout_s,
+    )
     if not (host and pk and sk):
         return {
             "status": "skipped_no_credentials",
@@ -251,6 +322,7 @@ def build_scorecard(
     check_langfuse: bool = False,
     min_score: float | None = None,
     timeout_s: int = 10,
+    allow_secret_manager: bool = True,
 ) -> dict[str, Any]:
     """Audit routing policy coverage, model/variant splits, score stats, and optional Langfuse sync."""
     resolved_policy = Path(policy_path) if policy_path is not None else DEFAULT_POLICY_PATH
@@ -367,7 +439,11 @@ def build_scorecard(
 
     langfuse_sync: dict[str, Any] | None = None
     if check_langfuse:
-        langfuse_sync = _check_langfuse_prompts(sorted(promoted_columns), timeout_s=timeout_s)
+        langfuse_sync = _check_langfuse_prompts(
+            sorted(promoted_columns),
+            timeout_s=timeout_s,
+            allow_secret_manager=allow_secret_manager,
+        )
 
     return {
         "policy_path": str(resolved_policy),
@@ -512,6 +588,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--policy", default=str(DEFAULT_POLICY_PATH), help="Path to optimal_routing_policy.json")
     parser.add_argument("--flows-dir", default=str(DEFAULT_FLOWS_DIR), help="Path to flows directory")
     parser.add_argument("--check-langfuse", action="store_true", help="Verify read-only Langfuse prompt sync")
+    parser.add_argument(
+        "--no-secret-manager",
+        action="store_true",
+        help="Skip GCP Secret Manager fallback when Langfuse env vars are missing",
+    )
     parser.add_argument("--min-score", type=float, default=None, help="Fail (exit 1) if any promoted score < min_score")
     parser.add_argument("--json", action="store_true", help="Output deterministic JSON instead of Markdown")
     args = parser.parse_args(argv)
@@ -521,6 +602,7 @@ def main(argv: list[str] | None = None) -> int:
         flows_dir=args.flows_dir,
         check_langfuse=args.check_langfuse,
         min_score=args.min_score,
+        allow_secret_manager=not args.no_secret_manager,
     )
     if args.json:
         sys.stdout.write(json.dumps(scorecard, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
