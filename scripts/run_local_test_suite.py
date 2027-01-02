@@ -274,7 +274,7 @@ def build_steps(
         SuiteStep(
             step_id="evidence_interview_and_l4_904",
             app="waterfall-content-os",
-            description="Per-site evidence discovery, interview Q&A vault, L4-904 gate & two-business E2E suites",
+            description="Per-site evidence discovery, interview Q&A vault, L4-904 gate, Search Silo handoff reader & two-business E2E suites",
             command=(
                 py,
                 "-m",
@@ -285,6 +285,7 @@ def build_steps(
                 "waterfall-content-os/waterfall-content-os/tests/test_site_evidence_crawler.py",
                 "waterfall-content-os/waterfall-content-os/tests/test_l4_904_evidence_gate.py",
                 "waterfall-content-os/waterfall-content-os/tests/test_local_evidence_interview_api.py",
+                "waterfall-content-os/waterfall-content-os/tests/test_search_silo_pages.py",
                 "tests/test_evidence_to_publishable_article_e2e.py",
                 "-q",
             ),
@@ -294,8 +295,16 @@ def build_steps(
         SuiteStep(
             step_id="local_bridge_e2e",
             app="cross-app",
-            description="3-app cross-app local bridge E2E suite",
-            command=(py, "-m", "pytest", "tests/test_local_bridge_e2e.py", "-q"),
+            description="3-app cross-app local bridge E2E & Search Silo handoff bridge suites",
+            command=(
+                py,
+                "-m",
+                "pytest",
+                "tests/test_local_bridge_e2e.py",
+                "waterfall-content-os/waterfall-content-os/tests/test_local_search_silo_bridge_handoff.py",
+                "search-silo/tests/test_handoff_export.py",
+                "-q",
+            ),
             cwd=repo_root,
             profiles=("full",),
         ),

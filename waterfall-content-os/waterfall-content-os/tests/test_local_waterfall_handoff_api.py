@@ -1,0 +1,286 @@
+#!/usr/bin/env python3
+"""Tests for read-only /v2/handoff/map and /v2/handoff/page endpoints in run_local_waterfall_server.py."""
+
+from __future__ import annotations
+
+import copy
+import http.client
+import json
+import os
+import sys
+import tempfile
+import threading
+import types
+import unittest
+import urllib.parse
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+TESTS_DIR = Path(__file__).resolve().parent
+APP_ROOT = TESTS_DIR.parent
+SCRIPTS_DIR = APP_ROOT / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+import local_search_silo_bridge as silo_bridge  # noqa: E402
+import run_local_waterfall_server as rls  # noqa: E402
+from local_state_store import LocalStateStore  # noqa: E402
+
+
+class TestLocalWaterfallHandoffApi(unittest.TestCase):
+    """HTTP handler integration tests for /v2/handoff/map and /v2/handoff/page."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory(prefix="wf2_handoff_api_")
+        self.store = LocalStateStore(self._tmp.name)
+        self.dummy_server = types.SimpleNamespace(
+            dispatch_request=lambda *a, **kw: (404, {"error": "not reached"}),
+            _effective_max_request_body_bytes=lambda: 1024 * 1024,
+        )
+        handler_cls = rls.build_local_handler(self.dummy_server, self.store, quiet=True)
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler_cls)
+        self.port = self.httpd.server_address[1]
+        self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self) -> None:
+        self.httpd.shutdown()
+        self.httpd.server_close()
+        self.thread.join(timeout=5)
+        self._tmp.cleanup()
+
+    def _request_json(
+        self,
+        method: str,
+        path: str,
+        *,
+        headers: dict[str, str] | None = None,
+        body: dict[str, Any] | None = None,
+    ) -> tuple[int, dict[str, str], dict[str, Any]]:
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=15)
+        try:
+            req_headers = dict(headers or {})
+            payload_bytes: bytes | None = None
+            if body is not None:
+                payload_bytes = json.dumps(body).encode("utf-8")
+                req_headers.setdefault("Content-Type", "application/json")
+            conn.request(method, path, body=payload_bytes, headers=req_headers)
+            resp = conn.getresponse()
+            raw = resp.read().decode("utf-8")
+            resp_headers = {k.lower(): v for k, v in resp.getheaders()}
+            return resp.status, resp_headers, json.loads(raw)
+        finally:
+            conn.close()
+
+    def test_handoff_map_full_and_priority_filter_preserves_counts(self) -> None:
+        upstream_map = {
+            "site": "costsandcontracts.co.uk",
+            "counts": {"pages": 3, "high": 1, "medium": 1, "low": 1},
+            "pages": [
+                {"page_id": "jct-payment-notice", "priority": "high", "label": "JCT payment notice"},
+                {"page_id": "final-account-dispute", "priority": "medium", "label": "Final account dispute"},
+                {"page_id": "retention-release", "priority": "low", "label": "Retention release"},
+            ],
+            "handoff_problems": {},
+        }
+        expected_counts = copy.deepcopy(upstream_map["counts"])
+
+        with mock.patch.object(
+            silo_bridge,
+            "fetch_handoff_map",
+            return_value=upstream_map,
+        ) as mocked_map:
+            status_full, hdrs_full, body_full = self._request_json(
+                "GET",
+                "/v2/handoff/map?domain=costsandcontracts.co.uk",
+                headers={"Origin": "http://127.0.0.1:8088"},
+            )
+            self.assertEqual(status_full, 200)
+            self.assertEqual(hdrs_full.get("access-control-allow-origin"), "http://127.0.0.1:8088")
+            self.assertEqual(body_full["site"], "costsandcontracts.co.uk")
+            self.assertEqual(body_full["counts"], expected_counts)
+            self.assertEqual(len(body_full["pages"]), 3)
+            self.assertNotIn("filter_priority", body_full)
+            mocked_map.assert_called_with("costsandcontracts.co.uk")
+
+            status_high, _hdrs_high, body_high = self._request_json(
+                "GET",
+                "/v2/handoff/map?domain=https%3A%2F%2Fwww.costsandcontracts.co.uk%2Fservices&priority=high",
+            )
+            self.assertEqual(status_high, 200)
+            self.assertEqual(body_high["counts"], expected_counts)
+            self.assertEqual(upstream_map["counts"], expected_counts)
+            self.assertEqual(len(upstream_map["pages"]), 3)
+            self.assertEqual(body_high["filter_priority"], "high")
+            self.assertEqual(body_high["filtered_count"], 1)
+            self.assertEqual(
+                body_high["pages"],
+                [{"page_id": "jct-payment-notice", "priority": "high", "label": "JCT payment notice"}],
+            )
+            mocked_map.assert_called_with("www.costsandcontracts.co.uk")
+
+    def test_handoff_map_validation_errors_and_method_guard(self) -> None:
+        bad_paths = [
+            "/v2/handoff/map",
+            "/v2/handoff/map?domain=",
+            "/v2/handoff/map?domain=not_a_domain",
+            "/v2/handoff/map?domain=../etc/passwd",
+            "/v2/handoff/map?domain=ftp://example.com",
+            "/v2/handoff/map?domain=costsandcontracts.co.uk&priority=urgent",
+            "/v2/handoff/map?domain=costsandcontracts.co.uk&priority=",
+        ]
+        for path in bad_paths:
+            with self.subTest(path=path):
+                status, _hdrs, body = self._request_json("GET", path)
+                self.assertEqual(status, 400, f"Expected 400 for {path}, got {status}: {body}")
+                self.assertEqual(body.get("status"), "error")
+
+        status_405, _hdrs, _body = self._request_json(
+            "POST",
+            "/v2/handoff/map?domain=costsandcontracts.co.uk",
+            body={},
+        )
+        self.assertEqual(status_405, 405)
+
+    def test_handoff_map_upstream_failure_returns_502_with_redacted_token(self) -> None:
+        secret_token = "silo-secret-token-987654321"
+        with mock.patch.dict(os.environ, {"SEARCH_SILO_API_TOKEN": secret_token}, clear=False):
+            with mock.patch.object(
+                silo_bridge,
+                "fetch_handoff_map",
+                side_effect=RuntimeError(
+                    f"Search Silo handoff request failed (HTTP 500): "
+                    f"auth failed for token={secret_token} Bearer {secret_token}"
+                ),
+            ):
+                status, _hdrs, body = self._request_json(
+                    "GET",
+                    "/v2/handoff/map?domain=costsandcontracts.co.uk",
+                )
+        self.assertEqual(status, 502)
+        self.assertEqual(body.get("status"), "error")
+        dumped = json.dumps(body)
+        self.assertNotIn(secret_token, dumped)
+        self.assertIn("[REDACTED]", body.get("error", ""))
+
+    def test_handoff_page_returns_verbatim_user_input_and_research_brief(self) -> None:
+        upstream_page = {
+            "_meta": {
+                "label": "JCT payment notice",
+                "created_at": "2027-01-01T17:11:38+00:00",
+                "map_page": "jct-payment-notice",
+                "priority": "high",
+                "synthetic": False,
+            },
+            "user_input": {
+                "raw_brief": (
+                    "Site: UK construction contracts consultancy. Page type: main_service_page. "
+                    "Main keyword: jct payment notice uk. Topics: Notice timelines; Pay less notices."
+                ),
+                "first_party_evidence": [],
+                "site_url": "https://www.costsandcontracts.co.uk/jct-payment-notice",
+            },
+            "research_brief": {
+                "keyword": "jct payment notice uk",
+                "own_domain": "costsandcontracts.co.uk",
+                "country": "gb",
+                "generated_at": "2027-01-01T17:11:38+00:00",
+                "data_completeness": {
+                    "serp": True,
+                    "competitor_pages": False,
+                    "owned_metrics": False,
+                    "ai_citations": False,
+                },
+                "serp": {"engines": {"brave": []}, "people_also_ask": [], "related_searches": []},
+                "own": {"positions": {}, "ranking_url": None, "search_console": None, "ai_feature_clicks": None},
+                "competitors": [],
+                "benchmark": {"word_count": 0},
+                "gaps": [{"issue": "not_ranking", "detail": "own site absent from top 10"}],
+                "ai_citations": {},
+                "missing_data": ["no competitor pages measured"],
+            },
+        }
+        expected_user_input = copy.deepcopy(upstream_page["user_input"])
+        expected_research_brief = copy.deepcopy(upstream_page["research_brief"])
+
+        with mock.patch.object(
+            silo_bridge,
+            "fetch_handoff_page",
+            return_value=upstream_page,
+        ) as mocked_page:
+            status, hdrs, body = self._request_json(
+                "GET",
+                "/v2/handoff/page?domain=costsandcontracts.co.uk&page_id=jct-payment-notice",
+                headers={"Origin": "https://evil.example"},
+            )
+        self.assertEqual(status, 200)
+        self.assertNotIn("access-control-allow-origin", hdrs)
+        self.assertEqual(body["user_input"], expected_user_input)
+        self.assertEqual(body["user_input"]["first_party_evidence"], [])
+        self.assertEqual(body["research_brief"], expected_research_brief)
+        mocked_page.assert_called_once_with("costsandcontracts.co.uk", "jct-payment-notice")
+
+    def test_handoff_page_validation_errors(self) -> None:
+        bad_queries = [
+            {"domain": "costsandcontracts.co.uk"},
+            {"domain": "costsandcontracts.co.uk", "page_id": ""},
+            {"domain": "costsandcontracts.co.uk", "page_id": "../etc/passwd"},
+            {"domain": "costsandcontracts.co.uk", "page_id": "a/b"},
+            {"domain": "costsandcontracts.co.uk", "page_id": "a\\b"},
+            {"domain": "costsandcontracts.co.uk", "page_id": "a..b"},
+            {"domain": "costsandcontracts.co.uk", "page_id": "bad page"},
+            {"domain": "costsandcontracts.co.uk", "page_id": "bad\x00id"},
+            {"domain": "costsandcontracts.co.uk", "page_id": "x" * 121},
+            {"domain": "", "page_id": "jct-payment-notice"},
+            {"domain": "../evil", "page_id": "jct-payment-notice"},
+        ]
+        for params in bad_queries:
+            qs = urllib.parse.urlencode(params)
+            with self.subTest(params=params):
+                status, _hdrs, body = self._request_json("GET", f"/v2/handoff/page?{qs}")
+                self.assertEqual(status, 400, f"Expected 400 for {qs}, got {status}: {body}")
+                self.assertEqual(body.get("status"), "error")
+
+        status_405, _hdrs, _body = self._request_json(
+            "POST",
+            "/v2/handoff/page?domain=costsandcontracts.co.uk&page_id=jct-payment-notice",
+            body={},
+        )
+        self.assertEqual(status_405, 405)
+
+    def test_handoff_page_upstream_404_and_502_redaction(self) -> None:
+        secret_token = "silo-page-secret-11223344"
+        with mock.patch.dict(os.environ, {"SEARCH_SILO_API_TOKEN": secret_token}, clear=False):
+            with mock.patch.object(
+                silo_bridge,
+                "fetch_handoff_page",
+                side_effect=RuntimeError(
+                    f"Search Silo handoff request failed (HTTP 404): Page not found (Bearer {secret_token})"
+                ),
+            ):
+                status_404, _hdrs, body_404 = self._request_json(
+                    "GET",
+                    "/v2/handoff/page?domain=costsandcontracts.co.uk&page_id=missing-page",
+                )
+            self.assertEqual(status_404, 404)
+            self.assertNotIn(secret_token, json.dumps(body_404))
+            self.assertIn("[REDACTED]", body_404.get("error", ""))
+
+            with mock.patch.object(
+                silo_bridge,
+                "fetch_handoff_page",
+                side_effect=RuntimeError(f"Search Silo handoff request failed (HTTP 503): token={secret_token}"),
+            ):
+                status_502, _hdrs, body_502 = self._request_json(
+                    "GET",
+                    "/v2/handoff/page?domain=costsandcontracts.co.uk&page_id=jct-payment-notice",
+                )
+            self.assertEqual(status_502, 502)
+            self.assertNotIn(secret_token, json.dumps(body_502))
+            self.assertIn("[REDACTED]", body_502.get("error", ""))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,7 +1,7 @@
 # TASK-280: read Search Silo's planned pages straight from the bucket
 
 - **Owner**: Antigravity. Claude works in `silo-app/` at the same time; do not edit that folder.
-- **Status**: READY (written by Claude, 2027-01-01)
+- **Status**: DONE (verified 2027-01-02, commit f94e67a)
 
 ## Goal
 The content machine picks up each planned page by itself. Today someone has to download the files.

@@ -111,6 +111,7 @@ def test_start_local_seo_stack_ps1_declares_all_modes_and_doctor_delegation() ->
         "ArticleGate",
         "Interview",
         "Pipeline",
+        "Handoff",
     }
     assert "[switch]$BridgeCheck" in content
     assert "[switch]$Json" in content

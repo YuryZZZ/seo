@@ -174,6 +174,7 @@
         <button type="button" class="tab" role="tab" aria-selected="false" data-view="schema">2027 JSON-LD Templates</button>
         <button type="button" class="tab" role="tab" aria-selected="false" data-view="pages">Generated Content Pages</button>
         <button type="button" class="tab" role="tab" aria-selected="false" data-view="briefs">Briefs &amp; Developments</button>
+        <button type="button" class="tab" role="tab" aria-selected="false" data-view="handoff">HANDOFF Export &amp; DB Runs</button>
         <button type="button" class="tab" role="tab" aria-selected="false" data-view="connections">Connections, Popup Auth &amp; Budgets</button>
         <button type="button" class="tab" role="tab" aria-selected="false" data-view="raw">Full Reusable JSON</button>
       </div>
@@ -196,6 +197,16 @@ let UI_CONFIG = {};
 let ACTIVE_VIEW = "tree";
 let MANUAL_DOMAIN_ENTERED = false;
 let AUTO_PRELOAD_ATTEMPTED = false;
+let HANDOFF_MAP = null;
+let HANDOFF_LOADING = false;
+let HANDOFF_ERROR = "";
+let HANDOFF_PRIORITY_FILTER = "all";
+let HANDOFF_SEARCH_QUERY = "";
+let HANDOFF_SHOW_ALL = false;
+let SILO_RUNS = [];
+let SILO_RUNS_LOADED = false;
+let RUNS_LOADING = false;
+let RUNS_ERROR = "";
 const PRESET_SITE = {
   domain: "costs-and-contracts-30591337479.europe-west2.run.app",
   brand: "Costs & Contracts",
@@ -276,7 +287,11 @@ $("btn-save-tok").addEventListener("click", async () => {
   await loadFastapiModels();
   await loadProvidersState();
   await maybeAutoLoadPreset();
-  if (ACTIVE_VIEW === "connections" || ACTIVE_VIEW === "briefs") renderView();
+  if (ACTIVE_VIEW === "handoff") {
+    await loadHandoffMap();
+    await loadSiloRuns();
+  }
+  if (ACTIVE_VIEW === "connections" || ACTIVE_VIEW === "briefs" || ACTIVE_VIEW === "handoff") renderView();
 });
 
 function headers() {
@@ -481,7 +496,11 @@ window.addEventListener("message", async (ev) => {
     await loadFastapiModels();
     await loadProvidersState();
     await maybeAutoLoadPreset();
-    if (ACTIVE_VIEW === "connections" || ACTIVE_VIEW === "briefs") renderView();
+    if (ACTIVE_VIEW === "handoff") {
+      await loadHandoffMap();
+      await loadSiloRuns();
+    }
+    if (ACTIVE_VIEW === "connections" || ACTIVE_VIEW === "briefs" || ACTIVE_VIEW === "handoff") renderView();
   } else {
     addMsg("bot", `Popup authentication notice (${d.service || d.family || "oauth"}): ${d.error || "cancelled"}`);
   }
@@ -549,6 +568,16 @@ async function loadProvidersState() {
 async function loadSitePack() {
   const dom = $("domain").value.trim();
   if (!dom) { $("build-status").textContent = "Enter a Website Domain first to load saved Cloud SQL data."; return; }
+  if (HANDOFF_MAP && HANDOFF_MAP.site_domain !== dom) {
+    HANDOFF_MAP = null;
+    HANDOFF_SHOW_ALL = false;
+    HANDOFF_ERROR = "";
+  }
+  if (SILO_RUNS_LOADED) {
+    SILO_RUNS = [];
+    SILO_RUNS_LOADED = false;
+    RUNS_ERROR = "";
+  }
   $("build-status").textContent = `Loading Cloud SQL data for ${dom}...`;
   try {
     const res = await fetch(`/silo/site/${encodeURIComponent(dom)}/content-pack`, { headers: headers() });
@@ -995,6 +1024,319 @@ function renderBriefsSection() {
   return frag;
 }
 
+function getActiveDomain() {
+  return $("domain").value.trim() || (LAST_MAP && LAST_MAP.site && LAST_MAP.site.own_domain) || PRESET_SITE.domain;
+}
+
+async function loadHandoffMap() {
+  persistToken();
+  const dom = getActiveDomain();
+  if (!dom) {
+    HANDOFF_ERROR = "Enter a Website Domain first to load the HANDOFF.md export map.";
+    if (ACTIVE_VIEW === "handoff") renderView();
+    return;
+  }
+  HANDOFF_LOADING = true;
+  HANDOFF_ERROR = "";
+  $("build-status").textContent = `Loading HANDOFF.md export map for ${dom}...`;
+  if (ACTIVE_VIEW === "handoff") renderView();
+  try {
+    const res = await fetch(`/silo/site/${encodeURIComponent(dom)}/handoff-map`, { headers: headers() });
+    const data = await readJsonResponse(res, "Failed to load HANDOFF.md export map");
+    HANDOFF_MAP = data;
+    HANDOFF_SHOW_ALL = false;
+    const cnt = (data && data.counts) || {};
+    $("build-status").textContent = `Loaded HANDOFF.md map for ${dom}: ${cnt.total_pages || 0} pages (${cnt.valid_pages || 0} valid, ${cnt.handoff_problems_count || 0} with problems).`;
+  } catch (e) {
+    HANDOFF_ERROR = "HANDOFF map load error: " + e.message;
+    $("build-status").textContent = HANDOFF_ERROR;
+  } finally {
+    HANDOFF_LOADING = false;
+    if (ACTIVE_VIEW === "handoff") renderView();
+  }
+}
+
+async function downloadHandoffPage(pageId, triggerBtn) {
+  persistToken();
+  const pid = String(pageId || "").trim();
+  if (!pid) return;
+  const dom = (HANDOFF_MAP && HANDOFF_MAP.site_domain) || getActiveDomain();
+  if (triggerBtn) triggerBtn.disabled = true;
+  $("build-status").textContent = `Downloading page-${pid}.json for ${dom}...`;
+  try {
+    const res = await fetch(
+      `/silo/site/${encodeURIComponent(dom)}/handoff-pages/${encodeURIComponent(pid)}`,
+      { headers: headers() }
+    );
+    const data = await readJsonResponse(res, `Failed to download page-${pid}.json`);
+    const safeSlug = pid.replace(/[^a-zA-Z0-9._-]+/g, "-") || "page";
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `page-${safeSlug}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    $("build-status").textContent = `Downloaded page-${safeSlug}.json.`;
+  } catch (e) {
+    $("build-status").textContent = `Download error (page-${pid}.json): ${e.message}`;
+  } finally {
+    if (triggerBtn) triggerBtn.disabled = false;
+  }
+}
+
+async function loadSiloRuns() {
+  persistToken();
+  const dom = getActiveDomain();
+  RUNS_LOADING = true;
+  RUNS_ERROR = "";
+  $("build-status").textContent = `Loading Cloud SQL DB runs audit log${dom ? " for " + dom : ""}...`;
+  if (ACTIVE_VIEW === "handoff") renderView();
+  try {
+    const qs = new URLSearchParams({ limit: "50" });
+    if (dom) qs.set("own_domain", dom);
+    const res = await fetch(`/silo/runs?${qs.toString()}`, { headers: headers() });
+    const data = await readJsonResponse(res, "Failed to load DB runs audit log");
+    SILO_RUNS = Array.isArray(data.runs) ? data.runs : [];
+    SILO_RUNS_LOADED = true;
+    $("build-status").textContent = `Loaded ${SILO_RUNS.length} DB run(s)${dom ? " for " + dom : ""}.`;
+  } catch (e) {
+    RUNS_ERROR = "DB runs load error: " + e.message;
+    $("build-status").textContent = RUNS_ERROR;
+  } finally {
+    RUNS_LOADING = false;
+    if (ACTIVE_VIEW === "handoff") renderView();
+  }
+}
+
+function getFilteredHandoffPages() {
+  const pages = (HANDOFF_MAP && Array.isArray(HANDOFF_MAP.pages)) ? HANDOFF_MAP.pages : [];
+  const prio = (HANDOFF_PRIORITY_FILTER || "all").toLowerCase();
+  const q = (HANDOFF_SEARCH_QUERY || "").trim().toLowerCase();
+  return pages.filter(p => {
+    if (prio !== "all" && String(p.priority || "").toLowerCase() !== prio) {
+      return false;
+    }
+    if (q) {
+      const hay = `${p.page_id || ""} ${p.keyword || ""} ${p.label || ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function updateHandoffTable() {
+  const wrap = $("handoff-table-wrap");
+  if (!wrap) return;
+  if (!HANDOFF_MAP) {
+    wrap.replaceChildren(
+      el("p", { class: "muted", style: "margin-top:8px" },
+        HANDOFF_LOADING
+          ? "Loading HANDOFF.md export map from Cloud SQL..."
+          : "Click Load HANDOFF Map to fetch planned pages for the active domain."
+      )
+    );
+    return;
+  }
+  const filtered = getFilteredHandoffPages();
+  const ROW_CAP = 100;
+  const visible = (!HANDOFF_SHOW_ALL && filtered.length > ROW_CAP)
+    ? filtered.slice(0, ROW_CAP)
+    : filtered;
+
+  const rows = visible.length
+    ? visible.map(p => {
+        const pid = String(p.page_id || "");
+        const prio = String(p.priority || "").toLowerCase();
+        const engines = Array.isArray(p.serp_engines) && p.serp_engines.length ? p.serp_engines.join(", ") : "-";
+        const aiEngines = Array.isArray(p.ai_citation_engines) && p.ai_citation_engines.length ? p.ai_citation_engines.join(", ") : "-";
+        const isValid = p.valid === true;
+        return el("tr", null,
+          el("td", null, el("code", null, fmtVal(pid))),
+          el("td", null, pill(fmtVal(p.priority), prio === "high" || prio === "medium" || prio === "low" ? prio : "")),
+          el("td", null, fmtVal(p.keyword)),
+          el("td", null, engines),
+          el("td", null, fmtVal(p.competitor_count)),
+          el("td", null, aiEngines),
+          el("td", null, pill(isValid ? "Valid" : `Invalid (${fmtVal(p.problems_count)})`, isValid ? "ok" : "fail")),
+          el("td", null,
+            el("button", {
+              type: "button",
+              class: "sec sm",
+              dataset: { action: "download-handoff-page", pageId: pid }
+            }, "Download JSON")
+          )
+        );
+      })
+    : [el("tr", null, el("td", { colspan: "8", class: "muted" }, "No HANDOFF pages match the current filter."))];
+
+  const nodes = [
+    el("p", { class: "muted", style: "margin-top:8px" },
+      `Showing ${visible.length} of ${filtered.length} filtered page(s)` +
+      (HANDOFF_MAP.pages && filtered.length !== HANDOFF_MAP.pages.length ? ` (${HANDOFF_MAP.pages.length} total)` : "") +
+      "."
+    ),
+    makeTable(
+      ["Page ID", "Priority", "Keyword", "SERP Engines", "Competitors", "AI Citation Engines", "Valid", "Export"],
+      rows,
+      "margin-top:6px"
+    )
+  ];
+
+  if (!HANDOFF_SHOW_ALL && filtered.length > ROW_CAP) {
+    nodes.push(
+      el("div", { class: "row", style: "margin-top:8px" },
+        el("span", { class: "muted" }, `Showing first ${ROW_CAP} of ${filtered.length} pages.`),
+        el("button", {
+          type: "button",
+          class: "sec sm",
+          dataset: { action: "handoff-show-more" }
+        }, `Show more (all ${filtered.length} rows)`)
+      )
+    );
+  }
+  wrap.replaceChildren(...nodes);
+}
+
+function renderHandoffMapPanel() {
+  const counts = (HANDOFF_MAP && HANDOFF_MAP.counts) || {};
+  const prioSelect = el("select", { id: "handoff-priority-filter", style: "width:150px" },
+    el("option", { value: "all" }, "Priority: All"),
+    el("option", { value: "high" }, "High"),
+    el("option", { value: "medium" }, "Medium"),
+    el("option", { value: "low" }, "Low")
+  );
+  prioSelect.value = HANDOFF_PRIORITY_FILTER || "all";
+
+  const searchInput = el("input", {
+    id: "handoff-search-input",
+    type: "search",
+    placeholder: "Filter by page_id, keyword, or label...",
+    value: HANDOFF_SEARCH_QUERY || "",
+    style: "flex:1;min-width:200px"
+  });
+
+  const badges = HANDOFF_MAP
+    ? el("div", { style: "margin-top:8px" },
+        pill(`Total Pages: ${fmtVal(counts.total_pages)}`),
+        pill(`High: ${fmtVal(counts.high)}`, "high"),
+        pill(`Medium: ${fmtVal(counts.medium)}`, "medium"),
+        pill(`Low: ${fmtVal(counts.low)}`, "low"),
+        pill(`Valid Pages: ${fmtVal(counts.valid_pages)}`, "ok"),
+        pill(`Handoff Problems: ${fmtVal(counts.handoff_problems_count)}`, counts.handoff_problems_count > 0 ? "fail" : "ok")
+      )
+    : null;
+
+  const errNode = HANDOFF_ERROR
+    ? el("p", { class: "muted", style: "color:var(--err);margin-top:8px" }, HANDOFF_ERROR)
+    : null;
+
+  return el("div", { class: "silo-box", id: "handoff-map-panel" },
+    el("div", { style: "display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px" },
+      el("h3", { style: "margin:0" }, "HANDOFF.md Export Map (Read-Only)"),
+      el("button", {
+        type: "button",
+        id: "btn-load-handoff-map",
+        class: "sm",
+        disabled: HANDOFF_LOADING,
+        dataset: { action: "load-handoff-map" }
+      }, HANDOFF_LOADING ? "Loading HANDOFF Map..." : "Load HANDOFF Map")
+    ),
+    el("div", { class: "row", style: "margin-top:10px" },
+      el("label", { for: "handoff-priority-filter", class: "sr-only" }, "Filter HANDOFF pages by priority"),
+      prioSelect,
+      el("label", { for: "handoff-search-input", class: "sr-only" }, "Search HANDOFF pages"),
+      searchInput
+    ),
+    badges,
+    errNode,
+    el("div", { id: "handoff-table-wrap" })
+  );
+}
+
+function formatRunSteps(steps) {
+  if (Array.isArray(steps)) {
+    return steps.length ? steps.map(s => String(s)).join(", ") : "-";
+  }
+  return fmtVal(steps);
+}
+
+function formatRunDetail(detail) {
+  if (detail == null || detail === "") return "-";
+  let raw = "";
+  if (typeof detail === "object") {
+    try {
+      raw = JSON.stringify(detail);
+    } catch (e) {
+      raw = String(detail);
+    }
+  } else {
+    raw = String(detail);
+  }
+  if (raw.length > 180) {
+    return raw.slice(0, 177) + "...";
+  }
+  return raw;
+}
+
+function runStatusVariant(status) {
+  const s = String(status || "").toLowerCase();
+  if (s === "ok" || s === "completed" || s === "done" || s === "success") return "ok";
+  if (s === "running" || s === "queued" || s === "pending") return "medium";
+  if (s === "error" || s === "failed" || s === "fail") return "fail";
+  return "";
+}
+
+function renderSiloRunsPanel() {
+  const errNode = RUNS_ERROR
+    ? el("p", { class: "muted", style: "color:var(--err);margin-top:8px" }, RUNS_ERROR)
+    : null;
+
+  const rows = !SILO_RUNS_LOADED
+    ? [el("tr", null, el("td", { colspan: "6", class: "muted" },
+        RUNS_LOADING
+          ? "Loading Cloud SQL DB runs audit log..."
+          : "Click Refresh DB Runs to load recent job_runs rows."
+      ))]
+    : SILO_RUNS.length
+      ? SILO_RUNS.map(r => el("tr", null,
+          el("td", null, el("code", null, fmtVal(r.id))),
+          el("td", null, formatRunSteps(r.steps)),
+          el("td", null, pill(fmtVal(r.status), runStatusVariant(r.status))),
+          el("td", { class: "muted" }, fmtVal(r.started_at)),
+          el("td", { class: "muted" }, fmtVal(r.finished_at)),
+          el("td", null, el("code", null, formatRunDetail(r.detail)))
+        ))
+      : [el("tr", null, el("td", { colspan: "6", class: "muted" }, "No recorded runs found for this domain."))];
+
+  return el("div", { class: "silo-box", id: "silo-runs-panel" },
+    el("div", { style: "display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px" },
+      el("h3", { style: "margin:0" }, "Cloud SQL DB Runs Audit Log (Read-Only)"),
+      el("button", {
+        type: "button",
+        id: "btn-load-silo-runs",
+        class: "sec sm",
+        disabled: RUNS_LOADING,
+        dataset: { action: "load-silo-runs" }
+      }, RUNS_LOADING ? "Refreshing DB Runs..." : "Refresh DB Runs")
+    ),
+    errNode,
+    makeTable(
+      ["ID", "Steps", "Status", "Started At", "Finished At", "Detail"],
+      rows,
+      "margin-top:8px"
+    )
+  );
+}
+
+function renderHandoffView() {
+  const out = $("view-out");
+  out.replaceChildren(
+    renderHandoffMapPanel(),
+    renderSiloRunsPanel()
+  );
+  updateHandoffTable();
+}
+
 function renderBriefsView() {
   const out = $("view-out");
   out.replaceChildren(
@@ -1230,6 +1572,10 @@ function renderView() {
     renderBriefsView();
     return;
   }
+  if (ACTIVE_VIEW === "handoff") {
+    renderHandoffView();
+    return;
+  }
   if (ACTIVE_VIEW === "raw") {
     out.replaceChildren(el("pre", null, JSON.stringify(LAST_PACK || LAST_MAP || {}, null, 2)));
     return;
@@ -1378,6 +1724,31 @@ $("view-out").addEventListener("click", (ev) => {
     saveVaultKey();
   } else if (action === "update-budget-cap") {
     updateBudgetCap();
+  } else if (action === "load-handoff-map") {
+    loadHandoffMap();
+  } else if (action === "download-handoff-page") {
+    downloadHandoffPage(btn.dataset.pageId || "", btn);
+  } else if (action === "handoff-show-more") {
+    HANDOFF_SHOW_ALL = true;
+    updateHandoffTable();
+  } else if (action === "load-silo-runs") {
+    loadSiloRuns();
+  }
+});
+
+$("view-out").addEventListener("change", (ev) => {
+  if (ev.target && ev.target.id === "handoff-priority-filter") {
+    HANDOFF_PRIORITY_FILTER = ev.target.value || "all";
+    HANDOFF_SHOW_ALL = false;
+    updateHandoffTable();
+  }
+});
+
+$("view-out").addEventListener("input", (ev) => {
+  if (ev.target && ev.target.id === "handoff-search-input") {
+    HANDOFF_SEARCH_QUERY = ev.target.value || "";
+    HANDOFF_SHOW_ALL = false;
+    updateHandoffTable();
   }
 });
 
@@ -1388,6 +1759,15 @@ document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", a
   }
   if (ACTIVE_VIEW === "briefs" && !LAST_PACK && !MANUAL_DOMAIN_ENTERED) {
     await maybeAutoLoadPreset();
+  }
+  if (ACTIVE_VIEW === "handoff") {
+    const hasAuth = (UI_CONFIG && UI_CONFIG.authenticated) || !!$("token").value.trim();
+    if (hasAuth && !HANDOFF_MAP && !HANDOFF_LOADING) {
+      await loadHandoffMap();
+    }
+    if (hasAuth && !SILO_RUNS_LOADED && !RUNS_LOADING) {
+      await loadSiloRuns();
+    }
   }
   renderView();
 }));
@@ -1419,7 +1799,7 @@ $("btn-build").addEventListener("click", async () => {
     DEVELOPMENTS = null;
     $("btn-download").disabled = false;
     $("build-status").textContent = `Saved Silo Map #${data.db_id}: ${data.summary.services_count} silo(s), ${data.summary.total_pages} pages, ${data.summary.total_keywords_mapped} keywords.`;
-    if (ACTIVE_VIEW === "connections" || ACTIVE_VIEW === "pages" || ACTIVE_VIEW === "briefs") {
+    if (ACTIVE_VIEW === "connections" || ACTIVE_VIEW === "pages" || ACTIVE_VIEW === "briefs" || ACTIVE_VIEW === "handoff") {
       setActiveTab("tree");
     }
     renderView();

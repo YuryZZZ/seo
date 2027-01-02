@@ -7,7 +7,9 @@
     (TestFast / TestFull modes), scripts/local_export_bundle.py (Bundle mode),
     scripts/local_site_audit_cli.py (SiteAudit mode), scripts/local_article_gate_cli.py
     (ArticleGate mode), scripts/local_evidence_interview_cli.py (Interview mode),
-    scripts/local_run_offline_pipeline.py (Pipeline mode), and scripts/run_local_stack.py
+    scripts/local_run_offline_pipeline.py (Pipeline mode),
+    waterfall-content-os/waterfall-content-os/scripts/search_silo_pages.py (Handoff mode),
+    and scripts/run_local_stack.py
     for all three local services:
       1. Root SEO/GEO Framework API     (default http://127.0.0.1:8080)
       2. Search Silo Studio & API       (default http://127.0.0.1:8081)
@@ -56,10 +58,16 @@
 
 .EXAMPLE
     pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Pipeline -Keyword "enterprise seo audit" -SiteUrl https://example.com -EvidenceFile .local_runtime/evidence.json -OutputDir .local_runtime/pipeline_run -Json
+
+.EXAMPLE
+    pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Handoff -Project example-loft-and-garage-conversions.project -DryRun
+
+.EXAMPLE
+    pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Handoff -Project example-loft-and-garage-conversions.project -Priority high -OutputDir .local_runtime/articles -Go
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Doctor', 'Check', 'Bridge', 'Serve', 'Status', 'TestFast', 'TestFull', 'Bundle', 'SiteAudit', 'ArticleGate', 'Interview', 'Pipeline')]
+    [ValidateSet('Doctor', 'Check', 'Bridge', 'Serve', 'Status', 'TestFast', 'TestFull', 'Bundle', 'SiteAudit', 'ArticleGate', 'Interview', 'Pipeline', 'Handoff')]
     [string]$Mode = 'Check',
 
     [switch]$BridgeCheck,
@@ -122,7 +130,20 @@ param(
 
     [switch]$LiveLlm,
 
-    [string]$LlmProxyUrl = ''
+    [string]$LlmProxyUrl = '',
+
+    [string]$Project = '',
+
+    [string]$PageId = '',
+
+    [ValidateSet('', 'high', 'medium', 'low')]
+    [string]$Priority = '',
+
+    [switch]$Go,
+
+    [string]$Bucket = '',
+
+    [string]$StateFile = ''
 )
 
 Set-StrictMode -Version Latest
@@ -138,6 +159,7 @@ $siteAuditScript = Join-Path $scriptDir 'local_site_audit_cli.py'
 $articleGateScript = Join-Path $scriptDir 'local_article_gate_cli.py'
 $interviewScript = Join-Path $scriptDir 'local_evidence_interview_cli.py'
 $pipelineScript = Join-Path $scriptDir 'local_run_offline_pipeline.py'
+$handoffScript = Join-Path $repoRoot 'waterfall-content-os\waterfall-content-os\scripts\search_silo_pages.py'
 
 if ($Mode -eq 'Doctor') {
     if (-not (Test-Path -LiteralPath $doctorScript -PathType Leaf)) {
@@ -166,6 +188,10 @@ if ($Mode -eq 'Doctor') {
 } elseif ($Mode -eq 'Pipeline') {
     if (-not (Test-Path -LiteralPath $pipelineScript -PathType Leaf)) {
         throw "Local offline pipeline script not found: $pipelineScript"
+    }
+} elseif ($Mode -eq 'Handoff') {
+    if (-not (Test-Path -LiteralPath $handoffScript -PathType Leaf)) {
+        throw "Search Silo handoff pages script not found: $handoffScript"
     }
 } else {
     if (-not (Test-Path -LiteralPath $launcherScript -PathType Leaf)) {
@@ -366,6 +392,43 @@ if ($Mode -eq 'Doctor') {
     }
     if ($Json.IsPresent) {
         [void]$cliArgs.Add('--json')
+    }
+} elseif ($Mode -eq 'Handoff') {
+    if ([string]::IsNullOrWhiteSpace($Project)) {
+        throw '-Project is required when -Mode Handoff is used.'
+    }
+    if ($Go.IsPresent -and $DryRun.IsPresent) {
+        throw 'Cannot specify both -Go and -DryRun in -Mode Handoff.'
+    }
+
+    [void]$cliArgs.Add($handoffScript)
+    [void]$cliArgs.Add('run')
+    [void]$cliArgs.Add($Project.Trim())
+
+    if ($Go.IsPresent) {
+        [void]$cliArgs.Add('--go')
+    } else {
+        [void]$cliArgs.Add('--dry-run')
+    }
+    if (-not [string]::IsNullOrWhiteSpace($PageId)) {
+        [void]$cliArgs.Add('--page')
+        [void]$cliArgs.Add($PageId.Trim())
+    }
+    if (-not [string]::IsNullOrWhiteSpace($Priority)) {
+        [void]$cliArgs.Add('--priority')
+        [void]$cliArgs.Add($Priority.Trim())
+    }
+    if (-not [string]::IsNullOrWhiteSpace($Bucket)) {
+        [void]$cliArgs.Add('--bucket')
+        [void]$cliArgs.Add($Bucket.Trim())
+    }
+    if (-not [string]::IsNullOrWhiteSpace($StateFile)) {
+        [void]$cliArgs.Add('--state-file')
+        [void]$cliArgs.Add($StateFile)
+    }
+    if (-not [string]::IsNullOrWhiteSpace($OutputDir)) {
+        [void]$cliArgs.Add('--output-dir')
+        [void]$cliArgs.Add($OutputDir)
     }
 } else {
     $modeFlag = switch ($Mode) {

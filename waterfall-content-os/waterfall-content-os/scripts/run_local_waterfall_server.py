@@ -11,9 +11,11 @@ enabling localhost CORS.
 from __future__ import annotations
 
 import argparse
+import copy
 import html as html_lib
 import importlib.util
 import inspect
+import ipaddress
 import json
 import math
 import os
@@ -1322,6 +1324,170 @@ def _inject_vault_evidence_for_generate(
     return effective_body, meta, None
 
 
+_HANDOFF_PRIORITIES = frozenset({"high", "medium", "low"})
+_HANDOFF_DOMAIN_HOST_RE = re.compile(
+    r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$"
+)
+_HANDOFF_TOKEN_KV_RE = re.compile(r"(?i)\b((?:x-silo-token|api[_-]?key|silo_token|token)\s*[=:]\s*)[^\s,;\"'&]+")
+_HANDOFF_HTTP_404_RE = re.compile(r"\bHTTP\s*404\b", re.IGNORECASE)
+
+
+def _is_valid_handoff_host(host: str) -> bool:
+    """Return True for localhost, valid IP literals, or multi-label DNS hostnames."""
+    if not host or len(host) > 253:
+        return False
+    if host == "localhost":
+        return True
+    try:
+        ipaddress.ip_address(host)
+        return True
+    except ValueError:
+        pass
+    return "." in host and bool(_HANDOFF_DOMAIN_HOST_RE.match(host))
+
+
+def _validate_handoff_domain(raw_domain: Any) -> tuple[str, str | None]:
+    """Validate and normalize a handoff `domain` query parameter to a clean hostname."""
+    if raw_domain is None or not isinstance(raw_domain, str) or not raw_domain.strip():
+        return "", "Missing required query parameter 'domain'."
+    cleaned = raw_domain.strip()
+    if len(cleaned) > 2048:
+        return "", "Query parameter 'domain' is too long."
+    if "\\" in cleaned or ".." in cleaned:
+        return "", "Invalid hostname or URL in query parameter 'domain'."
+    if "://" not in cleaned and any(ch in cleaned for ch in ("/", "?", "#", "@")):
+        return "", "Invalid hostname or URL in query parameter 'domain'."
+    dom, _base_url, err = _validate_site_url_or_domain(cleaned, "domain")
+    if err or not dom or not _is_valid_handoff_host(dom):
+        return "", err or "Invalid hostname in query parameter 'domain'."
+    return dom, None
+
+
+def _validate_handoff_page_id(raw_page_id: Any) -> tuple[str, str | None]:
+    """Validate a handoff `page_id` query parameter against traversal, length, and control chars."""
+    if raw_page_id is None or not isinstance(raw_page_id, str) or raw_page_id == "":
+        return "", "Missing required query parameter 'page_id'."
+    if len(raw_page_id) > 120:
+        return "", "Query parameter 'page_id' must be 120 characters or fewer."
+    if any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in raw_page_id):
+        return "", "Query parameter 'page_id' must not contain whitespace or control characters."
+    if "/" in raw_page_id or "\\" in raw_page_id or ".." in raw_page_id:
+        return "", "Query parameter 'page_id' contains invalid path characters."
+    return raw_page_id, None
+
+
+def _redact_handoff_error(err: Any, silo_mod: Any = None) -> str:
+    """Redact configured secrets, bearer tokens, and key patterns from handoff error messages."""
+    text = str(err or "").strip() or "Upstream Search Silo handoff error."
+    secret_list = list(_collect_env_secret_values())
+    silo_tok = str(os.getenv("SEARCH_SILO_API_TOKEN") or "").strip()
+    if len(silo_tok) >= 4 and silo_tok not in secret_list:
+        secret_list.append(silo_tok)
+    secret_values = tuple(sorted(set(secret_list), key=len, reverse=True))
+    redacted = _redact_trace_string(text, secret_values)
+    redact_fn = getattr(silo_mod, "_redact_secrets", None) if silo_mod is not None else None
+    if callable(redact_fn):
+        redacted = str(redact_fn(redacted, secret_values))
+    return _HANDOFF_TOKEN_KV_RE.sub(r"\1[REDACTED]", redacted)
+
+
+def _is_upstream_404(exc: Exception) -> bool:
+    if getattr(exc, "code", None) == 404 or getattr(exc, "status_code", None) == 404:
+        return True
+    return bool(_HANDOFF_HTTP_404_RE.search(str(exc)))
+
+
+def _load_silo_bridge_module(endpoint: str) -> tuple[Any | None, tuple[int, dict[str, Any]] | None]:
+    try:
+        import local_search_silo_bridge as silo_mod
+        return silo_mod, None
+    except Exception as exc:
+        return None, (
+            501,
+            {
+                "status": "not_implemented",
+                "error": f"Search Silo bridge unavailable: {_redact_handoff_error(exc)}",
+                "endpoint": endpoint,
+            },
+        )
+
+
+def handle_handoff_map_request(raw_qs: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
+    """Read-only proxy for `local_search_silo_bridge.fetch_handoff_map` with optional priority filter."""
+    raw_domain = raw_qs["domain"][-1] if raw_qs.get("domain") else None
+    domain, dom_err = _validate_handoff_domain(raw_domain)
+    if dom_err:
+        return 400, {"status": "error", "error": dom_err}
+
+    priority: str | None = None
+    if "priority" in raw_qs:
+        priority = str(raw_qs["priority"][-1]).strip().lower()
+        if priority not in _HANDOFF_PRIORITIES:
+            return 400, {
+                "status": "error",
+                "error": "Query parameter 'priority' must be one of: high, medium, low.",
+            }
+
+    silo_mod, err_resp = _load_silo_bridge_module("/v2/handoff/map")
+    if err_resp is not None or silo_mod is None:
+        return err_resp or (501, {"status": "not_implemented", "error": "Search Silo bridge unavailable."})
+
+    try:
+        raw_map = silo_mod.fetch_handoff_map(domain)
+    except Exception as exc:
+        return 502, {"status": "error", "error": _redact_handoff_error(exc, silo_mod)}
+
+    if not isinstance(raw_map, dict):
+        return 502, {
+            "status": "error",
+            "error": "Upstream Search Silo handoff map returned an unexpected payload.",
+        }
+
+    result = copy.deepcopy(raw_map)
+    if priority is not None:
+        pages = result.get("pages")
+        pages_list = pages if isinstance(pages, list) else []
+        filtered_pages = [
+            page
+            for page in pages_list
+            if isinstance(page, dict) and str(page.get("priority") or "").strip().lower() == priority
+        ]
+        result["pages"] = filtered_pages
+        result["filter_priority"] = priority
+        result["filtered_count"] = len(filtered_pages)
+    return 200, result
+
+
+def handle_handoff_page_request(raw_qs: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
+    """Read-only proxy for `local_search_silo_bridge.fetch_handoff_page` preserving verbatim payloads."""
+    raw_domain = raw_qs["domain"][-1] if raw_qs.get("domain") else None
+    domain, dom_err = _validate_handoff_domain(raw_domain)
+    if dom_err:
+        return 400, {"status": "error", "error": dom_err}
+
+    raw_page_id = raw_qs["page_id"][-1] if raw_qs.get("page_id") else None
+    page_id, pid_err = _validate_handoff_page_id(raw_page_id)
+    if pid_err:
+        return 400, {"status": "error", "error": pid_err}
+
+    silo_mod, err_resp = _load_silo_bridge_module("/v2/handoff/page")
+    if err_resp is not None or silo_mod is None:
+        return err_resp or (501, {"status": "not_implemented", "error": "Search Silo bridge unavailable."})
+
+    try:
+        raw_page = silo_mod.fetch_handoff_page(domain, page_id)
+    except Exception as exc:
+        status_code = 404 if _is_upstream_404(exc) else 502
+        return status_code, {"status": "error", "error": _redact_handoff_error(exc, silo_mod)}
+
+    if not isinstance(raw_page, dict):
+        return 502, {
+            "status": "error",
+            "error": "Upstream Search Silo handoff page returned an unexpected payload.",
+        }
+    return 200, copy.deepcopy(raw_page)
+
+
 def dispatch_local_request(
     server_mod: Any,
     state_store: LocalStateStore,
@@ -1514,6 +1680,24 @@ def dispatch_local_request(
             }
         silo_state_dir = getattr(state_store, "state_dir", None) or getattr(state_store, "root", None)
         return silo_mod.dispatch_silo_request(method, path, body, state_dir=silo_state_dir)
+
+    if clean_path == "/v2/handoff/map":
+        if method != "GET":
+            return 405, {
+                "status": "error",
+                "error": "GET /v2/handoff/map is read-only.",
+            }
+        raw_qs = urllib.parse.parse_qs(split.query, keep_blank_values=True)
+        return handle_handoff_map_request(raw_qs)
+
+    if clean_path == "/v2/handoff/page":
+        if method != "GET":
+            return 405, {
+                "status": "error",
+                "error": "GET /v2/handoff/page is read-only.",
+            }
+        raw_qs = urllib.parse.parse_qs(split.query, keep_blank_values=True)
+        return handle_handoff_page_request(raw_qs)
 
     if clean_path == "/v2/site-discovery":
         if method != "POST":
