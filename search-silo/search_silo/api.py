@@ -34,6 +34,7 @@ from . import (
     export_brief,
     fastapi_llm,
     geo_2027,
+    handoff_export,
     http,
     jobs,
     langfuse_tracer,
@@ -1971,6 +1972,40 @@ def site_developments(own_domain: str, country: Optional[str] = Query(None, max_
             "available": dev is not None,
             "developments": dev,
         }
+    finally:
+        store.close()
+
+
+@api.get("/silo/site/{own_domain}/handoff-map")
+def site_handoff_map(own_domain: str, country: Optional[str] = Query(None, max_length=8)):
+    """Read-only HANDOFF.md summary map for all stored briefs of a site."""
+    dom = checked_domain(own_domain)
+    store = store_for(dom)
+    try:
+        norm_country = (country or "").strip().lower() or None
+        return handoff_export.get_handoff_map(store, dom, country=norm_country)
+    finally:
+        store.close()
+
+
+@api.get("/silo/site/{own_domain}/handoff-pages/{page_id}")
+def site_handoff_page(
+    own_domain: str,
+    page_id: str,
+    country: Optional[str] = Query(None, max_length=8),
+):
+    """Read-only HANDOFF.md page case payload for one planned page."""
+    dom = checked_domain(own_domain)
+    clean_page_id = (page_id or "").strip()
+    if not clean_page_id or len(clean_page_id) > 120:
+        raise HTTPException(404, f"Handoff page not found: {page_id}")
+    store = store_for(dom)
+    try:
+        norm_country = (country or "").strip().lower() or None
+        page = handoff_export.get_handoff_page(store, dom, clean_page_id, country=norm_country)
+        if page is None:
+            raise HTTPException(404, f"Handoff page not found: {clean_page_id}")
+        return page
     finally:
         store.close()
 

@@ -9,6 +9,8 @@ GSC, and GEO/AI-citation research briefs on-demand with zero GCP spend.
 
 from __future__ import annotations
 
+import copy
+import gzip
 import hashlib
 import json
 import os
@@ -33,7 +35,7 @@ def _silo_base_url() -> str:
 
 
 def _silo_headers(silo_token: str | None = None) -> dict[str, str]:
-    headers = {"Accept": "application/json"}
+    headers = {"Accept": "application/json", "Accept-Encoding": "gzip"}
     token = str(silo_token or os.getenv("SEARCH_SILO_API_TOKEN") or "").strip()
     if not token:
         try:
@@ -103,27 +105,41 @@ def _parse_int_param(
     return max(min_value, min(val, max_value)), None
 
 
+def _decode_http_body(raw_bytes: bytes, content_encoding: str | None) -> str:
+    encoding = str(content_encoding or "").lower()
+    data = gzip.decompress(raw_bytes) if "gzip" in encoding else raw_bytes
+    return data.decode("utf-8", errors="replace")
+
+
 def _http_get_json(url: str, *, timeout: float = 30.0, silo_token: str | None = None) -> tuple[int, dict[str, Any]]:
     req = urllib.request.Request(url, headers=_silo_headers(silo_token), method="GET")
     secrets_to_redact = (silo_token or "",)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
-            raw = resp.read().decode("utf-8", errors="replace")
+            headers = getattr(resp, "headers", None)
+            encoding = headers.get("Content-Encoding") if headers is not None else None
+            raw = _decode_http_body(resp.read(), encoding)
             data = json.loads(raw) if raw.strip() else {}
             return resp.status, (data if isinstance(data, dict) else {"data": data})
     except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8", errors="replace")
+        raw_err_bytes = exc.read()
+        headers = getattr(exc, "headers", None)
+        encoding = headers.get("Content-Encoding") if headers is not None else None
+        try:
+            body = _decode_http_body(raw_err_bytes, encoding)
+        except Exception:
+            body = raw_err_bytes.decode("utf-8", errors="replace")
         try:
             parsed = _sanitize_error_obj(json.loads(body), secrets_to_redact)
         except Exception:
-            parsed = {"error": _redact_secrets(body[:300], secrets_to_redact) or f"HTTP {exc.code}"}
+            parsed = {"error": _redact_secrets(body, secrets_to_redact)[:300] or f"HTTP {exc.code}"}
         if exc.code == 401:
-            detail = parsed if isinstance(parsed, dict) else _redact_secrets(str(parsed)[:200], secrets_to_redact)
+            detail = parsed if isinstance(parsed, dict) else _redact_secrets(str(parsed), secrets_to_redact)[:200]
             return 401, {
                 "error": "Search Silo returned 401 Unauthorized — set SEARCH_SILO_API_TOKEN in .env.local so the local bridge can authenticate to :8081.",
                 "upstream_detail": detail,
             }
-        return exc.code, (parsed if isinstance(parsed, dict) else {"error": _redact_secrets(str(parsed)[:300], secrets_to_redact)})
+        return exc.code, (parsed if isinstance(parsed, dict) else {"error": _redact_secrets(str(parsed), secrets_to_redact)[:300]})
     except Exception as exc:
         msg = _redact_secrets(f"Search Silo unreachable: {type(exc).__name__}: {exc}", secrets_to_redact)
         return 503, {"error": msg}
@@ -370,6 +386,63 @@ def fetch_silo_content_pack(
         "country": c or None,
         "content_pack": data,
     }
+
+
+def _handoff_get_json(
+    url: str,
+    *,
+    silo_token: str | None = None,
+    timeout: int = 60,
+) -> dict[str, Any]:
+    st, data = _http_get_json(url, timeout=float(timeout), silo_token=silo_token)
+    if st != 200:
+        secrets = (silo_token or "",)
+        err_detail = data.get("error") if isinstance(data, dict) else None
+        msg = _redact_secrets(str(err_detail or f"HTTP {st}"), secrets)
+        raise RuntimeError(f"Search Silo handoff request failed (HTTP {st}): {msg}")
+    return data
+
+
+def fetch_handoff_map(
+    own_domain: str,
+    *,
+    silo_url: str | None = None,
+    silo_token: str | None = None,
+    timeout: int = 60,
+) -> dict[str, Any]:
+    """Fetch the ordered handoff map for `own_domain` from `GET /silo/site/{own_domain}/handoff-map`."""
+    domain = _extract_domain(own_domain)
+    if not domain:
+        raise ValueError("own_domain (or site_base_url) is required.")
+    base = (silo_url or _silo_base_url()).rstrip("/")
+    encoded_domain = urllib.parse.quote(domain, safe="")
+    url = f"{base}/silo/site/{encoded_domain}/handoff-map"
+    return _handoff_get_json(url, silo_token=silo_token, timeout=timeout)
+
+
+def fetch_handoff_page(
+    own_domain: str,
+    page_id: str,
+    *,
+    silo_url: str | None = None,
+    silo_token: str | None = None,
+    timeout: int = 60,
+) -> dict[str, Any]:
+    """Fetch a single handoff page from `GET /silo/site/{own_domain}/handoff-pages/{page_id}`,
+    preserving `user_input` and `research_brief` verbatim (never altering or filling `first_party_evidence`).
+    """
+    domain = _extract_domain(own_domain)
+    if not domain:
+        raise ValueError("own_domain (or site_base_url) is required.")
+    pid = str(page_id or "").strip()
+    if not pid:
+        raise ValueError("page_id is required.")
+    base = (silo_url or _silo_base_url()).rstrip("/")
+    encoded_domain = urllib.parse.quote(domain, safe="")
+    encoded_page_id = urllib.parse.quote(pid, safe="")
+    url = f"{base}/silo/site/{encoded_domain}/handoff-pages/{encoded_page_id}"
+    data = _handoff_get_json(url, silo_token=silo_token, timeout=timeout)
+    return copy.deepcopy(data)
 
 
 _SAFE_CSV_NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+\.csv$")

@@ -5,6 +5,7 @@ Fetches `seo-silo-api-token` in memory via gcloud Secret Manager (never printed)
 """
 from __future__ import annotations
 
+import argparse
 import gzip
 import json
 import os
@@ -56,10 +57,108 @@ def _http_get_json(url: str, token: str | None = None, timeout: int = 120) -> tu
         return resp.status, json.loads(raw_bytes.decode("utf-8"))
 
 
-def main() -> int:
-    base_url = (sys.argv[1] if len(sys.argv) > 1 else DEFAULT_URL).rstrip("/")
-    project = sys.argv[2] if len(sys.argv) > 2 else DEFAULT_PROJECT
-    domain = sys.argv[3] if len(sys.argv) > 3 else DEFAULT_DOMAIN
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Live end-to-end validation of the deployed Cloud Run Search Silo service."
+    )
+    parser.add_argument(
+        "base_url",
+        nargs="?",
+        default=DEFAULT_URL,
+        help=f"Search Silo service base URL (default: {DEFAULT_URL})",
+    )
+    parser.add_argument(
+        "project",
+        nargs="?",
+        default=DEFAULT_PROJECT,
+        help=f"GCP project ID (default: {DEFAULT_PROJECT})",
+    )
+    parser.add_argument(
+        "domain",
+        nargs="?",
+        default=DEFAULT_DOMAIN,
+        help=f"Site domain to validate (default: {DEFAULT_DOMAIN})",
+    )
+    parser.add_argument(
+        "--check-handoff",
+        action="store_true",
+        default=False,
+        help="Validate /silo/site/{domain}/handoff-map and /handoff-pages/{first_page_id}",
+    )
+    return parser.parse_args(argv)
+
+
+def _extract_first_page_id(pages: object) -> str:
+    if not isinstance(pages, list) or not pages:
+        return ""
+    first = pages[0]
+    if isinstance(first, dict):
+        return str(first.get("page_id") or first.get("id") or first.get("map_page") or "").strip()
+    if isinstance(first, str):
+        return first.strip()
+    return ""
+
+
+def _run_handoff_check(base_url: str, domain: str, token: str) -> dict:
+    encoded_domain = urllib.parse.quote(domain, safe="")
+    map_status, handoff_map = _http_get_json(
+        f"{base_url}/silo/site/{encoded_domain}/handoff-map",
+        token=token,
+        timeout=120,
+    )
+    assert map_status == 200, f"handoff-map status={map_status}"
+    pages = handoff_map.get("pages") or []
+    pages_count = len(pages) if isinstance(pages, list) else 0
+    handoff_problems = handoff_map.get("handoff_problems") or {}
+    handoff_problems_count = len(handoff_problems) if isinstance(handoff_problems, (dict, list)) else 0
+    first_page_id = _extract_first_page_id(pages)
+
+    handoff_page: dict = {}
+    page_status: int | None = None
+    if first_page_id:
+        encoded_page_id = urllib.parse.quote(first_page_id, safe="")
+        page_status, handoff_page = _http_get_json(
+            f"{base_url}/silo/site/{encoded_domain}/handoff-pages/{encoded_page_id}",
+            token=token,
+            timeout=120,
+        )
+        assert page_status == 200, f"handoff-pages/{first_page_id} status={page_status}"
+
+    user_input = handoff_page.get("user_input") if isinstance(handoff_page.get("user_input"), dict) else {}
+    research_brief = (
+        handoff_page.get("research_brief") if isinstance(handoff_page.get("research_brief"), dict) else {}
+    )
+    first_party_evidence = user_input.get("first_party_evidence")
+    raw_brief = str(user_input.get("raw_brief") or "").strip()
+    keyword = str(research_brief.get("keyword") or "").strip()
+
+    return {
+        "summary": {
+            "handoff_map_http_status": map_status,
+            "handoff_page_http_status": page_status,
+            "pages_count": pages_count,
+            "handoff_problems_count": handoff_problems_count,
+            "first_page_id": first_page_id,
+            "first_party_evidence_is_empty_list": first_party_evidence == [],
+            "raw_brief_non_empty": bool(raw_brief),
+            "research_brief_keyword": keyword,
+        },
+        "assertions": {
+            "pages_count": pages_count,
+            "handoff_problems_count": handoff_problems_count,
+            "handoff_problems": handoff_problems,
+            "first_party_evidence": first_party_evidence,
+            "raw_brief": raw_brief,
+            "keyword": keyword,
+        },
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    base_url = str(args.base_url or DEFAULT_URL).rstrip("/")
+    project = str(args.project or DEFAULT_PROJECT)
+    domain = str(args.domain or DEFAULT_DOMAIN)
 
     token = _fetch_api_token(project)
     if not token:
@@ -108,7 +207,7 @@ def main() -> int:
         )
     except urllib.error.HTTPError as exc:
         serp_status = exc.code
-        serp_error = exc.read().decode("utf-8", errors="replace")[:200]
+        serp_error = exc.read().decode("utf-8", errors="replace")[:200].replace(token, "[REDACTED]")
 
     runs_status, runs_body = _http_get_json(
         f"{base_url}/silo/runs?own_domain={urllib.parse.quote(domain)}&limit=15",
@@ -124,6 +223,8 @@ def main() -> int:
                 if s:
                     recorded_steps.add(str(s))
     recorded_jobs = sorted(recorded_steps)
+
+    handoff_check = _run_handoff_check(base_url, domain, token) if args.check_handoff else None
 
     report = {
         "cloud_run_url": base_url,
@@ -151,6 +252,8 @@ def main() -> int:
             ],
         },
     }
+    if handoff_check is not None:
+        report["handoff_validation"] = handoff_check["summary"]
     print(json.dumps(report, indent=2))
 
     # Strict assertions
@@ -160,6 +263,17 @@ def main() -> int:
     assert "cloud_seed_ingest" in recorded_jobs, f"Missing cloud_seed_ingest in {recorded_jobs}"
     assert any("audit" in s for s in recorded_jobs), f"Missing audit step in {recorded_jobs}"
     assert "serp" in recorded_jobs, f"Missing serp in {recorded_jobs}"
+    if handoff_check is not None:
+        ha = handoff_check["assertions"]
+        assert ha["pages_count"] == 281, f"Expected 281 handoff pages, got {ha['pages_count']}"
+        assert ha["handoff_problems_count"] == 0, (
+            f"Expected 0 handoff problems, got {ha['handoff_problems_count']}: {ha['handoff_problems']}"
+        )
+        assert ha["first_party_evidence"] == [], (
+            f"Expected first_party_evidence == [], got {ha['first_party_evidence']!r}"
+        )
+        assert bool(ha["raw_brief"]), "Expected non-empty user_input.raw_brief"
+        assert bool(ha["keyword"]), "Expected non-empty research_brief.keyword"
     return 0
 
 
