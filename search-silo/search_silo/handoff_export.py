@@ -7,11 +7,13 @@ filesystem reads, zero outbound network calls, and zero paid API calls.
 """
 from __future__ import annotations
 
+import io
 import json
 import math
 import re
 import statistics
 import urllib.parse
+import zipfile
 from collections import Counter
 from typing import Any
 
@@ -1481,3 +1483,66 @@ def get_handoff_page(
         return None
     bundle = build_handoff_bundle(store, own_domain, country=country)
     return bundle["cases"].get(clean_id)
+
+
+_DETERMINISTIC_ZIP_DT = (2027, 1, 1, 0, 0, 0)
+
+
+def _validate_safe_zip_filename(filename: str) -> str:
+    """Ensure a ZIP entry filename has no path separators, traversal, or control chars."""
+    if (
+        not isinstance(filename, str)
+        or not filename
+        or "/" in filename
+        or "\\" in filename
+        or ".." in filename
+        or any(ord(ch) < 32 or ord(ch) == 127 for ch in filename)
+    ):
+        raise ValueError(f"Unsafe ZIP entry filename: {filename!r}")
+    return filename
+
+
+def _write_json_to_zip(zf: zipfile.ZipFile, filename: str, payload: Any) -> None:
+    safe_name = _validate_safe_zip_filename(filename)
+    info = zipfile.ZipInfo(filename=safe_name, date_time=_DETERMINISTIC_ZIP_DT)
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.external_attr = 0o644 << 16
+    encoded = json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
+    zf.writestr(info, encoded)
+
+
+def build_handoff_zip_bytes(
+    store: Store,
+    own_domain: str,
+    *,
+    country: str | None = None,
+) -> tuple[bytes, dict[str, Any]]:
+    """Build deterministic in-memory ZIP with content_map.json and every page-<id>.json."""
+    bundle = build_handoff_bundle(store, own_domain, country=country)
+    cases = bundle.get("cases") if isinstance(bundle.get("cases"), dict) else {}
+    content_map = {k: v for k, v in bundle.items() if k != "cases"}
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        _write_json_to_zip(zf, "content_map.json", content_map)
+        files_count = 1
+        page_entries: list[tuple[str, str]] = []
+        for page_id in cases:
+            if not isinstance(page_id, str) or not page_id.strip():
+                raise ValueError(f"Invalid page_id for ZIP export: {page_id!r}")
+            filename = _validate_safe_zip_filename(f"page-{page_id}.json")
+            page_entries.append((filename, page_id))
+        for filename, page_id in sorted(page_entries, key=lambda item: item[0]):
+            _write_json_to_zip(zf, filename, cases[page_id])
+            files_count += 1
+
+    zip_bytes = buf.getvalue()
+    counts = bundle.get("counts") if isinstance(bundle.get("counts"), dict) else {}
+    meta = {
+        "total_pages": int(counts.get("total_pages", len(cases))),
+        "valid_pages": int(counts.get("valid_pages", 0)),
+        "handoff_problems_count": int(counts.get("handoff_problems_count", 0)),
+        "files_count": files_count,
+        "zip_bytes": len(zip_bytes),
+    }
+    return zip_bytes, meta

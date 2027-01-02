@@ -199,6 +199,7 @@ let MANUAL_DOMAIN_ENTERED = false;
 let AUTO_PRELOAD_ATTEMPTED = false;
 let HANDOFF_MAP = null;
 let HANDOFF_LOADING = false;
+let HANDOFF_ZIP_LOADING = false;
 let HANDOFF_ERROR = "";
 let HANDOFF_PRIORITY_FILTER = "all";
 let HANDOFF_SEARCH_QUERY = "";
@@ -1084,6 +1085,61 @@ async function downloadHandoffPage(pageId, triggerBtn) {
   }
 }
 
+async function downloadHandoffZip(triggerBtn) {
+  persistToken();
+  const dom = (HANDOFF_MAP && HANDOFF_MAP.site_domain) || getActiveDomain();
+  if (!dom) {
+    HANDOFF_ERROR = "Enter a Website Domain first to download the HANDOFF ZIP bundle.";
+    $("build-status").textContent = HANDOFF_ERROR;
+    if (ACTIVE_VIEW === "handoff") renderView();
+    return;
+  }
+  HANDOFF_ZIP_LOADING = true;
+  HANDOFF_ERROR = "";
+  if (triggerBtn) triggerBtn.disabled = true;
+  $("build-status").textContent = `Downloading handoff-${dom}.zip...`;
+  try {
+    const res = await fetch(
+      `/silo/site/${encodeURIComponent(dom)}/handoff-bundle.zip`,
+      { headers: headers() }
+    );
+    if (!res.ok) {
+      const raw = await res.text().catch(() => "");
+      let detail = "";
+      try {
+        const errBody = raw ? JSON.parse(raw) : null;
+        detail = (errBody && (errBody.detail || errBody.error || errBody.message)) || "";
+      } catch (e) {}
+      throw new Error(detail || raw.slice(0, 240) || `Failed to download HANDOFF ZIP (${res.status})`);
+    }
+    const totalPages = res.headers.get("X-Handoff-Total-Pages");
+    const blob = await res.blob();
+    const safeDom = dom.replace(/[^a-zA-Z0-9._-]+/g, "-") || "site";
+    const filename = `handoff-${safeDom}.zip`;
+    const url = URL.createObjectURL(blob);
+    try {
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } finally {
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    }
+    const pagesNote = totalPages ? ` (${totalPages} pages)` : "";
+    $("build-status").textContent = `Downloaded ${filename}${pagesNote}.`;
+  } catch (e) {
+    const msg = `HANDOFF ZIP download error: ${e.message}`;
+    HANDOFF_ERROR = msg;
+    $("build-status").textContent = msg;
+  } finally {
+    HANDOFF_ZIP_LOADING = false;
+    if (triggerBtn) triggerBtn.disabled = false;
+    if (ACTIVE_VIEW === "handoff") renderView();
+  }
+}
+
 async function loadSiloRuns() {
   persistToken();
   const dom = getActiveDomain();
@@ -1233,13 +1289,23 @@ function renderHandoffMapPanel() {
   return el("div", { class: "silo-box", id: "handoff-map-panel" },
     el("div", { style: "display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px" },
       el("h3", { style: "margin:0" }, "HANDOFF.md Export Map (Read-Only)"),
-      el("button", {
-        type: "button",
-        id: "btn-load-handoff-map",
-        class: "sm",
-        disabled: HANDOFF_LOADING,
-        dataset: { action: "load-handoff-map" }
-      }, HANDOFF_LOADING ? "Loading HANDOFF Map..." : "Load HANDOFF Map")
+      el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" },
+        el("button", {
+          type: "button",
+          id: "btn-load-handoff-map",
+          class: "sm",
+          disabled: HANDOFF_LOADING,
+          dataset: { action: "load-handoff-map" }
+        }, HANDOFF_LOADING ? "Loading HANDOFF Map..." : "Load HANDOFF Map"),
+        el("button", {
+          type: "button",
+          id: "btn-download-handoff-zip",
+          class: "sec sm",
+          "aria-label": "Download all HANDOFF export files as a ZIP archive",
+          disabled: HANDOFF_ZIP_LOADING,
+          dataset: { action: "download-handoff-zip" }
+        }, HANDOFF_ZIP_LOADING ? "Downloading ZIP..." : "Download All (ZIP)")
+      )
     ),
     el("div", { class: "row", style: "margin-top:10px" },
       el("label", { for: "handoff-priority-filter", class: "sr-only" }, "Filter HANDOFF pages by priority"),
@@ -1726,6 +1792,8 @@ $("view-out").addEventListener("click", (ev) => {
     updateBudgetCap();
   } else if (action === "load-handoff-map") {
     loadHandoffMap();
+  } else if (action === "download-handoff-zip") {
+    downloadHandoffZip(btn);
   } else if (action === "download-handoff-page") {
     downloadHandoffPage(btn.dataset.pageId || "", btn);
   } else if (action === "handoff-show-more") {

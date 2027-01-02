@@ -21,7 +21,9 @@ Zero GCP, zero external network, zero paid APIs.
 from __future__ import annotations
 
 import argparse
+import copy
 from datetime import datetime, timezone
+import hashlib
 import importlib.util
 import json
 import os
@@ -150,31 +152,31 @@ def _load_waterfall_module(module_name: str, filename: str) -> Any:
     return mod
 
 
-def _validate_url_arg(raw_url: str) -> tuple[str, str]:
+def _validate_url_arg(raw_url: str, *, label: str = "--url") -> tuple[str, str]:
     """Validate optional target URL strictly offline (no HTTP requests). Returns (clean_url, hostname)."""
     if not isinstance(raw_url, str) or not raw_url.strip():
-        raise PipelineInputError("--url must be a non-empty http(s) URL.")
+        raise PipelineInputError(f"{label} must be a non-empty http(s) URL.")
     cleaned = raw_url.strip()
     if _has_control_or_null(cleaned) or any(ch.isspace() for ch in cleaned):
-        raise PipelineInputError("--url contains forbidden whitespace or control characters.")
+        raise PipelineInputError(f"{label} contains forbidden whitespace or control characters.")
     try:
         parsed = urlparse(cleaned)
         _ = parsed.port
     except ValueError as exc:
-        raise PipelineInputError(f"Malformed --url: {exc}") from exc
+        raise PipelineInputError(f"Malformed {label}: {exc}") from exc
     if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc or not parsed.hostname:
-        raise PipelineInputError("--url must include an http(s) scheme and valid hostname.")
+        raise PipelineInputError(f"{label} must include an http(s) scheme and valid hostname.")
     return cleaned, parsed.hostname.lower()
 
 
-def _validate_keyword(keyword: str) -> str:
+def _validate_keyword(keyword: str, *, label: str = "--keyword") -> str:
     if not isinstance(keyword, str) or not keyword.strip():
-        raise PipelineInputError("--keyword must be a non-empty string.")
+        raise PipelineInputError(f"{label} must be a non-empty string.")
     cleaned = keyword.strip()
     if _has_control_or_null(cleaned):
-        raise PipelineInputError("--keyword contains forbidden null or control characters.")
+        raise PipelineInputError(f"{label} contains forbidden null or control characters.")
     if len(cleaned) > 240:
-        raise PipelineInputError("--keyword exceeds maximum length of 240 characters.")
+        raise PipelineInputError(f"{label} exceeds maximum length of 240 characters.")
     return cleaned
 
 
@@ -297,6 +299,115 @@ def _run_stage1_search_silo_brief(
     }
 
 
+def _extract_raw_brief_metadata(raw_brief: str) -> dict[str, str]:
+    """Read labeled sentences from Search Silo `raw_brief` without mutating it."""
+    text = str(raw_brief or "")
+
+    def _capture(label: str) -> str:
+        m = re.search(
+            rf"(?:^|\s){re.escape(label)}:\s*(.+?)(?:\.(?=\s+[A-Z][a-zA-Z ]*:|\s*$)|$)",
+            text,
+        )
+        return m.group(1).strip() if m else ""
+
+    topics = _capture("Topics")
+    outcome = _capture("Target outcome")
+    topics_outcome = topics
+    if topics and outcome:
+        topics_outcome = f"{topics} | Outcome: {outcome}"
+    elif outcome:
+        topics_outcome = f"Outcome: {outcome}"
+
+    market = _capture("Market")
+    areas = _capture("Areas")
+    location = areas or (market.split(",")[0].strip() if market else "")
+
+    return {
+        "site_description": _capture("Site"),
+        "archetype": _capture("Page type"),
+        "keyword": _capture("Main keyword"),
+        "topics_outcome": topics_outcome,
+        "location": location,
+    }
+
+
+def _load_and_validate_handoff_file(
+    handoff_file: str | Path,
+) -> tuple[Path, str, dict[str, Any]]:
+    """Validate `--handoff-file` path and strict RFC-8259 HANDOFF JSON payload."""
+    validated_path = _validate_path_arg(handoff_file, "--handoff-file", must_exist_file=True)
+    try:
+        raw_bytes = validated_path.read_bytes()
+        raw_text = raw_bytes.decode("utf-8")
+        payload = json.loads(raw_text, parse_constant=_reject_non_finite_constant)
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
+        raise PipelineInputError(f"Invalid or non-finite JSON in --handoff-file: {exc}") from exc
+
+    if not isinstance(payload, dict):
+        raise PipelineInputError("--handoff-file must contain a JSON object.")
+
+    user_input = payload.get("user_input")
+    if not isinstance(user_input, dict):
+        raise PipelineInputError("--handoff-file missing valid 'user_input' object.")
+    raw_brief = user_input.get("raw_brief")
+    if not isinstance(raw_brief, str) or not raw_brief.strip() or "\x00" in raw_brief:
+        raise PipelineInputError("--handoff-file user_input.raw_brief must be a non-empty string.")
+    first_party_evidence = user_input.get("first_party_evidence")
+    if not isinstance(first_party_evidence, list):
+        raise PipelineInputError("--handoff-file user_input.first_party_evidence must be a list.")
+
+    research_brief = payload.get("research_brief")
+    if not isinstance(research_brief, dict):
+        raise PipelineInputError("--handoff-file missing valid 'research_brief' object.")
+    _validate_keyword(
+        research_brief.get("keyword", ""),
+        label="--handoff-file research_brief.keyword",
+    )
+
+    handoff_sha256 = hashlib.sha256(raw_bytes).hexdigest()
+    return validated_path, handoff_sha256, payload
+
+
+def _run_stage1_handoff_file(
+    *,
+    handoff_payload: dict[str, Any],
+    own_domain: str,
+    country: str,
+    stage_dir: Path,
+) -> dict[str, Any]:
+    started = time.perf_counter()
+    stage_dir.mkdir(parents=True, exist_ok=True)
+
+    handoff_case = copy.deepcopy(handoff_payload)
+    research_brief_copy = copy.deepcopy(handoff_payload["research_brief"])
+
+    handoff_case_path = stage_dir / "handoff_case.json"
+    brief_path = stage_dir / "brief.json"
+
+    handoff_case_path.write_text(
+        json.dumps(handoff_case, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+    brief_path.write_text(
+        json.dumps(research_brief_copy, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+
+    elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
+    return {
+        "stage": "search_silo_brief",
+        "ok": True,
+        "mode": "handoff_file",
+        "elapsed_ms": elapsed_ms,
+        "own_domain": own_domain,
+        "country": country,
+        "handoff_case_path": str(handoff_case_path),
+        "brief_path": str(brief_path),
+        "brief_filename": brief_path.name,
+        "briefs_exported": 1,
+    }
+
+
 def _run_stage2_waterfall_article(
     *,
     keyword: str,
@@ -306,10 +417,15 @@ def _run_stage2_waterfall_article(
     stage_dir: Path,
     site_url: str | None = None,
     evidence_file: Path | None = None,
+    site_description: str | None = None,
+    topics_outcome: str | None = None,
 ) -> dict[str, Any]:
     started = time.perf_counter()
     if not WATERFALL_GENERATE_CLI.is_file():
         raise RuntimeError(f"Waterfall local generator not found: {WATERFALL_GENERATE_CLI}")
+
+    eff_site_description = (site_description or "").strip() or f"Offline local SEO/GEO pipeline site for {own_domain}."
+    eff_topics_outcome = (topics_outcome or "").strip() or f"{keyword} implementation guide | Outcome: Actionable technical checklist"
 
     cmd = [
         sys.executable,
@@ -321,9 +437,9 @@ def _run_stage2_waterfall_article(
         "--site-base-url",
         f"https://{own_domain}",
         "--site-description",
-        f"Offline local SEO/GEO pipeline site for {own_domain}.",
+        eff_site_description,
         "--topics-outcome",
-        f"{keyword} implementation guide | Outcome: Actionable technical checklist",
+        eff_topics_outcome,
         "--archetype",
         archetype,
         "--cms-target",
@@ -384,11 +500,12 @@ def _resolve_evidence_inputs(
     *,
     evidence_file: Path | None,
     evidence_raw_payload: Any,
+    handoff_evidence: Sequence[Any] | None = None,
     site_files: Sequence[Path],
     site_url: str,
     stage_dir: Path,
 ) -> dict[str, Any]:
-    """Extract/normalize first-party evidence from `--evidence-file` and/or `--site-files`."""
+    """Extract/normalize first-party evidence from `--evidence-file`, `--handoff-file`, and/or `--site-files`."""
     sd = _load_waterfall_module("wf_pipe_site_discovery", "site_discovery.py")
 
     resolved_site_type = "general"
@@ -407,6 +524,22 @@ def _resolve_evidence_inputs(
         extracted_items = list(extracted.get("extracted_evidence") or [])
 
     combined_items: list[dict[str, Any]] = []
+    if handoff_evidence:
+        for item in handoff_evidence:
+            if not isinstance(item, dict):
+                continue
+            stmt = str(item.get("statement") or "").strip()
+            if not stmt:
+                continue
+            combined_items.append(
+                {
+                    "type": str(item.get("type") or "other"),
+                    "statement": stmt,
+                    "source": str(item.get("source") or "").strip(),
+                    "verified": bool(item["verified"]) if "verified" in item else True,
+                }
+            )
+
     if evidence_file is not None and evidence_raw_payload is not None:
         norm = sd.normalize_first_party_evidence(evidence_raw_payload)
         for item in norm.get("canonical_items") or []:
@@ -491,28 +624,72 @@ def _extract_rendered_proof_section(article_md: str) -> str:
 
 def run_offline_pipeline(
     *,
-    keyword: str,
+    keyword: str | None = None,
     output_dir: str | Path,
     html_files: Sequence[str | Path] = (),
     target_url: str | None = None,
+    site_url: str | None = None,
     own_domain: str | None = None,
-    location: str = "United Kingdom",
-    country: str = "gb",
-    archetype: str = "informational_blog",
+    location: str | None = None,
+    country: str | None = None,
+    archetype: str | None = None,
     include_doctor: bool = True,
     strict_gate: bool = False,
     evidence_file: str | Path | None = None,
     site_files: Sequence[str | Path] = (),
+    handoff_file: str | Path | None = None,
 ) -> dict[str, Any]:
     """Execute all 4 offline local pipeline stages inside `output_dir` and return a strict report."""
     started_total = time.perf_counter()
-    clean_keyword = _validate_keyword(keyword)
+
+    validated_handoff_file: Path | None = None
+    handoff_sha256: str | None = None
+    handoff_payload: dict[str, Any] | None = None
+    handoff_user_input: dict[str, Any] | None = None
+    handoff_research_brief: dict[str, Any] | None = None
+    handoff_first_party_evidence: list[Any] = []
+    brief_meta: dict[str, str] = {}
+
+    if handoff_file is not None:
+        validated_handoff_file, handoff_sha256, handoff_payload = _load_and_validate_handoff_file(handoff_file)
+        handoff_user_input = handoff_payload["user_input"]
+        handoff_research_brief = handoff_payload["research_brief"]
+        handoff_first_party_evidence = handoff_user_input["first_party_evidence"]
+        brief_meta = _extract_raw_brief_metadata(handoff_user_input["raw_brief"])
+
+    if keyword is not None:
+        clean_keyword = _validate_keyword(keyword)
+    elif handoff_research_brief is not None:
+        clean_keyword = _validate_keyword(
+            handoff_research_brief["keyword"],
+            label="--handoff-file research_brief.keyword",
+        )
+    else:
+        raise PipelineInputError("--keyword is required unless --handoff-file is provided.")
+
     out_dir = _validate_path_arg(output_dir, "--output-dir")
     if out_dir.exists() and not out_dir.is_dir():
         raise PipelineInputError(f"--output-dir exists and is not a directory: {out_dir}")
 
-    if archetype not in _ALLOWED_ARCHETYPES:
-        raise PipelineInputError(f"Unsupported --archetype {archetype!r} (allowed: {', '.join(_ALLOWED_ARCHETYPES)}).")
+    if archetype is not None:
+        if archetype not in _ALLOWED_ARCHETYPES:
+            raise PipelineInputError(f"Unsupported --archetype {archetype!r} (allowed: {', '.join(_ALLOWED_ARCHETYPES)}).")
+        resolved_archetype = archetype
+    elif brief_meta.get("archetype") in _ALLOWED_ARCHETYPES:
+        resolved_archetype = brief_meta["archetype"]
+    else:
+        resolved_archetype = "informational_blog"
+
+    resolved_location = (
+        (location if location is not None else brief_meta.get("location") or "United Kingdom").strip()
+        or "United Kingdom"
+    )
+    rb_country = (
+        str(handoff_research_brief.get("country") or "").strip()
+        if handoff_research_brief is not None
+        else ""
+    )
+    resolved_country = (country if country is not None else rb_country or "gb").strip() or "gb"
 
     validated_html_files = [
         _validate_path_arg(raw_f, f"--html-file[{idx}]", must_exist_file=True)
@@ -541,28 +718,69 @@ def run_offline_pipeline(
     clean_url: str | None = None
     url_host: str | None = None
     if target_url is not None:
-        clean_url, url_host = _validate_url_arg(target_url)
+        clean_url, url_host = _validate_url_arg(target_url, label="--url")
 
-    resolved_domain = (own_domain or url_host or "example.invalid").strip().lower()
+    clean_site_url: str | None = None
+    site_url_host: str | None = None
+    if site_url is not None:
+        clean_site_url, site_url_host = _validate_url_arg(site_url, label="--site-url")
+
+    ui_site_url: str | None = None
+    ui_site_host: str | None = None
+    if handoff_user_input is not None and handoff_user_input.get("site_url") is not None:
+        raw_ui_url = handoff_user_input.get("site_url")
+        if not isinstance(raw_ui_url, str):
+            raise PipelineInputError("--handoff-file user_input.site_url must be a string.")
+        if raw_ui_url.strip():
+            ui_site_url, ui_site_host = _validate_url_arg(
+                raw_ui_url,
+                label="--handoff-file user_input.site_url",
+            )
+
+    rb_domain = ""
+    if handoff_research_brief is not None and handoff_research_brief.get("own_domain") is not None:
+        raw_rb_domain = handoff_research_brief.get("own_domain")
+        if not isinstance(raw_rb_domain, str):
+            raise PipelineInputError("--handoff-file research_brief.own_domain must be a string.")
+        rb_domain = raw_rb_domain.strip().lower()
+        if rb_domain and (_has_control_or_null(rb_domain) or any(ch.isspace() for ch in rb_domain)):
+            raise PipelineInputError("Invalid --handoff-file research_brief.own_domain value.")
+
+    resolved_domain = (
+        own_domain or rb_domain or url_host or site_url_host or ui_site_host or "example.invalid"
+    ).strip().lower()
     if not resolved_domain or _has_control_or_null(resolved_domain) or any(ch.isspace() for ch in resolved_domain):
         raise PipelineInputError("Invalid --domain value.")
+
+    site_url_for_evidence, _ = _validate_url_arg(
+        clean_site_url or clean_url or ui_site_url or f"https://{resolved_domain}",
+        label="--site-url",
+    )
 
     article_gate_mod, site_audit_mod, bundle_mod = _ensure_local_imports()
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # Stage 1: Search Silo offline brief
-    stage1 = _run_stage1_search_silo_brief(
-        keyword=clean_keyword,
-        own_domain=resolved_domain,
-        country=country,
-        stage_dir=out_dir / "stage1_search_silo",
-    )
+    # Stage 1: Search Silo offline brief (or verbatim HANDOFF case)
+    if handoff_payload is not None:
+        stage1 = _run_stage1_handoff_file(
+            handoff_payload=handoff_payload,
+            own_domain=resolved_domain,
+            country=resolved_country,
+            stage_dir=out_dir / "stage1_search_silo",
+        )
+    else:
+        stage1 = _run_stage1_search_silo_brief(
+            keyword=clean_keyword,
+            own_domain=resolved_domain,
+            country=resolved_country,
+            stage_dir=out_dir / "stage1_search_silo",
+        )
 
-    # Stage 1b: Resolve first-party evidence from --evidence-file and/or --site-files
-    site_url_for_evidence = clean_url or f"https://{resolved_domain}"
+    # Stage 1b: Resolve first-party evidence from --handoff-file, --evidence-file, and/or --site-files
     evidence_resolution = _resolve_evidence_inputs(
         evidence_file=validated_evidence_file,
         evidence_raw_payload=evidence_raw_payload,
+        handoff_evidence=handoff_first_party_evidence if handoff_payload is not None else None,
         site_files=validated_site_files,
         site_url=site_url_for_evidence,
         stage_dir=out_dir / "stage2_waterfall",
@@ -572,11 +790,13 @@ def run_offline_pipeline(
     stage2 = _run_stage2_waterfall_article(
         keyword=clean_keyword,
         own_domain=resolved_domain,
-        location=location,
-        archetype=archetype,
+        location=resolved_location,
+        archetype=resolved_archetype,
         stage_dir=out_dir / "stage2_waterfall",
         site_url=site_url_for_evidence,
         evidence_file=evidence_resolution["resolved_evidence_path"],
+        site_description=brief_meta.get("site_description") or None,
+        topics_outcome=brief_meta.get("topics_outcome") or None,
     )
 
     # Stage 3: Article quality gate + L4-904/L6-501/L6-502 evidence gate + optional offline site audit
@@ -655,6 +875,8 @@ def run_offline_pipeline(
     extra_artifacts: list[Path] = [Path(stage2["article_html_path"]), evidence_gate_json_path]
     if site_audit_json_path is not None:
         extra_artifacts.append(gate_json_path)
+    if stage1.get("handoff_case_path"):
+        extra_artifacts.append(Path(stage1["handoff_case_path"]))
 
     pkg_report = bundle_mod.package_handoff_bundle(
         output_dir=bundle_dir,
@@ -704,6 +926,20 @@ def run_offline_pipeline(
             "stage4_handoff_bundle": stage4,
         },
     }
+    if validated_handoff_file is not None and handoff_payload is not None:
+        meta_obj = handoff_payload.get("_meta")
+        meta_dict = meta_obj if isinstance(meta_obj, dict) else {}
+        report["handoff_source"] = {
+            "handoff_file": str(validated_handoff_file),
+            "filename": validated_handoff_file.name,
+            "sha256": handoff_sha256,
+            "site_url": site_url_for_evidence,
+            "map_page": str(meta_dict.get("map_page") or ""),
+            "label": str(meta_dict.get("label") or ""),
+            "priority": str(meta_dict.get("priority") or ""),
+            "synthetic": meta_dict.get("synthetic") if isinstance(meta_dict.get("synthetic"), bool) else None,
+            "first_party_evidence_count": len(handoff_first_party_evidence),
+        }
 
     report_path = out_dir / REPORT_FILENAME
     report_path.write_text(
@@ -719,7 +955,16 @@ def build_arg_parser() -> argparse.ArgumentParser:
         prog="local_run_offline_pipeline.py",
         description="One-command 4-stage offline local PC SEO/GEO pipeline runner (zero GCP / zero network).",
     )
-    parser.add_argument("--keyword", required=True, help="Target keyword for brief + Waterfall dry-run article.")
+    parser.add_argument(
+        "--keyword",
+        default=None,
+        help="Target keyword for brief + Waterfall dry-run article (required unless --handoff-file is provided).",
+    )
+    parser.add_argument(
+        "--handoff-file",
+        default=None,
+        help="Optional path to a Search Silo HANDOFF page-<id>.json file for offline Stages 1-4 execution.",
+    )
     parser.add_argument("--output-dir", required=True, help="Output directory for all 4 pipeline stages and handoff bundle.")
     parser.add_argument(
         "--html-file",
@@ -743,13 +988,18 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=None,
         help="Optional target URL for offline URL hygiene audit (no live HTTP requests).",
     )
+    parser.add_argument(
+        "--site-url",
+        default=None,
+        help="Optional target site URL for Stage 2 attribution (defaults to user_input.site_url or https://{own_domain} with --handoff-file).",
+    )
     parser.add_argument("--domain", default=None, help="Optional own domain (defaults to --url host or example.invalid).")
-    parser.add_argument("--location", default="United Kingdom", help="Target geography for Waterfall brief.")
-    parser.add_argument("--country", default="gb", help="Country code for Search Silo brief (default: gb).")
+    parser.add_argument("--location", default=None, help="Target geography for Waterfall brief (default: United Kingdom).")
+    parser.add_argument("--country", default=None, help="Country code for Search Silo brief (default: gb).")
     parser.add_argument(
         "--archetype",
         choices=_ALLOWED_ARCHETYPES,
-        default="informational_blog",
+        default=None,
         help="Waterfall content archetype (default: informational_blog).",
     )
     parser.add_argument(
@@ -781,6 +1031,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             output_dir=args.output_dir,
             html_files=args.html_file,
             target_url=args.url,
+            site_url=args.site_url,
             own_domain=args.domain,
             location=args.location,
             country=args.country,
@@ -789,6 +1040,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             strict_gate=bool(args.strict_gate),
             evidence_file=args.evidence_file,
             site_files=args.site_files,
+            handoff_file=args.handoff_file,
         )
     except PipelineInputError as exc:
         err = {

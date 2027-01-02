@@ -36,17 +36,23 @@ class TestStudioHandoffAndRunsUi(unittest.TestCase):
         for token in (
             'data-view="handoff"',
             "load-handoff-map",
+            "download-handoff-zip",
+            "btn-download-handoff-zip",
+            "Download All (ZIP)",
             "download-handoff-page",
             "load-silo-runs",
             "/handoff-map",
+            "/handoff-bundle.zip",
             "/handoff-pages/",
             "/silo/runs",
+            "X-Handoff-Total-Pages",
             "handoff-priority-filter",
             "handoff-search-input",
             "Total Pages:",
             "Valid Pages:",
             "Handoff Problems:",
             "page-${safeSlug}.json",
+            "handoff-${safeDom}.zip",
         ):
             self.assertIn(token, body, f"Missing expected UI hook/endpoint: {token}")
 
@@ -96,10 +102,36 @@ class TestStudioHandoffAndRunsUi(unittest.TestCase):
 
         # Delegated handlers wired for new actions, select, and search input
         self.assertIn('action === "load-handoff-map"', self.script)
+        self.assertIn('action === "download-handoff-zip"', self.script)
         self.assertIn('action === "download-handoff-page"', self.script)
         self.assertIn('action === "load-silo-runs"', self.script)
         self.assertIn('$("view-out").addEventListener("change"', self.script)
         self.assertIn('$("view-out").addEventListener("input"', self.script)
+
+    def test_download_handoff_zip_handler_and_safety_guards(self) -> None:
+        m = re.search(
+            r"async function downloadHandoffZip\([^)]*\)\s*\{(.*?)\n\}",
+            self.script,
+            flags=re.DOTALL,
+        )
+        self.assertIsNotNone(m, "Missing async function downloadHandoffZip")
+        assert m is not None
+        body = m.group(1)
+        self.assertIn("/handoff-bundle.zip", body)
+        self.assertIn("headers: headers()", body)
+        self.assertIn("if (!res.ok)", body)
+        self.assertIn("await res.blob()", body)
+        self.assertLess(body.index("if (!res.ok)"), body.index("await res.blob()"))
+        self.assertIn("URL.revokeObjectURL", body)
+        self.assertIn("X-Handoff-Total-Pages", body)
+        self.assertIn("try {", body)
+        self.assertIn("catch (e)", body)
+        self.assertIn("finally {", body)
+        self.assertIn('"aria-label": "Download all HANDOFF export files as a ZIP archive"', self.script)
+        self.assertEqual(re.findall(r"\bon[a-z]+\s*=", self.html, flags=re.IGNORECASE), [])
+        self.assertNotIn("innerHTML", self.html)
+        self.assertNotIn("localStorage.getItem", self.html)
+        self.assertNotIn("localStorage.setItem", self.html)
 
     def test_inline_js_syntax_and_filter_detail_helpers_via_node(self) -> None:
         node_bin = shutil.which("node")

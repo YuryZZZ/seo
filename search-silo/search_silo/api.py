@@ -2010,6 +2010,28 @@ def site_handoff_page(
         store.close()
 
 
+@api.get("/silo/site/{own_domain}/handoff-bundle.zip")
+def site_handoff_bundle_zip(own_domain: str, country: Optional[str] = Query(None, max_length=8)):
+    """Read-only ZIP archive containing content_map.json and every page-<id>.json."""
+    dom = checked_domain(own_domain)
+    store = store_for(dom)
+    try:
+        norm_country = (country or "").strip().lower() or None
+        zip_bytes, meta = handoff_export.build_handoff_zip_bytes(store, dom, country=norm_country)
+        return Response(
+            content=zip_bytes,
+            media_type="application/zip",
+            headers={
+                "Content-Disposition": f'attachment; filename="handoff-{dom}.zip"',
+                "Cache-Control": "no-store",
+                "X-Handoff-Total-Pages": str(meta["total_pages"]),
+                "X-Handoff-Problems-Count": str(meta["handoff_problems_count"]),
+            },
+        )
+    finally:
+        store.close()
+
+
 @api.get("/silo/site/{own_domain}/pages")
 def list_site_generated_pages(own_domain: str):
     dom = checked_domain(own_domain)
