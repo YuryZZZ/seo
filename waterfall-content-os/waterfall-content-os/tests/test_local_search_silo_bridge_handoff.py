@@ -12,6 +12,7 @@ import os
 import sys
 import threading
 import unittest
+import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -68,6 +69,8 @@ def _make_stub_server(routes: dict[str, dict[str, Any]]) -> tuple[ThreadingHTTPS
 
             self.send_response(status)
             self.send_header("Content-Type", spec.get("content_type", "application/json"))
+            for hk, hv in (spec.get("headers") or {}).items():
+                self.send_header(str(hk), str(hv))
             if use_gzip:
                 self.send_header("Content-Encoding", "gzip")
             self.send_header("Content-Length", str(len(raw_bytes)))
@@ -420,6 +423,188 @@ class TestLocalSearchSiloBridgeHandoff(unittest.TestCase):
                 self.assertRaises(AssertionError),
             ):
                 validator.main([base_url, "redbuilt-websites", domain, "--check-handoff"])
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+            thread.join(timeout=5)
+
+    def test_fetch_handoff_bundle_zip_returns_exact_bytes_and_metadata(self) -> None:
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("content_map.json", json.dumps({"site": "costsandcontracts.co.uk", "pages": []}))
+            zf.writestr(
+                "page-jct-payment-notice.json",
+                json.dumps({"user_input": {"first_party_evidence": []}, "research_brief": {"keyword": "jct"}}),
+            )
+        expected_zip_bytes = buf.getvalue()
+
+        routes = {
+            "/silo/site/costsandcontracts.co.uk/handoff-bundle.zip": {
+                "status": 200,
+                "body": expected_zip_bytes,
+                "content_type": "application/zip",
+                "headers": {
+                    "X-Handoff-Total-Pages": "281",
+                    "X-Handoff-Problems-Count": "0",
+                },
+                "gzip": False,
+            },
+            "/silo/site/gzipped.co.uk/handoff-bundle.zip": {
+                "status": 200,
+                "body": expected_zip_bytes,
+                "content_type": "application/zip",
+                "headers": {
+                    "X-Handoff-Total-Pages": "12",
+                    "X-Handoff-Problems-Count": "1",
+                },
+                "gzip": True,
+            },
+        }
+        httpd, reqs = _make_stub_server(routes)
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        try:
+            base_url = f"http://127.0.0.1:{httpd.server_address[1]}"
+            got_bytes, meta = bridge.fetch_handoff_bundle_zip(
+                "costsandcontracts.co.uk",
+                silo_url=base_url,
+                silo_token="tok-zip-plain",
+            )
+            self.assertEqual(got_bytes, expected_zip_bytes)
+            self.assertEqual(
+                meta,
+                {
+                    "own_domain": "costsandcontracts.co.uk",
+                    "zip_bytes": len(expected_zip_bytes),
+                    "files_count": 2,
+                    "has_content_map": True,
+                    "x_handoff_total_pages": 281,
+                    "x_handoff_problems_count": 0,
+                },
+            )
+            self.assertEqual(reqs[0]["x_silo_token"], "tok-zip-plain")
+            self.assertEqual(reqs[0]["authorization"], "Bearer tok-zip-plain")
+
+            got_gz_bytes, gz_meta = bridge.fetch_handoff_bundle_zip(
+                "gzipped.co.uk",
+                silo_url=base_url,
+                silo_token="tok-zip-gz",
+            )
+            self.assertEqual(got_gz_bytes, expected_zip_bytes)
+            self.assertEqual(gz_meta["files_count"], 2)
+            self.assertTrue(gz_meta["has_content_map"])
+            self.assertEqual(gz_meta["x_handoff_total_pages"], 12)
+            self.assertEqual(gz_meta["x_handoff_problems_count"], 1)
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+            thread.join(timeout=5)
+
+    def test_fetch_handoff_bundle_zip_forwards_country_query_param(self) -> None:
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("content_map.json", json.dumps({"site": "costsandcontracts.co.uk"}))
+        expected_zip_bytes = buf.getvalue()
+
+        routes = {
+            "/silo/site/costsandcontracts.co.uk/handoff-bundle.zip?country=gb": {
+                "status": 200,
+                "body": expected_zip_bytes,
+                "content_type": "application/zip",
+                "headers": {
+                    "X-Handoff-Total-Pages": "1",
+                    "X-Handoff-Problems-Count": "0",
+                },
+            },
+        }
+        httpd, reqs = _make_stub_server(routes)
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        try:
+            base_url = f"http://127.0.0.1:{httpd.server_address[1]}"
+            got_bytes, meta = bridge.fetch_handoff_bundle_zip(
+                "costsandcontracts.co.uk",
+                country="GB",
+                silo_url=base_url,
+                silo_token="tok-zip-country",
+            )
+            self.assertEqual(got_bytes, expected_zip_bytes)
+            self.assertTrue(meta["has_content_map"])
+            self.assertEqual(reqs[0]["path"], "/silo/site/costsandcontracts.co.uk/handoff-bundle.zip?country=gb")
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+            thread.join(timeout=5)
+
+    def test_fetch_handoff_bundle_zip_rejects_invalid_non_zip_body(self) -> None:
+        routes = {
+            "/silo/site/badzip.co.uk/handoff-bundle.zip": {
+                "status": 200,
+                "body": b"not-a-valid-zip-payload",
+                "content_type": "text/plain",
+            },
+            "/silo/site/emptyzip.co.uk/handoff-bundle.zip": {
+                "status": 200,
+                "body": b"",
+                "content_type": "application/zip",
+            },
+        }
+        httpd, _reqs = _make_stub_server(routes)
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        try:
+            base_url = f"http://127.0.0.1:{httpd.server_address[1]}"
+            with self.assertRaises(RuntimeError) as ctx_bad:
+                bridge.fetch_handoff_bundle_zip("badzip.co.uk", silo_url=base_url)
+            self.assertIn("invalid ZIP", str(ctx_bad.exception))
+
+            with self.assertRaises(RuntimeError) as ctx_empty:
+                bridge.fetch_handoff_bundle_zip("emptyzip.co.uk", silo_url=base_url)
+            self.assertIn("invalid ZIP", str(ctx_empty.exception))
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+            thread.join(timeout=5)
+
+    def test_fetch_handoff_bundle_zip_http_errors_redact_token(self) -> None:
+        secret_token = "silo-zip-secret-token-777888999"
+        routes = {
+            "/silo/site/unauth.co.uk/handoff-bundle.zip": {
+                "status": 401,
+                "body": f"Unauthorized for token={secret_token} Bearer {secret_token}",
+                "content_type": "text/plain",
+            },
+            "/silo/site/servererr.co.uk/handoff-bundle.zip": {
+                "status": 500,
+                "body": {"error": f"Zip export failed with {secret_token} and Bearer {secret_token}"},
+                "gzip": True,
+            },
+        }
+        httpd, _reqs = _make_stub_server(routes)
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        try:
+            base_url = f"http://127.0.0.1:{httpd.server_address[1]}"
+            with mock.patch.dict(os.environ, {"SEARCH_SILO_API_TOKEN": secret_token}, clear=False):
+                with self.assertRaises(RuntimeError) as ctx_401:
+                    bridge.fetch_handoff_bundle_zip(
+                        "unauth.co.uk",
+                        silo_url=base_url,
+                        silo_token=secret_token,
+                    )
+                self.assertIn("HTTP 401", str(ctx_401.exception))
+                self.assertNotIn(secret_token, str(ctx_401.exception))
+                self.assertIn("[REDACTED]", str(ctx_401.exception))
+
+                with self.assertRaises(RuntimeError) as ctx_500:
+                    bridge.fetch_handoff_bundle_zip(
+                        "servererr.co.uk",
+                        silo_url=base_url,
+                        silo_token=secret_token,
+                    )
+                self.assertIn("HTTP 500", str(ctx_500.exception))
+                self.assertNotIn(secret_token, str(ctx_500.exception))
+                self.assertIn("[REDACTED]", str(ctx_500.exception))
         finally:
             httpd.shutdown()
             httpd.server_close()

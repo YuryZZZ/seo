@@ -269,6 +269,7 @@ def build_steps(
                 "tests/test_local_site_audit_cli.py",
                 "tests/test_local_article_gate_cli.py",
                 "tests/test_local_offline_full_pipeline_e2e.py",
+                "tests/test_local_offline_pipeline_handoff_file.py",
                 "-q",
             ),
             cwd=repo_root,

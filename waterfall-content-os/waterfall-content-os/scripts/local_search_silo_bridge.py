@@ -12,12 +12,14 @@ from __future__ import annotations
 import copy
 import gzip
 import hashlib
+import io
 import json
 import os
 import re
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -447,6 +449,111 @@ def fetch_handoff_page(
     url = f"{base}/silo/site/{encoded_domain}/handoff-pages/{encoded_page_id}"
     data = _handoff_get_json(url, silo_token=silo_token, timeout=timeout)
     return copy.deepcopy(data)
+
+
+def _parse_optional_int_header(headers: Any, header_name: str) -> int | None:
+    if headers is None:
+        return None
+    raw = headers.get(header_name)
+    if raw is None:
+        return None
+    txt = str(raw).strip()
+    if not txt:
+        return None
+    try:
+        return int(txt)
+    except (TypeError, ValueError):
+        return None
+
+
+def fetch_handoff_bundle_zip(
+    own_domain: str,
+    *,
+    country: str | None = None,
+    silo_url: str | None = None,
+    silo_token: str | None = None,
+    timeout: int = 120,
+) -> tuple[bytes, dict[str, Any]]:
+    """Fetch the ZIP bundle for `own_domain` from `GET /silo/site/{own_domain}/handoff-bundle.zip`.
+
+    Validates the returned payload as a readable ZIP archive (handling optional `Content-Encoding: gzip`),
+    redacts secrets on any error before raising `RuntimeError`, and returns `(zip_bytes, metadata)`.
+    """
+    domain = _extract_domain(own_domain)
+    if not domain:
+        raise ValueError("own_domain (or site_base_url) is required.")
+    base = (silo_url or _silo_base_url()).rstrip("/")
+    encoded_domain = urllib.parse.quote(domain, safe="")
+    url = f"{base}/silo/site/{encoded_domain}/handoff-bundle.zip"
+    c = str(country or "").strip().lower()[:8]
+    if c:
+        url = f"{url}?{urllib.parse.urlencode({'country': c})}"
+
+    req = urllib.request.Request(url, headers=_silo_headers(silo_token), method="GET")
+    secrets_to_redact = (silo_token or "",)
+    headers: Any = None
+    try:
+        with urllib.request.urlopen(req, timeout=float(timeout)) as resp:  # noqa: S310
+            headers = getattr(resp, "headers", None)
+            encoding = str(headers.get("Content-Encoding") or "").lower() if headers is not None else ""
+            raw_bytes = resp.read()
+            if "gzip" in encoding:
+                try:
+                    raw_bytes = gzip.decompress(raw_bytes)
+                except Exception as exc:
+                    msg = _redact_secrets(f"gzip decode failed: {type(exc).__name__}: {exc}", secrets_to_redact)
+                    raise RuntimeError(f"Search Silo handoff bundle request failed: {msg}") from exc
+    except RuntimeError:
+        raise
+    except urllib.error.HTTPError as exc:
+        raw_err_bytes = exc.read()
+        err_headers = getattr(exc, "headers", None)
+        err_encoding = err_headers.get("Content-Encoding") if err_headers is not None else None
+        try:
+            body = _decode_http_body(raw_err_bytes, err_encoding)
+        except Exception:
+            body = raw_err_bytes.decode("utf-8", errors="replace")
+        try:
+            parsed = _sanitize_error_obj(json.loads(body), secrets_to_redact)
+            if isinstance(parsed, dict):
+                detail_text = str(
+                    parsed.get("error") or parsed.get("detail") or json.dumps(parsed, allow_nan=False)
+                )
+            else:
+                detail_text = str(parsed)
+        except Exception:
+            detail_text = body
+        redacted_detail = _redact_secrets(detail_text, secrets_to_redact)[:300] or f"HTTP {exc.code}"
+        if exc.code == 401:
+            raise RuntimeError(
+                "Search Silo handoff bundle request failed (HTTP 401): "
+                f"Unauthorized — set SEARCH_SILO_API_TOKEN in .env.local ({redacted_detail})"
+            ) from exc
+        raise RuntimeError(
+            f"Search Silo handoff bundle request failed (HTTP {exc.code}): {redacted_detail}"
+        ) from exc
+    except Exception as exc:
+        msg = _redact_secrets(f"Search Silo unreachable: {type(exc).__name__}: {exc}", secrets_to_redact)
+        raise RuntimeError(f"Search Silo handoff bundle request failed: {msg}") from exc
+
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw_bytes), "r") as zf:
+            bad_member = zf.testzip()
+            if bad_member is not None:
+                raise RuntimeError(f"Search Silo handoff bundle ZIP corrupted at member: {bad_member}")
+            names = zf.namelist()
+    except zipfile.BadZipFile as exc:
+        raise RuntimeError(f"Search Silo handoff bundle returned invalid ZIP: {exc}") from exc
+
+    meta: dict[str, Any] = {
+        "own_domain": domain,
+        "zip_bytes": len(raw_bytes),
+        "files_count": len(names),
+        "has_content_map": "content_map.json" in names,
+        "x_handoff_total_pages": _parse_optional_int_header(headers, "X-Handoff-Total-Pages"),
+        "x_handoff_problems_count": _parse_optional_int_header(headers, "X-Handoff-Problems-Count"),
+    }
+    return raw_bytes, meta
 
 
 _SAFE_CSV_NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+\.csv$")

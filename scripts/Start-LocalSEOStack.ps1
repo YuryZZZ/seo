@@ -60,6 +60,9 @@
     pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Pipeline -Keyword "enterprise seo audit" -SiteUrl https://example.com -EvidenceFile .local_runtime/evidence.json -OutputDir .local_runtime/pipeline_run -Json
 
 .EXAMPLE
+    pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Pipeline -HandoffFile silo-app/imported/page-loft-conversion-leeds.json -OutputDir .local_runtime/pipeline_handoff -Json
+
+.EXAMPLE
     pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Handoff -Project example-loft-and-garage-conversions.project -DryRun
 
 .EXAMPLE
@@ -101,6 +104,8 @@ param(
     [string]$AnswersFile = '',
 
     [string]$EvidenceFile = '',
+
+    [string]$HandoffFile = '',
 
     [string]$ExportEvidence = '',
 
@@ -360,10 +365,17 @@ if ($Mode -eq 'Doctor') {
         [void]$cliArgs.Add('--json')
     }
 } elseif ($Mode -eq 'Pipeline') {
+    if ([string]::IsNullOrWhiteSpace($Keyword) -and [string]::IsNullOrWhiteSpace($HandoffFile)) {
+        throw 'Either -Keyword or -HandoffFile is required when -Mode Pipeline is used.'
+    }
     [void]$cliArgs.Add($pipelineScript)
     if (-not [string]::IsNullOrWhiteSpace($Keyword)) {
         [void]$cliArgs.Add('--keyword')
         [void]$cliArgs.Add($Keyword)
+    }
+    if (-not [string]::IsNullOrWhiteSpace($HandoffFile)) {
+        [void]$cliArgs.Add('--handoff-file')
+        [void]$cliArgs.Add($HandoffFile)
     }
     if (-not [string]::IsNullOrWhiteSpace($OutputDir)) {
         [void]$cliArgs.Add('--output-dir')
