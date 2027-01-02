@@ -23,6 +23,7 @@ from langflow_seo_app.shared.faq_grounder import validate_deep_faqs
 from langflow_seo_app.shared.html5_renderer import render_deliverable
 from langflow_seo_app.shared.html_seo_auditor import audit_html_deliverable
 from langflow_seo_app.shared.llm_client import call_approved_llm
+from langflow_seo_app.shared.routing_policy import get_column_policy
 from langflow_seo_app.shared.schema_2026 import validate_json_ld_graph
 from langflow_seo_app.shared.text_hygiene import check_l4_part_hygiene, compute_rhythm_metrics
 
@@ -137,9 +138,14 @@ def _exec_column_live_with_hygiene(node_tpl: dict[str, Any], state: dict[str, An
         state["fields"], state["model_used"] = fields, meta
         return state
 
+    pol = get_column_policy(fid)
     expect_json = str(node_tpl.get("output_type", {}).get("value") or "json").lower() == "json"
     sys_txt = str(node_tpl.get("system_instruction", {}).get("value") or "Follow instructions accurately.")
     base_prompt = str(node_tpl.get("dynamic_prompt", {}).get("value") or "")
+    if pol.get("system_overlay") and pol["system_overlay"] not in sys_txt:
+        sys_txt = f"{sys_txt}\n\n{pol['system_overlay']}".strip()
+    if pol.get("prompt_overlay") and pol["prompt_overlay"] not in base_prompt:
+        base_prompt = f"{base_prompt}\n\n{pol['prompt_overlay']}".strip()
     prompt_full = _enrich_prompt_for_column(fid, base_prompt, brief, fields)
     ctx_obj = {k: (v[:2400] if isinstance(v, str) else v) for k, v in fields.items() if k in ("L1-000", "L1-901", "L1-903", "L1-905", "L2-101", "L3-901", "L3-902", "L3-904", "L3-905", "L4-301", "L4-302", "L4-303", "L4-901", "L4-902", "L4-903", "L4-904", "L4-905", "L4-906", "L5-901")}
     prompt_with_ctx = f"{prompt_full}\n\nUPSTREAM CONTEXT:\n{json.dumps({'brief': brief, 'fields': ctx_obj}, ensure_ascii=False)}"
@@ -149,8 +155,8 @@ def _exec_column_live_with_hygiene(node_tpl: dict[str, Any], state: dict[str, An
         val, used = call_approved_llm(
             system=sys_txt,
             prompt=prompt_with_ctx,
-            model_id="deepseek-chat",
-            fallback_model="deepseek-reasoner",
+            model_id=str(pol.get("model_id") or "deepseek-chat"),
+            fallback_model=str(pol.get("fallback_model") or "deepseek-reasoner"),
             expect_json=expect_json,
             trace_name=f"langflow.{fid}",
         )

@@ -14,6 +14,7 @@ from .schema_2026 import count_null_values
 _STAGING_SUFFIXES = (".run.app", ".a.run.app", ".web.app", ".firebaseapp.com", ".cloudfunctions.net")
 _VOID_TAGS = frozenset({"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"})
 _TOK_RE = re.compile(r"[a-z0-9]+")
+_LEAKED_FIELD_ID_RE = re.compile(r"\bL[1-7]-(?:\d{3}|90X)\b")
 
 
 def _is_staging_url(url: str) -> bool:
@@ -36,7 +37,11 @@ class _AuditParser(HTMLParser):
         self.ld_blocks: list[str] = []
         self.tag_stack: list[str] = []
         self.id_stack: list[tuple[str, set[str]]] = []
+        self.seen_ids: set[str] = set()
+        self.duplicate_ids: list[str] = []
+        self.fragment_targets: list[str] = []
         self.has_meta_desc = False
+        self.meta_description = ""
         self.canonical_url = ""
         self.og_props: set[str] = set()
         self.has_twitter = False
@@ -54,6 +59,12 @@ class _AuditParser(HTMLParser):
         ad = {k.lower(): (v or "").strip() for k, v in attrs}
         classes = set(ad.get("class", "").split())
         eid = ad.get("id", "")
+        if eid:
+            if eid in self.seen_ids:
+                if eid not in self.duplicate_ids:
+                    self.duplicate_ids.append(eid)
+            else:
+                self.seen_ids.add(eid)
         if t in ("ul", "ol") and self.tag_stack and self.tag_stack[-1] in ("ul", "ol"):
             self.invalid_nested_lists += 1
         if t == "div" and "visual-slot" in classes and ad.get("aria-hidden", "").lower() == "true":
@@ -76,6 +87,7 @@ class _AuditParser(HTMLParser):
         elif t == "meta":
             if ad.get("name", "").lower() == "description" and ad.get("content"):
                 self.has_meta_desc = True
+                self.meta_description = ad.get("content", "")
             if ad.get("property", "").lower().startswith("og:") and ad.get("content"):
                 self.og_props.add(ad["property"].lower())
             if ad.get("name", "").lower() == "twitter:card" and ad.get("content"):
@@ -89,11 +101,13 @@ class _AuditParser(HTMLParser):
             self.in_faq_details = True
         elif t == "a":
             href = ad.get("href", "")
-            if self.in_faq_details and href.startswith("#") and len(href) > 1:
-                self.faq_grounding_links += 1
-            if "cta-button" in classes and href.startswith("#") and len(href) > 1:
+            if href.startswith("#") and len(href) > 1:
                 frag = href[1:]
-                if any(frag in aids for _, aids in self.id_stack):
+                if frag not in self.fragment_targets:
+                    self.fragment_targets.append(frag)
+                if self.in_faq_details:
+                    self.faq_grounding_links += 1
+                if "cta-button" in classes and any(frag in aids for _, aids in self.id_stack):
                     self.self_linking_ctas += 1
         elif t == "img" and not ad.get("alt"):
             self.images_missing_alt += 1
@@ -145,6 +159,9 @@ def audit_html_deliverable(html_text: str, markdown_text: str = "") -> dict[str,
     p.close()
     visible = " ".join(p.text_buf)
     leaked_slots = sorted(set(re.findall(r"\bSlot:\s*[a-z]+_[a-z]+\b", visible)))
+    leaked_field_ids = sorted(set(_LEAKED_FIELD_ID_RE.findall(visible)))
+    duplicate_ids = sorted(p.duplicate_ids)
+    broken_fragment_links = sorted(f for f in p.fragment_targets if f not in p.seen_ids)
     lowercase_uk = len(re.findall(r"\buk\b", visible))
     null_ld = 0
     for blk in p.ld_blocks:
@@ -157,12 +174,19 @@ def audit_html_deliverable(html_text: str, markdown_text: str = "") -> dict[str,
     issues: list[str] = []
     warnings: list[str] = []
     score = 100
-    if not "".join(p.title_buf).strip():
+    title_txt = "".join(p.title_buf).strip()
+    if not title_txt:
         issues.append("Missing <title>")
         score -= 15
+    elif len(title_txt) > 60:
+        warnings.append(f"Title length {len(title_txt)} > 60 chars; may truncate in SERPs.")
     if not p.has_meta_desc:
         issues.append("Missing meta description")
         score -= 10
+    else:
+        desc_len = len(p.meta_description.strip())
+        if desc_len < 120 or desc_len > 160:
+            warnings.append(f"Meta description length {desc_len} outside recommended 120-160 chars.")
     if not {"og:title", "og:description"}.issubset(p.og_props):
         issues.append("Missing OpenGraph tags")
         score -= 10
@@ -184,6 +208,15 @@ def audit_html_deliverable(html_text: str, markdown_text: str = "") -> dict[str,
     if leaked_slots:
         issues.append(f"Leaked internal slot label(s): {leaked_slots}")
         score -= 20
+    if leaked_field_ids:
+        issues.append(f"Leaked internal column ID(s) in prose: {leaked_field_ids}")
+        score -= 20
+    if duplicate_ids:
+        issues.append(f"Duplicate DOM id(s): {duplicate_ids}")
+        score -= 10
+    if broken_fragment_links:
+        issues.append(f"Broken internal fragment link(s): {broken_fragment_links}")
+        score -= 10
     if p.self_linking_ctas:
         issues.append(f"{p.self_linking_ctas} self-linking CTA button(s)")
         score -= 15
@@ -211,6 +244,10 @@ def audit_html_deliverable(html_text: str, markdown_text: str = "") -> dict[str,
         "invalid_nested_lists": p.invalid_nested_lists,
         "empty_visual_slots": p.empty_visual_slots,
         "leaked_slot_labels": leaked_slots,
+        "leaked_field_ids": leaked_field_ids,
+        "seen_ids": sorted(p.seen_ids),
+        "duplicate_ids": duplicate_ids,
+        "broken_fragment_links": broken_fragment_links,
         "self_linking_ctas": p.self_linking_ctas,
         "json_ld_null_values": null_ld,
         "lowercase_uk_hits": lowercase_uk,

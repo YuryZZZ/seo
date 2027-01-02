@@ -18,6 +18,12 @@ _STOPWORDS: frozenset[str] = frozenset(
     }
 )
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
+_TRAILING_GROUNDED_FOOTER_RE = re.compile(
+    r"(?:^|(?<=[.!?])\s+|\n+|\s+(?=\(\s*Grounded\b))\s*[\*_(\[]*\s*Grounded\s+in\s+(?:\[)?Part\s*0?[1-6]\b[^\n]*$",
+    re.IGNORECASE,
+)
+_LEAKED_FIELD_ID_RE = re.compile(r"\bL[1-7]-(?:\d{3}|90X)\b")
+_META_SEO_FAQS_RE = re.compile(r"\bSEO\s+FAQs\b", re.IGNORECASE)
 
 
 class SlugRegistry:
@@ -113,6 +119,11 @@ def reground_deep_faqs(faq_items: list[dict[str, Any]], parts: list[dict[str, An
         it = dict(raw_it)
         q_txt = normalize_acronym_casing(str(it.get("question") or "").strip())
         a_txt = normalize_acronym_casing(str(it.get("answer") or "").strip())
+        while True:
+            stripped_a = _TRAILING_GROUNDED_FOOTER_RE.sub("", a_txt).strip()
+            if stripped_a == a_txt:
+                break
+            a_txt = stripped_a
         it["question"] = q_txt
         it["answer"] = a_txt
         q_list = _tokens(q_txt)
@@ -183,4 +194,9 @@ def validate_deep_faqs(faq_items: list[dict[str, Any]], *, expected_count: int =
             issues.append(f"FAQ #{idx} answer too shallow ({len(a.split())} words < 40).")
         if not it.get("grounded_href"):
             issues.append(f"FAQ #{idx} missing clickable grounded_href anchor.")
+        leaked_ids = sorted(set(_LEAKED_FIELD_ID_RE.findall(f"{q}\n{a}")))
+        if leaked_ids:
+            issues.append(f"FAQ #{idx} leaks internal column ID(s): {leaked_ids}.")
+        if _META_SEO_FAQS_RE.search(q) or _META_SEO_FAQS_RE.search(a):
+            issues.append(f"FAQ #{idx} leaks internal 'SEO FAQs' meta-text.")
     return issues

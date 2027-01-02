@@ -1,9 +1,10 @@
+import base64
 import json
 import os
 import re
 import urllib.request
 from langflow.custom import Component
-from langflow.io import DataInput, IntInput, Output
+from langflow.io import DataInput, IntInput, MultilineInput, Output
 from langflow.schema import Data
 
 
@@ -61,11 +62,30 @@ class ArticleSectionExtractorNode(Component):
     description = "Parses Parts 01-06 into exact heading + anchor slices for zero off-by-one FAQ grounding."
     icon = "list-tree"
     name = "ArticleSectionExtractorNode"
-    inputs = [DataInput(name="upstream_data", display_name="Flow 04 State", required=True)]
+    inputs = [
+        DataInput(name="upstream_data", display_name="Flow 04 State", required=False),
+        MultilineInput(
+            name="upstream_state_json",
+            display_name="Optional Upstream State JSON (Remote Chaining)",
+            value="",
+            required=False,
+        ),
+    ]
     outputs = [Output(display_name="Sections Context", name="sections_out", method="extract_sections")]
 
     def extract_sections(self) -> Data:
-        state = dict(self.upstream_data.data if hasattr(self.upstream_data, "data") else (self.upstream_data or {}))
+        raw = self.upstream_data.data if hasattr(self.upstream_data, "data") else self.upstream_data
+        state = dict(raw) if isinstance(raw, dict) else {}
+        if not state:
+            raw_json = str(getattr(self, "upstream_state_json", "") or "").strip()
+            if raw_json:
+                try:
+                    decoded = base64.b64decode(raw_json[4:]).decode("utf-8") if raw_json.startswith("b64:") else raw_json
+                    parsed = json.loads(decoded, strict=False)
+                    if isinstance(parsed, dict):
+                        state = parsed
+                except Exception:
+                    pass
         fields = state.get("fields") or {}
         sections = []
         for idx in range(1, 7):
@@ -162,12 +182,220 @@ class FAQAnchorGrounderNode(Component):
     inputs = [DataInput(name="upstream_data", display_name="Authored FAQs", required=True)]
     outputs = [Output(display_name="Grounded FAQ State", name="grounded_out", method="ground_faqs")]
 
+    _KNOWN_ACRONYMS = {
+        "uk": "UK", "usa": "USA", "eu": "EU", "uae": "UAE",
+        "jct": "JCT", "nec": "NEC", "nec3": "NEC3", "nec4": "NEC4", "hgcra": "HGCRA",
+        "seo": "SEO", "geo": "GEO", "b2b": "B2B", "b2c": "B2C", "saas": "SaaS",
+        "api": "API", "ssr": "SSR", "json-ld": "JSON-LD", "html": "HTML", "css": "CSS",
+        "faq": "FAQ", "roi": "ROI", "sla": "SLA", "cta": "CTA", "gbp": "GBP",
+        "vat": "VAT", "gdpr": "GDPR", "hipaa": "HIPAA", "iam": "IAM", "sql": "SQL",
+        "crm": "CRM", "erp": "ERP", "pdf": "PDF", "rics": "RICS", "riba": "RIBA",
+        "tcc": "TCC", "ai": "AI",
+    }
+    _ACRONYM_SKIP_RE = re.compile(r"(```[\s\S]*?```|`[^`]*`|\]\([^)]*\)|https?://\S+|<[^>]+>)")
+    _ACRONYM_TOKEN_RE = re.compile(
+        r"(?<![A-Za-z0-9/.\-_])("
+        + "|".join(re.escape(k) for k in sorted(_KNOWN_ACRONYMS, key=len, reverse=True))
+        + r")(?![A-Za-z0-9\-_])",
+        re.IGNORECASE,
+    )
+    _STOPWORDS = frozenset({
+        "the", "and", "for", "that", "with", "this", "from", "are", "was", "were", "will", "would",
+        "could", "should", "have", "has", "had", "not", "but", "what", "when", "where", "which",
+        "who", "how", "why", "can", "does", "did", "you", "your", "our", "they", "their", "them",
+        "into", "over", "under", "about", "after", "before", "between", "during", "without", "within",
+        "more", "most", "some", "any", "each", "only", "also", "than", "then", "there", "here", "such",
+        "been", "being", "may", "might", "must", "shall", "its", "it", "is", "in", "on", "of", "to",
+        "at", "by", "as", "an", "or", "if", "so", "no", "yes", "do", "we", "he", "she", "be", "up",
+    })
+    _HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
+    _PART_META = (
+        ("L4-901", 1, "Overview"),
+        ("L4-902", 2, "Core Scope"),
+        ("L4-903", 3, "Process & Engagement"),
+        ("L4-904", 4, "Methodology & Pricing Criteria"),
+        ("L4-905", 5, "Pitfalls & Boundaries"),
+        ("L4-906", 6, "Next Steps"),
+    )
+    _TRAILING_GROUNDED_RE = re.compile(
+        r"(?:(?:^|(?<=[.!?\n]))\s*(?:\*|\(|\[)?\s*Grounded\s+in\s+(?:\[[^\]]+\]\([^)]*\)[^\n]*|(?:Part\s*0?[1-6]|L4-90[1-6])(?!\s+of\b)[^\n]*)"
+        r"|\s+(?:\*|\(|\[)\s*Grounded\s+in\s+(?:\[[^\]]+\]\([^)]*\)[^\n]*|(?:Part\s*0?[1-6]|L4-90[1-6])[^\n]*))\s*$",
+        re.IGNORECASE,
+    )
+
+    def _norm_acronyms(self, text: str) -> str:
+        s = str(text or "")
+        if not s:
+            return s
+        chunks = self._ACRONYM_SKIP_RE.split(s)
+        for idx in range(0, len(chunks), 2):
+            chunks[idx] = self._ACRONYM_TOKEN_RE.sub(
+                lambda m: self._KNOWN_ACRONYMS[m.group(1).lower()] if m.group(1) == m.group(1).lower() else m.group(1),
+                chunks[idx],
+            )
+        return "".join(chunks)
+
+    def _tokens(self, text: str) -> list[str]:
+        clean = re.sub(r"[*_`#\[\]()]", " ", str(text or "")).lower()
+        return [t for t in re.findall(r"[a-z0-9]+", clean) if t not in self._STOPWORDS and (len(t) >= 3 or t.isdigit())]
+
+    def _strip_trailing_grounded(self, text: str) -> str:
+        return self._TRAILING_GROUNDED_RE.sub("", str(text or "")).strip()
+
+    def _build_parts_and_slices(self, fields: dict) -> tuple[list[dict], list[dict]]:
+        seen: dict[str, int] = {}
+
+        def _make_slug(text: str) -> str:
+            plain = re.sub(r"[*_`]", "", str(text or "")).lower()
+            plain = re.sub(r"[^\w\s\-]", "", plain)
+            base = re.sub(r"\s+", "-", plain.strip()) or "section"
+            n = seen.get(base, 0)
+            seen[base] = n + 1
+            return base if n == 0 else f"{base}-{n}"
+
+        hero = fields.get("L3-904") if isinstance(fields.get("L3-904"), dict) else {}
+        seo_title = self._norm_acronyms(str(fields.get("L4-301") or hero.get("headline") or "Service Guide").strip())
+        h1 = self._norm_acronyms(str(hero.get("headline") or seo_title).strip())
+        _make_slug(h1)
+        _make_slug("Table of Contents")
+
+        parts: list[dict] = []
+        slices: list[dict] = []
+        for fid, n, default_role in self._PART_META:
+            raw = str(fields.get(fid) or "").strip()
+            if not raw:
+                continue
+            lines = raw.replace("\r\n", "\n").split("\n")
+            title = default_role
+            if lines and (hm0 := self._HEADING_RE.match(lines[0].strip())):
+                title = re.sub(r"^part\s*0?\d+\s*[:\u2013\u2014\-]\s*", "", hm0.group(2), flags=re.I).strip()
+                lines = lines[1:]
+            norm_title = self._norm_acronyms(f"Part {n:02d}: {title}")
+            body = self._norm_acronyms("\n".join(lines).strip())
+            full_md = f"## {norm_title}\n\n{body}\n"
+            md_lines = full_md.replace("\r\n", "\n").split("\n")
+            headings: list[tuple[int, str, str]] = []
+            h_idxs: list[int] = []
+            in_fence = False
+            for idx_ln, ln in enumerate(md_lines):
+                if ln.strip().startswith("```"):
+                    in_fence = not in_fence
+                    continue
+                if not in_fence and not ln.lstrip().startswith(">") and (hm := self._HEADING_RE.match(ln.strip())):
+                    ht = hm.group(2).strip()
+                    headings.append((len(hm.group(1)), ht, _make_slug(ht)))
+                    h_idxs.append(idx_ln)
+            parts.append({"n": n, "field_id": fid, "title": norm_title, "body_md": full_md, "headings": headings})
+            for k, (lvl, htext, hid) in enumerate(headings):
+                start = h_idxs[k]
+                end = h_idxs[k + 1] if k + 1 < len(h_idxs) else len(md_lines)
+                slices.append({
+                    "part_n": n,
+                    "field_id": fid,
+                    "level": lvl,
+                    "is_wrapper": k == 0,
+                    "heading": htext,
+                    "anchor_id": hid,
+                    "text": "\n".join(md_lines[start:end]),
+                })
+        return parts, slices
+
     def ground_faqs(self) -> Data:
         state = dict(self.upstream_data.data if hasattr(self.upstream_data, "data") else (self.upstream_data or {}))
         fields = dict(state.get("fields") or {})
         raw_faq = fields.get("L4-907") or {}
-        items = list(raw_faq.get("items") or []) if isinstance(raw_faq, dict) else []
+        raw_items = list(raw_faq.get("items") or []) if isinstance(raw_faq, dict) else []
+        parts, slices = self._build_parts_and_slices(fields)
+
+        if not raw_items or not parts:
+            cleaned = []
+            for raw_it in raw_items:
+                if not isinstance(raw_it, dict):
+                    continue
+                it = dict(raw_it)
+                it["question"] = self._norm_acronyms(str(it.get("question") or "").strip())
+                it["answer"] = self._strip_trailing_grounded(self._norm_acronyms(str(it.get("answer") or "").strip()))
+                cleaned.append(it)
+            state["faq_items_count"] = len(cleaned)
+            fields["L4-907"] = {"summary": self._norm_acronyms(str(raw_faq.get("summary", "")) if isinstance(raw_faq, dict) else ""), "items": cleaned}
+            state["fields"] = fields
+            return Data(data=state)
+
+        by_part: dict[int, list[dict]] = {}
+        part_toks: dict[int, list[str]] = {}
+        part_head_toks: dict[int, set[str]] = {}
+        for p in parts:
+            pn = int(p["n"])
+            by_part[pn] = [sl for sl in slices if sl["part_n"] == pn]
+            part_toks[pn] = self._tokens(p["body_md"])
+            part_head_toks[pn] = set(self._tokens(" ".join(ht for _l, ht, _h in p["headings"])))
+
+        all_toks = {t for ts in part_toks.values() for t in ts}
+        doc_n = max(1, len(parts))
+        idf = {t: 1.0 + max(0.0, (doc_n - sum(1 for ts in part_toks.values() if t in ts)) / doc_n) * 2.0 for t in all_toks}
+        part_by_n = {int(p["n"]): p for p in parts}
+
+        items: list[dict] = []
+        for raw_it in raw_items:
+            if not isinstance(raw_it, dict):
+                continue
+            it = dict(raw_it)
+            q_txt = self._norm_acronyms(str(it.get("question") or "").strip())
+            a_txt = self._strip_trailing_grounded(self._norm_acronyms(str(it.get("answer") or "").strip()))
+            it["question"] = q_txt
+            it["answer"] = a_txt
+            q_list = self._tokens(q_txt)
+            a_list = self._tokens(a_txt)
+            q_set, a_set = set(q_list), set(a_list)
+            q_bg = {(q_list[i], q_list[i + 1]) for i in range(len(q_list) - 1)}
+
+            m_claim = re.search(r"(?:L4-90|part\s*0?)([1-6])", str(it.get("grounded_in") or ""), re.I)
+            claimed_n = int(m_claim.group(1)) if m_claim else 0
+
+            scores: dict[int, float] = {}
+            for pn, ts in part_toks.items():
+                t_set = set(ts)
+                p_bg = {(ts[i], ts[i + 1]) for i in range(len(ts) - 1)}
+                scores[pn] = (
+                    sum(idf.get(t, 1.0) * (1.8 if t in q_set else 0.7) for t in (q_set | a_set) & t_set)
+                    + len(q_bg & p_bg) * 2.5
+                    + len(q_set & part_head_toks[pn]) * 3.0
+                )
+            best_n = max(scores, key=lambda pn: scores[pn])
+            chosen_n = best_n
+            if claimed_n in scores and best_n != claimed_n:
+                if scores[best_n] < max(scores[claimed_n] * 1.12, scores[claimed_n] + 0.4):
+                    chosen_n = claimed_n
+
+            p_match = part_by_n[chosen_n]
+            sub_slices = by_part.get(chosen_n) or []
+            best_sl = sub_slices[0] if sub_slices else None
+            best_sc = -1.0
+            for sl in sub_slices:
+                st = self._tokens(sl["text"])
+                s_set = set(st)
+                s_bg = {(st[i], st[i + 1]) for i in range(len(st) - 1)}
+                sh_set = set(self._tokens(sl["heading"]))
+                bonus = 0.0 if (sl["is_wrapper"] and len(sub_slices) > 1) else 0.3
+                sc = (
+                    sum(idf.get(t, 1.0) * (1.8 if t in q_set else 0.7) for t in (q_set | a_set) & s_set)
+                    + len(q_bg & s_bg) * 2.5
+                    + len(q_set & sh_set) * 3.5
+                    + bonus
+                )
+                if sc > best_sc:
+                    best_sc = sc
+                    best_sl = sl
+
+            it["grounded_in"] = str(p_match["field_id"])
+            it["grounded_label"] = f"Part {chosen_n:02d}"
+            it["grounded_heading"] = str(best_sl["heading"]) if best_sl else str(p_match.get("title") or "")
+            it["grounded_href"] = f"#{best_sl['anchor_id']}" if best_sl else ""
+            it["original_grounded_in"] = str(raw_it.get("grounded_in") or "")
+            it["regounded"] = bool(claimed_n and claimed_n != chosen_n)
+            items.append(it)
+
         state["faq_items_count"] = len(items)
-        fields["L4-907"] = {"summary": raw_faq.get("summary", ""), "items": items}
+        fields["L4-907"] = {"summary": self._norm_acronyms(str(raw_faq.get("summary", ""))), "items": items}
         state["fields"] = fields
         return Data(data=state)

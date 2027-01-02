@@ -1,7 +1,8 @@
+import base64
 import json
 import re
 from langflow.custom import Component
-from langflow.io import BoolInput, DataInput, Output
+from langflow.io import BoolInput, DataInput, MultilineInput, Output
 from langflow.schema import Data
 
 
@@ -15,7 +16,13 @@ class SchemaGraphNode(Component):
     name = "SchemaGraphNode"
 
     inputs = [
-        DataInput(name="upstream_data", display_name="Upstream State", required=True),
+        DataInput(name="upstream_data", display_name="Upstream State", required=False),
+        MultilineInput(
+            name="upstream_state_json",
+            display_name="Optional Upstream State JSON (Remote Chaining)",
+            value="",
+            required=False,
+        ),
         BoolInput(name="include_faq_schema", display_name="Include FAQPage JSON-LD", value=True),
     ]
     outputs = [Output(display_name="Schema State", name="schema_out", method="build_schema")]
@@ -35,8 +42,23 @@ class SchemaGraphNode(Component):
             return [cv for x in obj if x is not None and (cv := self._strip_nulls(x)) not in (None, "", [], {})]
         return obj
 
+    def _resolve_state(self) -> dict:
+        raw = self.upstream_data.data if hasattr(self.upstream_data, "data") else self.upstream_data
+        state = dict(raw) if isinstance(raw, dict) else {}
+        if not state:
+            raw_json = str(getattr(self, "upstream_state_json", "") or "").strip()
+            if raw_json:
+                try:
+                    decoded = base64.b64decode(raw_json[4:]).decode("utf-8") if raw_json.startswith("b64:") else raw_json
+                    parsed = json.loads(decoded, strict=False)
+                    if isinstance(parsed, dict):
+                        state = parsed
+                except Exception:
+                    pass
+        return state
+
     def build_schema(self) -> Data:
-        state = dict(self.upstream_data.data if hasattr(self.upstream_data, "data") else (self.upstream_data or {}))
+        state = self._resolve_state()
         fields = dict(state.get("fields") or {})
         brief = state.get("brief") or {}
         base = str(brief.get("site_base_url") or fields.get("L1-007") or "").strip().rstrip("/")

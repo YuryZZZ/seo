@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 import re
@@ -17,7 +18,13 @@ class ColumnLLMNode(Component):
     name = "ColumnLLMNode"
 
     inputs = [
-        DataInput(name="upstream_data", display_name="Upstream Flow State", required=True),
+        DataInput(name="upstream_data", display_name="Upstream Flow State", required=False),
+        MultilineInput(
+            name="upstream_state_json",
+            display_name="Optional Upstream State JSON (Remote Chaining)",
+            value="",
+            required=False,
+        ),
         StrInput(name="field_id", display_name="Column Field ID", value=""),
         StrInput(name="field_name", display_name="Column Name", value=""),
         StrInput(name="output_type", display_name="Output Type (text/markdown/json)", value="json"),
@@ -119,8 +126,23 @@ class ColumnLLMNode(Component):
             return {"status": "OK", "telemetry_status": "PRE_PUBLISH_AWAITING_STORE_EVENTS"}
         return {"status": "OK", "field_id": fid, "keyword": brief.get("main_keyword", "")}
 
+    def _resolve_state(self) -> dict:
+        raw = self.upstream_data.data if hasattr(self.upstream_data, "data") else self.upstream_data
+        state = dict(raw) if isinstance(raw, dict) else {}
+        if not state:
+            raw_json = str(getattr(self, "upstream_state_json", "") or "").strip()
+            if raw_json:
+                try:
+                    decoded = base64.b64decode(raw_json[4:]).decode("utf-8") if raw_json.startswith("b64:") else raw_json
+                    parsed = json.loads(decoded, strict=False)
+                    if isinstance(parsed, dict):
+                        state = parsed
+                except Exception:
+                    pass
+        return state
+
     def run_column(self) -> Data:
-        state = dict(self.upstream_data.data if hasattr(self.upstream_data, "data") else (self.upstream_data or {}))
+        state = self._resolve_state()
         fields = dict(state.get("fields") or {})
         meta = dict(state.get("model_used") or {})
         fid = str(self.field_id or "").strip()

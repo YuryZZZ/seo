@@ -1,0 +1,384 @@
+"""Unit tests for Langfuse routing policy, general column_registry benchmark, and prompt sync."""
+from __future__ import annotations
+
+import io
+import json
+import sys
+import urllib.error
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from langflow_seo_app.shared.column_registry import get_active_fields_by_id
+from langflow_seo_app.shared.routing_policy import (
+    fetch_production_prompt,
+    get_column_policy,
+    load_routing_policy,
+    promote_winners_to_policy,
+    push_prompt_to_langfuse,
+    save_routing_policy,
+)
+
+
+def test_routing_policy_defaults_save_and_load(tmp_path: Path) -> None:
+    missing = tmp_path / "missing_policy.json"
+    dflt = get_column_policy("L4-999", path=missing)
+    assert dflt == {
+        "model_id": "deepseek-chat",
+        "fallback_model": "deepseek-reasoner",
+        "prompt_variant": "baseline",
+        "system_overlay": "",
+        "prompt_overlay": "",
+        "score": 0.0,
+        "judge_model": "",
+    }
+
+    policy_path = tmp_path / "optimal_routing_policy.json"
+    saved = save_routing_policy(
+        {
+            "columns": {
+                "L4-301": {
+                    "model_id": "deepseek-reasoner",
+                    "fallback_model": "deepseek-chat",
+                    "prompt_variant": "domain_precision_v2",
+                    "system_overlay": "Statutory precision mode.",
+                    "prompt_overlay": "Keep SEO title <= 60 chars.",
+                    "score": 0.94,
+                    "judge_model": "claude-sonnet-5-6",
+                }
+            }
+        },
+        path=policy_path,
+    )
+    assert saved == policy_path
+    loaded = load_routing_policy(policy_path)
+    assert "L4-301" in loaded["columns"]
+    col = get_column_policy("L4-301", path=policy_path)
+    assert col["model_id"] == "deepseek-reasoner"
+    assert col["fallback_model"] == "deepseek-chat"
+    assert col["prompt_variant"] == "domain_precision_v2"
+    assert col["system_overlay"] == "Statutory precision mode."
+    assert col["prompt_overlay"] == "Keep SEO title <= 60 chars."
+    assert col["score"] == 0.94
+    assert col["judge_model"] == "claude-sonnet-5-6"
+    assert get_column_policy("ABSENT-COL", path=policy_path)["model_id"] == "deepseek-chat"
+
+
+@pytest.mark.parametrize(
+    "bad_model",
+    [
+        "gemini-3.1-pro-preview",
+        "gemini-3-flash-preview",
+        "gemini-2.5-flash",
+        "claude-haiku-5-5",
+        "legalai-v19-6",
+        "my-sft-endpoint",
+    ],
+)
+def test_routing_policy_rejects_unapproved_models(tmp_path: Path, bad_model: str) -> None:
+    p = tmp_path / "bad_policy.json"
+    with pytest.raises(ValueError):
+        save_routing_policy({"columns": {"L4-301": {"model_id": bad_model}}}, path=p)
+
+    p.write_text(
+        json.dumps({"columns": {"L4-301": {"model_id": bad_model, "fallback_model": "deepseek-reasoner"}}}),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError):
+        get_column_policy("L4-301", path=p)
+
+    with pytest.raises(ValueError):
+        promote_winners_to_policy(
+            {
+                "winners": {
+                    "L4-301": {
+                        "model_id": bad_model,
+                        "prompt_variant": "domain_precision_v2",
+                        "overall_score": 0.95,
+                        "disqualified": False,
+                    }
+                }
+            },
+            existing_path=tmp_path / "out.json",
+        )
+
+
+def test_promote_winners_skips_disqualified_and_zero_score_arms(tmp_path: Path) -> None:
+    policy_path = tmp_path / "optimal_routing_policy.json"
+    save_routing_policy(
+        {
+            "columns": {
+                "L4-901": {
+                    "model_id": "deepseek-chat",
+                    "fallback_model": "deepseek-reasoner",
+                    "prompt_variant": "editorial_precision",
+                    "prompt_overlay": "Keep existing L4-901 winner.",
+                    "score": 0.91,
+                    "judge_model": "claude-sonnet-5-6",
+                }
+            }
+        },
+        path=policy_path,
+    )
+
+    report = {
+        "variant_rules": {"domain_precision_v2": "Strict statutory precision overlay."},
+        "winners": {
+            "L4-301": {
+                "model_id": "deepseek-chat",
+                "prompt_variant": "domain_precision_v2",
+                "overall_score": 0.93,
+                "disqualified": False,
+                "judge_model": "claude-sonnet-5-6",
+                "latency_s": 1.2,
+            },
+            "L4-904": {
+                "model_id": "deepseek-reasoner",
+                "prompt_variant": "domain_precision_v2",
+                "overall_score": 0.0,
+                "disqualified": True,
+                "judge_model": "claude-sonnet-5-6",
+            },
+            "L4-907": {
+                "model_id": "deepseek-chat",
+                "prompt_variant": "baseline",
+                "overall_score": 0.0,
+                "disqualified": False,
+                "judge_model": "claude-sonnet-5-6",
+            },
+        },
+    }
+    res = promote_winners_to_policy(report, existing_path=policy_path)
+    assert res["promoted"] == ["L4-301"]
+    assert {s["field_id"] for s in res["skipped"]} == {"L4-904", "L4-907"}
+
+    # Existing L4-901 preserved; L4-301 promoted; disqualified/zero-score arms skipped
+    assert get_column_policy("L4-901", path=policy_path)["prompt_overlay"] == "Keep existing L4-901 winner."
+    c301 = get_column_policy("L4-301", path=policy_path)
+    assert c301["model_id"] == "deepseek-chat"
+    assert c301["prompt_variant"] == "domain_precision_v2"
+    assert c301["prompt_overlay"] == "Strict statutory precision overlay."
+    assert c301["score"] == 0.93
+    assert "L4-904" not in load_routing_policy(policy_path)["columns"]
+    assert "L4-907" not in load_routing_policy(policy_path)["columns"]
+
+
+def test_langfuse_prompt_push_fetch_and_safe_fallback(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    policy_path = tmp_path / "optimal_routing_policy.json"
+    save_routing_policy(
+        {
+            "columns": {
+                "L4-301": {
+                    "model_id": "deepseek-chat",
+                    "prompt_variant": "domain_precision_v2",
+                    "prompt_overlay": "Local fallback L4-301 overlay",
+                    "score": 0.92,
+                }
+            }
+        },
+        path=policy_path,
+    )
+
+    # Missing creds -> safe failure & fallback to local JSON
+    for k in ("SEO_LANGFUSE_HOST", "SEO_LANGFUSE_PUBLIC_KEY", "SEO_LANGFUSE_SECRET_KEY", "LANGFUSE_HOST", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"):
+        monkeypatch.delenv(k, raising=False)
+    push_missing = push_prompt_to_langfuse("seo-L4-301", "Test overlay")
+    assert push_missing["synced"] is False
+    assert push_missing["reason"] == "langfuse_creds_missing"
+
+    fetch_missing = fetch_production_prompt("seo-L4-301", policy_path=policy_path)
+    assert fetch_missing["found"] is True
+    assert fetch_missing["source"] == "local_json"
+    assert fetch_missing["prompt"] == "Local fallback L4-301 overlay"
+
+    # Mocked Langfuse HTTP 201 push + 200 fetch
+    monkeypatch.setenv("SEO_LANGFUSE_HOST", "https://langfuse.example.test")
+    monkeypatch.setenv("SEO_LANGFUSE_PUBLIC_KEY", "pk-lf-secret-test")
+    monkeypatch.setenv("SEO_LANGFUSE_SECRET_KEY", "sk-lf-super-secret-value")
+
+    class _FakeResp:
+        def __init__(self, status: int, body: dict[str, Any]) -> None:
+            self.status = status
+            self._raw = json.dumps(body).encode("utf-8")
+
+        def read(self) -> bytes:
+            return self._raw
+
+        def __enter__(self) -> "_FakeResp":
+            return self
+
+        def __exit__(self, *args: Any) -> None:
+            return None
+
+    seen_reqs: list[tuple[str, str, dict[str, Any] | None]] = []
+
+    def _fake_urlopen(req: Any, timeout: int = 15) -> _FakeResp:
+        body = json.loads(req.data.decode("utf-8")) if req.data else None
+        seen_reqs.append((req.get_method(), req.full_url, body))
+        if req.get_method() == "POST":
+            return _FakeResp(201, {"name": "seo-L4-301", "version": 3, "labels": ["production"]})
+        return _FakeResp(200, {"name": "seo-L4-301", "prompt": "Remote Langfuse prompt", "version": 3, "labels": ["production"]})
+
+    monkeypatch.setattr("urllib.request.urlopen", _fake_urlopen)
+    res_push = push_prompt_to_langfuse("seo-L4-301", "Remote Langfuse prompt")
+    assert res_push["synced"] is True
+    assert res_push["http_status"] == 201
+    assert res_push["version"] == 3
+    assert seen_reqs[0][0] == "POST"
+    assert seen_reqs[0][1] == "https://langfuse.example.test/api/public/v2/prompts"
+    assert seen_reqs[0][2]["labels"] == ["production"]
+
+    res_fetch = fetch_production_prompt("seo-L4-301", policy_path=policy_path)
+    assert res_fetch["found"] is True
+    assert res_fetch["source"] == "langfuse"
+    assert res_fetch["prompt"] == "Remote Langfuse prompt"
+    assert seen_reqs[1][1] == "https://langfuse.example.test/api/public/v2/prompts/seo-L4-301?label=production"
+
+    # Mocked HTTP 500 error -> graceful fallback to local JSON, never prints keys
+    def _fail_urlopen(req: Any, timeout: int = 15) -> Any:
+        raise urllib.error.HTTPError(req.full_url, 500, "Server Error", {}, io.BytesIO(b"internal error"))
+
+    monkeypatch.setattr("urllib.request.urlopen", _fail_urlopen)
+    res_push_err = push_prompt_to_langfuse("seo-L4-301", "Remote Langfuse prompt")
+    assert res_push_err["synced"] is False
+    assert res_push_err["http_status"] == 500
+
+    res_fetch_fb = fetch_production_prompt("seo-L4-301", policy_path=policy_path)
+    assert res_fetch_fb["found"] is True
+    assert res_fetch_fb["source"] == "local_json"
+    assert res_fetch_fb["http_status"] == 500
+    assert res_fetch_fb["prompt"] == "Local fallback L4-301 overlay"
+
+    captured = capsys.readouterr()
+    assert "sk-lf-super-secret-value" not in captured.out + captured.err
+    assert "pk-lf-secret-test" not in captured.out + captured.err
+
+
+def test_optimizer_general_columns_no_truncation_and_apply_winners(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import langflow_seo_app.langfuse_optimizer as opt
+
+    assert "domain_precision_v2" in opt.PROMPT_VARIANTS
+    v2 = opt.PROMPT_VARIANTS["domain_precision_v2"]
+    assert "s.108(2)(d)" in v2
+    assert "60" in v2
+    assert "10" in v2
+    assert "SEO FAQs" in v2
+
+    active = get_active_fields_by_id()
+    assert {"L3-904", "L4-302", "L4-901", "L4-904", "L4-907"}.issubset(active.keys())
+
+    # Build a snapshot with long (>3500 char) brief & upstream values to verify ZERO truncation
+    long_marker_upstream = "UPSTREAM_TAIL_MARKER_Z9"
+    long_upstream_l3901 = ("Outline detail for UK JCT 2016/2024 adjudication. " * 90) + long_marker_upstream
+    long_marker_brief = "BRIEF_TAIL_MARKER_X7"
+    long_source_text = ("JCT 2016/2024 and HGCRA 1996 advisory only. " * 90) + long_marker_brief
+
+    snapshot = {
+        "L1-000": {
+            "site_base_url": "https://costsandcontracts.co.uk",
+            "analysis_date": "2027-01-01",
+            "brand_name": "Costs & Contracts",
+            "source_text": long_source_text,
+            "include_faq_schema": True,
+        },
+        "L1-001": "UK construction adjudication and contract advisory",
+        "L1-901": "landing_page_sales",
+        "L1-905": {"subject_dna": {"scope": "JCT 2016/2024 and HGCRA 1996 only"}},
+        "L3-901": long_upstream_l3901,
+        "L4-301": "UK Construction Adjudication | Costs & Contracts",
+        "L4-302": "Fixed-scope UK construction adjudication support under JCT 2016/2024 and HGCRA 1996.",
+        "L4-901": "## Overview\n\nSpecialist JCT 2016/2024 advisory.\n",
+        "L4-902": "## Core Scope\n\nPayment Notice and Pay Less Notice audits under JCT 2016/2024.\n",
+    }
+    snap_dir = tmp_path / "snap"
+    snap_dir.mkdir()
+    (snap_dir / "10_expansion_and_repurposing.out.json").write_text(json.dumps(snapshot), encoding="utf-8")
+
+    monkeypatch.setattr(opt, "LEADERBOARD_PATH", tmp_path / "leaderboard.json")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "dummy-anth")
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "dummy-ds")
+
+    candidate_prompts: list[tuple[str, str, str]] = []
+    judge_prompts: list[str] = []
+
+    def _fake_llm(*, system: str, prompt: str, model_id: str, fallback_model: str, expect_json: bool, trace_name: str = "") -> tuple[Any, str]:
+        if trace_name.startswith("langfuse.judge."):
+            judge_prompts.append(prompt)
+            return {
+                "judge_factual_grounding": 0.94,
+                "judge_cross_section_consistency": 0.92,
+                "judge_positioning_clarity": 0.93,
+                "judge_buyer_persuasion": 0.91,
+                "judge_human_editorial_quality": 0.95,
+                "rationale": "Strong grounding and precision.",
+            }, model_id
+
+        candidate_prompts.append((trace_name, system, prompt))
+        if trace_name.startswith("bench.L3-904."):
+            return {
+                "summary": "Document-grounded JCT 2016/2024 adjudication support starting with a free confidential enquiry.",
+                "headline": "JCT 2016/2024 Adjudication Support Built From Your Documents",
+                "subheadline": "Costs & Contracts prepares Referral, Response, and Reply drafts under HGCRA 1996 after a free written fee proposal.",
+                "primary_cta": "Request Free Confidential Enquiry",
+                "secondary_cta": "Send Contract Documents",
+                "trust_proof": "Written fee proposal before any paid work begins.",
+                "objection_microcopy": "No fixed prices or hourly rates published.",
+                "items": [],
+            }, model_id
+        if trace_name.startswith("bench.L4-302."):
+            return (
+                "JCT 2016/2024 construction adjudication support and Payment Notice audits. "
+                "Free confidential enquiry and written fee proposal before any paid work."
+            ), model_id
+        return f"## Part 01: Overview\n\nClean UK JCT 2016/2024 output ({'detail ' * 5})TAIL_CAND_MARKER_Q4.", model_id
+
+    monkeypatch.setattr(opt, "call_approved_llm", _fake_llm)
+
+    report = opt.run_benchmark(
+        ["L3-904", "L4-302"],
+        ["deepseek-chat"],
+        ["domain_precision_v2"],
+        snapshot_dir=snap_dir,
+        log_langfuse=False,
+    )
+    assert set(report["winners"].keys()) == {"L3-904", "L4-302"}
+    assert report["winners"]["L3-904"]["disqualified"] is False
+    assert report["winners"]["L4-302"]["disqualified"] is False
+    assert report["winners"]["L3-904"]["overall_score"] == pytest.approx(0.93)
+
+    # Verify real column_registry system_instruction/dynamic_prompt were used & ZERO truncation occurred
+    assert len(candidate_prompts) == 2
+    for _tname, sys_txt, prompt_txt in candidate_prompts:
+        assert "3-second confidence" in sys_txt or "seo_meta_description" in prompt_txt
+        assert long_marker_brief in prompt_txt
+        assert long_marker_upstream in prompt_txt
+    for jp in judge_prompts:
+        assert long_marker_brief in jp
+
+    # Verify --apply-winners helper persists local policy and handles Langfuse 404 gracefully
+    monkeypatch.setenv("SEO_LANGFUSE_HOST", "https://langfuse.example.test")
+    monkeypatch.setenv("SEO_LANGFUSE_PUBLIC_KEY", "pk-test")
+    monkeypatch.setenv("SEO_LANGFUSE_SECRET_KEY", "sk-test")
+
+    def _reject_prompts(req: Any, timeout: int = 15) -> Any:
+        raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, io.BytesIO(b"not found"))
+
+    monkeypatch.setattr("urllib.request.urlopen", _reject_prompts)
+    policy_file = tmp_path / "optimal_routing_policy.json"
+    applied = opt.apply_winners_to_policy_and_langfuse(report, policy_path=policy_file, sync_langfuse=True)
+    assert set(applied["promoted"]) == {"L3-904", "L4-302"}
+    assert applied["langfuse_prompt_sync"]["L3-904"]["http_status"] == 404
+    assert get_column_policy("L3-904", path=policy_file)["prompt_variant"] == "domain_precision_v2"
+    assert get_column_policy("L4-302", path=policy_file)["model_id"] == "deepseek-chat"

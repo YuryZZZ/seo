@@ -18,6 +18,7 @@ import base64
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -30,16 +31,24 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from langflow_seo_app.shared.column_registry import get_active_fields_by_id
 from langflow_seo_app.shared.faq_grounder import validate_deep_faqs
 from langflow_seo_app.shared.html5_renderer import render_deliverable
 from langflow_seo_app.shared.html_seo_auditor import audit_html_deliverable
 from langflow_seo_app.shared.llm_client import assert_model_approved, call_approved_llm
+from langflow_seo_app.shared.routing_policy import promote_winners_to_policy, push_prompt_to_langfuse
 from langflow_seo_app.shared.schema_2026 import validate_json_ld_graph
 from langflow_seo_app.shared.text_hygiene import check_l4_part_hygiene
 
 GCP_PROJECT = "leadenrich-a2b9d"
 LIVE_PROOF_DIR = Path(__file__).resolve().parent / "output" / "live_proof"
 LEADERBOARD_PATH = Path(__file__).resolve().parent / "output" / "langfuse_benchmark_leaderboard.json"
+
+_CORE_CONTEXT_FIELDS: tuple[str, ...] = (
+    "L1-001", "L1-002", "L1-007", "L1-901", "L1-903", "L1-904", "L1-905",
+    "L2-101", "L3-901", "L3-904", "L3-905",
+)
+_L4_PARTS: tuple[str, ...] = ("L4-901", "L4-902", "L4-903", "L4-904", "L4-905", "L4-906")
 
 PROMPT_VARIANTS: dict[str, str] = {
     "baseline": "Produce the requested field accurately from the brief and upstream context.",
@@ -53,16 +62,32 @@ PROMPT_VARIANTS: dict[str, str] = {
         "Reference ONLY facts, contracts, and statutes present in the brief; never introduce excluded forms. "
         "Ensure exact consistency across title, meta description, hero, offer stack, body sections, and FAQs."
     ),
+    "domain_precision_v2": (
+        "Apply strict statutory and factual precision: never invent statutory deadlines or misstate HGCRA 1996 s.108(2)(d) "
+        "(the 28-day decision period may be extended by up to 14 days with the referring party's consent, or further by "
+        "agreement of both parties; 7-day Response/Reply windows are typical adjudicator directions, not statutory deadlines). "
+        "For SEO titles (L4-301), write a crisp, buyer-benefit title <= 60 characters on one plain-text line with zero labels or markdown. "
+        "Eliminate repetitive free-enquiry boilerplate—state the engagement sequence clearly without robotic repetition across every bullet. "
+        "For FAQs, produce EXACTLY 10 unique deep items grounded in the article. "
+        "Never emit internal field IDs (e.g. L4-90X, L4-901, L3-905) or pipeline jargon (such as 'SEO FAQs' or 'longform_part') "
+        "in visible prose, titles, summaries, questions, or answers (use internal IDs only in dedicated JSON metadata keys like grounded_in when required by schema). "
+        "Reference ONLY contract forms and statutes present in the brief, capitalize acronyms (UK, JCT, HGCRA, SEO, GEO), and never invent currency or rates."
+    ),
 }
 
 
 def _fetch_secret_in_memory(secret_name: str) -> str:
     try:
-        bin_cmd = "gcloud.cmd" if os.name == "nt" else "gcloud"
+        bin_cmd = shutil.which("gcloud.cmd") or shutil.which("gcloud") or "gcloud"
+        env = {
+            **os.environ,
+            "CLOUDSDK_METRICS_REQUEST_ATTRIBUTION": "agent-skills/1.0 (skill:gcloud; plugin:google-cloud-developer)",
+        }
         return subprocess.check_output(
             [bin_cmd, "secrets", "versions", "access", "latest", f"--secret={secret_name}", f"--project={GCP_PROJECT}", "--quiet"],
             text=True,
             stderr=subprocess.DEVNULL,
+            env=env,
         ).strip()
     except Exception:
         return ""
@@ -90,6 +115,77 @@ def hydrate_env_from_secret_manager(*, include_anthropic: bool = True, include_l
     return loaded
 
 
+def _format_system_instruction(raw: Any, *, expect_json: bool) -> str:
+    if isinstance(raw, dict):
+        txt = json.dumps(raw, ensure_ascii=False)
+    else:
+        txt = str(raw or "").strip() or "Follow instructions accurately."
+    if expect_json and "json" not in txt.lower():
+        txt = f"{txt}\nReturn valid JSON only."
+    return txt
+
+
+def _build_field_context(
+    field_id: str,
+    field_def: dict[str, Any],
+    upstream: dict[str, Any],
+) -> dict[str, Any]:
+    """Collect untruncated upstream context for any active column without leaking the target field itself."""
+    ordered_keys: list[str] = []
+    for dep in (field_def.get("depends_on") or []):
+        d = str(dep)
+        if d not in ordered_keys:
+            ordered_keys.append(d)
+    for k in _CORE_CONTEXT_FIELDS:
+        if k not in ordered_keys:
+            ordered_keys.append(k)
+    if field_id.startswith(("L4-", "L6-", "L7-")):
+        for p in _L4_PARTS:
+            if p not in ordered_keys:
+                ordered_keys.append(p)
+    return {
+        k: upstream[k]
+        for k in ordered_keys
+        if k != field_id and k in upstream
+    }
+
+
+def _build_field_task_prompt(field_id: str, field_def: dict[str, Any], brief: dict[str, Any]) -> str:
+    """Assemble the real column dynamic_prompt plus output-contract instructions (zero truncation)."""
+    output_type = str(field_def.get("output_type") or "json").strip().lower()
+    base_dyn = str(field_def.get("dynamic_prompt") or "").strip()
+    parts = [base_dyn] if base_dyn else [f"Produce field {field_id} ({field_def.get('field_name', field_id)})."]
+
+    contract = field_def.get("output_contract")
+    if contract:
+        c_txt = json.dumps(contract, ensure_ascii=False) if isinstance(contract, (dict, list)) else str(contract)
+        parts.append(f"OUTPUT CONTRACT:\n{c_txt}")
+
+    if field_id == "L4-301":
+        parts.append(
+            "STRICT OUTPUT FORMAT: Return ONLY one plain-text SEO title line (<= 60 characters, minimum 35 characters). "
+            "ZERO markdown, ZERO quotes, ZERO field labels, ZERO character counts, ZERO commentary."
+        )
+    elif field_id == "L4-302":
+        parts.append(
+            "STRICT OUTPUT FORMAT: Return ONLY one plain-text SEO meta description (120-160 characters). "
+            "ZERO markdown, ZERO quotes, ZERO field labels, ZERO character counts, ZERO commentary."
+        )
+    elif field_id == "L4-904" and not re.search(r"[£$€]\s*\d", json.dumps(brief, ensure_ascii=False)):
+        parts.append(
+            "QUOTE-DRIVEN PRICING RULE: Brief publishes NO prices or hourly rates. Begin immediately with '## '. "
+            "Use qualitative break-even criteria and comparison tables; zero invented currency amounts or rates."
+        )
+    elif field_id == "L4-907":
+        parts.append(
+            'STRICT FAQ SCHEMA: Return STRICT JSON {"summary": ..., "items": [{"question": ..., "answer": ..., "grounded_in": "L4-90X", "seo_intent": ...}]} '
+            "with EXACTLY 10 deep unique FAQs (55-120 words each) strictly grounded in Parts 01-06."
+        )
+    elif output_type == "json":
+        parts.append("STRICT JSON OUTPUT: Return ONE valid JSON object only, with no markdown fences or extra prose.")
+    return "\n\n".join(parts)
+
+
 def score_tier1_and_tier2(
     field_id: str,
     candidate_value: Any,
@@ -115,7 +211,7 @@ def score_tier1_and_tier2(
     sch_val = validate_json_ld_graph(rendered["json_ld"], allow_faq_schema=bool(brief.get("include_faq_schema", True)))
 
     val_str = candidate_value if isinstance(candidate_value, str) else json.dumps(candidate_value, ensure_ascii=False)
-    hyg = check_l4_part_hygiene(field_id, val_str, merged, brief_blob) if field_id in ("L4-901", "L4-902", "L4-903", "L4-904", "L4-905", "L4-906") else []
+    hyg = check_l4_part_hygiene(field_id, val_str, merged, brief_blob) if field_id in _L4_PARTS else []
     faq_errs = validate_deep_faqs(rendered["faqs"], expected_count=10) if field_id == "L4-907" else []
 
     meta_ok = 1.0
@@ -130,6 +226,17 @@ def score_tier1_and_tier2(
         if not ok:
             issues.append(f"seo_meta_clean: L4-302 length={len(str(candidate_value).strip())} or multiline/markdown")
 
+    hero_ok = True
+    if field_id == "L3-904":
+        hero_ok = bool(
+            isinstance(candidate_value, dict)
+            and str(candidate_value.get("headline") or "").strip()
+            and str(candidate_value.get("subheadline") or "").strip()
+            and str(candidate_value.get("primary_cta") or "").strip()
+        )
+        if not hero_ok:
+            issues.append("schema_valid: L3-904 missing headline, subheadline, or primary_cta")
+
     # Positive scope check: if brief is strictly JCT without NEC, reject any NEC leakage
     brief_low = brief_blob.lower()
     scope_ok = 1.0
@@ -138,15 +245,19 @@ def score_tier1_and_tier2(
             scope_ok = 0.0
             issues.append("scope_purity: leaked NEC reference absent from JCT-only brief")
 
+    template_leak = bool(re.search(r"\{\{\s*row\.", val_str))
+    if template_leak:
+        issues.append("zero_slot_leak: unresolved {{row.*}} template placeholder in candidate output")
+
     if hyg:
         issues.extend(hyg)
     if faq_errs:
         issues.extend(faq_errs)
 
     t1 = {
-        "schema_valid": 1.0 if sch_val["passed"] else 0.0,
+        "schema_valid": 1.0 if (sch_val["passed"] and hero_ok) else 0.0,
         "zero_null_jsonld": 1.0 if html_aud["json_ld_null_values"] == 0 else 0.0,
-        "zero_slot_leak": 1.0 if not html_aud["leaked_slot_labels"] else 0.0,
+        "zero_slot_leak": 0.0 if (html_aud["leaked_slot_labels"] or template_leak) else 1.0,
         "acronym_casing_ok": 1.0 if html_aud["lowercase_uk_hits"] == 0 else 0.0,
         "zero_heading_dup": 0.0 if any("HEADING_DUPLICATION" in e for e in hyg) else 1.0,
         "zero_orphan_opening": 0.0 if any("ORPHAN_OPENING" in e for e in hyg) else 1.0,
@@ -194,9 +305,13 @@ def run_tier3_judge(
         else pick_judge_model(candidate_model)
     )
     sys_msg = (
-        "You are a strict blind editorial & SEO quality judge. Score ONLY what is written — never reward verbosity or fluff. "
-        "Penalize invented prices/facts, scope drift, contradictions, or robotic prose. Return STRICT JSON only."
+        "You are a strict blind editorial, statutory-accuracy & SEO quality judge. Score ONLY what is written — never reward verbosity or fluff. "
+        "Strictly penalize: (1) statutory misstatements such as claiming HGCRA 1996 7-day Response/Reply windows are statutory or claiming extensions require 'both parties' without noting HGCRA s.108(2)(d) 14-day referring-party consent; "
+        "(2) invented prices/rates/facts or scope drift; (3) SEO titles exceeding 60 characters; "
+        "(4) repetitive free-enquiry boilerplate; (5) internal field IDs (e.g. L4-90X) or pipeline jargon ('SEO FAQs') in visible copy. "
+        "Return STRICT JSON only."
     )
+    cand_text = candidate_value if isinstance(candidate_value, str) else json.dumps(candidate_value, ensure_ascii=False)
     prompt = (
         f"Evaluate field {field_id} against the brief.\n"
         "Return JSON with float scores 0.0 to 1.0:\n"
@@ -204,7 +319,7 @@ def run_tier3_judge(
         '"judge_positioning_clarity": 0.0, "judge_buyer_persuasion": 0.0, '
         '"judge_human_editorial_quality": 0.0, "rationale": "short sentence"}\n\n'
         f"BRIEF:\n{json.dumps(brief, ensure_ascii=False)}\n\n"
-        f"CANDIDATE OUTPUT:\n{candidate_value if isinstance(candidate_value, str) else json.dumps(candidate_value, ensure_ascii=False)}"
+        f"CANDIDATE OUTPUT:\n{cand_text}"
     )
     parsed, used = call_approved_llm(
         system=sys_msg,
@@ -226,7 +341,7 @@ def run_tier3_judge(
         "judge_model": used,
         "same_vendor_fallback": same_vendor,
         "scores": scores,
-        "rationale": str(parsed.get("rationale") or "")[:300],
+        "rationale": str(parsed.get("rationale") or ""),
     }
 
 
@@ -273,7 +388,7 @@ def push_langfuse_trace_and_scores(
     trace_id = str(uuid.uuid4())
     batch: list[dict[str, Any]] = [
         {"id": str(uuid.uuid4()), "type": "trace-create", "body": {"id": trace_id, "name": trace_name, "tags": [arm["field_id"], arm["model_id"], arm["prompt_variant"]], "metadata": {"disqualified": arm["disqualified"], "judge_model": arm.get("judge_model", ""), "latency_s": arm["latency_s"]}}},
-        {"id": str(uuid.uuid4()), "type": "generation-create", "body": {"id": str(uuid.uuid4()), "traceId": trace_id, "name": f"{arm['field_id']}:{arm['prompt_variant']}", "model": arm["model_id"], "input": input_preview[:2000], "output": output_preview[:3000]}},
+        {"id": str(uuid.uuid4()), "type": "generation-create", "body": {"id": str(uuid.uuid4()), "traceId": trace_id, "name": f"{arm['field_id']}:{arm['prompt_variant']}", "model": arm["model_id"], "input": input_preview, "output": output_preview}},
     ]
     all_scores: dict[str, float] = {**arm["tier1"], **arm["tier2"], **arm["tier3"], "overall_score": float(arm["overall_score"])}
     for s_name, s_val in all_scores.items():
@@ -287,66 +402,171 @@ def push_langfuse_trace_and_scores(
         return {"logged": False, "error": f"{type(exc).__name__}: {exc}"}
 
 
-def run_benchmark(field_ids: list[str], models: list[str], variants: list[str], *, snapshot_dir: Path = LIVE_PROOF_DIR, log_langfuse: bool = True) -> dict[str, Any]:
-    """Run multi-arm (model_id, prompt_variant) experiments on frozen upstream snapshots."""
+def run_benchmark(
+    field_ids: list[str],
+    models: list[str],
+    variants: list[str],
+    *,
+    snapshot_dir: Path = LIVE_PROOF_DIR,
+    log_langfuse: bool = True,
+) -> dict[str, Any]:
+    """Run multi-arm (model_id, prompt_variant) experiments across any active columns on frozen upstream snapshots."""
     for m in models:
         assert_model_approved(m)
-    upstream = json.loads((snapshot_dir / "10_expansion_and_repurposing.out.json").read_text(encoding="utf-8"))
+    active_fields = get_active_fields_by_id()
+    for fid in field_ids:
+        if fid not in active_fields:
+            raise ValueError(f"Unknown active column field_id: {fid!r}")
+    for variant in variants:
+        if variant not in PROMPT_VARIANTS:
+            raise ValueError(f"Unknown prompt variant: {variant!r}")
+
+    upstream = json.loads((Path(snapshot_dir) / "10_expansion_and_repurposing.out.json").read_text(encoding="utf-8"))
     brief = upstream.get("L1-000") or {}
     results_by_field: dict[str, list[dict[str, Any]]] = {}
     winners: dict[str, dict[str, Any]] = {}
 
     for fid in field_ids:
-        expect_json = fid == "L4-907"
+        fdef = active_fields[fid]
+        output_type = str(fdef.get("output_type") or "json").strip().lower()
+        expect_json = output_type == "json"
+        sys_txt = _format_system_instruction(fdef.get("system_instruction"), expect_json=expect_json)
+        base_task = _build_field_task_prompt(fid, fdef, brief)
+        ctx_subset = _build_field_context(fid, fdef, upstream)
+
         arms: list[dict[str, Any]] = []
         for model_id in models:
             for variant in variants:
                 v_rule = PROMPT_VARIANTS[variant]
-                base_task = (
-                    "Return ONLY one plain-text SEO title line (45-68 characters). Zero markdown, quotes, or commentary."
-                    if fid == "L4-301"
-                    else (
-                        "Write Part 04: Quote-Driven Methodology & Pricing Criteria starting immediately with '## '. "
-                        "Use qualitative break-even decision criteria and comparison tables; zero invented currency/rates."
-                        if fid == "L4-904"
-                        else "Return STRICT JSON {\"summary\": ..., \"items\": [{\"question\": ..., \"answer\": ..., \"grounded_in\": \"L4-90X\"}]} with EXACTLY 10 deep unique SEO FAQs (55-120 words each) strictly grounded in Parts 01-06."
-                    )
+                prompt = (
+                    f"FIELD: {fid} ({fdef.get('field_name', fid)}) | OUTPUT_TYPE: {output_type}\n\n"
+                    f"TASK:\n{base_task}\n\n"
+                    f"VARIANT RULE ({variant}): {v_rule}\n\n"
+                    f"BRIEF:\n{json.dumps(brief, ensure_ascii=False)}\n\n"
+                    f"UPSTREAM:\n{json.dumps(ctx_subset, ensure_ascii=False)}"
                 )
-                sys_txt = "You are a senior UK SEO & conversion architect. Return JSON only." if expect_json else "You are a senior UK SEO & conversion copywriter."
-                ctx_subset = {k: (v[:1800] if isinstance(v, str) else v) for k, v in upstream.items() if k in ("L1-901", "L1-903", "L3-904", "L3-905", "L4-901", "L4-902", "L4-903", "L4-905", "L4-906")}
-                prompt = f"{base_task}\n\nVARIANT RULE ({variant}): {v_rule}\n\nBRIEF: {json.dumps(brief, ensure_ascii=False)}\nUPSTREAM: {json.dumps(ctx_subset, ensure_ascii=False)}"
                 t0 = time.perf_counter()
                 try:
-                    val, used_model = call_approved_llm(system=sys_txt, prompt=prompt, model_id=model_id, fallback_model=model_id, expect_json=expect_json, trace_name=f"bench.{fid}.{variant}")
+                    val, used_model = call_approved_llm(
+                        system=sys_txt,
+                        prompt=prompt,
+                        model_id=model_id,
+                        fallback_model=model_id,
+                        expect_json=expect_json,
+                        trace_name=f"bench.{fid}.{variant}",
+                    )
                 except Exception as exc:
-                    arms.append({"field_id": fid, "model_id": model_id, "prompt_variant": variant, "error": str(exc)[:200], "disqualified": True, "overall_score": 0.0, "latency_s": round(time.perf_counter() - t0, 2), "tier1": {}, "tier2": {}, "tier3": {}})
+                    arms.append({
+                        "field_id": fid,
+                        "model_id": model_id,
+                        "prompt_variant": variant,
+                        "error": str(exc),
+                        "disqualified": True,
+                        "overall_score": 0.0,
+                        "latency_s": round(time.perf_counter() - t0, 2),
+                        "tier1": {},
+                        "tier2": {},
+                        "tier3": {},
+                    })
                     continue
-                if fid == "L4-301" and isinstance(val, str):
-                    val = next((ln.strip().strip('"\'*#` ') for ln in val.splitlines() if ln.strip()), val.strip())
+
+                if fid in ("L4-301", "L4-302") and isinstance(val, str):
+                    stripped = val.strip()
+                    if "\n" not in stripped:
+                        val = stripped.strip('"\'')
                 lat = round(time.perf_counter() - t0, 2)
                 t1, t2, issues = score_tier1_and_tier2(fid, val, upstream, brief)
                 j_res = run_tier3_judge(fid, val, brief, used_model)
                 overall, disq = compute_final_score(t1, t2, j_res["scores"])
+                full_out = val if isinstance(val, str) else json.dumps(val, ensure_ascii=False)
                 arm = {
-                    "field_id": fid, "model_id": used_model, "prompt_variant": variant,
-                    "latency_s": lat, "disqualified": disq, "overall_score": overall,
-                    "tier1": t1, "tier2": t2, "tier3": j_res["scores"],
-                    "judge_model": j_res["judge_model"], "judge_same_vendor_fallback": j_res["same_vendor_fallback"],
-                    "judge_rationale": j_res["rationale"], "issues": issues,
-                    "output_preview": (val if isinstance(val, str) else json.dumps(val, ensure_ascii=False))[:400],
+                    "field_id": fid,
+                    "model_id": used_model,
+                    "prompt_variant": variant,
+                    "latency_s": lat,
+                    "disqualified": disq,
+                    "overall_score": overall,
+                    "tier1": t1,
+                    "tier2": t2,
+                    "tier3": j_res["scores"],
+                    "judge_model": j_res["judge_model"],
+                    "judge_same_vendor_fallback": j_res["same_vendor_fallback"],
+                    "judge_rationale": j_res["rationale"],
+                    "issues": issues,
+                    "output_preview": full_out,
                 }
                 if log_langfuse:
-                    arm["langfuse"] = push_langfuse_trace_and_scores(trace_name=f"opt.{fid}.{used_model}.{variant}", arm=arm, input_preview=prompt, output_preview=arm["output_preview"])
+                    arm["langfuse"] = push_langfuse_trace_and_scores(
+                        trace_name=f"opt.{fid}.{used_model}.{variant}",
+                        arm=arm,
+                        input_preview=prompt,
+                        output_preview=full_out,
+                    )
                 arms.append(arm)
         ranked = rank_arms(arms)
         results_by_field[fid] = ranked
         if ranked:
-            winners[fid] = {k: ranked[0].get(k) for k in ("model_id", "prompt_variant", "overall_score", "disqualified", "judge_model", "latency_s")}
+            top = ranked[0]
+            w_variant = str(top.get("prompt_variant") or "")
+            winners[fid] = {
+                "model_id": top.get("model_id"),
+                "prompt_variant": w_variant,
+                "prompt_overlay": PROMPT_VARIANTS.get(w_variant, ""),
+                "system_overlay": "",
+                "overall_score": top.get("overall_score"),
+                "disqualified": top.get("disqualified"),
+                "judge_model": top.get("judge_model"),
+                "latency_s": top.get("latency_s"),
+            }
 
-    report = {"fields": field_ids, "models": models, "variants": variants, "winners": winners, "leaderboard": results_by_field}
+    report = {
+        "fields": field_ids,
+        "models": models,
+        "variants": variants,
+        "variant_rules": {v: PROMPT_VARIANTS[v] for v in variants},
+        "snapshot_dir": str(snapshot_dir),
+        "winners": winners,
+        "leaderboard": results_by_field,
+    }
     LEADERBOARD_PATH.parent.mkdir(parents=True, exist_ok=True)
     LEADERBOARD_PATH.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     return report
+
+
+def apply_winners_to_policy_and_langfuse(
+    report: dict[str, Any],
+    *,
+    policy_path: Path | None = None,
+    sync_langfuse: bool = True,
+) -> dict[str, Any]:
+    """Promote passing winners to optimal_routing_policy.json and optionally sync to Langfuse prompts."""
+    promo = promote_winners_to_policy(report, existing_path=policy_path)
+    prompt_sync: dict[str, Any] = {}
+    if sync_langfuse:
+        cols = promo.get("columns") or {}
+        for fid in promo.get("promoted") or []:
+            col = cols.get(fid) or {}
+            overlay = str(col.get("prompt_overlay") or "").strip()
+            if not overlay:
+                continue
+            prompt_sync[fid] = push_prompt_to_langfuse(
+                f"seo-{fid}",
+                overlay,
+                labels=("production",),
+                config={
+                    "field_id": fid,
+                    "model_id": col.get("model_id"),
+                    "prompt_variant": col.get("prompt_variant"),
+                    "score": col.get("score"),
+                },
+                tags=[fid, str(col.get("model_id") or ""), str(col.get("prompt_variant") or "")],
+            )
+    return {
+        "policy_path": promo["policy_path"],
+        "promoted": promo["promoted"],
+        "skipped": promo["skipped"],
+        "langfuse_prompt_sync": prompt_sync,
+    }
 
 
 def main() -> int:
@@ -354,19 +574,29 @@ def main() -> int:
     ap.add_argument("--fields", default="L4-301,L4-904,L4-907")
     ap.add_argument("--models", default="deepseek-chat,deepseek-reasoner")
     ap.add_argument("--variants", default="baseline,hardened_positive_scope,editorial_precision")
+    ap.add_argument("--snapshot-dir", default=str(LIVE_PROOF_DIR))
+    ap.add_argument("--apply-winners", action="store_true")
     ap.add_argument("--no-langfuse", action="store_true")
     args = ap.parse_args()
     hydrate_env_from_secret_manager(include_anthropic=True, include_langfuse=not args.no_langfuse)
     models = [m.strip() for m in args.models.split(",") if m.strip()]
-    if os.getenv("ANTHROPIC_API_KEY", "").strip() and "claude-sonnet-5-6" not in models:
-        pass  # Keep explicit CLI models; judge automatically picks claude-sonnet-5-6 cross-vendor
     rep = run_benchmark(
         [f.strip() for f in args.fields.split(",") if f.strip()],
         models,
         [v.strip() for v in args.variants.split(",") if v.strip()],
+        snapshot_dir=Path(args.snapshot_dir),
         log_langfuse=not args.no_langfuse,
     )
-    print(json.dumps({"winners": rep["winners"], "leaderboard_path": str(LEADERBOARD_PATH)}, indent=2))
+    summary: dict[str, Any] = {
+        "winners": rep["winners"],
+        "leaderboard_path": str(LEADERBOARD_PATH),
+    }
+    if args.apply_winners:
+        summary["applied"] = apply_winners_to_policy_and_langfuse(
+            rep,
+            sync_langfuse=not args.no_langfuse,
+        )
+    print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0
 
 

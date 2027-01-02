@@ -1,7 +1,8 @@
+import base64
 import json
 import re
 from langflow.custom import Component
-from langflow.io import DataInput, Output
+from langflow.io import DataInput, MultilineInput, Output
 from langflow.schema import Data
 
 
@@ -15,7 +16,15 @@ class CrossSectionAuditNode(Component):
     icon = "shield-check"
     name = "CrossSectionAuditNode"
 
-    inputs = [DataInput(name="upstream_data", display_name="Flow State", required=True)]
+    inputs = [
+        DataInput(name="upstream_data", display_name="Flow State", required=False),
+        MultilineInput(
+            name="upstream_state_json",
+            display_name="Optional Upstream State JSON (Remote Chaining)",
+            value="",
+            required=False,
+        ),
+    ]
     outputs = [Output(display_name="Audited State", name="audit_out", method="run_audit")]
 
     def _has_null(self, obj) -> bool:
@@ -27,8 +36,23 @@ class CrossSectionAuditNode(Component):
             return any(self._has_null(x) for x in obj)
         return False
 
+    def _resolve_state(self) -> dict:
+        raw = self.upstream_data.data if hasattr(self.upstream_data, "data") else self.upstream_data
+        state = dict(raw) if isinstance(raw, dict) else {}
+        if not state:
+            raw_json = str(getattr(self, "upstream_state_json", "") or "").strip()
+            if raw_json:
+                try:
+                    decoded = base64.b64decode(raw_json[4:]).decode("utf-8") if raw_json.startswith("b64:") else raw_json
+                    parsed = json.loads(decoded, strict=False)
+                    if isinstance(parsed, dict):
+                        state = parsed
+                except Exception:
+                    pass
+        return state
+
     def run_audit(self) -> Data:
-        state = dict(self.upstream_data.data if hasattr(self.upstream_data, "data") else (self.upstream_data or {}))
+        state = self._resolve_state()
         fields = dict(state.get("fields") or {})
         brief = state.get("brief") or {}
         parts_txt = "\n\n".join(str(fields.get(f"L4-90{i}") or "") for i in range(1, 7))

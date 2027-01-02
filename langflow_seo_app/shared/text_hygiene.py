@@ -36,6 +36,52 @@ _AI_SLOP_PHRASES: tuple[str, ...] = (
     "game-changer", "it is important to note", "in conclusion", "ever-evolving landscape",
 )
 _PART_ORDER = ("L4-901", "L4-902", "L4-903", "L4-904", "L4-905", "L4-906")
+_LEAKED_COLUMN_ID_RE = re.compile(r"\bL[1-7]-(?:\d{3}|90X)\b")
+_META_JARGON_RE = re.compile(r"\b(?:SEO\s+FAQs|grounded\s+in\s+Parts?\s*01\s*[-\u2013]\s*06)\b", re.IGNORECASE)
+_HGCRA_DOMAIN_RE = re.compile(r"\b(?:hgcra|1996|adjudication)\b", re.IGNORECASE)
+_HGCRA_7DAY_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(
+        r"\b(?:statutory|statutorily|hgcr?a[-\s]*(?:mandated|required|prescribed)|statute[-\s]*mandated|act[-\s]*mandated)"
+        r"\s+(?:7|seven)[-\s]+days?(?:\s+(?:period|deadline|window|timetable))?"
+        r"(?:\s+(?:for(?:\s+the)?|to\s+(?:serve|file|submit)(?:\s+the)?))?\s+(?:response|reply)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\b(?:7|seven)[-\s]+days?\s+(?:statutory|hgcr?a[-\s]*(?:mandated|required)|mandatory)\s+(?:response|reply)\b", re.IGNORECASE),
+    re.compile(
+        r"\b(?:response|reply)(?:\s*(?:/|or|and)\s*(?:response|reply))?(?:\s+(?:period|deadline|window|timeframe))?"
+        r"\s+(?:is|are)\s+(?:statutor(?:y|ily)|(?:mandated|required|fixed|set)\s+(?:by|under)\s+(?:the\s+)?(?:hgcra|act|statute))"
+        r"\s+(?:at|to|as)?\s*(?:7|seven)[-\s]+days?\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:7|seven)[-\s]+days?\s+(?:response|reply)(?:\s*(?:/|or|and)\s*(?:response|reply))?(?:\s+(?:period|deadline|window))?"
+        r"\s+(?:is\s+)?(?:statutor(?:y|ily)|(?:mandated|required)\s+(?:by|under)\s+(?:the\s+)?(?:hgcra|act|statute))\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:statute|hgcr?a(?:\s+1996)?|the\s+act)\s+(?:mandates|requires|prescribes|fixes|sets)"
+        r"\s+(?:a\s+)?(?:7|seven)[-\s]+days?\s+(?:response|reply)\b",
+        re.IGNORECASE,
+    ),
+)
+_HGCRA_NEG_BEFORE_RE = re.compile(r"\b(?:no|not|isn't|aren't|neither|without|never)\s+(?:a\s+)?$", re.IGNORECASE)
+_HGCRA_14DAY_CLAUSE_SPLIT_RE = re.compile(r";\s*|\b(?:whereas|while|although|though|but|however)\b", re.IGNORECASE)
+_HGCRA_14DAY_RE = re.compile(r"\b(?:14|fourteen)[-\s]*days?\b", re.IGNORECASE)
+_HGCRA_EXT_CTX_RE = re.compile(r"\b(?:exten\w*|28[-\s]*days?|decision|42[-\s]*days?)\b", re.IGNORECASE)
+_HGCRA_BOTH_CONSENT_RE = re.compile(
+    r"\b(?:both\s+parties(?:'|\u2019s|s')?\s+(?:consent|agreement)|consent\s+of\s+both\s+parties|"
+    r"agreement\s+of\s+both\s+parties|both\s+parties\s+(?:must|have\s+to|need\s+to)?\s*(?:consent|agree)|"
+    r"mutual\s+consent|joint\s+consent)\b",
+    re.IGNORECASE,
+)
+_HGCRA_BEYOND_14_RE = re.compile(
+    r"\b(?:beyond|more\s+than|over|exceeding|longer\s+than|greater\s+than|further)\b[^.!?;\n]{0,30}\b(?:14|fourteen)[-\s]*days?\b",
+    re.IGNORECASE,
+)
+_HGCRA_NO_BOTH_RE = re.compile(
+    r"\b(?:not|never|without|no\s+need\s+for|does\s+not\s+require|do\s+not\s+require|need\s+not)\b[^.!?;\n]{0,30}\b(?:both\s+parties|mutual|joint)\b",
+    re.IGNORECASE,
+)
 
 
 def normalize_acronym_casing(text: str) -> str:
@@ -80,6 +126,75 @@ def _extract_transition_sentences(block: str) -> list[str]:
         if len(ns) >= 40 and _TRANSITION_SENT_RE.search(ns):
             found.append(ns)
     return found
+
+
+def _check_hgcra_misstatements(prose: str) -> list[str]:
+    if not _HGCRA_DOMAIN_RE.search(prose):
+        return []
+    errors: list[str] = []
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", prose) if s.strip()]
+    flagged_7day = False
+    flagged_14day = False
+    for sent in sentences:
+        if not flagged_7day:
+            for pat in _HGCRA_7DAY_PATTERNS:
+                m = pat.search(sent)
+                if m and not _HGCRA_NEG_BEFORE_RE.search(sent[: m.start()]):
+                    errors.append(
+                        f"VAL_HGCRA_STATUTORY_MISSTATEMENT: Framing 7-day Response/Reply as statutory/HGCRA-mandated ({m.group(0)!r})."
+                    )
+                    flagged_7day = True
+                    break
+        if not flagged_14day and _HGCRA_14DAY_RE.search(sent) and _HGCRA_EXT_CTX_RE.search(sent):
+            for clause in _HGCRA_14DAY_CLAUSE_SPLIT_RE.split(sent):
+                if (
+                    _HGCRA_14DAY_RE.search(clause)
+                    and _HGCRA_BOTH_CONSENT_RE.search(clause)
+                    and not _HGCRA_BEYOND_14_RE.search(clause)
+                    and not _HGCRA_NO_BOTH_RE.search(clause)
+                ):
+                    errors.append(
+                        "VAL_HGCRA_STATUTORY_MISSTATEMENT: Extending 28-day adjudication decision by up to 14 days "
+                        "only requires the referring party's consent (HGCRA s.108(2)(d)); both parties' consent is only needed beyond 14 days."
+                    )
+                    flagged_14day = True
+                    break
+    return errors
+
+
+def check_factual_and_meta_leakage(text: str, brief_text: str = "") -> list[str]:
+    """Detect leaked internal IDs, meta-jargon, domain-triggered HGCRA misstatements, and verbatim boilerplate."""
+    del brief_text  # reserved for callers passing brief context uniformly
+    raw = str(text or "")
+    if not raw.strip():
+        return []
+    prose = re.sub(r"<!--.*?-->", " ", raw, flags=re.DOTALL)
+    errors: list[str] = []
+
+    leaked_ids = sorted(set(_LEAKED_COLUMN_ID_RE.findall(prose)))
+    if leaked_ids:
+        errors.append(f"VAL_FACTUAL_META_LEAKAGE: Leaked internal column ID(s) in prose: {leaked_ids}.")
+
+    meta_hits = sorted({m.group(0) for m in _META_JARGON_RE.finditer(prose)})
+    if meta_hits:
+        errors.append(f"VAL_FACTUAL_META_LEAKAGE: Leaked internal pipeline meta-jargon: {meta_hits}.")
+
+    errors.extend(_check_hgcra_misstatements(prose))
+
+    tokens = re.findall(r"[a-z0-9]+", prose.lower())
+    positions: dict[tuple[str, ...], list[int]] = {}
+    for idx in range(len(tokens) - 7):
+        gram = tuple(tokens[idx : idx + 8])
+        pos_list = positions.setdefault(gram, [])
+        if not pos_list or idx - pos_list[-1] >= 8:
+            pos_list.append(idx)
+    repeated = [(gram, len(pos)) for gram, pos in positions.items() if len(pos) >= 4]
+    if repeated:
+        top_gram, top_cnt = max(repeated, key=lambda x: x[1])
+        errors.append(
+            f"VAL_BOILERPLATE_REPETITION: 8+ word phrase {' '.join(top_gram)!r} repeated {top_cnt} times (>= 4)."
+        )
+    return errors
 
 
 def check_l4_part_hygiene(
@@ -150,6 +265,7 @@ def check_l4_part_hygiene(
                 "VAL_L4_INVENTED_CURRENCY_OR_RATE: Brief omits prices/rates; remove all invented currency "
                 "amounts (£/$/€) and hourly rates from L4-904."
             )
+    errors.extend(check_factual_and_meta_leakage(text, brief_text))
     return errors
 
 

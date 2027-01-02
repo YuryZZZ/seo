@@ -77,6 +77,7 @@ def build_clean_json_ld(
     faq_items: list[dict[str, Any]] | None = None,
     include_faq_schema: bool = True,
     brand_name: str = "",
+    hero_image_url: str = "",
 ) -> dict[str, Any]:
     """Compile a valid, zero-null JSON-LD @graph with optional FAQPage markup."""
     candidate: Any = None
@@ -137,6 +138,13 @@ def build_clean_json_ld(
 
     iso_date = str(analysis_date or "").strip()
     has_iso_date = bool(re.match(r"^\d{4}-\d{2}-\d{2}", iso_date))
+    hero_url = str(hero_image_url or "").strip()
+    has_hero_img = bool(
+        hero_url
+        and not re.search(r"\s", hero_url)
+        and re.match(r"^(?:https?://[^/\s]+|/)", hero_url, re.IGNORECASE)
+    )
+    img_id = f"{canonical}#primaryimage" if canonical else "#primaryimage"
     for node in graph:
         t = node.get("@type")
         types = [t] if isinstance(t, str) else list(t or [])
@@ -146,11 +154,22 @@ def build_clean_json_ld(
             if has_iso_date:
                 node.setdefault("datePublished", iso_date)
                 node.setdefault("dateModified", iso_date)
+            if has_hero_img:
+                node["primaryImageOfPage"] = {"@id": img_id}
+                node["image"] = {"@id": img_id}
         if isinstance(node.get("keywords"), list):
             node["keywords"] = [
                 normalize_acronym_casing(k) if isinstance(k, str) else k
                 for k in node["keywords"]
             ]
+
+    if has_hero_img:
+        existing_img = next((n for n in graph if n.get("@id") == img_id), None)
+        if existing_img is not None:
+            existing_img.setdefault("@type", "ImageObject")
+            existing_img["url"] = hero_url
+        else:
+            graph.append({"@type": "ImageObject", "@id": img_id, "url": hero_url})
 
     if include_faq_schema and faq_items:
         entities = [

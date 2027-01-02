@@ -228,11 +228,13 @@ def render_deliverable(
         return item
 
     by_n = {p["n"]: p for p in parts}
-    hero_vis_md = hero_vis_html = ""
+    hero_vis_md = hero_vis_html = hero_image_url = ""
     if isinstance(fields.get("L5-902"), dict) or "L5-902-hero" in manifest:
         items = list((fields.get("L5-902") or {}).get("items") or []) if isinstance(fields.get("L5-902"), dict) else []
         it0 = items[0] if items and isinstance(items[0], dict) else {}
-        hero_vis_md, hero_vis_html = _render_visual_slot("L5-902", "hero", "L5-902-hero", _merge_asset("L5-902-hero", it0))
+        merged_hero = _merge_asset("L5-902-hero", it0)
+        hero_image_url = str(merged_hero.get("asset_url") or merged_hero.get("image_url") or merged_hero.get("url") or "").strip()
+        hero_vis_md, hero_vis_html = _render_visual_slot("L5-902", "hero", "L5-902-hero", merged_hero)
     for fid, role, targets in (("L5-903", "editorial_illustration", (2, 3, 5)), ("L5-904", "infographic", (4, 2))):
         src_items = fields.get(fid).get("items") if isinstance(fields.get(fid), dict) else []
         clean_src = [it for it in (src_items or []) if isinstance(it, dict)]
@@ -272,6 +274,7 @@ def render_deliverable(
         faq_items=faqs,
         include_faq_schema=include_faq_schema,
         brand_name=brand_name,
+        hero_image_url=hero_image_url,
     )
 
     # Build ToC including ALL H2 and H3 subsections + Offer + Enquiry + FAQ

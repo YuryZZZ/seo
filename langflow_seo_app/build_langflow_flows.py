@@ -18,6 +18,7 @@ from langflow_seo_app.shared.column_registry import (
     get_active_fields_by_id,
     get_extended_catalog_by_flow,
 )
+from langflow_seo_app.shared.routing_policy import get_column_policy
 
 APP_DIR = Path(__file__).resolve().parent
 NODES_DIR = APP_DIR / "nodes"
@@ -152,6 +153,14 @@ def _make_edge(src_node: dict[str, Any], tgt_node: dict[str, Any], target_field:
 
 def _col_node(fid: str, fdef: dict[str, Any], x: int, y: int) -> dict[str, Any]:
     is_det = fid in DETERMINISTIC_IDS
+    pol = get_column_policy(fid)
+    sys_txt = str(fdef.get("system_instruction") or "")
+    dyn_txt = str(fdef.get("dynamic_prompt") or "")
+    if not is_det:
+        if pol.get("system_overlay") and pol["system_overlay"] not in sys_txt:
+            sys_txt = f"{sys_txt}\n\n{pol['system_overlay']}".strip()
+        if pol.get("prompt_overlay") and pol["prompt_overlay"] not in dyn_txt:
+            dyn_txt = f"{dyn_txt}\n\n{pol['prompt_overlay']}".strip()
     return _make_node(
         node_id=fid.replace("-", "_"),
         comp_file="column_llm_node.py",
@@ -163,10 +172,10 @@ def _col_node(fid: str, fdef: dict[str, Any], x: int, y: int) -> dict[str, Any]:
             "field_id": fid,
             "field_name": str(fdef.get("field_name") or fid),
             "output_type": str(fdef.get("output_type") or "json"),
-            "model_name": "deepseek-chat",
-            "fallback_model": "deepseek-reasoner",
-            "system_instruction": str(fdef.get("system_instruction") or ""),
-            "dynamic_prompt": str(fdef.get("dynamic_prompt") or ""),
+            "model_name": str(pol.get("model_id") or "deepseek-chat"),
+            "fallback_model": str(pol.get("fallback_model") or "deepseek-reasoner"),
+            "system_instruction": sys_txt,
+            "dynamic_prompt": dyn_txt,
             "is_deterministic": is_det,
         },
         out_name="state_out",
