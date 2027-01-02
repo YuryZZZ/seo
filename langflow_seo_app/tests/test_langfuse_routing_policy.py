@@ -271,10 +271,11 @@ def test_optimizer_general_columns_no_truncation_and_apply_winners(
 
     assert "domain_precision_v2" in opt.PROMPT_VARIANTS
     v2 = opt.PROMPT_VARIANTS["domain_precision_v2"]
-    assert "s.108(2)(d)" in v2
+    assert "strictly against the brief" in v2
     assert "60" in v2
     assert "10" in v2
     assert "SEO FAQs" in v2
+    assert "jct" not in v2.lower() and "hgcra" not in v2.lower()
 
     active = get_active_fields_by_id()
     assert {"L3-904", "L4-302", "L4-901", "L4-904", "L4-907"}.issubset(active.keys())
@@ -482,9 +483,10 @@ def test_field_tailored_v3_per_field_isolation_and_hgcra_rules() -> None:
     assert "SEO FAQs" not in ov_301
 
     ov_904 = opt.get_field_overlay("L4-904", "field_tailored_v3")
-    assert "s.108(2)(d)" in ov_904
-    assert "14 days" in ov_904
-    assert "referring party" in ov_904
+    assert "INSUFFICIENT_EVIDENCE" in ov_904
+    assert "s.108(2)(d)" not in ov_904
+    assert "14 days" not in ov_904
+    assert "referring party" not in ov_904
     assert "## " in ov_904
     assert "EXACTLY 10" not in ov_904
 
@@ -590,8 +592,9 @@ def test_anti_invention_v4_and_tailored_l4_overlays(
     v4 = opt.PROMPT_VARIANTS["anti_invention_v4"]
     assert "48-hour" in v4
     assert "10-15 pages" in v4
-    assert "s.108(2)(d)" in v4
-    assert "7-day" in v4 and "NOT statutory" in v4
+    assert "8+ word phrase >= 4 times" in v4
+    assert "s.108(2)(d)" not in v4
+    assert "7-day" not in v4
     assert "## " in v4
 
     for fid in ("L4-901", "L4-902", "L4-903", "L4-904", "L4-905", "L4-906"):
@@ -607,12 +610,13 @@ def test_anti_invention_v4_and_tailored_l4_overlays(
             assert "## " in ov_v3
 
     assert "16-word" in opt.FIELD_OVERLAYS["L4-901"]
-    assert "s.108(2)(d)" in opt.FIELD_OVERLAYS["L4-902"]
+    assert "8+ word phrase" in opt.FIELD_OVERLAYS["L4-902"]
+    assert "s.108(2)(d)" not in opt.FIELD_OVERLAYS["L4-902"]
     assert "When NOT to Use" in opt.FIELD_OVERLAYS["L4-905"]
     assert "scorecard" in opt.FIELD_OVERLAYS["L4-906"]
     assert "INSUFFICIENT_EVIDENCE" in opt.FIELD_OVERLAYS["L4-904"]
-    assert "Tier 1" in opt.FIELD_OVERLAYS["L4-904"]
-    assert "Tier 3" in opt.FIELD_OVERLAYS["L4-904"]
+    assert "published prices" in opt.FIELD_OVERLAYS["L4-904"]
+    assert "Tier 1" not in opt.FIELD_OVERLAYS["L4-904"]
 
     # Nested {{row.L4-903}} -> {{row.L4-902}} inside upstream snapshot must resolve completely
     upstream = {
@@ -835,7 +839,7 @@ def test_cycle8_seven_floor_overlays_tightened_isolated_and_44_of_44_coverage() 
             assert "<speak" in ov
             assert "do NOT wrap in JSON" in ov
             assert "en-GB-RyanNeural" in ov  # explicitly forbidden as invented TTS voice
-            assert "extendable only by agreement" in ov
+            assert "CRITICAL ANTI-INHERITANCE RULE" in ov
         else:
             assert "json" in ov.lower()
 
@@ -845,22 +849,22 @@ def test_cycle8_seven_floor_overlays_tightened_isolated_and_44_of_44_coverage() 
     assert "EXACTLY 3" in opt.FIELD_OVERLAYS["L2-904"]
 
     assert "on_image_headline" in opt.FIELD_OVERLAYS["L5-906"]
-    assert "extendable only by agreement" in opt.FIELD_OVERLAYS["L5-906"]
+    assert "CRITICAL ANTI-INHERITANCE RULE" in opt.FIELD_OVERLAYS["L5-906"]
 
     assert "items[0].start_sec == 0" in opt.FIELD_OVERLAYS["L5-908"]
     assert "shots" in opt.FIELD_OVERLAYS["L5-908"]
-    assert "extendable only by agreement" in opt.FIELD_OVERLAYS["L5-908"]
+    assert "CRITICAL ANTI-INHERITANCE RULE" in opt.FIELD_OVERLAYS["L5-908"]
 
     assert "duration_sec strictly 4, 8, or 12" in opt.FIELD_OVERLAYS["L5-909"]
-    assert "extendable only by agreement" in opt.FIELD_OVERLAYS["L5-909"]
+    assert "CRITICAL ANTI-INHERITANCE RULE" in opt.FIELD_OVERLAYS["L5-909"]
 
     assert "video_object_json_ld" in opt.FIELD_OVERLAYS["L5-913"]
     assert "contentUrl" in opt.FIELD_OVERLAYS["L5-913"]
-    assert "extendable only by agreement" in opt.FIELD_OVERLAYS["L5-913"]
+    assert "CRITICAL ANTI-INHERITANCE RULE" in opt.FIELD_OVERLAYS["L5-913"]
 
     assert "30-60s—NEVER 15s" in opt.FIELD_OVERLAYS["L5-914"]
     assert "voiceover_trim" in opt.FIELD_OVERLAYS["L5-914"]
-    assert "extendable only by agreement" in opt.FIELD_OVERLAYS["L5-914"]
+    assert "CRITICAL ANTI-INHERITANCE RULE" in opt.FIELD_OVERLAYS["L5-914"]
 
     # Preserve 44/44 coverage invariants across optimal_routing_policy.json
     scorecard = build_scorecard(check_langfuse=False)
@@ -870,6 +874,64 @@ def test_cycle8_seven_floor_overlays_tightened_isolated_and_44_of_44_coverage() 
     assert scorecard["llm_coverage_pct"] == 100.0
     assert scorecard["unpromoted_llm_count"] == 0
     assert scorecard["disqualified_count"] == 0
+
+
+def test_all_44_overlays_and_policy_prompts_are_domain_agnostic() -> None:
+    import re
+    import langflow_seo_app.langfuse_optimizer as opt
+
+    bleed_re = re.compile(
+        r"\b(?:jct|hgcra|nec[34]?|adjudicat\w*|written fee proposal|three fee tiers|"
+        r"statutory workflow|tier 1|pay less notice|free confidential initial enquiry)\b",
+        re.IGNORECASE,
+    )
+
+    policy = load_routing_policy()
+    cols = policy["columns"]
+    assert len(cols) == 44
+
+    policy_hits: dict[str, list[str]] = {}
+    for fid, entry in cols.items():
+        combined = f"{entry.get('system_overlay', '')}\n{entry.get('prompt_overlay', '')}"
+        matches = bleed_re.findall(combined)
+        if matches:
+            policy_hits[fid] = matches
+    assert policy_hits == {}, f"Domain bleed found in optimal_routing_policy.json: {policy_hits}"
+
+    overlay_hits: dict[str, list[str]] = {}
+    for fid, text in opt.FIELD_OVERLAYS.items():
+        matches = bleed_re.findall(text)
+        if matches:
+            overlay_hits[fid] = matches
+    assert overlay_hits == {}, f"Domain bleed found in FIELD_OVERLAYS: {overlay_hits}"
+    assert len(opt.FIELD_OVERLAYS) >= 45  # 44 LLM columns + _default
+
+    variant_hits: dict[str, list[str]] = {}
+    for vname, text in opt.PROMPT_VARIANTS.items():
+        matches = bleed_re.findall(text)
+        if matches:
+            variant_hits[vname] = matches
+    assert variant_hits == {}, f"Domain bleed found in PROMPT_VARIANTS: {variant_hits}"
+
+    # Verify anti_invention_v4 composition across all 44 columns stays clean too
+    v4_hits: dict[str, list[str]] = {}
+    for fid in cols:
+        matches = bleed_re.findall(opt.get_field_overlay(fid, "anti_invention_v4"))
+        if matches:
+            v4_hits[fid] = matches
+    assert v4_hits == {}, f"Domain bleed in get_field_overlay(*, anti_invention_v4): {v4_hits}"
+
+    # Key Cycle 9 invariants
+    for fid in ("L4-901", "L4-902"):
+        assert "8+ word phrase" in opt.FIELD_OVERLAYS[fid]
+        assert ">= 4" in opt.FIELD_OVERLAYS[fid]
+    assert "cta_ladder" in opt.FIELD_OVERLAYS["L3-905"]
+    assert "distinct action verb" in opt.FIELD_OVERLAYS["L3-905"]
+    assert "published" in opt.FIELD_OVERLAYS["L4-911"].lower()
+    assert "quote-driven" in opt.FIELD_OVERLAYS["L4-911"].lower()
+    assert "published pricing" in opt.FIELD_OVERLAYS["L5-904"].lower()
+    assert "quote-driven" in opt.FIELD_OVERLAYS["L5-904"].lower()
+
 
 
 

@@ -13,6 +13,7 @@ from langflow.io import BoolInput, DataInput, MultilineInput, Output, StrInput
 from langflow.schema import Data
 
 _PART_ORDER = ("L4-901", "L4-902", "L4-903", "L4-904", "L4-905", "L4-906")
+_BOILERPLATE_JSON_FIELDS = ("L3-905", "L4-908")
 _PROCESS_LEAK_RE = re.compile(
     r"(?mi)^#{1,4}\s+(?:self[-\s]*verification\s+checklist|verification\s+checklist|"
     r"editorial\s+(?:checklist|notes)|quality\s+(?:checklist|audit\s+notes)|"
@@ -457,6 +458,59 @@ class ColumnLLMNode(Component):
             prev_has_ref_14 = bool(not sent_flagged_14 and _HGCRA_14DAY_RE.search(sent) and _HGCRA_REF_CONSENT_RE.search(sent))
         return errors
 
+    def _extract_strings(self, obj: object, *, exclude_keys: tuple[str, ...] = ()) -> list[str]:
+        if isinstance(obj, str):
+            return [obj] if obj.strip() else []
+        if isinstance(obj, dict):
+            out: list[str] = []
+            for k, v in obj.items():
+                if k in exclude_keys:
+                    continue
+                out.extend(self._extract_strings(v, exclude_keys=exclude_keys))
+            return out
+        if isinstance(obj, list):
+            out = []
+            for item in obj:
+                out.extend(self._extract_strings(item, exclude_keys=exclude_keys))
+            return out
+        return []
+
+    def _find_repeated_8grams(self, prose: str) -> list[tuple[str, int]]:
+        tokens = re.findall(r"[a-z0-9]+", str(prose or "").lower())
+        positions: dict[tuple[str, ...], list[int]] = {}
+        for idx in range(len(tokens) - 7):
+            gram = tuple(tokens[idx : idx + 8])
+            pos_list = positions.setdefault(gram, [])
+            if not pos_list or idx - pos_list[-1] >= 8:
+                pos_list.append(idx)
+        repeated = [(gram, pos_list) for gram, pos_list in positions.items() if len(pos_list) >= 4]
+        if not repeated:
+            return []
+        repeated.sort(key=lambda item: (-len(item[1]), item[1][0]))
+        selected: list[tuple[str, int]] = []
+        used_anchors: list[list[int]] = []
+        for gram, pos_list in repeated:
+            if any(
+                len(pos_list) == len(prev) and all(abs(a - b) < 8 for a, b in zip(pos_list, prev))
+                for prev in used_anchors
+            ):
+                continue
+            selected.append((" ".join(gram), len(pos_list)))
+            used_anchors.append(pos_list)
+            if len(selected) >= 3:
+                break
+        return selected
+
+    def _check_boilerplate_repetition(self, prose: str) -> list[str]:
+        repeated = self._find_repeated_8grams(prose)
+        if not repeated:
+            return []
+        return [
+            f"VAL_BOILERPLATE_REPETITION: Your previous draft repeated the phrase {phrase!r} {cnt} times (>= 4). "
+            "Rephrase or vary wording so no 8-word sequence appears more than 3 times in this field."
+            for phrase, cnt in repeated
+        ]
+
     def _check_l4_hygiene(self, part_id: str, text: str, prior_parts: dict, brief_text: str) -> list[str]:
         if part_id not in _PART_ORDER or not str(text or "").strip():
             return []
@@ -527,6 +581,7 @@ class ColumnLLMNode(Component):
         if meta_hits:
             errors.append(f"VAL_FACTUAL_META_LEAKAGE: Leaked internal pipeline meta-jargon: {meta_hits}.")
         errors.extend(self._check_hgcra_misstatements(prose))
+        errors.extend(self._check_boilerplate_repetition(prose))
         return errors
 
     def _clean_single_line_meta(self, raw: str) -> str:
@@ -644,6 +699,10 @@ class ColumnLLMNode(Component):
                 )
         elif fid == "L4-910":
             extra_rules.append("ZERO NULL PROPERTIES RULE: Never emit null values in JSON-LD; populate datePublished/dateModified and author cleanly.")
+        if fid in _PART_ORDER or fid in _BOILERPLATE_JSON_FIELDS:
+            extra_rules.append(
+                "NO BOILERPLATE REPETITION: Vary wording naturally so no 8-word phrase appears 4 or more times in this field."
+            )
 
         raw_sys = str(self.system_instruction or "")
         raw_dyn = str(self.dynamic_prompt or "")
@@ -664,7 +723,7 @@ class ColumnLLMNode(Component):
             resolved_overlay = self._resolve_templates(lf_overlay, fields, brief)
             prompt_full = f"{prompt_full}\n\nLANGFUSE PRODUCTION OVERLAY:\n{resolved_overlay}"
         expect_json = str(self.output_type or "json").lower() == "json"
-        max_attempts = 3 if fid in _PART_ORDER or fid in ("L4-301", "L4-302") else 1
+        max_attempts = 3 if (fid in _PART_ORDER or fid in ("L4-301", "L4-302") or fid in _BOILERPLATE_JSON_FIELDS) else 1
         val: object = ""
         used = ""
         cur_prompt = prompt_full
@@ -676,6 +735,20 @@ class ColumnLLMNode(Component):
                     cur_prompt = (
                         f"{prompt_full}\n\nHYGIENE FIX REQUIRED (fix ALL items and return the complete corrected section):\n- "
                         + "\n- ".join(hyg_errs)
+                    )
+                    continue
+            elif fid in _BOILERPLATE_JSON_FIELDS:
+                exclude = ("slot",) if fid == "L3-905" else ()
+                prose = "\n".join(
+                    re.sub(r"<!--.*?-->", " ", s, flags=re.DOTALL)
+                    for s in self._extract_strings(val, exclude_keys=exclude)
+                )
+                bp_errs = self._check_boilerplate_repetition(prose)
+                if bp_errs and attempt < max_attempts - 1:
+                    fmt_note = "ONE complete valid JSON object matching the required schema" if expect_json else "the complete corrected output"
+                    cur_prompt = (
+                        f"{prompt_full}\n\nHYGIENE FIX REQUIRED (fix ALL items and return {fmt_note}):\n- "
+                        + "\n- ".join(bp_errs)
                     )
                     continue
             elif fid in ("L4-301", "L4-302") and isinstance(val, str):

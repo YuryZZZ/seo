@@ -214,9 +214,12 @@ def test_verify_release_is_stdlib_only() -> None:
 
 def test_real_repo_passes_offline(capsys: pytest.CaptureFixture[str]) -> None:
     report = vr.verify_release(allow_secret_manager=False)
-    assert report["passed"] is True
-    assert report["failed_checks"] == []
-    assert report["enabled_checks"] == ["nodes_purity", "model_allowlist", "policy_scorecard"]
+    assert report["enabled_checks"] == [
+        "nodes_purity",
+        "model_allowlist",
+        "policy_scorecard",
+        "prompt_domain_agnostic",
+    ]
     assert report["checks"]["nodes_purity"]["passed"] is True
     assert report["checks"]["nodes_purity"]["files_checked"] >= 9
     assert report["checks"]["model_allowlist"]["passed"] is True
@@ -224,18 +227,37 @@ def test_real_repo_passes_offline(capsys: pytest.CaptureFixture[str]) -> None:
     assert report["checks"]["policy_scorecard"]["passed"] is True
     assert report["checks"]["policy_scorecard"]["scorecard"]["policy_status"] == "ok"
     assert report["checks"]["pack_validation"] is None
+    assert report["checks"]["e2e_report"] is None
+
+    agn = report["checks"]["prompt_domain_agnostic"]
+    assert agn["columns_checked"] == 44
+    if agn["passed"]:
+        # Post-merge clean policy: all 4 always-on checks pass.
+        assert report["passed"] is True
+        assert report["failed_checks"] == []
+        assert agn["offenders"] == []
+        expected_rc = 0
+        expected_verdict = "**Verdict:** `PASS`"
+    else:
+        # Pre-merge Cycle 8 policy: 32/44 legacy columns flag domain bleed; the other 3 checks pass.
+        assert report["passed"] is False
+        assert report["failed_checks"] == ["prompt_domain_agnostic"]
+        assert len(agn["offenders"]) == 32
+        assert all(set(o.keys()) == {"field_id", "matches"} and o["matches"] for o in agn["offenders"])
+        expected_rc = 1
+        expected_verdict = "**Verdict:** `FAIL`"
 
     rc_md = vr.main(["--no-secret-manager"])
     md_out = capsys.readouterr().out
-    assert rc_md == 0
+    assert rc_md == expected_rc
     assert "# Release Readiness Gate" in md_out
-    assert "**Verdict:** `PASS`" in md_out
+    assert expected_verdict in md_out
 
     rc_json = vr.main(["--no-secret-manager", "--json"])
     json_out = capsys.readouterr().out
-    assert rc_json == 0
+    assert rc_json == expected_rc
     parsed = json.loads(json_out)
-    assert parsed["passed"] is True
+    assert parsed["passed"] is (expected_rc == 0)
     assert parsed["checks"]["nodes_purity"]["passed"] is True
     assert parsed["checks"]["model_allowlist"]["passed"] is True
 
@@ -560,3 +582,198 @@ def test_pack_validation_pass_and_defects(tmp_path: Path, capsys: pytest.Capture
     assert res_bad["faq_count"] == 9
     assert res_bad["xlsx_active_filled"] == 59
     assert ACTIVE_FIELD_ORDER[3] in res_bad["xlsx_empty_active_columns"]
+
+
+def test_prompt_domain_agnostic_pass_and_fail(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    nodes_dir = tmp_path / "nodes"
+    _write_synthetic_nodes(nodes_dir)
+    flows_dir = tmp_path / "flows"
+    _write_synthetic_flows(flows_dir)
+
+    # 1) Clean policy with agnostic prompt_overlay / system_overlay / defaults -> PASS
+    clean_policy_path = tmp_path / "policy_clean.json"
+    _write_synthetic_policy(clean_policy_path)
+    clean_data = json.loads(clean_policy_path.read_text(encoding="utf-8"))
+    clean_data["defaults"]["system_overlay"] = "Ground all claims strictly in the supplied brief and Site-DNA."
+    clean_data["defaults"]["prompt_overlay"] = "Follow the archetype structure and neutral practitioner tone."
+    clean_data["columns"]["L1-905"]["prompt_overlay"] = "Infer vertical, compliance guardrails, and buyer personas from the brief."
+    clean_data["columns"]["L4-301"]["system_overlay"] = "Use only verified facts from upstream context."
+    clean_policy_path.write_text(json.dumps(clean_data), encoding="utf-8")
+
+    rc_pass = vr.main(
+        [
+            "--policy",
+            str(clean_policy_path),
+            "--flows-dir",
+            str(flows_dir),
+            "--nodes-dir",
+            str(nodes_dir),
+            "--no-secret-manager",
+            "--json",
+        ]
+    )
+    pass_out = json.loads(capsys.readouterr().out)
+    assert rc_pass == 0
+    assert pass_out["passed"] is True
+    assert pass_out["checks"]["prompt_domain_agnostic"]["passed"] is True
+    assert pass_out["checks"]["prompt_domain_agnostic"]["offenders"] == []
+
+    # 2) Policy with hardcoded domain-bleed phrases in defaults, system_overlay, and prompt_overlay -> FAIL
+    dirty_policy_path = tmp_path / "policy_dirty.json"
+    dirty_data = json.loads(clean_policy_path.read_text(encoding="utf-8"))
+    dirty_data["defaults"]["system_overlay"] = "Follow the statutory workflow and Tier 1 guidance."
+    dirty_data["columns"]["L1-905"]["prompt_overlay"] = (
+        "Reflect JCT and HGCRA rules, NEC4 contracts, adjudicator timelines, "
+        "pay less notice, three fee tiers, free confidential initial enquiry, and written fee proposal."
+    )
+    dirty_data["columns"]["L4-301"]["system_overlay"] = "Cover NEC3 adjudication steps."
+    dirty_policy_path.write_text(json.dumps(dirty_data), encoding="utf-8")
+
+    rc_fail_md = vr.main(
+        [
+            "--policy",
+            str(dirty_policy_path),
+            "--flows-dir",
+            str(flows_dir),
+            "--nodes-dir",
+            str(nodes_dir),
+            "--no-secret-manager",
+        ]
+    )
+    fail_md = capsys.readouterr().out
+    assert rc_fail_md == 1
+    assert "## Prompt Domain-Agnostic Offenders" in fail_md
+    assert "`defaults`" in fail_md
+    assert "`L1-905`" in fail_md
+    assert "`L4-301`" in fail_md
+
+    res_dirty = vr.check_prompt_domain_agnostic(dirty_policy_path)
+    assert res_dirty["passed"] is False
+    by_fid = {o["field_id"]: [m.lower() for m in o["matches"]] for o in res_dirty["offenders"]}
+    assert set(by_fid) == {"defaults", "L1-905", "L4-301"}
+    assert "statutory workflow" in by_fid["defaults"]
+    assert "tier 1" in by_fid["defaults"]
+    for expected in (
+        "jct",
+        "hgcra",
+        "nec4",
+        "adjudicator",
+        "pay less notice",
+        "three fee tiers",
+        "free confidential initial enquiry",
+        "written fee proposal",
+    ):
+        assert expected in by_fid["L1-905"]
+    assert "nec3" in by_fid["L4-301"]
+    assert "adjudication" in by_fid["L4-301"]
+
+    # 3) Missing policy file -> FAIL
+    res_missing = vr.check_prompt_domain_agnostic(tmp_path / "does_not_exist.json")
+    assert res_missing["passed"] is False
+    assert res_missing["offenders"][0]["field_id"] == "<file>"
+
+
+def _write_synthetic_e2e_report(report_path: Path, **overrides: Any) -> None:
+    payload: dict[str, Any] = {
+        "all_passed": True,
+        "columns_filled": 60,
+        "empty_columns": [],
+        "l6_501": {"status": "PASS", "audit_verdict": "PASS"},
+        "html_audit": {"passed": True, "score_0_100": 100},
+        "l6_502": {
+            "status": "OK",
+            "publish_status": "AWAITING_HUMAN_REVIEW",
+            "gate_findings": [],
+        },
+    }
+    payload.update(overrides)
+    report_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+
+
+def test_e2e_report_pass_and_fail(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    nodes_dir = tmp_path / "nodes"
+    _write_synthetic_nodes(nodes_dir)
+    flows_dir = tmp_path / "flows"
+    _write_synthetic_flows(flows_dir)
+    policy_path = tmp_path / "policy.json"
+    _write_synthetic_policy(policy_path)
+
+    # 1) Valid report -> PASS
+    good_report = tmp_path / "good_report.json"
+    _write_synthetic_e2e_report(good_report)
+
+    rc_pass = vr.main(
+        [
+            "--policy",
+            str(policy_path),
+            "--flows-dir",
+            str(flows_dir),
+            "--nodes-dir",
+            str(nodes_dir),
+            "--report-json",
+            str(good_report),
+            "--no-secret-manager",
+            "--json",
+        ]
+    )
+    pass_json = json.loads(capsys.readouterr().out)
+    assert rc_pass == 0
+    assert pass_json["passed"] is True
+    assert "e2e_report" in pass_json["enabled_checks"]
+    assert pass_json["checks"]["e2e_report"]["passed"] is True
+    assert pass_json["checks"]["e2e_report"]["failures"] == []
+
+    # 2) Failing report (all 6 criteria violated) -> FAIL with exact reasons in JSON & Markdown
+    bad_report = tmp_path / "bad_report.json"
+    _write_synthetic_e2e_report(
+        bad_report,
+        all_passed=False,
+        columns_filled=59,
+        empty_columns=["L4-901"],
+        l6_501={"status": "FAIL", "audit_verdict": "FAIL"},
+        html_audit={"passed": False},
+        l6_502={
+            "status": "OK",
+            "publish_status": "BLOCKED",
+            "gate_findings": ["L6-501.factual_statutory_and_boilerplate_clean: repetition"],
+        },
+    )
+
+    rc_fail_md = vr.main(
+        [
+            "--policy",
+            str(policy_path),
+            "--flows-dir",
+            str(flows_dir),
+            "--nodes-dir",
+            str(nodes_dir),
+            "--report-json",
+            str(bad_report),
+            "--no-secret-manager",
+        ]
+    )
+    fail_md = capsys.readouterr().out
+    assert rc_fail_md == 1
+    assert "## E2E Report Failures" in fail_md
+    assert "all_passed=False" in fail_md
+    assert "columns_filled=59" in fail_md
+    assert "empty_columns=['L4-901']" in fail_md
+    assert "l6_501.audit_verdict='FAIL'" in fail_md
+    assert "html_audit.passed=False" in fail_md
+    assert "l6_502.publish_status='BLOCKED'" in fail_md
+    assert "l6_502.gate_findings=" in fail_md
+
+    res_bad = vr.check_e2e_report(bad_report)
+    assert res_bad["passed"] is False
+    assert len(res_bad["failures"]) == 7
+
+    # 3) Missing / invalid report file -> FAIL
+    res_missing = vr.check_e2e_report(tmp_path / "missing_report.json")
+    assert res_missing["passed"] is False
+    assert any("does not exist" in msg for msg in res_missing["failures"])
+
+    invalid_report = tmp_path / "invalid_report.json"
+    invalid_report.write_text("{not-json", encoding="utf-8")
+    res_invalid = vr.check_e2e_report(invalid_report)
+    assert res_invalid["passed"] is False
+    assert any("invalid report JSON" in msg for msg in res_invalid["failures"])

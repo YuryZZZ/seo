@@ -297,10 +297,21 @@ class CrossSectionAuditNode(Component):
             if prose.strip():
                 for err in self._check_hgcra_misstatements(prose) + self._check_boilerplate_repetition(prose):
                     fact_hits.append(f"L4-907: {err}")
+        domain_ctx = f"{brief_blob}\n" + "\n".join(
+            s
+            for fid in ("L3-904", "L3-905", "L4-301", "L4-302", "L4-901", "L4-902", "L4-903", "L4-904", "L4-905", "L4-906", "L4-907")
+            for s in self._extract_strings(fields.get(fid), exclude_keys=("grounded_in", "original_grounded_in", "slot"))
+        )
+        is_legal_construction = bool(re.search(r"\b(?:hgcra|jct|adjudicat\w*|pay less notice)\b", domain_ctx, re.I))
+        pass_detail = (
+            "Zero HGCRA statutory misstatements or excessive 8-word boilerplate repetition."
+            if is_legal_construction
+            else "Zero domain/statutory misstatements or excessive 8-word boilerplate repetition."
+        )
         checks.append({
             "check": "factual_statutory_and_boilerplate_clean",
             "status": "FAIL" if fact_hits else "PASS",
-            "detail": "; ".join(fact_hits[:3]) if fact_hits else "Zero HGCRA statutory misstatements or excessive 8-word boilerplate repetition.",
+            "detail": "; ".join(fact_hits[:3]) if fact_hits else pass_detail,
         })
 
         verdict = "PASS" if all(c["status"] == "PASS" for c in checks) else "FAIL"

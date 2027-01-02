@@ -46,6 +46,11 @@ PACK_FILES: tuple[str, ...] = (
 
 _CELL_REF_RE = re.compile(r"^([A-Z]+)\d+$")
 
+DOMAIN_BLEED_RE = re.compile(
+    r"\b(?:jct|hgcra|nec[34]?|adjudicat\w*|written fee proposal|three fee tiers|statutory workflow|tier 1|pay less notice|free confidential initial enquiry)\b",
+    re.IGNORECASE,
+)
+
 
 def check_nodes_purity(nodes_dir: str | Path | None = None) -> dict[str, Any]:
     """Parse every *.py in nodes_dir with ast and fail on syntax errors or langflow_seo_app/parent imports."""
@@ -618,6 +623,161 @@ def check_pack_validation(pack_dir: str | Path) -> dict[str, Any]:
     }
 
 
+def _find_domain_bleed_matches(text: str) -> list[str]:
+    if not text:
+        return []
+    seen: set[str] = set()
+    matches: list[str] = []
+    for m in DOMAIN_BLEED_RE.finditer(text):
+        tok = m.group(0)
+        key = tok.lower()
+        if key not in seen:
+            seen.add(key)
+            matches.append(tok)
+    return matches
+
+
+def check_prompt_domain_agnostic(policy_path: str | Path | None = None) -> dict[str, Any]:
+    """Scan defaults and every column's prompt_overlay + system_overlay for hardcoded domain-bleed phrases."""
+    resolved_policy = Path(policy_path) if policy_path is not None else DEFAULT_POLICY_PATH
+    offenders: list[dict[str, Any]] = []
+    columns_checked = 0
+    defaults_checked = False
+
+    if not resolved_policy.is_file():
+        offenders.append({"field_id": "<file>", "matches": ["policy file missing"]})
+    else:
+        try:
+            policy_raw = json.loads(resolved_policy.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            offenders.append({"field_id": "<file>", "matches": [f"invalid policy JSON: {type(exc).__name__}"]})
+            policy_raw = None
+
+        if policy_raw is not None and not isinstance(policy_raw, dict):
+            offenders.append({"field_id": "<file>", "matches": ["policy root must be a JSON object"]})
+        elif isinstance(policy_raw, dict):
+            defaults = policy_raw.get("defaults")
+            if isinstance(defaults, dict):
+                defaults_checked = True
+                combined = "\n".join(
+                    part
+                    for part in (defaults.get("system_overlay"), defaults.get("prompt_overlay"))
+                    if isinstance(part, str) and part
+                )
+                matches = _find_domain_bleed_matches(combined)
+                if matches:
+                    offenders.append({"field_id": "defaults", "matches": matches})
+
+            columns = policy_raw.get("columns")
+            if isinstance(columns, dict):
+                for fid, entry in sorted(columns.items()):
+                    if not isinstance(entry, dict):
+                        continue
+                    columns_checked += 1
+                    combined = "\n".join(
+                        part
+                        for part in (entry.get("system_overlay"), entry.get("prompt_overlay"))
+                        if isinstance(part, str) and part
+                    )
+                    matches = _find_domain_bleed_matches(combined)
+                    if matches:
+                        offenders.append({"field_id": str(fid), "matches": matches})
+
+    return {
+        "passed": len(offenders) == 0,
+        "policy_checked": str(resolved_policy),
+        "defaults_checked": defaults_checked,
+        "columns_checked": columns_checked,
+        "offenders": offenders,
+    }
+
+
+def check_e2e_report(report_json: str | Path) -> dict[str, Any]:
+    """Validate an E2E chain report.json against Cycle 9 release-readiness criteria."""
+    resolved_path = Path(report_json)
+    failures: list[str] = []
+    all_passed: Any = None
+    columns_filled: Any = None
+    empty_columns: Any = None
+    audit_verdict: Any = None
+    html_audit_passed: Any = None
+    publish_status: Any = None
+    gate_findings: Any = None
+
+    if not resolved_path.is_file():
+        failures.append(f"report JSON does not exist: {resolved_path}")
+    else:
+        try:
+            data = json.loads(resolved_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            failures.append(f"invalid report JSON: {type(exc).__name__}: {exc}")
+            data = None
+
+        if data is not None and not isinstance(data, dict):
+            failures.append(f"report root must be a JSON object, got {type(data).__name__}")
+        elif isinstance(data, dict):
+            all_passed = data.get("all_passed")
+            if all_passed is not True:
+                failures.append(f"all_passed={all_passed!r} (expected True)")
+
+            columns_filled = data.get("columns_filled")
+            if isinstance(columns_filled, bool) or columns_filled != 60:
+                failures.append(f"columns_filled={columns_filled!r} (expected 60)")
+
+            empty_columns = data.get("empty_columns")
+            if empty_columns != []:
+                failures.append(f"empty_columns={empty_columns!r} (expected [])")
+
+            l6_501 = data.get("l6_501")
+            if not isinstance(l6_501, dict):
+                failures.append(
+                    f"l6_501 missing or invalid type {type(l6_501).__name__} (expected dict with audit_verdict='PASS')"
+                )
+            else:
+                audit_verdict = l6_501.get("audit_verdict")
+                if audit_verdict != "PASS":
+                    failures.append(f"l6_501.audit_verdict={audit_verdict!r} (expected 'PASS')")
+
+            html_audit = data.get("html_audit")
+            if not isinstance(html_audit, dict):
+                failures.append(
+                    f"html_audit missing or invalid type {type(html_audit).__name__} (expected dict with passed=True)"
+                )
+            else:
+                html_audit_passed = html_audit.get("passed")
+                if html_audit_passed is not True:
+                    failures.append(f"html_audit.passed={html_audit_passed!r} (expected True)")
+
+            l6_502 = data.get("l6_502")
+            if not isinstance(l6_502, dict):
+                failures.append(
+                    f"l6_502 missing or invalid type {type(l6_502).__name__} "
+                    "(expected dict with publish_status='AWAITING_HUMAN_REVIEW' and gate_findings=[])"
+                )
+            else:
+                publish_status = l6_502.get("publish_status")
+                gate_findings = l6_502.get("gate_findings")
+                if publish_status != "AWAITING_HUMAN_REVIEW":
+                    failures.append(
+                        f"l6_502.publish_status={publish_status!r} (expected 'AWAITING_HUMAN_REVIEW')"
+                    )
+                if gate_findings != []:
+                    failures.append(f"l6_502.gate_findings={gate_findings!r} (expected [])")
+
+    return {
+        "passed": len(failures) == 0,
+        "report_json": str(resolved_path),
+        "all_passed": all_passed,
+        "columns_filled": columns_filled,
+        "empty_columns": empty_columns,
+        "l6_501_audit_verdict": audit_verdict,
+        "html_audit_passed": html_audit_passed,
+        "l6_502_publish_status": publish_status,
+        "l6_502_gate_findings": gate_findings,
+        "failures": failures,
+    }
+
+
 def verify_release(
     policy_path: str | Path | None = None,
     flows_dir: str | Path | None = None,
@@ -628,6 +788,7 @@ def verify_release(
     min_llm_coverage: float | None = None,
     min_score: float | None = None,
     pack_dir: str | Path | None = None,
+    report_json: str | Path | None = None,
     timeout_s: int = 10,
 ) -> dict[str, Any]:
     """Run all release-readiness checks and return a structured pass/fail report."""
@@ -642,17 +803,23 @@ def verify_release(
         min_score=min_score,
         timeout_s=timeout_s,
     )
+    agnostic_res = check_prompt_domain_agnostic(policy_path=policy_path)
     pack_res = check_pack_validation(pack_dir) if pack_dir is not None else None
+    e2e_res = check_e2e_report(report_json) if report_json is not None else None
 
     checks: dict[str, Any] = {
         "nodes_purity": nodes_res,
         "model_allowlist": allowlist_res,
         "policy_scorecard": policy_res,
+        "prompt_domain_agnostic": agnostic_res,
         "pack_validation": pack_res,
+        "e2e_report": e2e_res,
     }
-    enabled_checks = ["nodes_purity", "model_allowlist", "policy_scorecard"]
+    enabled_checks = ["nodes_purity", "model_allowlist", "policy_scorecard", "prompt_domain_agnostic"]
     if pack_res is not None:
         enabled_checks.append("pack_validation")
+    if e2e_res is not None:
+        enabled_checks.append("e2e_report")
 
     failed_checks = [name for name in enabled_checks if not checks[name]["passed"]]
     return {
@@ -669,10 +836,12 @@ def format_markdown(report: dict[str, Any]) -> str:
     nodes_res = checks.get("nodes_purity") or {}
     allow_res = checks.get("model_allowlist") or {}
     pol_res = checks.get("policy_scorecard") or {}
+    agn_res = checks.get("prompt_domain_agnostic") or {}
     sc = pol_res.get("scorecard") or {}
     stats = sc.get("score_stats") or {}
     lf = sc.get("langfuse_sync")
     pack_res = checks.get("pack_validation")
+    e2e_res = checks.get("e2e_report")
 
     verdict = "PASS" if report.get("passed") else "FAIL"
     lines: list[str] = [
@@ -703,6 +872,10 @@ def format_markdown(report: dict[str, Any]) -> str:
             )
             + " |"
         ),
+        (
+            f"| `prompt_domain_agnostic` | {'PASS' if agn_res.get('passed') else 'FAIL'} | "
+            f"{agn_res.get('columns_checked', 0)} column(s), {len(agn_res.get('offenders') or [])} offender(s) |"
+        ),
     ]
     if pack_res is not None:
         lines.append(
@@ -714,6 +887,18 @@ def format_markdown(report: dict[str, Any]) -> str:
         )
     else:
         lines.append("| `pack_validation` | SKIPPED | `--pack-dir` not provided |")
+
+    if e2e_res is not None:
+        empty_cols = e2e_res.get("empty_columns")
+        empty_desc = len(empty_cols) if isinstance(empty_cols, list) else empty_cols
+        lines.append(
+            f"| `e2e_report` | {'PASS' if e2e_res.get('passed') else 'FAIL'} | "
+            f"all_passed={e2e_res.get('all_passed')}, filled={e2e_res.get('columns_filled')}/60, "
+            f"empty={empty_desc}, l6_501={e2e_res.get('l6_501_audit_verdict')}, "
+            f"html_audit={e2e_res.get('html_audit_passed')}, l6_502={e2e_res.get('l6_502_publish_status')} |"
+        )
+    else:
+        lines.append("| `e2e_report` | SKIPPED | `--report-json` not provided |")
 
     if nodes_res.get("offenders"):
         lines.extend(["", "## AST Purity Offenders", ""])
@@ -731,9 +916,20 @@ def format_markdown(report: dict[str, Any]) -> str:
         for msg in pol_res["failures"]:
             lines.append(f"- {msg}")
 
+    if agn_res.get("offenders"):
+        lines.extend(["", "## Prompt Domain-Agnostic Offenders", ""])
+        for off in agn_res["offenders"]:
+            matches_str = ", ".join(repr(m) for m in (off.get("matches") or []))
+            lines.append(f"- `{off['field_id']}`: {matches_str}")
+
     if isinstance(pack_res, dict) and pack_res.get("issues"):
         lines.extend(["", "## Pack Validation Issues", ""])
         for msg in pack_res["issues"]:
+            lines.append(f"- {msg}")
+
+    if isinstance(e2e_res, dict) and e2e_res.get("failures"):
+        lines.extend(["", "## E2E Report Failures", ""])
+        for msg in e2e_res["failures"]:
             lines.append(f"- {msg}")
 
     return "\n".join(lines) + "\n"
@@ -769,6 +965,11 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Optional deliverable pack directory to validate (7 files, 10 FAQs, 0 schema nulls, html_audit, 2x63 xlsx)",
     )
+    parser.add_argument(
+        "--report-json",
+        default=None,
+        help="Optional E2E report.json path to validate (all_passed, 60/60 cols, l6_501 PASS, html_audit, l6_502 AWAITING_HUMAN_REVIEW)",
+    )
     parser.add_argument("--json", action="store_true", help="Output deterministic JSON instead of Markdown")
     args = parser.parse_args(argv)
 
@@ -784,6 +985,7 @@ def main(argv: list[str] | None = None) -> int:
         min_llm_coverage=args.min_llm_coverage,
         min_score=args.min_score,
         pack_dir=args.pack_dir,
+        report_json=args.report_json,
     )
     if args.json:
         sys.stdout.write(json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
