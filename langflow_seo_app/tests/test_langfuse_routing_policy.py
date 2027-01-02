@@ -814,5 +814,64 @@ def test_cycle7_flow08_overlays_and_l3905_anti_repetition() -> None:
     assert "percentage lift targets" in ov_2904
 
 
+def test_cycle8_seven_floor_overlays_tightened_isolated_and_44_of_44_coverage() -> None:
+    import langflow_seo_app.langfuse_optimizer as opt
+    from langflow_seo_app.policy_scorecard import build_scorecard
+
+    floor_fields = ("L5-910", "L2-904", "L5-913", "L5-914", "L5-908", "L5-909", "L5-906")
+    for fid in floor_fields:
+        assert fid in opt.FIELD_OVERLAYS
+        ov = opt.get_field_overlay(fid, "field_tailored_v3")
+        assert ov == opt.FIELD_OVERLAYS[fid]
+        assert ov != opt.FIELD_OVERLAYS["_default"]
+        # Positive-scoping & isolation invariants
+        assert "NEC" not in ov
+        assert "EXACTLY 10" not in ov
+        assert "SEO FAQs" not in ov
+        assert "s.108(2)(d)" not in ov
+        assert "45 and 60" not in ov
+        assert "double-brace" in ov.lower() or "{{" not in ov
+        if fid == "L5-910":
+            assert "<speak" in ov
+            assert "do NOT wrap in JSON" in ov
+            assert "en-GB-RyanNeural" in ov  # explicitly forbidden as invented TTS voice
+            assert "extendable only by agreement" in ov
+        else:
+            assert "json" in ov.lower()
+
+    # Exact schema & anti-inheritance tightenings per floor column
+    assert "INSUFFICIENT_DATA" in opt.FIELD_OVERLAYS["L2-904"]
+    assert "schema-supplied reference planning bands" in opt.FIELD_OVERLAYS["L2-904"]
+    assert "EXACTLY 3" in opt.FIELD_OVERLAYS["L2-904"]
+
+    assert "on_image_headline" in opt.FIELD_OVERLAYS["L5-906"]
+    assert "extendable only by agreement" in opt.FIELD_OVERLAYS["L5-906"]
+
+    assert "items[0].start_sec == 0" in opt.FIELD_OVERLAYS["L5-908"]
+    assert "shots" in opt.FIELD_OVERLAYS["L5-908"]
+    assert "extendable only by agreement" in opt.FIELD_OVERLAYS["L5-908"]
+
+    assert "duration_sec strictly 4, 8, or 12" in opt.FIELD_OVERLAYS["L5-909"]
+    assert "extendable only by agreement" in opt.FIELD_OVERLAYS["L5-909"]
+
+    assert "video_object_json_ld" in opt.FIELD_OVERLAYS["L5-913"]
+    assert "contentUrl" in opt.FIELD_OVERLAYS["L5-913"]
+    assert "extendable only by agreement" in opt.FIELD_OVERLAYS["L5-913"]
+
+    assert "30-60s—NEVER 15s" in opt.FIELD_OVERLAYS["L5-914"]
+    assert "voiceover_trim" in opt.FIELD_OVERLAYS["L5-914"]
+    assert "extendable only by agreement" in opt.FIELD_OVERLAYS["L5-914"]
+
+    # Preserve 44/44 coverage invariants across optimal_routing_policy.json
+    scorecard = build_scorecard(check_langfuse=False)
+    assert scorecard["policy_status"] == "ok"
+    assert scorecard["total_llm_columns"] == 44
+    assert scorecard["promoted_count"] == 44
+    assert scorecard["llm_coverage_pct"] == 100.0
+    assert scorecard["unpromoted_llm_count"] == 0
+    assert scorecard["disqualified_count"] == 0
+
+
+
 
 
