@@ -158,7 +158,7 @@ python -u langflow_seo_app/preflight_check.py \
   --no-secret-manager
 ```
 
-Verified flags: `--brief-json <PATH>`, `--check-providers`, `--no-secret-manager`, `--base-url <URL>`, `--json`. `run_remote_langflow_chain.py` runs preflight automatically on `--live` unless `--skip-preflight` is passed (and supports `--preflight` on `--dry-run`).
+Verified flags: `--brief-json <PATH>`, `--check-providers`, `--no-secret-manager`, `--base-url <URL>`, `--timeout <SECONDS>`, `--json`. `run_remote_langflow_chain.py` runs preflight automatically on `--live` unless `--skip-preflight` is passed (and supports `--preflight` on `--dry-run`).
 
 #### Search Silo Handoff Adapter (`silo_handoff_adapter.py`)
 
@@ -237,7 +237,7 @@ Project: `leadenrich-a2b9d`. Never commit, print, or store secret values on disk
 | `LANGFUSE_INIT_PROJECT_SECRET_KEY` | `SEO_LANGFUSE_SECRET_KEY` |
 | `LANGFUSE_INIT_USER_PASSWORD` | `SEO_LANGFUSE_ADMIN_PASSWORD` |
 
-Local CLIs (`langfuse_optimizer.py`, `policy_scorecard.py`, `verify_release.py`) hydrate missing env vars **in memory** via `gcloud secrets versions access latest --project=leadenrich-a2b9d` (unless `--no-secret-manager` is passed).
+Local CLIs (`langfuse_optimizer.py`, `policy_scorecard.py`, `verify_release.py`, `preflight_check.py`) hydrate missing env vars **in memory** via `gcloud secrets versions access latest --project=leadenrich-a2b9d` (unless `--no-secret-manager` is passed).
 
 ---
 
