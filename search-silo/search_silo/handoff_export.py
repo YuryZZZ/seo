@@ -8,6 +8,7 @@ filesystem reads, zero outbound network calls, and zero paid API calls.
 from __future__ import annotations
 
 import json
+import math
 import re
 import statistics
 import urllib.parse
@@ -307,8 +308,10 @@ def _is_valid_http_url(url: Any) -> bool:
     s = url.strip()
     if not s.startswith(("http://", "https://")):
         return False
+    if any(ch.isspace() or ch in "<>\x00" for ch in s):
+        return False
     parts = _safe_urlsplit(s)
-    return parts is not None and parts.scheme in ("http", "https") and bool(parts.netloc)
+    return parts is not None and parts.scheme in ("http", "https") and bool(parts.netloc) and bool(parts.hostname)
 
 
 def _has_placeholder(text: Any) -> bool:
@@ -337,8 +340,9 @@ def _clean_topic_item(text: Any) -> str:
         return ""
     # Prevent Topics: regex `.+?\. (?=[A-Z]|$)` from splitting mid-topic
     s = s.replace(";", ",")
+    s = re.sub(r"\(\s*\)", "", s)
     s = re.sub(r"\.(?=\s+[A-Z]|\s*$)", "", s)
-    return re.sub(r"\s+", " ", s).strip(" .;,")
+    return re.sub(r"\s+", " ", s).strip(" .;,:")
 
 
 def _clean_keyword_item(text: Any) -> str:
@@ -362,6 +366,8 @@ def _derive_base_page_id(row: dict[str, Any], brief: dict[str, Any], silo_node: 
             break
     if not url_path:
         for url_cand in (brief.get("canonical_url"), (silo_node or {}).get("canonical_url")):
+            if not _is_valid_http_url(url_cand):
+                continue
             parts = _safe_urlsplit(url_cand)
             if parts is not None and parts.path:
                 url_path = parts.path
@@ -408,16 +414,49 @@ def _resolve_priority(brief: dict[str, Any], silo_node: dict[str, Any] | None, s
     return "low"
 
 
+def _sanitize_json_value(val: Any) -> Any:
+    if isinstance(val, float):
+        return val if math.isfinite(val) else None
+    if isinstance(val, dict):
+        return {k: _sanitize_json_value(v) for k, v in val.items()}
+    if isinstance(val, list):
+        return [_sanitize_json_value(v) for v in val]
+    return val
+
+
+def _nonneg_metric(val: Any) -> int | float:
+    m = _safe_metric(val)
+    if isinstance(m, bool) or not isinstance(m, (int, float)):
+        return 0
+    try:
+        if not math.isfinite(float(m)):
+            return 0
+    except OverflowError:
+        return 0
+    return m if m >= 0 else 0
+
+
+def _finite_nonneg(val: Any) -> int | float:
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        return 0
+    try:
+        if not math.isfinite(float(val)):
+            return 0
+    except OverflowError:
+        return 0
+    return val if val >= 0 else 0
+
+
 def _parse_json_dict(raw: Any) -> dict[str, Any]:
     if isinstance(raw, dict):
-        return raw
+        return _sanitize_json_value(raw)
     if not isinstance(raw, str) or not raw.strip():
         return {}
     try:
         parsed = json.loads(raw)
     except (TypeError, ValueError):
         return {}
-    return parsed if isinstance(parsed, dict) else {}
+    return _sanitize_json_value(parsed) if isinstance(parsed, dict) else {}
 
 
 def _load_silo_index(silo_map: dict[str, Any] | None) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
@@ -665,25 +704,31 @@ def _build_raw_brief(
     site_obj = (silo_map or {}).get("site") if isinstance((silo_map or {}).get("site"), dict) else {}
     wrp = brief.get("waterfall_ready_payload") if isinstance(brief.get("waterfall_ready_payload"), dict) else {}
 
-    site_desc = _clean_sentence_text(
-        wrp.get("overall_site_description")
-        or (
+    wrp_desc = _clean_sentence_text(wrp.get("overall_site_description"))
+    if wrp_desc:
+        site_desc = wrp_desc
+    else:
+        fallback_desc = (
             f"{site_obj.get('brand')} ({own})"
             if site_obj.get("brand")
             else f"{own} website"
         )
-    )
-    if site_obj.get("audience") and not wrp.get("overall_site_description"):
-        aud = _clean_sentence_text(site_obj["audience"])
-        if aud:
-            site_desc = f"{site_desc} serving {aud}"
+        site_desc = _clean_sentence_text(fallback_desc) or f"{own} website"
+        if site_obj.get("audience"):
+            aud = _clean_sentence_text(site_obj["audience"])
+            if aud:
+                site_desc = f"{site_desc} serving {aud}"
 
-    page_type = _clean_keyword_item(
-        wrp.get("content_type_profile")
-        or (silo_node or {}).get("page_type")
-        or brief.get("page_role")
-        or "main_service_page"
-    ) or "main_service_page"
+    page_type = "main_service_page"
+    for pt_cand in (
+        wrp.get("content_type_profile"),
+        (silo_node or {}).get("page_type"),
+        brief.get("page_role"),
+    ):
+        cleaned_pt = _clean_keyword_item(pt_cand)
+        if cleaned_pt:
+            page_type = cleaned_pt
+            break
 
     clean_kw = _clean_keyword_item(kw) or kw.strip().lower()
 
@@ -890,8 +935,8 @@ def _build_one_case(
                 continue
             if not _is_valid_http_url(url) or _has_placeholder(url):
                 continue
-            dom = _safe_domain_of(r.get("domain") or url)
-            if not dom:
+            dom = _safe_domain_of(r.get("domain") or url) or _safe_domain_of(url)
+            if not dom or _has_placeholder(dom):
                 continue
             title = _scrub_placeholders(str(r.get("title") or "")) or dom
             item = {"position": pos, "url": url, "domain": dom, "title": title}
@@ -919,8 +964,8 @@ def _build_one_case(
                         continue
                     if not _is_valid_http_url(url) or _has_placeholder(url):
                         continue
-                    dom = _safe_domain_of(r.get("domain") or url)
-                    if not dom:
+                    dom = _safe_domain_of(r.get("domain") or url) or _safe_domain_of(url)
+                    if not dom or _has_placeholder(dom):
                         continue
                     title = _scrub_placeholders(str(r.get("title") or "")) or dom
                     item = {"position": pos, "url": url, "domain": dom, "title": title}
@@ -990,13 +1035,13 @@ def _build_one_case(
                 }
             )
         else:
-            wc = _safe_metric(a.get("word_count")) if a.get("word_count") is not None else 0
-            h2 = _safe_metric(a.get("h2_count")) if a.get("h2_count") is not None else 0
+            wc = _nonneg_metric(a.get("word_count")) if a.get("word_count") is not None else 0
+            h2 = _nonneg_metric(a.get("h2_count")) if a.get("h2_count") is not None else 0
             schemas = sorted(
                 {
-                    _scrub_placeholders(t)
+                    clean_t
                     for t in _safe_str_list(a.get("schema_types"))
-                    if _scrub_placeholders(t)
+                    if (clean_t := _scrub_placeholders(t))
                 }
             )
             has_author = bool(a["has_author"]) if "has_author" in a and a["has_author"] is not None else None
@@ -1020,12 +1065,13 @@ def _build_one_case(
     benchmark: dict[str, Any] = {}
     if measured_audits:
         for m in COMPARE:
-            benchmark[m] = statistics.median([_safe_metric(a.get(m)) for a in measured_audits])
+            med = statistics.median([_nonneg_metric(a.get(m)) for a in measured_audits])
+            benchmark[m] = _finite_nonneg(med)
         schema_freq = Counter(
-            t
+            clean_t
             for a in measured_audits
             for t in _safe_str_list(a.get("schema_types"))
-            if _scrub_placeholders(t)
+            if (clean_t := _scrub_placeholders(t))
         )
         common_schema = sorted(t for t, n in schema_freq.items() if n / len(measured_audits) >= 0.5)
         benchmark["common_schema_types"] = common_schema
@@ -1053,10 +1099,14 @@ def _build_one_case(
         own_audit = audits_by_url.get(ranking_url) if ranking_url else None
         if own_audit:
             for m in COMPARE:
-                own_val = _safe_metric(own_audit.get(m))
+                own_val = _nonneg_metric(own_audit.get(m))
                 if benchmark[m] and own_val < 0.8 * benchmark[m]:
                     gaps.append({"issue": m, "own": own_val, "competitor_median": benchmark[m]})
-            own_schemas = _safe_str_list(own_audit.get("schema_types"))
+            own_schemas = {
+                clean_t
+                for t in _safe_str_list(own_audit.get("schema_types"))
+                if (clean_t := _scrub_placeholders(t))
+            }
             missing_schemas = [t for t in benchmark["common_schema_types"] if t not in own_schemas]
             if missing_schemas:
                 gaps.append({"issue": "schema_types_missing", "detail": missing_schemas})
@@ -1067,15 +1117,16 @@ def _build_one_case(
     gsc_rows = gsc_by_kw.get(kw, [])
     search_console: dict[str, Any] | None = None
     if gsc_rows:
-        total_clicks = sum(export_brief._safe_finite_num(r.get("clicks")) or 0 for r in gsc_rows)
-        total_imp = sum(export_brief._safe_finite_num(r.get("impressions")) or 0 for r in gsc_rows)
+        total_clicks = _finite_nonneg(sum(export_brief._safe_finite_num(r.get("clicks")) or 0 for r in gsc_rows))
+        total_imp = _finite_nonneg(sum(export_brief._safe_finite_num(r.get("impressions")) or 0 for r in gsc_rows))
         with_pos = [
             (pos, export_brief._safe_finite_num(r.get("impressions")) or 0)
             for r in gsc_rows
             if (pos := export_brief._safe_finite_num(r.get("position"))) is not None
         ]
-        pos_weight = sum(imp for _pos, imp in with_pos)
-        avg_pos = round(sum(pos * imp for pos, imp in with_pos) / pos_weight, 2) if pos_weight else None
+        pos_weight = _finite_nonneg(sum(imp for _pos, imp in with_pos))
+        avg_pos_raw = round(sum(pos * imp for pos, imp in with_pos) / pos_weight, 2) if pos_weight else None
+        avg_pos = _finite_nonneg(avg_pos_raw) if avg_pos_raw is not None and math.isfinite(avg_pos_raw) else None
         search_console = {"clicks": total_clicks, "impressions": total_imp, "avg_position": avg_pos}
     else:
         missing.append("no Search Console rows for this keyword")
@@ -1098,13 +1149,17 @@ def _build_one_case(
     site_or_page_ai = [r for r in ai_own_rows if not (r.get("query") or "").strip()]
     has_page_dim = any(export_brief._page_key(r.get("page")) is not None for r in site_or_page_ai)
     if ai_rows:
-        ai_feature_clicks: float | int | None = sum(export_brief._safe_finite_num(r.get("clicks")) or 0 for r in ai_rows)
+        ai_feature_clicks: float | int | None = _finite_nonneg(
+            sum(export_brief._safe_finite_num(r.get("clicks")) or 0 for r in ai_rows)
+        )
         ai_rows_present = True
     elif site_or_page_ai and has_page_dim and kw_pages:
         ai_feature_clicks = 0
         ai_rows_present = True
     elif site_or_page_ai and not has_page_dim:
-        ai_feature_clicks = sum(export_brief._safe_finite_num(r.get("clicks")) or 0 for r in site_or_page_ai)
+        ai_feature_clicks = _finite_nonneg(
+            sum(export_brief._safe_finite_num(r.get("clicks")) or 0 for r in site_or_page_ai)
+        )
         ai_rows_present = True
     else:
         ai_feature_clicks = None
@@ -1139,12 +1194,19 @@ def _build_one_case(
         missing.append("no successful AI answer recorded for this keyword")
 
     # Metadata & user_input
-    label = _clean_sentence_text(
-        brief.get("recommended_h1")
-        or (silo_node or {}).get("title")
-        or brief.get("recommended_title")
-        or kw
-    ) or kw
+    label = ""
+    for label_cand in (
+        brief.get("recommended_h1"),
+        (silo_node or {}).get("title"),
+        brief.get("recommended_title"),
+        kw,
+    ):
+        cleaned_label = _clean_sentence_text(label_cand)
+        if cleaned_label:
+            label = cleaned_label
+            break
+    if not label:
+        label = _clean_sentence_text(kw) or kw
     priority = _resolve_priority(brief, silo_node, silo_meta)
     language = str(((silo_map or {}).get("site") or {}).get("language") or "en").strip().lower() or "en"
     raw_brief = _build_raw_brief(
@@ -1166,16 +1228,21 @@ def _build_one_case(
         "raw_brief": raw_brief,
         "first_party_evidence": [],
     }
-    site_url_candidate = str(
-        brief.get("canonical_url")
-        or (silo_node or {}).get("canonical_url")
-        or ""
-    ).strip()
+    site_url_candidate = ""
+    for cand in (
+        brief.get("canonical_url"),
+        (silo_node or {}).get("canonical_url"),
+    ):
+        if isinstance(cand, str) and _is_valid_http_url(cand) and not _has_placeholder(cand):
+            site_url_candidate = cand.strip()
+            break
     if not site_url_candidate:
         url_path = str(brief.get("url_path") or (silo_node or {}).get("slug") or "").strip()
         if own and url_path.startswith("/"):
-            site_url_candidate = f"https://{own}{url_path}"
-    if _is_valid_http_url(site_url_candidate) and not _has_placeholder(site_url_candidate):
+            cand = f"https://{own}{url_path}"
+            if _is_valid_http_url(cand) and not _has_placeholder(cand):
+                site_url_candidate = cand
+    if site_url_candidate:
         user_input["site_url"] = site_url_candidate
 
     now_iso = utcnow()
@@ -1248,7 +1315,8 @@ def build_handoff_bundle(
     norm_country = (country or "").strip().lower() or None
 
     brief_rows = store.list_content_briefs(own, country=norm_country)
-    silo_map = store.latest_silo_map(own)
+    raw_silo_map = store.latest_silo_map(own)
+    silo_map = _sanitize_json_value(raw_silo_map) if isinstance(raw_silo_map, dict) else None
     by_kw, by_slug, silo_by_slug = _load_silo_index(silo_map)
 
     if not brief_rows:
@@ -1281,9 +1349,14 @@ def build_handoff_bundle(
     gsc_by_kw, ai_own_rows = _load_owned_metrics(store, own)
 
     # Sort brief rows deterministically before assigning deduplicated page_ids
-    def _sort_key(r: dict[str, Any]) -> tuple[str, str]:
+    def _sort_key(r: dict[str, Any]) -> tuple[str, str, str, str]:
         b = r.get("brief") if isinstance(r.get("brief"), dict) else {}
-        return (str(b.get("url_path") or ""), str(r.get("keyword") or ""))
+        return (
+            str(b.get("url_path") or ""),
+            str(r.get("keyword") or ""),
+            str(r.get("country") or ""),
+            str(r.get("slug") or ""),
+        )
 
     ordered_rows = sorted(brief_rows, key=_sort_key)
     used_ids: set[str] = set()
@@ -1291,7 +1364,10 @@ def build_handoff_bundle(
     handoff_problems: dict[str, list[str]] = {}
 
     for row in ordered_rows:
-        brief = row.get("brief") if isinstance(row.get("brief"), dict) else {}
+        raw_brief_obj = row.get("brief") if isinstance(row.get("brief"), dict) else {}
+        brief = _sanitize_json_value(raw_brief_obj)
+        if brief is not raw_brief_obj:
+            row = {**row, "brief": brief}
         kw = str(row.get("keyword") or brief.get("keyword") or "").strip().lower()
         url_path = str(brief.get("url_path") or "").strip()
         silo_node = by_slug.get(url_path) or by_kw.get(kw)

@@ -14,7 +14,8 @@
 `redbuilt-websites` hosts both the **Costs & Contracts** web app (`costs-and-contracts`) and **Search Silo** (`search-silo-api` + `search-silo-seed`) sharing Cloud SQL PostgreSQL 16 instance `redbuilt-websites:europe-west2:websites` (Private VPC `websites`, subnet `websites-run`, dedicated database `search_silo`).
 
 - **Live Service URL:** `https://search-silo-api-236059093063.europe-west2.run.app`
-- **Container Image:** `europe-west2-docker.pkg.dev/redbuilt-websites/costs-and-contracts/search-silo:latest`
+- **Live Revision:** `search-silo-api-00008-76g` (`europe-west2`)
+- **Container Image:** `europe-west2-docker.pkg.dev/redbuilt-websites/costs-and-contracts/search-silo:latest` (`export-handoff` CLI — `python -m search_silo export-handoff` — plus `/silo/site/{own_domain}/handoff-map`, `/silo/site/{own_domain}/handoff-pages/{page_id}`, and `/silo/runs` are baked into the deployed container image shared by `search-silo-api` & `search-silo-seed`)
 - **Service Account:** `costs-and-contracts@redbuilt-websites.iam.gserviceaccount.com`
 - **Secret Manager Secrets:** `seo-silo-db-dsn`, `seo-silo-api-token`, `seo-silo-vault-key`, `seo-silo-session-secret`, `seo-silo-sites-config`
 - **Cloud Run Sizing & Compression:** `--memory=1Gi`, `--timeout=300`, `GZipMiddleware(minimum_size=1024)` enabled in `search_silo/api.py` so the uncapped `37.9 MB` `/content-pack` payload streams cleanly under Cloud Run's 32 MiB HTTP/1.1 response limit.
@@ -32,6 +33,12 @@
 
 # End-to-end live Cloud Run + Cloud SQL validation (zero secrets printed)
 .\venv\Scripts\python.exe scripts/validate_cloud_search_silo.py
+
+# Validate live Cloud Run + Cloud SQL + HANDOFF endpoints (/handoff-map & /handoff-pages/{first_page_id})
+.\venv\Scripts\python.exe scripts/validate_cloud_search_silo.py --check-handoff
+
+# Verify Search Silo <-> Waterfall HANDOFF roundtrip (against local or live URLs)
+.\venv\Scripts\python.exe scripts/local_bridge_e2e.py --check-handoff --json
 ```
 
 ---
