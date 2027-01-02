@@ -316,15 +316,20 @@ class TestLocalSearchSiloBridgeHandoff(unittest.TestCase):
                 "status": 200,
                 "body": {"summary": {"total_pages": 281}},
             },
-            f"/audit?url={validator.urllib.parse.quote('https://www.rics.org/')}&own_domain={domain}": {
+            f"/audit?url={validator.urllib.parse.quote('https://www.gov.uk/')}&own_domain={domain}": {
                 "status": 200,
-                "body": {"url": "https://www.rics.org/"},
+                "body": {
+                    "url": "https://www.gov.uk/",
+                    "status": "ok",
+                    "status_code": 200,
+                    "word_count": 808,
+                },
             },
             f"/serp?q=jct+payment+notice+uk&engines=brave&own_domain={domain}": {
                 "status": 200,
                 "body": {"results": []},
             },
-            f"/silo/runs?own_domain={domain}&limit=15": {
+            f"/silo/runs?own_domain={domain}&limit=500": {
                 "status": 200,
                 "body": {
                     "runs": [
@@ -378,6 +383,11 @@ class TestLocalSearchSiloBridgeHandoff(unittest.TestCase):
             self.assertNotIn(secret_token, stdout_text)
             self.assertNotIn(secret_token, stderr_text)
             report = json.loads(stdout_text)
+            live_db = report["live_db_recording_test"]
+            self.assertEqual(live_db["live_audit_url"], "https://www.gov.uk/")
+            self.assertEqual(live_db["live_audit_status"], "ok")
+            self.assertEqual(live_db["live_audit_status_code"], 200)
+            self.assertEqual(live_db["live_audit_word_count"], 808)
             self.assertIn("handoff_validation", report)
             hv = report["handoff_validation"]
             self.assertEqual(hv["pages_count"], 281)

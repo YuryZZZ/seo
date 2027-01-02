@@ -157,6 +157,14 @@ def test_dry_run_json_cli_does_not_execute_and_strips_secrets_safely(profile: st
         "tests/test_evidence_to_publishable_article_e2e.py",
     ):
         assert ev_test_file in ev_step["command"]
+    studio_step = next(s for s in payload["steps"] if s["id"] == "waterfall_studio_loopback_e2e")
+    for studio_test_file in (
+        "waterfall-content-os/waterfall-content-os/tests/test_local_studio_live_loopback_e2e.py",
+        "waterfall-content-os/waterfall-content-os/tests/test_local_studio_handoff_panel.py",
+        "waterfall-content-os/waterfall-content-os/tests/test_local_waterfall_handoff_api.py",
+        "waterfall-content-os/waterfall-content-os/tests/test_cloudrun_handoff_api.py",
+    ):
+        assert studio_test_file in studio_step["command"]
     assert all(s["status"] == "planned" and s["exit_code"] is None for s in payload["steps"])
 
     if profile == "full":
@@ -168,6 +176,10 @@ def test_dry_run_json_cli_does_not_execute_and_strips_secrets_safely(profile: st
         assert "PYTHONPATH" in payload["stripped_env_vars"]
         silo_step = next(s for s in payload["steps"] if s["id"] == "search_silo_full")
         assert silo_step["unset_pythonpath"] is True
+        bridge_step = next(s for s in payload["steps"] if s["id"] == "local_bridge_e2e")
+        assert "tests/test_local_bridge_handoff_e2e.py" in bridge_step["command"]
+        root_step = next(s for s in payload["steps"] if s["id"] == "root_core_and_security")
+        assert "tests/test_prepare_shards_urlsplit.py" in root_step["command"]
     else:
         assert payload["total_steps"] == 9
         assert "search_silo_full" not in step_ids

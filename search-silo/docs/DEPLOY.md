@@ -14,7 +14,7 @@
 `redbuilt-websites` hosts both the **Costs & Contracts** web app (`costs-and-contracts`) and **Search Silo** (`search-silo-api` + `search-silo-seed`) sharing Cloud SQL PostgreSQL 16 instance `redbuilt-websites:europe-west2:websites` (Private VPC `websites`, subnet `websites-run`, dedicated database `search_silo`).
 
 - **Live Service URL:** `https://search-silo-api-236059093063.europe-west2.run.app`
-- **Live Revision:** `search-silo-api-00008-76g` (`europe-west2`)
+- **Live Revision:** `search-silo-api-00009-gxm` (`europe-west2`, includes hardened `handoff_export.py`)
 - **Container Image:** `europe-west2-docker.pkg.dev/redbuilt-websites/costs-and-contracts/search-silo:latest` (`export-handoff` CLI — `python -m search_silo export-handoff` — plus `/silo/site/{own_domain}/handoff-map`, `/silo/site/{own_domain}/handoff-pages/{page_id}`, and `/silo/runs` are baked into the deployed container image shared by `search-silo-api` & `search-silo-seed`)
 - **Service Account:** `costs-and-contracts@redbuilt-websites.iam.gserviceaccount.com`
 - **Secret Manager Secrets:** `seo-silo-db-dsn`, `seo-silo-api-token`, `seo-silo-vault-key`, `seo-silo-session-secret`, `seo-silo-sites-config`

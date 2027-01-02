@@ -193,7 +193,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # 4. Live DB-recording proof: run a live /audit and /serp, then inspect /silo/runs
     audit_status, audit_body = _http_get_json(
-        f"{base_url}/audit?url={urllib.parse.quote('https://www.rics.org/')}&own_domain={urllib.parse.quote(domain)}",
+        f"{base_url}/audit?url={urllib.parse.quote('https://www.gov.uk/')}&own_domain={urllib.parse.quote(domain)}",
         token=token,
         timeout=60,
     )
@@ -210,7 +210,7 @@ def main(argv: list[str] | None = None) -> int:
         serp_error = exc.read().decode("utf-8", errors="replace")[:200].replace(token, "[REDACTED]")
 
     runs_status, runs_body = _http_get_json(
-        f"{base_url}/silo/runs?own_domain={urllib.parse.quote(domain)}&limit=15",
+        f"{base_url}/silo/runs?own_domain={urllib.parse.quote(domain)}&limit=500",
         token=token,
         timeout=60,
     )
@@ -223,6 +223,12 @@ def main(argv: list[str] | None = None) -> int:
                 if s:
                     recorded_steps.add(str(s))
     recorded_jobs = sorted(recorded_steps)
+
+    latest_runs_sample = [
+        {"id": r.get("id"), "steps": r.get("steps"), "status": r.get("status"), "started_at": r.get("started_at")}
+        for r in runs_list[:6]
+        if isinstance(r, dict)
+    ]
 
     handoff_check = _run_handoff_check(base_url, domain, token) if args.check_handoff else None
 
@@ -241,15 +247,14 @@ def main(argv: list[str] | None = None) -> int:
         "live_db_recording_test": {
             "live_audit_http_status": audit_status,
             "live_audit_url": audit_body.get("url"),
+            "live_audit_status": audit_body.get("status"),
+            "live_audit_status_code": audit_body.get("status_code"),
+            "live_audit_word_count": audit_body.get("word_count"),
             "live_serp_http_status": serp_status,
             "live_serp_note": serp_error,
             "job_runs_count": len(runs_list),
             "recorded_steps": recorded_jobs,
-            "latest_runs_sample": [
-                {"id": r.get("id"), "steps": r.get("steps"), "status": r.get("status"), "started_at": r.get("started_at")}
-                for r in runs_list[:6]
-                if isinstance(r, dict)
-            ],
+            "latest_runs_sample": latest_runs_sample,
         },
     }
     if handoff_check is not None:
@@ -260,8 +265,17 @@ def main(argv: list[str] | None = None) -> int:
     assert len(briefs) == 281, f"Expected 281 briefs, got {len(briefs)}"
     assert len(leaderboard) == 1522, f"Expected 1522 uncapped leaderboard domains, got {len(leaderboard)}"
     assert silo_summary.get("total_keywords_mapped") == 25000, f"Expected 25000 keywords, got {silo_summary.get('total_keywords_mapped')}"
+    assert audit_status == 200, f"Expected live /audit HTTP 200, got {audit_status}"
+    assert audit_body.get("status") == "ok", f"Expected live /audit status=='ok', got {audit_body.get('status')!r}"
+    assert (audit_body.get("word_count") or 0) > 0, (
+        f"Expected live /audit word_count > 0, got {audit_body.get('word_count')!r}"
+    )
     assert "cloud_seed_ingest" in recorded_jobs, f"Missing cloud_seed_ingest in {recorded_jobs}"
     assert any("audit" in s for s in recorded_jobs), f"Missing audit step in {recorded_jobs}"
+    assert any(
+        "page_audit" in (r.get("steps") or []) and r.get("status") == "ok"
+        for r in latest_runs_sample
+    ), f"Expected page_audit run with status=='ok' in latest_runs_sample: {latest_runs_sample}"
     assert "serp" in recorded_jobs, f"Missing serp in {recorded_jobs}"
     if handoff_check is not None:
         ha = handoff_check["assertions"]
