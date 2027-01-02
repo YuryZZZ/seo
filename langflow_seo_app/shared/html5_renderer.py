@@ -74,6 +74,18 @@ def _md_to_html(md: str, heading_ids: list[str] | None = None) -> str:
         if not ln.strip():
             i += 1
             continue
+        if ln.lstrip().startswith("```"):
+            lang = re.sub(r"[^A-Za-z0-9_+-]+", "", ln.lstrip()[3:].strip())
+            i += 1
+            code_lines: list[str] = []
+            while i < n and not lines[i].lstrip().startswith("```"):
+                code_lines.append(lines[i])
+                i += 1
+            if i < n:
+                i += 1
+            cls = f' class="language-{_esc(lang)}"' if lang else ""
+            out.append(f"<pre><code{cls}>{html_lib.escape(chr(10).join(code_lines), quote=False)}</code></pre>")
+            continue
         hm = _HEADING_RE.match(ln.strip())
         if hm:
             lvl = len(hm.group(1))
@@ -109,7 +121,7 @@ def _md_to_html(md: str, heading_ids: list[str] | None = None) -> str:
             continue
         buf = [ln.strip()]
         i += 1
-        while i < n and lines[i].strip() and not (_HEADING_RE.match(lines[i].strip()) or _LIST_RE.match(lines[i]) or lines[i].lstrip().startswith(("|", ">"))):
+        while i < n and lines[i].strip() and not (_HEADING_RE.match(lines[i].strip()) or _LIST_RE.match(lines[i]) or lines[i].lstrip().startswith(("|", ">", "```"))):
             buf.append(lines[i].strip())
             i += 1
         out.append(f"<p>{_inline(' '.join(buf))}</p>")
@@ -238,7 +250,14 @@ def render_deliverable(
         norm_title = normalize_acronym_casing(f"Part {n:02d}: {title}")
         body = normalize_acronym_casing("\n".join(lines).strip())
         full_md = f"## {norm_title}\n\n{body}\n"
-        raw_heads = [(len(m.group(1)), m.group(2).strip()) for ln in full_md.splitlines() if (m := _HEADING_RE.match(ln.strip()))]
+        raw_heads: list[tuple[int, str]] = []
+        in_fence = False
+        for ln in full_md.splitlines():
+            if ln.strip().startswith("```"):
+                in_fence = not in_fence
+                continue
+            if not in_fence and not ln.lstrip().startswith(">") and (m := _HEADING_RE.match(ln.strip())):
+                raw_heads.append((len(m.group(1)), m.group(2).strip()))
         hids = [reg.make(t) for _, t in raw_heads]
         parts.append({"n": n, "field_id": fid, "title": norm_title, "body_md": full_md, "headings": [(l, t, hid) for (l, t), hid in zip(raw_heads, hids)], "hids": hids, "visuals": []})
 

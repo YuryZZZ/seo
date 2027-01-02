@@ -49,11 +49,15 @@ class BriefIntakeNode(Component):
     def build_context(self) -> Data:
         raw_kind = re.sub(r"\s+", " ", str(self.webpage_kind or "")).strip() or "main_service_page"
         norm = re.sub(r"[^a-z0-9]+", "_", raw_kind.lower()).strip("_")
-        if any(k in norm for k in ("pricing", "product", "sales", "landing", "comparison")):
+        if "main_service" in norm or "service_pricing" in norm:
+            archetype = "main_service_page"
+        elif any(k in norm for k in ("informational", "blog", "glossary", "faq")) and "deep_dive" not in norm:
+            archetype = "informational_blog"
+        elif any(k in norm for k in ("pricing", "product", "sales", "landing", "comparison", "course", "event")):
             archetype = "landing_page_sales"
-        elif any(k in norm for k in ("technical", "whitepaper", "changelog", "api")):
+        elif any(k in norm for k in ("technical", "whitepaper", "api", "changelog", "spec")):
             archetype = "technical_deep_dive"
-        elif any(k in norm for k in ("blog", "guide", "glossary", "case_study", "faq")):
+        elif any(k in norm for k in ("guide", "case_study", "article")):
             archetype = "informational_blog"
         else:
             archetype = "main_service_page"

@@ -656,3 +656,37 @@ def test_anti_invention_v4_and_tailored_l4_overlays(
     assert report["winners"]["L4-904"]["prompt_variant"] == "anti_invention_v4"
     assert report["winners"]["L4-904"]["prompt_overlay"] == opt.get_field_overlay("L4-904", "anti_invention_v4")
 
+
+def test_cycle4_seven_core_overlays_present_and_isolated() -> None:
+    import langflow_seo_app.langfuse_optimizer as opt
+
+    target_fields = ("L1-905", "L1-005", "L2-102", "L3-901", "L4-908", "L5-901", "L7-601")
+    for fid in target_fields:
+        assert fid in opt.FIELD_OVERLAYS
+        ov = opt.get_field_overlay(fid, "field_tailored_v3")
+        assert ov == opt.FIELD_OVERLAYS[fid]
+        assert ov != opt.FIELD_OVERLAYS["_default"]
+        assert "json" in ov.lower()
+        assert "double-brace" in ov.lower() or "{{" not in ov
+        # No FAQ or HGCRA statutory cross-field rule soup in any of the 7 core columns
+        assert "EXACTLY 10" not in ov
+        assert "SEO FAQs" not in ov
+        assert "s.108(2)(d)" not in ov
+        assert "45 and 60" not in ov
+
+    # Non-legal/non-FAQ visual & omnichannel columns must stay completely free of statutory/legal jargon
+    for non_legal_fid in ("L5-901", "L7-601"):
+        ov_nl = opt.get_field_overlay(non_legal_fid, "field_tailored_v3")
+        assert "HGCRA" not in ov_nl
+        assert "JCT" not in ov_nl
+        assert "FAQ" not in ov_nl
+
+    assert "inferred_subject_vertical" in opt.FIELD_OVERLAYS["L1-905"]
+    assert "primary_audience" in opt.FIELD_OVERLAYS["L1-005"]
+    assert "core_entities" in opt.FIELD_OVERLAYS["L2-102"]
+    assert "Parts 01-06" in opt.FIELD_OVERLAYS["L3-901"]
+    assert "cta_context" in opt.FIELD_OVERLAYS["L4-908"]
+    assert "palette_hex" in opt.FIELD_OVERLAYS["L5-901"]
+    assert "newsletter" in opt.FIELD_OVERLAYS["L7-601"]
+
+

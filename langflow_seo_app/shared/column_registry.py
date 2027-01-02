@@ -107,6 +107,10 @@ _WEBPAGE_ARCHETYPES: dict[str, str] = {
     "main_service_page": "main_service_page",
     "informational_blog": "informational_blog",
     "technical_deep_dive": "technical_deep_dive",
+    "main_service_pricing_page": "main_service_page",
+    "saas_pricing_comparison_landing_page": "landing_page_sales",
+    "informational_technical_guide_blog": "informational_blog",
+    "api_architecture_technical_deep_dive": "technical_deep_dive",
     "homepage": "main_service_page",
     "pricing_page": "landing_page_sales",
     "about_page": "main_service_page",
@@ -193,11 +197,15 @@ def resolve_webpage_kind(raw_kind: str) -> dict[str, str]:
     norm = re.sub(r"[^a-z0-9]+", "_", cleaned.lower()).strip("_")
     canonical = _WEBPAGE_ARCHETYPES.get(norm, "")
     if not canonical:
-        if any(k in norm for k in ("pricing", "product", "sales", "landing", "comparison", "course", "event")):
+        if "main_service" in norm or "service_pricing" in norm:
+            canonical = "main_service_page"
+        elif any(k in norm for k in ("informational", "blog", "glossary", "faq")) and "deep_dive" not in norm:
+            canonical = "informational_blog"
+        elif any(k in norm for k in ("pricing", "product", "sales", "landing", "comparison", "course", "event")):
             canonical = "landing_page_sales"
         elif any(k in norm for k in ("technical", "whitepaper", "api", "changelog", "spec")):
             canonical = "technical_deep_dive"
-        elif any(k in norm for k in ("blog", "guide", "glossary", "case_study", "faq", "article")):
+        elif any(k in norm for k in ("guide", "case_study", "article")):
             canonical = "informational_blog"
         else:
             canonical = "main_service_page"

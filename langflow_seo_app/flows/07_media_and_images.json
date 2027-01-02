@@ -132,7 +132,7 @@
                 "multiline": false,
                 "name": "model_name",
                 "display_name": "Approved Primary Model",
-                "value": "deepseek-chat",
+                "value": "deepseek-reasoner",
                 "input_types": [
                   "Message"
                 ],
@@ -147,7 +147,7 @@
                 "multiline": false,
                 "name": "fallback_model",
                 "display_name": "Approved Fallback Model",
-                "value": "deepseek-reasoner",
+                "value": "deepseek-chat",
                 "input_types": [
                   "Message"
                 ],
@@ -177,7 +177,7 @@
                 "multiline": true,
                 "name": "dynamic_prompt",
                 "display_name": "Dynamic Prompt Template",
-                "value": "Create visual art direction bible for {{row.L1-901.content_type_profile}} on {{keyword}} using intro {{row.L4-901.longform_part_01_intro_bluf}} and Site-DNA {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}.\n\nDynamic Site & Page Context Skeleton:\n  - Overall Site Description: {{overall_site_description}}\n  - Page Archetype: {{content_type_profile}}\n  - Main Keyword: {{keyword}}\n  - Topics & Desired Outcome: {{page_topics_and_outcome}}\n  - Target Market / Location: {{location}}\n  - LLM Site-DNA & Prompt Adaptation: {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+                "value": "Create visual art direction bible for {{row.L1-901.content_type_profile}} on {{keyword}} using intro {{row.L4-901.longform_part_01_intro_bluf}} and Site-DNA {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}.\n\nDynamic Site & Page Context Skeleton:\n  - Overall Site Description: {{overall_site_description}}\n  - Page Archetype: {{content_type_profile}}\n  - Main Keyword: {{keyword}}\n  - Topics & Desired Outcome: {{page_topics_and_outcome}}\n  - Target Market / Location: {{location}}\n  - LLM Site-DNA & Prompt Adaptation: {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}\n\nReturn ONE valid JSON object matching the visual_brand_art_direction schema with required keys summary (string) and items (non-empty array defining color hex palette, lighting mood, illustration style, typography hierarchy, and photography lens language), plus palette_hex (array of valid hex codes), negative_prompt (excluding garbled text, watermarks, stock clichés, and off-scope visuals), width (>=500), height (>=500), and confidence (0..1). Align visual tone, subject matter, and colour discipline strictly to the brand and site context in the brief without inventing credentials, prices, claims, turnaround times, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx). Write in crisp UK practitioner prose and capitalize UK.",
                 "input_types": [
                   "Message"
                 ],

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2027-01-02T02:17:05Z",
+  "updated_at": "2027-01-02T02:47:07Z",
   "defaults": {
     "model_id": "deepseek-chat",
     "fallback_model": "deepseek-reasoner",
@@ -11,6 +11,26 @@
     "judge_model": ""
   },
   "columns": {
+    "L1-005": {
+      "model_id": "deepseek-chat",
+      "fallback_model": "deepseek-reasoner",
+      "prompt_variant": "field_tailored_v3",
+      "system_overlay": "",
+      "prompt_overlay": "Return ONE valid JSON object matching the audience_and_persona_profile schema with required string keys primary_audience, author_persona, and voice_register, plus key_pain_points (array) and buyer sophistication/objections grounded strictly in the brief and Site-DNA. Define realistic UK commercial buyer segments, genuine decision friction, and a crisp, senior UK practitioner tone with zero AI clichés or filler. Reference ONLY services, contract forms, and statutes present in the brief, reflect the free confidential initial enquiry and written fee proposal before paid work without invented prices, rates, turnaround hours, case counts, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx), and capitalize UK and all domain acronyms from the brief.",
+      "score": 0.71,
+      "judge_model": "claude-sonnet-5-6",
+      "latency_s": 5.22
+    },
+    "L1-905": {
+      "model_id": "deepseek-reasoner",
+      "fallback_model": "deepseek-chat",
+      "prompt_variant": "field_tailored_v3",
+      "system_overlay": "",
+      "prompt_overlay": "Return ONE valid JSON object matching the Site-DNA schema with required keys: inferred_subject_vertical, is_regulated_ymyl, adapted_system_directive, adapted_prompt_framing, brand_voice_and_persona, compliance_guardrails (array), and visual_style_seed. Infer the exact domain vertical, advisory-only compliance boundaries (not legal advice, no guaranteed outcomes), engagement sequence (free confidential initial enquiry and written fee proposal before any paid work), and brief-only contract/statute scope—never introduce excluded contract forms. Write in crisp UK practitioner prose with zero invented prices, hourly rates, turnaround hours, statistics, credentials, URLs, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx), and capitalize UK and all domain acronyms from the brief.",
+      "score": 0.812,
+      "judge_model": "claude-sonnet-5-6",
+      "latency_s": 11.0
+    },
     "L2-101": {
       "model_id": "deepseek-reasoner",
       "fallback_model": "deepseek-chat",
@@ -20,6 +40,26 @@
       "score": 0.886,
       "judge_model": "claude-sonnet-5-6",
       "latency_s": 2.62
+    },
+    "L2-102": {
+      "model_id": "deepseek-reasoner",
+      "fallback_model": "deepseek-chat",
+      "prompt_variant": "field_tailored_v3",
+      "system_overlay": "",
+      "prompt_overlay": "Return ONE valid JSON object matching the entity_and_competitor_gap_map schema with required keys summary (string) and items (non-empty array of entity/gap objects), plus core_entities, competitor_gaps, proof_opportunities, buyer_objections, and confidence (0..1). Ground every entity, contract scope, non-commodity gap, proof opportunity, and buyer objection strictly in the supplied brief and Site-DNA—never invent search volumes, SERP rankings, traffic metrics, prices, rates, or turnaround hours, and do not emit INSUFFICIENT_DATA across fields already grounded in the brief. Write in crisp UK practitioner language with zero unresolved double-brace placeholders or internal field IDs (L[1-7]-xxx), and capitalize UK and all domain acronyms from the brief.",
+      "score": 0.706,
+      "judge_model": "claude-sonnet-5-6",
+      "latency_s": 25.99
+    },
+    "L3-901": {
+      "model_id": "deepseek-chat",
+      "fallback_model": "deepseek-reasoner",
+      "prompt_variant": "field_tailored_v3",
+      "system_overlay": "",
+      "prompt_overlay": "Return ONE valid JSON object matching the master_outline_multipart schema with required keys summary (string) and items (non-empty array mapping Parts 01-06 with H2/H3/H4 hierarchy and word-count budgets aligned to the archetype), plus h1_title, target_word_count, fan_out_mapping, and confidence (0..1). Ensure section headings across Parts 01-06 are unique, non-colliding, benefit-led, and strictly scoped to the services, contract forms, and statutes in the brief (zero excluded forms). Map qualitative scoping, quote-driven fee tiers, and the free confidential enquiry and written fee proposal cleanly without inventing prices, hourly rates, turnaround hours, search metrics, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx) in headings, written in crisp UK practitioner tone with UK and domain acronyms capitalized.",
+      "score": 0.658,
+      "judge_model": "claude-sonnet-5-6",
+      "latency_s": 11.03
     },
     "L3-904": {
       "model_id": "deepseek-chat",
@@ -130,6 +170,36 @@
       "score": 0.69,
       "judge_model": "claude-sonnet-5-6",
       "latency_s": 44.58
+    },
+    "L4-908": {
+      "model_id": "deepseek-chat",
+      "fallback_model": "deepseek-reasoner",
+      "prompt_variant": "field_tailored_v3",
+      "system_overlay": "",
+      "prompt_overlay": "Return ONE valid JSON object matching the objection_snapping_microcopy schema with top-level keys summary (1 sentence), items (array of at least 5 objects each with exact keys cta_context, microcopy of 8-20 words, and objection_resolved), and confidence (0..1). Ground every microcopy item strictly in the brief's real buyer assurances—free confidential initial enquiry, written fee proposal before any paid work begins, transparent quote-driven scoping, no obligation, and no hidden fees—while preserving the advisory-only boundary (never invent outcome guarantees, warranties, fixed prices, hourly rates, or turnaround hours such as 24/48-hour promises). Write crisp UK practitioner copy with zero unresolved double-brace placeholders, zero internal field IDs (L[1-7]-xxx), and UK and domain acronyms capitalized.",
+      "score": 0.674,
+      "judge_model": "claude-sonnet-5-6",
+      "latency_s": 2.58
+    },
+    "L5-901": {
+      "model_id": "deepseek-reasoner",
+      "fallback_model": "deepseek-chat",
+      "prompt_variant": "field_tailored_v3",
+      "system_overlay": "",
+      "prompt_overlay": "Return ONE valid JSON object matching the visual_brand_art_direction schema with required keys summary (string) and items (non-empty array defining color hex palette, lighting mood, illustration style, typography hierarchy, and photography lens language), plus palette_hex (array of valid hex codes), negative_prompt (excluding garbled text, watermarks, stock clichés, and off-scope visuals), width (>=500), height (>=500), and confidence (0..1). Align visual tone, subject matter, and colour discipline strictly to the brand and site context in the brief without inventing credentials, prices, claims, turnaround times, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx). Write in crisp UK practitioner prose and capitalize UK.",
+      "score": 0.828,
+      "judge_model": "claude-sonnet-5-6",
+      "latency_s": 15.8
+    },
+    "L7-601": {
+      "model_id": "deepseek-reasoner",
+      "fallback_model": "deepseek-chat",
+      "prompt_variant": "field_tailored_v3",
+      "system_overlay": "",
+      "prompt_overlay": "Return ONE valid JSON object matching the omnichannel_distribution_pack schema with required keys summary (string) and items (non-empty array of channel-tagged assets covering newsletter blurbs, social carousel slides, executive summary posts, and short-form hook pairings), plus confidence (0..1). Repurpose strictly from verified facts, services, and scope present in the brief and upstream copy without introducing excluded frameworks, invented prices, rates, statistics, turnaround hours, or guaranteed outcomes. Keep engagement wording natural (free confidential initial enquiry and written fee proposal before paid work) in crisp UK practitioner tone, emit zero AI clichés, zero unresolved double-brace placeholders, and zero internal field IDs (L[1-7]-xxx), and capitalize UK and domain acronyms from the brief.",
+      "score": 0.764,
+      "judge_model": "claude-sonnet-5-6",
+      "latency_s": 29.55
     }
   }
 }

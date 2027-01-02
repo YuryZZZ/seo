@@ -130,7 +130,7 @@
                 "multiline": false,
                 "name": "model_name",
                 "display_name": "Approved Primary Model",
-                "value": "deepseek-chat",
+                "value": "deepseek-reasoner",
                 "input_types": [
                   "Message"
                 ],
@@ -145,7 +145,7 @@
                 "multiline": false,
                 "name": "fallback_model",
                 "display_name": "Approved Fallback Model",
-                "value": "deepseek-reasoner",
+                "value": "deepseek-chat",
                 "input_types": [
                   "Message"
                 ],
@@ -175,7 +175,7 @@
                 "multiline": true,
                 "name": "dynamic_prompt",
                 "display_name": "Dynamic Prompt Template",
-                "value": "Build omnichannel distribution pack from {{row.L4-901.longform_part_01_intro_bluf}}, {{row.L4-904.longform_part_04_proof_cases_data}}, {{row.L4-906.longform_part_06_conclusion_cta}}, {{row.L5-906.social_thumbnail_variants}}, and {{row.L5-914.shortform_repurpose_cutdowns}} under {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}.\n\nDynamic Site & Page Context Skeleton:\n  - Overall Site Description: {{overall_site_description}}\n  - Page Archetype: {{content_type_profile}}\n  - Main Keyword: {{keyword}}\n  - Topics & Desired Outcome: {{page_topics_and_outcome}}\n  - Target Market / Location: {{location}}\n  - LLM Site-DNA & Prompt Adaptation: {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+                "value": "Build omnichannel distribution pack from {{row.L4-901.longform_part_01_intro_bluf}}, {{row.L4-904.longform_part_04_proof_cases_data}}, {{row.L4-906.longform_part_06_conclusion_cta}}, {{row.L5-906.social_thumbnail_variants}}, and {{row.L5-914.shortform_repurpose_cutdowns}} under {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}.\n\nDynamic Site & Page Context Skeleton:\n  - Overall Site Description: {{overall_site_description}}\n  - Page Archetype: {{content_type_profile}}\n  - Main Keyword: {{keyword}}\n  - Topics & Desired Outcome: {{page_topics_and_outcome}}\n  - Target Market / Location: {{location}}\n  - LLM Site-DNA & Prompt Adaptation: {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}\n\nReturn ONE valid JSON object matching the omnichannel_distribution_pack schema with required keys summary (string) and items (non-empty array of channel-tagged assets covering newsletter blurbs, social carousel slides, executive summary posts, and short-form hook pairings), plus confidence (0..1). Repurpose strictly from verified facts, services, and scope present in the brief and upstream copy without introducing excluded frameworks, invented prices, rates, statistics, turnaround hours, or guaranteed outcomes. Keep engagement wording natural (free confidential initial enquiry and written fee proposal before paid work) in crisp UK practitioner tone, emit zero AI clichés, zero unresolved double-brace placeholders, and zero internal field IDs (L[1-7]-xxx), and capitalize UK and domain acronyms from the brief.",
                 "input_types": [
                   "Message"
                 ],

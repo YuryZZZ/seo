@@ -349,7 +349,7 @@
                 "multiline": false,
                 "name": "model_name",
                 "display_name": "Approved Primary Model",
-                "value": "deepseek-chat",
+                "value": "deepseek-reasoner",
                 "input_types": [
                   "Message"
                 ],
@@ -364,7 +364,7 @@
                 "multiline": false,
                 "name": "fallback_model",
                 "display_name": "Approved Fallback Model",
-                "value": "deepseek-reasoner",
+                "value": "deepseek-chat",
                 "input_types": [
                   "Message"
                 ],
@@ -394,7 +394,7 @@
                 "multiline": true,
                 "name": "dynamic_prompt",
                 "display_name": "Dynamic Prompt Template",
-                "value": "Build `entity_and_competitor_gap_map` JSON for {{row.L1-001.keyword}} and site {{row.L1-903.overall_site_description}} using Site-DNA {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}.\n\nDynamic Site & Page Context Skeleton:\n  - Overall Site Description: {{overall_site_description}}\n  - Page Archetype: {{content_type_profile}}\n  - Main Keyword: {{keyword}}\n  - Topics & Desired Outcome: {{page_topics_and_outcome}}\n  - Target Market / Location: {{location}}\n  - LLM Site-DNA & Prompt Adaptation: {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}",
+                "value": "Build `entity_and_competitor_gap_map` JSON for {{row.L1-001.keyword}} and site {{row.L1-903.overall_site_description}} using Site-DNA {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}.\n\nDynamic Site & Page Context Skeleton:\n  - Overall Site Description: {{overall_site_description}}\n  - Page Archetype: {{content_type_profile}}\n  - Main Keyword: {{keyword}}\n  - Topics & Desired Outcome: {{page_topics_and_outcome}}\n  - Target Market / Location: {{location}}\n  - LLM Site-DNA & Prompt Adaptation: {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}\n\nReturn ONE valid JSON object matching the entity_and_competitor_gap_map schema with required keys summary (string) and items (non-empty array of entity/gap objects), plus core_entities, competitor_gaps, proof_opportunities, buyer_objections, and confidence (0..1). Ground every entity, contract scope, non-commodity gap, proof opportunity, and buyer objection strictly in the supplied brief and Site-DNA—never invent search volumes, SERP rankings, traffic metrics, prices, rates, or turnaround hours, and do not emit INSUFFICIENT_DATA across fields already grounded in the brief. Write in crisp UK practitioner language with zero unresolved double-brace placeholders or internal field IDs (L[1-7]-xxx), and capitalize UK and all domain acronyms from the brief.",
                 "input_types": [
                   "Message"
                 ],
