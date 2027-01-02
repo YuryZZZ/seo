@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 from contextlib import contextmanager
 from datetime import datetime, timezone
+import gzip
 import hashlib
 import http.client
 from http.server import ThreadingHTTPServer
@@ -34,12 +35,15 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import sys
 import tempfile
 import threading
 import time
 from typing import Any, Iterator, Mapping
+import urllib.error
 import urllib.parse
+import urllib.request
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS_DIR = REPO_ROOT / "scripts"
@@ -1708,6 +1712,384 @@ def run_step3_root_seo_validation(
     }
 
 
+DEFAULT_SEARCH_SILO_URL = "http://127.0.0.1:8081"
+DEFAULT_WATERFALL_URL = "http://127.0.0.1:8082"
+
+
+def _redact_handoff_secrets(text: str, extra_secrets: tuple[str, ...] = ()) -> str:
+    """Redact API tokens and auth headers from handoff diagnostics."""
+    out = str(text or "")
+    candidates = [os.getenv("SEARCH_SILO_API_TOKEN") or "", *extra_secrets]
+    for secret in candidates:
+        s = str(secret or "").strip()
+        if s and len(s) >= 4:
+            out = out.replace(s, "[REDACTED]")
+    out = re.sub(r"(?i)(bearer\s+)[A-Za-z0-9._\-]+", r"\1[REDACTED]", out)
+    out = re.sub(r"(?i)(x-silo-token\s*[:=]\s*)[A-Za-z0-9._\-]+", r"\1[REDACTED]", out)
+    return out
+
+
+def _normalize_handoff_domain(raw: str) -> str:
+    val = str(raw or "").strip()
+    if not val:
+        return ""
+    if "://" in val:
+        try:
+            parsed = urllib.parse.urlsplit(val)
+            return (parsed.hostname or "").strip().lower()
+        except ValueError:
+            return ""
+    return val.split("/")[0].strip().lower()
+
+
+def _validate_http_base_url(raw_url: str, label: str) -> tuple[str, str | None]:
+    val = str(raw_url or "").strip().rstrip("/")
+    if not val:
+        return "", f"{label} is required."
+    try:
+        parsed = urllib.parse.urlsplit(val)
+    except ValueError as exc:
+        return "", f"Invalid {label}: {exc}"
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        return "", f"Invalid {label}: must be an http(s) URL."
+    return val, None
+
+
+def _decode_handoff_http_body(raw_bytes: bytes, content_encoding: str | None) -> tuple[str, bool]:
+    encoding = str(content_encoding or "").lower()
+    is_gzip = "gzip" in encoding or raw_bytes[:2] == b"\x1f\x8b"
+    data = gzip.decompress(raw_bytes) if is_gzip else raw_bytes
+    return data.decode("utf-8", errors="replace"), is_gzip
+
+
+def _handoff_http_get_json(
+    url: str,
+    *,
+    silo_token: str | None = None,
+    timeout: float = 30.0,
+    secrets_to_redact: tuple[str, ...] = (),
+) -> tuple[int, dict[str, Any] | None, bool, str | None]:
+    """Perform a GET JSON request accepting and transparently decoding gzip responses."""
+    headers: dict[str, str] = {
+        "Accept": "application/json",
+        "Accept-Encoding": "gzip",
+    }
+    tok = str(silo_token or "").strip()
+    if tok:
+        headers["X-Silo-Token"] = tok
+        headers["Authorization"] = f"Bearer {tok}"
+
+    all_secrets = tuple(s for s in (*secrets_to_redact, tok) if s)
+    req = urllib.request.Request(url, headers=headers, method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
+            resp_headers = getattr(resp, "headers", None)
+            encoding = resp_headers.get("Content-Encoding") if resp_headers is not None else None
+            raw_bytes = resp.read()
+            text, was_gzip = _decode_handoff_http_body(raw_bytes, encoding)
+            parsed = json.loads(text) if text.strip() else {}
+            if not isinstance(parsed, dict):
+                return int(resp.status), None, was_gzip, "Expected JSON object response."
+            return int(resp.status), parsed, was_gzip, None
+    except urllib.error.HTTPError as exc:
+        raw_err = exc.read()
+        err_headers = getattr(exc, "headers", None)
+        encoding = err_headers.get("Content-Encoding") if err_headers is not None else None
+        was_gzip = False
+        try:
+            err_text, was_gzip = _decode_handoff_http_body(raw_err, encoding)
+        except Exception:
+            err_text = raw_err.decode("utf-8", errors="replace")
+        err_snippet = _redact_handoff_secrets(err_text.strip(), all_secrets)[:300]
+        detail = f": {err_snippet}" if err_snippet else ""
+        return int(exc.code), None, was_gzip, f"HTTP {exc.code}{detail}"
+    except Exception as exc:
+        msg = _redact_handoff_secrets(f"{type(exc).__name__}: {exc}", all_secrets)
+        return 0, None, False, msg
+
+
+def _extract_first_handoff_page_id(pages: Any) -> str:
+    if not isinstance(pages, list) or not pages:
+        return ""
+    first = pages[0]
+    if isinstance(first, dict):
+        return str(first.get("page_id") or first.get("id") or first.get("map_page") or "").strip()
+    if isinstance(first, str):
+        return first.strip()
+    return ""
+
+
+def _count_handoff_problems(payload: Mapping[str, Any] | None) -> int:
+    if not isinstance(payload, Mapping):
+        return 0
+    problems = payload.get("handoff_problems")
+    count = len(problems) if isinstance(problems, (dict, list)) else 0
+    counts = payload.get("counts")
+    if isinstance(counts, Mapping):
+        raw_cnt = counts.get("handoff_problems_count")
+        if isinstance(raw_cnt, int) and not isinstance(raw_cnt, bool):
+            count = max(count, raw_cnt)
+    return count
+
+
+def run_handoff_roundtrip_check(
+    silo_url: str,
+    waterfall_url: str,
+    domain: str,
+    *,
+    silo_token: str | None = None,
+    timeout: float = 30.0,
+) -> dict[str, Any]:
+    """Verify Search Silo -> Waterfall v2 read-only HANDOFF roundtrip parity and evidence invariants."""
+    started = time.perf_counter()
+    clean_domain = _normalize_handoff_domain(domain)
+    effective_token = (
+        str(silo_token).strip()
+        if silo_token is not None
+        else str(os.getenv("SEARCH_SILO_API_TOKEN") or "").strip()
+    )
+    secrets_to_redact = tuple(s for s in (effective_token, str(silo_token or "").strip()) if s)
+
+    errors: list[str] = []
+    clean_silo_url, silo_url_err = _validate_http_base_url(silo_url, "silo_url")
+    clean_waterfall_url, wf_url_err = _validate_http_base_url(waterfall_url, "waterfall_url")
+    if not clean_domain:
+        errors.append("domain is required for handoff roundtrip check.")
+    if silo_url_err:
+        errors.append(silo_url_err)
+    if wf_url_err:
+        errors.append(wf_url_err)
+
+    silo_map_status = 0
+    silo_page_status = 0
+    wf_map_status = 0
+    wf_page_status = 0
+    silo_map_gzip = False
+    silo_page_gzip = False
+    wf_map_gzip = False
+    wf_page_gzip = False
+
+    silo_pages_count = 0
+    wf_pages_count = 0
+    silo_problems_count = 0
+    wf_problems_count = 0
+    first_page_id = ""
+    wf_first_page_id = ""
+
+    pages_count_matched = False
+    handoff_problems_zero = False
+    user_input_matched = False
+    research_brief_matched = False
+    first_party_evidence_untouched = False
+    raw_brief_non_empty = False
+    keyword = ""
+
+    if not errors:
+        encoded_domain = urllib.parse.quote(clean_domain, safe="")
+        silo_map_url = f"{clean_silo_url}/silo/site/{encoded_domain}/handoff-map"
+        wf_map_qs = urllib.parse.urlencode({"domain": clean_domain})
+        wf_map_url = f"{clean_waterfall_url}/v2/handoff/map?{wf_map_qs}"
+
+        silo_map_status, silo_map, silo_map_gzip, silo_map_err = _handoff_http_get_json(
+            silo_map_url,
+            silo_token=effective_token or None,
+            timeout=timeout,
+            secrets_to_redact=secrets_to_redact,
+        )
+        if silo_map_status != 200 or silo_map is None:
+            errors.append(
+                f"Search Silo GET /silo/site/{clean_domain}/handoff-map failed ({silo_map_err or f'HTTP {silo_map_status}'})"
+            )
+
+        wf_map_status, wf_map, wf_map_gzip, wf_map_err = _handoff_http_get_json(
+            wf_map_url,
+            timeout=timeout,
+            secrets_to_redact=secrets_to_redact,
+        )
+        if wf_map_status != 200 or wf_map is None:
+            errors.append(
+                f"Waterfall GET /v2/handoff/map?domain={clean_domain} failed ({wf_map_err or f'HTTP {wf_map_status}'})"
+            )
+
+        if silo_map is not None:
+            silo_pages = silo_map.get("pages")
+            if not isinstance(silo_pages, list):
+                errors.append("Search Silo handoff-map missing 'pages' list.")
+            else:
+                silo_pages_count = len(silo_pages)
+                first_page_id = _extract_first_handoff_page_id(silo_pages)
+            silo_problems_count = _count_handoff_problems(silo_map)
+            if silo_problems_count != 0:
+                errors.append(
+                    f"Search Silo handoff-map reported non-zero handoff_problems ({silo_problems_count})."
+                )
+
+        if wf_map is not None:
+            wf_pages = wf_map.get("pages")
+            if not isinstance(wf_pages, list):
+                errors.append("Waterfall handoff/map missing 'pages' list.")
+            else:
+                wf_pages_count = len(wf_pages)
+                wf_first_page_id = _extract_first_handoff_page_id(wf_pages)
+            wf_problems_count = _count_handoff_problems(wf_map)
+            if wf_problems_count != 0:
+                errors.append(
+                    f"Waterfall handoff/map reported non-zero handoff_problems ({wf_problems_count})."
+                )
+
+        if silo_map is not None and wf_map is not None:
+            if silo_pages_count <= 0:
+                errors.append("Search Silo handoff-map returned 0 pages.")
+            if silo_pages_count != wf_pages_count:
+                errors.append(
+                    f"handoff-map pages_count mismatch: silo={silo_pages_count}, waterfall={wf_pages_count}."
+                )
+            else:
+                pages_count_matched = silo_pages_count > 0
+            if wf_first_page_id and first_page_id and wf_first_page_id != first_page_id:
+                errors.append(
+                    f"handoff-map first_page_id mismatch: silo={first_page_id!r}, waterfall={wf_first_page_id!r}."
+                )
+            handoff_problems_zero = silo_problems_count == 0 and wf_problems_count == 0
+
+        if not first_page_id and silo_map is not None:
+            errors.append("Search Silo handoff-map did not provide a valid first_page_id.")
+
+        if first_page_id:
+            encoded_page_id = urllib.parse.quote(first_page_id, safe="")
+            silo_page_url = f"{clean_silo_url}/silo/site/{encoded_domain}/handoff-pages/{encoded_page_id}"
+            wf_page_qs = urllib.parse.urlencode({"domain": clean_domain, "page_id": first_page_id})
+            wf_page_url = f"{clean_waterfall_url}/v2/handoff/page?{wf_page_qs}"
+
+            silo_page_status, silo_page, silo_page_gzip, silo_page_err = _handoff_http_get_json(
+                silo_page_url,
+                silo_token=effective_token or None,
+                timeout=timeout,
+                secrets_to_redact=secrets_to_redact,
+            )
+            if silo_page_status != 200 or silo_page is None:
+                errors.append(
+                    f"Search Silo GET /silo/site/{clean_domain}/handoff-pages/{first_page_id} failed "
+                    f"({silo_page_err or f'HTTP {silo_page_status}'})"
+                )
+
+            wf_page_status, wf_page, wf_page_gzip, wf_page_err = _handoff_http_get_json(
+                wf_page_url,
+                timeout=timeout,
+                secrets_to_redact=secrets_to_redact,
+            )
+            if wf_page_status != 200 or wf_page is None:
+                errors.append(
+                    f"Waterfall GET /v2/handoff/page?domain={clean_domain}&page_id={first_page_id} failed "
+                    f"({wf_page_err or f'HTTP {wf_page_status}'})"
+                )
+
+            if silo_page is not None and wf_page is not None:
+                silo_ui = silo_page.get("user_input")
+                wf_ui = wf_page.get("user_input")
+                silo_rb = silo_page.get("research_brief")
+                wf_rb = wf_page.get("research_brief")
+
+                if not isinstance(silo_ui, dict):
+                    errors.append("Search Silo handoff page missing 'user_input' object.")
+                if not isinstance(wf_ui, dict):
+                    errors.append("Waterfall handoff page missing 'user_input' object.")
+                if isinstance(silo_ui, dict) and isinstance(wf_ui, dict):
+                    if silo_ui != wf_ui:
+                        errors.append(
+                            "user_input mismatch between Search Silo and Waterfall (first_party_evidence or brief altered)."
+                        )
+                    else:
+                        user_input_matched = True
+
+                    silo_fpe = silo_ui.get("first_party_evidence")
+                    wf_fpe = wf_ui.get("first_party_evidence")
+                    silo_fpe_empty = "first_party_evidence" in silo_ui and isinstance(silo_fpe, list) and len(silo_fpe) == 0
+                    wf_fpe_empty = "first_party_evidence" in wf_ui and isinstance(wf_fpe, list) and len(wf_fpe) == 0
+                    if not silo_fpe_empty or not wf_fpe_empty:
+                        errors.append(
+                            "first_party_evidence must remain untouched as [] in both Search Silo and Waterfall "
+                            f"(silo={silo_fpe!r}, waterfall={wf_fpe!r})."
+                        )
+                    else:
+                        first_party_evidence_untouched = True
+
+                    silo_raw_brief = silo_ui.get("raw_brief")
+                    wf_raw_brief = wf_ui.get("raw_brief")
+                    raw_brief_non_empty = (
+                        isinstance(silo_raw_brief, str)
+                        and bool(silo_raw_brief.strip())
+                        and isinstance(wf_raw_brief, str)
+                        and bool(wf_raw_brief.strip())
+                    )
+                    if not raw_brief_non_empty:
+                        errors.append("user_input.raw_brief must be non-empty in both Search Silo and Waterfall.")
+
+                if not isinstance(silo_rb, dict):
+                    errors.append("Search Silo handoff page missing 'research_brief' object.")
+                if not isinstance(wf_rb, dict):
+                    errors.append("Waterfall handoff page missing 'research_brief' object.")
+                if isinstance(silo_rb, dict) and isinstance(wf_rb, dict):
+                    if silo_rb != wf_rb:
+                        errors.append("research_brief mismatch between Search Silo and Waterfall.")
+                    else:
+                        research_brief_matched = True
+
+                    silo_kw = str(silo_rb.get("keyword") or "").strip()
+                    wf_kw = str(wf_rb.get("keyword") or "").strip()
+                    if not silo_kw or not wf_kw:
+                        errors.append("research_brief.keyword must be non-empty in both Search Silo and Waterfall.")
+                    else:
+                        keyword = silo_kw
+
+    redacted_errors = [_redact_handoff_secrets(e, secrets_to_redact) for e in errors]
+    elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
+    ok = (
+        not redacted_errors
+        and pages_count_matched
+        and handoff_problems_zero
+        and user_input_matched
+        and research_brief_matched
+        and first_party_evidence_untouched
+        and raw_brief_non_empty
+        and bool(keyword)
+    )
+    return {
+        "stage": "handoff_roundtrip",
+        "ok": ok,
+        "elapsed_ms": elapsed_ms,
+        "domain": clean_domain,
+        "silo_url": clean_silo_url or silo_url,
+        "waterfall_url": clean_waterfall_url or waterfall_url,
+        "first_page_id": first_page_id or None,
+        "pages_count": silo_pages_count,
+        "waterfall_pages_count": wf_pages_count,
+        "pages_count_matched": pages_count_matched,
+        "silo_handoff_problems_count": silo_problems_count,
+        "waterfall_handoff_problems_count": wf_problems_count,
+        "handoff_problems_zero": handoff_problems_zero,
+        "user_input_matched": user_input_matched,
+        "research_brief_matched": research_brief_matched,
+        "first_party_evidence_untouched": first_party_evidence_untouched,
+        "raw_brief_non_empty": raw_brief_non_empty,
+        "keyword": keyword,
+        "keyword_non_empty": bool(keyword),
+        "gzip_decoded": {
+            "silo_map": silo_map_gzip,
+            "silo_page": silo_page_gzip,
+            "waterfall_map": wf_map_gzip,
+            "waterfall_page": wf_page_gzip,
+        },
+        "http_statuses": {
+            "silo_map": silo_map_status,
+            "silo_page": silo_page_status,
+            "waterfall_map": wf_map_status,
+            "waterfall_page": wf_page_status,
+        },
+        "errors": redacted_errors,
+    }
+
+
 def run_local_bridge_e2e(
     *,
     runtime_dir: str | os.PathLike[str] | None = None,
@@ -1715,6 +2097,10 @@ def run_local_bridge_e2e(
     own_domain: str = COSTS_CONTRACTS_DOMAIN,
     keyword: str = DEFAULT_DEMO_KEYWORD,
     country: str = DEFAULT_DEMO_COUNTRY,
+    check_handoff: bool = False,
+    silo_url: str | None = None,
+    waterfall_url: str | None = None,
+    silo_token: str | None = None,
 ) -> dict[str, Any]:
     """Execute the full 3-app local E2E bridge: Search Silo -> Waterfall v2 -> Root SEO/GEO Framework."""
     started = time.perf_counter()
@@ -1765,6 +2151,26 @@ def run_local_bridge_e2e(
                 "errors": ["Skipped because Step 2 (Waterfall v2 generation) failed."],
             }
 
+        handoff_roundtrip: dict[str, Any] | None = None
+        if check_handoff:
+            effective_silo_url = (
+                str(silo_url or "").strip()
+                or str(os.getenv("SEARCH_SILO_URL") or "").strip()
+                or str(os.getenv("SEARCH_SILO_LOCAL_URL") or "").strip()
+                or DEFAULT_SEARCH_SILO_URL
+            )
+            effective_wf_url = (
+                str(waterfall_url or "").strip()
+                or str(os.getenv("WATERFALL_LOCAL_URL") or "").strip()
+                or DEFAULT_WATERFALL_URL
+            )
+            handoff_roundtrip = run_handoff_roundtrip_check(
+                effective_silo_url,
+                effective_wf_url,
+                own_domain,
+                silo_token=silo_token,
+            )
+
         silo_nav = step1.get("studio_cross_nav") or {"ok": False, "endpoint": "/"}
         wf_nav = (step2.get("local_http_endpoints") or {}).get("studio") or {
             "ok": False,
@@ -1777,8 +2183,14 @@ def run_local_bridge_e2e(
         cross_nav_ok = bool(
             silo_nav.get("ok") and wf_nav.get("ok") and root_nav.get("ok")
         )
-        all_ok = bool(step1["ok"] and step2["ok"] and step3["ok"] and cross_nav_ok)
-        return {
+        all_ok = bool(
+            step1["ok"]
+            and step2["ok"]
+            and step3["ok"]
+            and cross_nav_ok
+            and (handoff_roundtrip["ok"] if handoff_roundtrip is not None else True)
+        )
+        report: dict[str, Any] = {
             "bridge": "local_3app_e2e",
             "status": "ok" if all_ok else "error",
             "ok": all_ok,
@@ -1802,6 +2214,9 @@ def run_local_bridge_e2e(
                 "step3_root_seo_validation": step3,
             },
         }
+        if handoff_roundtrip is not None:
+            report["handoff_roundtrip"] = handoff_roundtrip
+        return report
 
     if runtime_dir is not None and str(runtime_dir).strip():
         target = Path(runtime_dir).expanduser().resolve()
@@ -1857,6 +2272,18 @@ def format_bridge_table(report: Mapping[str, Any]) -> str:
         else:
             detail = "; ".join(str(e) for e in (st.get("errors") or ["failed"]))
         lines.append(f"{label:<38} | {status:<4} | {elapsed:<8} | {detail}")
+    handoff_rt = report.get("handoff_roundtrip")
+    if isinstance(handoff_rt, Mapping):
+        hr_status = "PASS" if handoff_rt.get("ok") else "FAIL"
+        hr_elapsed = f"{float(handoff_rt.get('elapsed_ms') or 0.0):.1f}ms"
+        if handoff_rt.get("ok"):
+            hr_detail = (
+                f"domain={handoff_rt.get('domain')}, pages={handoff_rt.get('pages_count')}, "
+                f"first_page={handoff_rt.get('first_page_id')}, first_party_evidence=[]"
+            )
+        else:
+            hr_detail = "; ".join(str(e) for e in (handoff_rt.get("errors") or ["failed"]))
+        lines.append(f"{'Handoff: Silo <-> Waterfall Roundtrip':<38} | {hr_status:<4} | {hr_elapsed:<8} | {hr_detail}")
     lines.append("-" * 92)
     cross_nav_ok = bool((report.get("cross_app_navigation") or {}).get("ok"))
     lines.append(
@@ -1884,12 +2311,42 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Optional runtime/work directory to keep SQLite/brief/Waterfall artifacts (defaults to an auto-cleaned temp dir).",
     )
+    parser.add_argument(
+        "--check-handoff",
+        action="store_true",
+        default=False,
+        help="Also verify Search Silo <-> Waterfall v2 read-only HANDOFF roundtrip parity and evidence invariants.",
+    )
+    parser.add_argument(
+        "--silo-url",
+        default=None,
+        help="Search Silo base URL for --check-handoff (defaults to SEARCH_SILO_URL or http://127.0.0.1:8081).",
+    )
+    parser.add_argument(
+        "--waterfall-url",
+        default=None,
+        help="Waterfall v2 base URL for --check-handoff (defaults to WATERFALL_LOCAL_URL or http://127.0.0.1:8082).",
+    )
+    parser.add_argument(
+        "--domain",
+        default=COSTS_CONTRACTS_DOMAIN,
+        help=f"Target site domain for --check-handoff (default: {COSTS_CONTRACTS_DOMAIN}).",
+    )
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    report = run_local_bridge_e2e(runtime_dir=args.runtime_dir)
+    if args.check_handoff:
+        report = run_local_bridge_e2e(
+            runtime_dir=args.runtime_dir,
+            own_domain=args.domain,
+            check_handoff=True,
+            silo_url=args.silo_url,
+            waterfall_url=args.waterfall_url,
+        )
+    else:
+        report = run_local_bridge_e2e(runtime_dir=args.runtime_dir)
     if args.json_output:
         print(json.dumps(report, indent=2, allow_nan=False))
     else:

@@ -6,9 +6,11 @@ import json
 import os
 import re
 import sys
+import tempfile
 from datetime import date, timedelta
+from typing import Any
 
-from . import ai_visibility, competitors, envfile, export_brief, log_analysis, report_html, site_audit, trends
+from . import ai_visibility, competitors, envfile, export_brief, handoff_export, log_analysis, report_html, site_audit, trends
 from .errors import SiloError
 from .jobs import db_path_for
 from .page_audit import audit_url, domain_of
@@ -16,6 +18,7 @@ from .registry import ENGINES, Registry
 from .store import Store, is_postgres_dsn
 
 _HOST_RE = re.compile(r"^[a-z0-9][a-z0-9.-]*$")
+_SAFE_OUT_FILE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
 def _keywords(args) -> list[str]:
@@ -90,6 +93,88 @@ def _command_site_domain(args) -> str:
     return args.own_domain
 
 
+def _safe_out_path(out_root: str, filename: str) -> str:
+    """Resolve `filename` inside `out_root`, rejecting traversal or unsafe names."""
+    if (
+        not isinstance(filename, str)
+        or not filename
+        or "/" in filename
+        or "\\" in filename
+        or "\x00" in filename
+        or ".." in filename
+        or os.path.basename(filename) != filename
+        or not _SAFE_OUT_FILE_RE.fullmatch(filename)
+    ):
+        raise SiloError(f"unsafe output filename: {filename!r}")
+    target = os.path.realpath(os.path.join(out_root, filename))
+    if os.path.commonpath([out_root, target]) != out_root or target == out_root:
+        raise SiloError(f"unsafe output path: {filename!r}")
+    return target
+
+
+def _atomic_write_json(target: str, payload: Any) -> None:
+    """Write `payload` as strict RFC-8259 JSON atomically without deleting unrelated files."""
+    parent = os.path.dirname(target)
+    base = os.path.basename(target)
+    fd, tmp_path = tempfile.mkstemp(prefix=f".{base}.", suffix=".tmp", dir=parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(payload, fh, ensure_ascii=False, indent=2, allow_nan=False)
+            fh.write("\n")
+        os.replace(tmp_path, target)
+    except Exception:
+        try:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+
+
+def _export_handoff(
+    store: Store,
+    own_domain: str,
+    out_dir: str,
+    country: str | None = None,
+) -> tuple[dict[str, Any], int]:
+    """Export HANDOFF.md content_map.json and page-<id>.json files into `out_dir`."""
+    raw_out = (out_dir or "").strip()
+    if not raw_out or "\x00" in raw_out:
+        raise SiloError("output directory must not be empty")
+    if os.path.exists(raw_out) and not os.path.isdir(raw_out):
+        raise SiloError(f"output path is not a directory: {raw_out}")
+    os.makedirs(raw_out, exist_ok=True)
+    out_root = os.path.realpath(raw_out)
+
+    bundle = handoff_export.build_handoff_bundle(store, own_domain, country=country)
+    content_map = {k: v for k, v in bundle.items() if k != "cases"}
+    _atomic_write_json(_safe_out_path(out_root, "content_map.json"), content_map)
+    files_written = 1
+
+    cases = bundle.get("cases") if isinstance(bundle.get("cases"), dict) else {}
+    for page in bundle.get("pages") or []:
+        page_id = str(page.get("page_id") or "").strip()
+        if not page_id or page_id not in cases:
+            raise SiloError(f"missing case payload for page_id: {page_id!r}")
+        fname = f"page-{page_id}.json"
+        _atomic_write_json(_safe_out_path(out_root, fname), cases[page_id])
+        files_written += 1
+
+    counts = bundle.get("counts") if isinstance(bundle.get("counts"), dict) else {}
+    total_pages = int(counts.get("total_pages", 0))
+    valid_pages = int(counts.get("valid_pages", 0))
+    problems_count = int(counts.get("handoff_problems_count", 0))
+    summary = {
+        "own_domain": bundle.get("site_domain", own_domain),
+        "out_dir": raw_out,
+        "total_pages": total_pages,
+        "valid_pages": valid_pages,
+        "handoff_problems_count": problems_count,
+        "files_written": files_written,
+    }
+    return summary, (0 if problems_count == 0 else 1)
+
+
 def _main(argv: list[str] | None, opened: list[Store], env_report: dict | None = None) -> int:
     p = argparse.ArgumentParser(prog="search-silo", epilog=(
         "--env-file PATH (repeatable, before or after the command) reads KEY=VALUE lines from PATH "
@@ -133,6 +218,10 @@ def _main(argv: list[str] | None, opened: list[Store], env_report: dict | None =
     eb.add_argument("--country", default=None, help="limit to one country (default: all in this DB)")
     eb.add_argument("--own-domain", required=True); eb.add_argument("--out", default="briefs")
     eb.add_argument("--top", type=int, default=10)
+    eh = sub.add_parser("export-handoff", help="HANDOFF.md-compliant content_map.json and page-<id>.json files")
+    eh.add_argument("--own-domain", required=True)
+    eh.add_argument("--out", required=True, help="output directory")
+    eh.add_argument("--country", default=None, help="limit to one country (default: all in this DB)")
     g = sub.add_parser("import-gsc", help="pull Search Console data into the DB")
     g.add_argument("--site", required=True); g.add_argument("--own-domain", default=None)
     g.add_argument("--days", type=int, default=90)
@@ -222,6 +311,9 @@ def _main(argv: list[str] | None, opened: list[Store], env_report: dict | None =
                 out = report_html.write_report(store, args.own_domain, args.out, args.top, country=args.country)
             elif args.cmd == "export-briefs":
                 out = export_brief.export_briefs(store, args.own_domain, args.out, args.top, country=args.country)
+            elif args.cmd == "export-handoff":
+                dom = store.site_domain or _site_domain(args.own_domain)
+                out, exit_code = _export_handoff(store, dom, args.out, country=args.country)
             elif args.cmd == "report":
                 out = competitors.full_report(store, args.own_domain, args.top, country=args.country)
             elif args.cmd == "import-gsc":

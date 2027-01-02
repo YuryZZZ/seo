@@ -55,8 +55,12 @@ def _extract_domain(raw: str) -> str:
     if not val:
         return ""
     if "://" in val:
-        parsed = urllib.parse.urlsplit(val)
-        return (parsed.hostname or "").strip().lower()
+        try:
+            parsed = urllib.parse.urlsplit(val)
+            host = (parsed.hostname or "").strip().lower()
+        except ValueError:
+            return ""
+        return host
     return val.split("/")[0].strip().lower()
 
 
@@ -206,7 +210,7 @@ def fetch_silo_brief(
     out_root.mkdir(parents=True, exist_ok=True)
     fname = f"{_slugify(domain)}__{_slugify(kw)}.json"
     brief_path = (out_root / fname).resolve()
-    raw_bytes = json.dumps(brief, ensure_ascii=False, indent=2).encode("utf-8")
+    raw_bytes = json.dumps(brief, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
     brief_path.write_bytes(raw_bytes)
     sha256_hex = hashlib.sha256(raw_bytes).hexdigest()
 
@@ -545,7 +549,10 @@ def dispatch_silo_request(
     state_dir: Path | None = None,
     base_url: str | None = None,
 ) -> tuple[int, dict[str, Any]]:
-    split_url = urllib.parse.urlsplit(str(path or ""))
+    try:
+        split_url = urllib.parse.urlsplit(str(path or ""))
+    except ValueError:
+        return 400, {"error": "Malformed request path"}
     clean = split_url.path.rstrip("/")
     qs = urllib.parse.parse_qs(split_url.query)
     m = str(method or "GET").upper()

@@ -10,7 +10,12 @@
 - **Cloud SQL PostgreSQL:** Set `SEARCH_SILO_DB` (or `DATABASE_URL`) to a `postgresql://` or `postgres://` DSN. `db_path_for` keeps the single DSN (unless `{domain}` is present) and `Store` isolates every tenant table by `site_domain` (`scope_domain()`).
 - **Schema initialization & migrations:** `Store.__init__` automatically creates missing tables, adds `site_domain` / `job_runs` columns, upgrades legacy primary keys on `keywords` and `keyword_volumes`, and creates all `_SITE_INDEXES`.
 
-Commands that do not open the database: `status`, `audit`, `ai-access`, `ai-ready`, `logs`, and `serp` without `--save`.
+- **CLI commands that do not open the database:** `status`, `audit`, `ai-access`, `ai-ready`, `logs`, `site-audit` without `--save`, and `serp` without `--save`.
+- **Automatic HTTP API recording (`search_silo/api.py`):** Live API routes automatically record runs into `job_runs` (via `_record_run_safe` / `Store.record_run`) and persist results into `serp_snapshots`/`serp_results` or `page_audits`:
+  - `GET /serp` persists SERP snapshots and records a `serp` run in `job_runs` **even when `save=false`** (`save=true` additionally enforces `own_domain` validation).
+  - `GET /audit` persists `page_audits` and records a `page_audit` run; `GET /site-audit` records a `site_audit` run (and persists `page_audits` when `save=true`).
+  - `POST /research`, `POST /volumes`, `POST /serp-features`, `POST /backlinks`, `POST /ai/citations`, `POST /briefs` (`export_briefs`), `POST /silo/map` (`silo_map`), `POST /silo/generate-page` (`generate_page`), and `POST /silo/chat` (`silo_chat`, Langflow path) all record into `job_runs`.
+  - Query recorded runs anytime via `GET /silo/runs?own_domain=<domain>&limit=50` (max `500`).
 
 ## Core SEO & AI visibility tables
 
@@ -46,7 +51,7 @@ One row per keyword, country, engine, and run.
 | `site_domain` | TEXT | Default `''` |
 
 Index: `ix_serp_snapshots_site(site_domain, keyword, country, engine)`.
-Written by: `serp --save`, `research`, HTTP `/serp?save=true`, and `silo_mapper` live research.
+Written by: CLI `serp --save`, `research`, HTTP `GET /serp` (even when `save=false`), `silo_mapper` live research, and `seed_pack.py`.
 
 ### `serp_results`
 Ranked organic results for a snapshot.
@@ -79,7 +84,7 @@ One row per audited URL (`data_json` keeps the full audit payload).
 | `data_json` | TEXT / JSONB | Full audit JSON |
 | `fetched_at` | TEXT / TIMESTAMPTZ | UTC time |
 
-Written by: `research` (when not audited in the last 7 days), `site-audit --save`, and `site_audit` job step.
+Written by: `research` (when not audited in the last 7 days), `site-audit --save`, `site_audit` job step, HTTP `GET /audit`, HTTP `GET /site-audit?save=true`, and `seed_pack.py`.
 
 ### `page_speed`
 PageSpeed Insights results (`id`, `url`, `strategy`, `lab_performance_score`, `field_data_available`, `field_p75_json`, `fetched_at`). Written by `research --page-speed`.
@@ -113,19 +118,20 @@ Cited URLs per AI answer (`answer_id` -> `ai_answers(id)`, `position`, `url`, `d
 ## Studio, Queue, Vault & Budget tables
 
 ### `job_runs`
-On-demand job queue polled by `python -m search_silo.jobs --poll-queue`.
+On-demand job queue polled by `python -m search_silo.jobs --poll-queue`, plus automatic HTTP API audit log (`Store.record_run`) queried by `GET /silo/runs?own_domain=<domain>`.
 
 | Column | Type | Notes |
 |---|---|---|
 | `id` | INTEGER / BIGSERIAL | Primary key |
 | `site_domain` | TEXT | Default `''` |
 | `steps_json` | TEXT | JSON list of steps (default `'[]'`) |
-| `status` | TEXT | Default `'queued'` |
-| `detail` | TEXT | |
+| `status` | TEXT | Default `'queued'` (`'ok'` for recorded API runs) |
+| `detail` | TEXT | JSON/text run summary (truncated to 8,000 chars) |
 | `created_at` | TEXT / TIMESTAMPTZ | |
 | `started_at`, `finished_at` | TEXT / TIMESTAMPTZ | |
 
 Index: `ix_job_runs_status(status, site_domain)`.
+Written by: `enqueue_job`, `jobs.py`, `seed_pack.py` (`cloud_seed_ingest`), and automatic `api.py` recording on `GET /serp`, `GET /audit`, `GET /site-audit`, `POST /research`, `/volumes`, `/serp-features`, `/backlinks`, `/ai/citations`, `/briefs`, `/silo/map`, `/silo/generate-page`, and `/silo/chat`.
 
 ### `site_silo_maps`
 Persisted 2027 SEO/GEO Silo Maps created by `silo_mapper.build_silo_map` (`POST /silo/map`).
@@ -146,3 +152,35 @@ Global cap rows use `site_domain='__global__'` (per-provider / `__usd__` micro-U
 ### `site_generated_pages`
 Publication-ready Markdown + embedded 2027 JSON-LD pages produced by `/silo/generate-page` (via Langflow v1.14.1, `fastapi_llm`, or Vertex AI `gemini_grounded`).
 Columns: `id`, `site_domain`, `slug`, `keyword`, `title`, `markdown_body`, `jsonld_json`, `flow_id`, `langfuse_trace_id`, `created_at`. Index: `ix_site_generated_pages_domain(site_domain, slug)`.
+
+---
+
+## Live Cloud SQL PostgreSQL 16 Deployment (`redbuilt-websites`)
+
+Active production persistence runs on **Cloud SQL PostgreSQL 16** in GCP project `redbuilt-websites` (`europe-west2`), deployed via `search-silo/deploy-redbuilt-websites.ps1`:
+
+- **Instance & Database:** `redbuilt-websites:europe-west2:websites`, database `search_silo` (Private VPC `websites`, subnet `websites-run`, `--vpc-egress=private-ranges-only`).
+- **Credentials & Service Account:** DSN stored in Secret Manager (`seo-silo-db-dsn` -> `SEARCH_SILO_DB`); accessed by service account `costs-and-contracts@redbuilt-websites.iam.gserviceaccount.com`.
+- **Seed Job (`search-silo-seed`):** Idempotent Cloud Run Job running `python -m search_silo.seed_pack --force` from `search_silo/seed_data/costs_contracts_seed_bundle.json.gz`. Populated Costs & Contracts dataset:
+  - `25,174` keywords
+  - `281` briefs (`site_content_briefs`)
+  - `377` SERPs (`serp_snapshots`)
+  - `358` AI answers (`ai_answers`)
+  - `2,868` competitor audits (`page_audits`)
+  - `1,522` uncapped leaderboard domains
+
+---
+
+## `HANDOFF.md` Export (`export-handoff` CLI & Read-Only API)
+
+`search_silo/handoff_export.py` builds validated `HANDOFF.md` / `brief.schema.json`-compliant export bundles strictly from persisted `Store` tables (`site_content_briefs`, `site_silo_maps`, `serp_snapshots`, `serp_results`, `page_audits`, `ai_answers`, `ai_citations`, `owned_metrics`) with zero local filesystem reads and zero paid API calls, preserving `user_input.first_party_evidence` verbatim (`[]` when empty):
+
+- **CLI (`export-handoff`):**
+  ```bash
+  python -m search_silo export-handoff --own-domain <domain> --out <dir> [--country <code>]
+  ```
+  Calls `handoff_export.build_handoff_bundle(...)`, writes `content_map.json` and `page-<page_id>.json` files into `--out`, prints a JSON summary (`total_pages`, `valid_pages`, `handoff_problems_count`, `files_written`), and exits `0` when `handoff_problems_count == 0` (or `1` if contract problems exist).
+- **Read-Only HTTP API Endpoints (`search_silo/api.py`):**
+  - `GET /silo/site/{own_domain}/handoff-map` (optional `?country=...`): returns the ordered (`high` -> `medium` -> `low`) summary map (`pages`, `counts`, `handoff_problems`).
+  - `GET /silo/site/{own_domain}/handoff-pages/{page_id}` (optional `?country=...`): returns the single-page case payload (`_meta`, `user_input`, `research_brief`), or HTTP `404` if not found.
+  - Both routes require API token or Studio session auth and are surfaced read-only in Search Silo Studio (`HANDOFF Export & DB Runs` tab) and Waterfall bridge (`GET /v2/handoff/map`, `GET /v2/handoff/page`).
