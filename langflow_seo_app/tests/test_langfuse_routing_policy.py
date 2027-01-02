@@ -382,3 +382,199 @@ def test_optimizer_general_columns_no_truncation_and_apply_winners(
     assert applied["langfuse_prompt_sync"]["L3-904"]["http_status"] == 404
     assert get_column_policy("L3-904", path=policy_file)["prompt_variant"] == "domain_precision_v2"
     assert get_column_policy("L4-302", path=policy_file)["model_id"] == "deepseek-chat"
+
+
+def test_template_resolution_and_zero_row_placeholders_sent_to_llm(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import langflow_seo_app.langfuse_optimizer as opt
+
+    upstream = {
+        "L1-000": {
+            "main_keyword": "UK construction adjudication and contract advisory",
+            "target_market": "United Kingdom",
+            "overall_site_description": "Specialist UK JCT 2016/2024 advisory practice.",
+            "content_type_profile": "landing_page_sales",
+            "topics": ["adjudication support"],
+            "desired_outcome": "free confidential initial enquiry",
+        },
+        "L1-001": "UK construction adjudication and contract advisory",
+        "L1-002": "United Kingdom",
+        "L1-901": "landing_page_sales",
+        "L1-905": {"tone": "Senior UK commercial practitioner"},
+        "L3-902": {"part4": "Qualifying scoping framework"},
+        # Note: L4-903 intentionally omitted to verify clean descriptive fallback
+    }
+    resolved_present = opt.resolve_template_placeholders(
+        "Use {{row.L3-902.part_by_part_draft_plan}} and {{keyword}}.",
+        upstream,
+        upstream["L1-000"],
+    )
+    assert "{{row." not in resolved_present
+    assert "{{" not in resolved_present
+    assert "Qualifying scoping framework" in resolved_present
+    assert "UK construction adjudication and contract advisory" in resolved_present
+
+    resolved_missing = opt.resolve_template_placeholders(
+        "Extend {{row.L4-903.longform_part_03_framework_or_process}}.",
+        upstream,
+        upstream["L1-000"],
+    )
+    assert "{{row." not in resolved_missing
+    assert "L4-903" not in resolved_missing
+    assert "framework or process" in resolved_missing
+
+    # Tier 1 must also flag unresolved {{row.*}} in candidate output
+    t1_leak, _t2_leak, errs_leak = opt.score_tier1_and_tier2(
+        "L4-904",
+        "## Proof\n\nExtending {{row.L4-903.longform_part_03_framework_or_process}} cleanly.\n",
+        upstream,
+        upstream["L1-000"],
+    )
+    assert t1_leak["zero_slot_leak"] == 0.0
+    assert any("zero_slot_leak" in e and "{{row.*}}" in e for e in errs_leak)
+
+    # Full run_benchmark check on L4-904: zero {{row.*}} in system or user prompt
+    snap_dir = tmp_path / "snap_t"
+    snap_dir.mkdir()
+    (snap_dir / "10_expansion_and_repurposing.out.json").write_text(json.dumps(upstream), encoding="utf-8")
+    monkeypatch.setattr(opt, "LEADERBOARD_PATH", tmp_path / "lb.json")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "dummy-anth")
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "dummy-ds")
+
+    seen: list[tuple[str, str]] = []
+
+    def _fake_llm(*, system: str, prompt: str, model_id: str, fallback_model: str, expect_json: bool, trace_name: str = "") -> tuple[Any, str]:
+        if trace_name.startswith("langfuse.judge."):
+            return {
+                "judge_factual_grounding": 0.9,
+                "judge_cross_section_consistency": 0.9,
+                "judge_positioning_clarity": 0.9,
+                "judge_buyer_persuasion": 0.9,
+                "judge_human_editorial_quality": 0.9,
+                "rationale": "Clean.",
+            }, model_id
+        seen.append((system, prompt))
+        return "## Scoping Methodology\n\nQualitative scoping criteria grounded in the brief.\n", model_id
+
+    monkeypatch.setattr(opt, "call_approved_llm", _fake_llm)
+    report = opt.run_benchmark(["L4-904"], ["deepseek-chat"], ["field_tailored_v3"], snapshot_dir=snap_dir, log_langfuse=False)
+    assert len(seen) == 1
+    sys_sent, prompt_sent = seen[0]
+    assert "{{row." not in sys_sent and "{{" not in sys_sent
+    assert "{{row." not in prompt_sent and "{{" not in prompt_sent
+    assert "Senior UK commercial practitioner" in prompt_sent
+    assert report["winners"]["L4-904"]["prompt_overlay"] == opt.FIELD_OVERLAYS["L4-904"]
+
+
+def test_field_tailored_v3_per_field_isolation_and_hgcra_rules() -> None:
+    import langflow_seo_app.langfuse_optimizer as opt
+
+    assert "field_tailored_v3" in opt.PROMPT_VARIANTS
+    for fid in ("L4-301", "L4-302", "L3-904", "L3-905", "L4-904", "L4-907", "L2-101"):
+        assert fid in opt.FIELD_OVERLAYS
+
+    ov_301 = opt.get_field_overlay("L4-301", "field_tailored_v3")
+    assert "45 and 60" in ov_301 or "45-60" in ov_301
+    assert "EXACTLY 10" not in ov_301
+    assert "s.108(2)(d)" not in ov_301
+    assert "SEO FAQs" not in ov_301
+
+    ov_904 = opt.get_field_overlay("L4-904", "field_tailored_v3")
+    assert "s.108(2)(d)" in ov_904
+    assert "14 days" in ov_904
+    assert "referring party" in ov_904
+    assert "## " in ov_904
+    assert "EXACTLY 10" not in ov_904
+
+    ov_other = opt.get_field_overlay("L2-901", "field_tailored_v3")
+    assert ov_other == opt.FIELD_OVERLAYS["_default"]
+
+
+def test_promote_winners_only_if_better_guards_existing_winners(tmp_path: Path) -> None:
+    policy_path = tmp_path / "optimal_routing_policy.json"
+    save_routing_policy(
+        {
+            "columns": {
+                "L4-301": {
+                    "model_id": "deepseek-chat",
+                    "fallback_model": "deepseek-reasoner",
+                    "prompt_variant": "domain_precision_v2",
+                    "prompt_overlay": "Existing L4-301 high scorer",
+                    "score": 0.888,
+                    "judge_model": "claude-sonnet-5-6",
+                },
+                "L4-302": {
+                    "model_id": "deepseek-chat",
+                    "fallback_model": "deepseek-reasoner",
+                    "prompt_variant": "domain_precision_v2",
+                    "prompt_overlay": "Existing L4-302",
+                    "score": 0.826,
+                    "judge_model": "claude-sonnet-5-6",
+                },
+                "L4-904": {
+                    "model_id": "deepseek-reasoner",
+                    "fallback_model": "deepseek-chat",
+                    "prompt_variant": "editorial_precision",
+                    "prompt_overlay": "Old weak L4-904",
+                    "score": 0.408,
+                    "judge_model": "claude-sonnet-5-6",
+                },
+            }
+        },
+        path=policy_path,
+    )
+
+    report = {
+        "winners": {
+            # Lower score -> MUST be skipped when only_if_better=True
+            "L4-301": {
+                "model_id": "deepseek-reasoner",
+                "prompt_variant": "field_tailored_v3",
+                "prompt_overlay": "Regressed L4-301",
+                "overall_score": 0.85,
+                "disqualified": False,
+                "judge_model": "claude-sonnet-5-6",
+            },
+            # Equal score -> allowed to promote (>= existing)
+            "L4-302": {
+                "model_id": "deepseek-chat",
+                "prompt_variant": "field_tailored_v3",
+                "prompt_overlay": "Equal-score L4-302",
+                "overall_score": 0.826,
+                "disqualified": False,
+                "judge_model": "claude-sonnet-5-6",
+            },
+            # Strictly higher score -> promoted
+            "L4-904": {
+                "model_id": "deepseek-reasoner",
+                "prompt_variant": "field_tailored_v3",
+                "prompt_overlay": "Improved L4-904",
+                "overall_score": 0.78,
+                "disqualified": False,
+                "judge_model": "claude-sonnet-5-6",
+            },
+            # Brand new field -> promoted
+            "L2-101": {
+                "model_id": "deepseek-chat",
+                "prompt_variant": "field_tailored_v3",
+                "prompt_overlay": "New L2-101",
+                "overall_score": 0.86,
+                "disqualified": False,
+                "judge_model": "claude-sonnet-5-6",
+            },
+        }
+    }
+
+    res = promote_winners_to_policy(report, existing_path=policy_path, only_if_better=True)
+    assert set(res["promoted"]) == {"L4-302", "L4-904", "L2-101"}
+    assert len(res["skipped"]) == 1
+    assert res["skipped"][0]["field_id"] == "L4-301"
+    assert res["skipped"][0]["reason"] == "score_below_existing_winner"
+
+    assert get_column_policy("L4-301", path=policy_path)["score"] == 0.888
+    assert get_column_policy("L4-301", path=policy_path)["prompt_overlay"] == "Existing L4-301 high scorer"
+    assert get_column_policy("L4-302", path=policy_path)["prompt_overlay"] == "Equal-score L4-302"
+    assert get_column_policy("L4-904", path=policy_path)["score"] == 0.78
+    assert get_column_policy("L2-101", path=policy_path)["score"] == 0.86

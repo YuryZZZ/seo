@@ -114,7 +114,11 @@ def save_routing_policy(policy_dict: dict[str, Any], path: Path | None = None) -
     return target
 
 
-def promote_winners_to_policy(report: dict[str, Any], existing_path: Path | None = None) -> dict[str, Any]:
+def promote_winners_to_policy(
+    report: dict[str, Any],
+    existing_path: Path | None = None,
+    only_if_better: bool = False,
+) -> dict[str, Any]:
     """Promote passing non-disqualified benchmark winners into optimal_routing_policy.json."""
     target = Path(existing_path) if existing_path is not None else DEFAULT_POLICY_PATH
     policy = load_routing_policy(target)
@@ -147,6 +151,19 @@ def promote_winners_to_policy(report: dict[str, Any], existing_path: Path | None
                 }
             )
             continue
+        existing = columns.get(str(fid))
+        if only_if_better and isinstance(existing, dict):
+            existing_score = round(float(existing.get("score") or 0.0), 4)
+            if round(score, 4) < existing_score:
+                skipped.append(
+                    {
+                        "field_id": str(fid),
+                        "reason": "score_below_existing_winner",
+                        "existing_score": existing_score,
+                        "overall_score": round(score, 4),
+                    }
+                )
+                continue
         model_id = assert_model_approved(str(w.get("model_id") or ""))
         fallback_model = assert_model_approved(str(w.get("fallback_model") or _default_fallback(model_id)))
         jm_raw = str(w.get("judge_model") or "").strip()

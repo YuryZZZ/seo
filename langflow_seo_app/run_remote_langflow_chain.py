@@ -19,6 +19,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from langflow_seo_app.deploy_to_langflow_v2 import DEFAULT_LANGFLOW_URL, _headers, _req
 from langflow_seo_app.shared.column_registry import ACTIVE_FIELD_ORDER, FLOW_SPECS
+from langflow_seo_app.shared.excel_exporter import build_63col_row, export_csv_bytes, export_xlsx_bytes
 
 FLOWS_DIR = Path(__file__).resolve().parent / "flows"
 DEFAULT_OUT_PATH = Path(__file__).resolve().parent / "output" / "remote_langflow_10flow_chain.json"
@@ -137,6 +138,46 @@ def _build_remote_flow_index(target: str, hdrs: dict[str, str]) -> tuple[dict[st
     return by_name, by_prefix
 
 
+def export_remote_deliverable_pack(state: dict[str, Any], export_dir: Path) -> list[str]:
+    """Write the complete deliverable pack (HTML, MD, FAQs, JSON-LD, audit, 63-col CSV & XLSX) from remote state."""
+    export_dir.mkdir(parents=True, exist_ok=True)
+    rendered = state.get("rendered") if isinstance(state.get("rendered"), dict) else {}
+    fields = state.get("fields") if isinstance(state.get("fields"), dict) else {}
+    html_audit = state.get("html_audit") if isinstance(state.get("html_audit"), dict) else {}
+
+    faqs = rendered.get("faqs")
+    if faqs is None and isinstance(fields.get("L4-907"), dict):
+        faqs = fields["L4-907"].get("items") or []
+    json_ld = rendered.get("json_ld")
+    if json_ld is None and isinstance(fields.get("L4-910"), dict):
+        json_ld = fields["L4-910"].get("json_ld") or {}
+
+    (export_dir / "article.html").write_text(str(rendered.get("html") or ""), encoding="utf-8")
+    (export_dir / "article.md").write_text(str(rendered.get("markdown") or ""), encoding="utf-8")
+    (export_dir / "faq_10_deep.json").write_text(json.dumps(faqs or [], ensure_ascii=False, indent=2), encoding="utf-8")
+    (export_dir / "schema_graph.json").write_text(json.dumps(json_ld or {}, ensure_ascii=False, indent=2), encoding="utf-8")
+    (export_dir / "html_audit_report.json").write_text(json.dumps(html_audit, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    l6_502 = fields.get("L6-502") if isinstance(fields.get("L6-502"), dict) else {}
+    headers, row = build_63col_row(
+        fields,
+        html_audit_score=html_audit.get("score_0_100", 0),
+        publish_status=str(l6_502.get("publish_status") or "UNKNOWN"),
+        pipeline_status="PASS" if html_audit.get("passed") else "REVIEW",
+    )
+    (export_dir / "webpage_63col.csv").write_bytes(export_csv_bytes(headers, [row]))
+    (export_dir / "webpage_63col.xlsx").write_bytes(export_xlsx_bytes(headers, [row]))
+    return [
+        "article.html",
+        "article.md",
+        "faq_10_deep.json",
+        "schema_graph.json",
+        "html_audit_report.json",
+        "webpage_63col.csv",
+        "webpage_63col.xlsx",
+    ]
+
+
 def run_remote_chain(
     *,
     base_url: str | None = None,
@@ -144,8 +185,37 @@ def run_remote_chain(
     brief_overrides: dict[str, Any] | None = None,
     output_path: Path = DEFAULT_OUT_PATH,
     timeout_s: int = 360,
+    export_dir: Path | None = None,
+    export_pack: bool = True,
+    resume_from: int = 1,
+    state_in: Path | None = None,
 ) -> dict[str, Any]:
-    """Execute Flows 01..10 sequentially against live langflow-v2 and write a JSON report."""
+    """Execute Flows 01..10 sequentially against live langflow-v2 and write report, state checkpoint, and pack."""
+    if resume_from < 1 or resume_from > len(FLOW_SPECS):
+        raise ValueError(f"resume_from must be between 1 and {len(FLOW_SPECS)}, got {resume_from}")
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    state_checkpoint_path = output_path.parent / "remote_chain_state.json"
+
+    state: dict[str, Any] = {}
+    if state_in is not None:
+        loaded = json.loads(Path(state_in).read_text(encoding="utf-8"))
+        if not isinstance(loaded, dict):
+            raise ValueError(f"Expected JSON object in state_in: {state_in}")
+        state = loaded
+    elif resume_from > 1:
+        if state_checkpoint_path.is_file():
+            loaded = json.loads(state_checkpoint_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                state = loaded
+        if not state:
+            raise ValueError(f"resume_from={resume_from} requires --state-in or an existing {state_checkpoint_path}")
+
+    if resume_from > 1 and state:
+        state["dry_run"] = not live
+        if isinstance(state.get("brief"), dict):
+            state["brief"]["dry_run"] = not live
+
     target = (base_url or os.getenv("LANGFLOW_V2_URL") or DEFAULT_LANGFLOW_URL).strip().rstrip("/")
     hdrs = _headers(target)
     key_id, api_key = "", ""
@@ -165,15 +235,18 @@ def run_remote_chain(
     report: dict[str, Any] = {
         "target": target,
         "mode": "live" if live else "dry_run",
+        "resume_from": resume_from,
+        "state_path": str(state_checkpoint_path),
         "flows": [],
         "all_passed": False,
     }
     t_total = time.perf_counter()
-    state: dict[str, Any] = {}
 
     try:
         by_name, by_prefix = _build_remote_flow_index(target, hdrs)
-        for sp in FLOW_SPECS:
+        for idx, sp in enumerate(FLOW_SPECS, start=1):
+            if idx < resume_from:
+                continue
             flow_key = str(sp["flow_id"])
             ep = resolve_flow_endpoints(flow_key)
             remote_id = by_name.get(ep["flow_title"]) or by_prefix.get(flow_key[:2])
@@ -207,6 +280,7 @@ def run_remote_chain(
             passed = bool(next_state and fields and len(expected_cols) == len(sp["field_ids"]))
             report["flows"].append(
                 {
+                    "flow_num": idx,
                     "flow_key": flow_key,
                     "flow_id": remote_id,
                     "entry_node": entry_node,
@@ -221,6 +295,7 @@ def run_remote_chain(
             if not next_state:
                 raise RuntimeError(f"Flow {flow_key} returned empty state from /api/v1/run/{remote_id}")
             state = next_state
+            state_checkpoint_path.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
     finally:
         _delete_ephemeral_api_key(target, hdrs, key_id)
 
@@ -229,6 +304,12 @@ def run_remote_chain(
     rendered = state.get("rendered") if isinstance(state.get("rendered"), dict) else {}
     html_audit = state.get("html_audit") if isinstance(state.get("html_audit"), dict) else {}
 
+    if export_dir is not None or export_pack:
+        pack_target = Path(export_dir) if export_dir is not None else (output_path.parent / "remote_pack")
+        report["exported_files"] = export_remote_deliverable_pack(state, pack_target)
+        report["export_dir"] = str(pack_target)
+
+    expected_flow_runs = len(FLOW_SPECS) - resume_from + 1
     report["total_latency_s"] = round(time.perf_counter() - t_total, 2)
     report["columns_total"] = len(ACTIVE_FIELD_ORDER)
     report["columns_filled"] = len(ACTIVE_FIELD_ORDER) - len(empty_cols)
@@ -240,13 +321,12 @@ def run_remote_chain(
     report["export_summary"] = state.get("export_summary") or {}
     report["models_used"] = sorted(set((state.get("model_used") or {}).values()))
     report["all_passed"] = bool(
-        len(report["flows"]) == len(FLOW_SPECS)
+        len(report["flows"]) == expected_flow_runs
         and all(f["passed"] for f in report["flows"])
         and not empty_cols
         and html_audit.get("passed") is True
     )
 
-    output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     return report
 
@@ -260,6 +340,11 @@ def main() -> int:
     parser.add_argument("--brief-json", default="", help="Optional JSON file with Brief_Intake overrides.")
     parser.add_argument("--output", default=str(DEFAULT_OUT_PATH), help="Output JSON report path.")
     parser.add_argument("--timeout", type=int, default=360, help="HTTP timeout per flow in seconds.")
+    parser.add_argument("--export-dir", default="", help="Directory for full deliverable pack export (default: <output-dir>/remote_pack).")
+    parser.add_argument("--export-pack", dest="export_pack", action="store_true", default=True, help="Export full deliverable pack (default: enabled).")
+    parser.add_argument("--no-export-pack", dest="export_pack", action="store_false", help="Skip deliverable pack export unless --export-dir is given.")
+    parser.add_argument("--resume-from", type=int, default=1, help="Optional 1-based flow index (1..10) to resume execution from.")
+    parser.add_argument("--state-in", default="", help="Optional JSON state file path to seed resumed execution.")
     args = parser.parse_args()
 
     brief_ov = json.loads(Path(args.brief_json).read_text(encoding="utf-8")) if args.brief_json else None
@@ -270,6 +355,10 @@ def main() -> int:
             brief_overrides=brief_ov,
             output_path=Path(args.output),
             timeout_s=args.timeout,
+            export_dir=Path(args.export_dir) if args.export_dir else None,
+            export_pack=bool(args.export_pack),
+            resume_from=int(args.resume_from),
+            state_in=Path(args.state_in) if args.state_in else None,
         )
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", errors="replace")[:800]

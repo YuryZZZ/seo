@@ -50,6 +50,61 @@ _CORE_CONTEXT_FIELDS: tuple[str, ...] = (
 )
 _L4_PARTS: tuple[str, ...] = ("L4-901", "L4-902", "L4-903", "L4-904", "L4-905", "L4-906")
 
+FIELD_OVERLAYS: dict[str, str] = {
+    "L4-301": (
+        "Write ONE single plain-text SEO title line between 45 and 60 characters (never exceed 60 characters). "
+        "Preserve the full main keyword including market and discipline, and add a concise buyer benefit or the brand name from the brief. "
+        "Output ONLY the title text on one line: zero labels, zero quotes, zero markdown, zero character counts, zero internal field IDs, "
+        "and capitalize acronyms (UK, JCT, HGCRA, SEO, GEO)."
+    ),
+    "L4-302": (
+        "Write ONE single plain-text SEO meta description between 135 and 158 characters as a crisp, complete grammatical sentence "
+        "(no clipped fragments or trailing ellipses). Name the target audience, key disputes/services from the brief, and the free confidential enquiry "
+        "and written fee proposal before any paid work. Reference ONLY contract forms and statutes present in the brief, "
+        "capitalize acronyms (UK, JCT, HGCRA), and output zero labels, quotes, markdown, or internal field IDs."
+    ),
+    "L3-904": (
+        "Return valid JSON for the 3-second confidence hero with a sharp buyer pain-point headline and concrete subheadline grounded strictly in the brief. "
+        "State the free confidential initial enquiry and written fee proposal before paid work ONCE clearly—never repeat the same boilerplate across every hero slot, "
+        "and never leak internal policy wording such as 'no fixed prices published'. Reference ONLY contract forms and statutes present in the brief, "
+        "capitalize acronyms (UK, JCT, HGCRA), and include zero invented figures, rates, or internal field IDs."
+    ),
+    "L3-905": (
+        "Return clean structured Conversion Offer Stack JSON grounded strictly in the brief. "
+        "Use human-readable titles and labels inside items and value_anchors with zero leaked 'Slot:' labels, zero duplicated primary_cta entries, "
+        "zero fake prices, percentages, or hourly rates, and zero leaked policy jargon. Write clear value-led descriptions explaining scope, deliverables, "
+        "the free confidential enquiry and written fee proposal before paid work, and risk reversal, referencing ONLY contract forms and statutes present in the brief "
+        "with proper acronym casing (UK, JCT, HGCRA)."
+    ),
+    "L4-904": (
+        "Write Part 4 starting immediately with a unique '## ' markdown heading (zero orphan lead-in prose). "
+        "Provide quote-driven qualitative scoping methodology, fee-tier trade-offs, and pricing criteria ONLY—do NOT output INSUFFICIENT_EVIDENCE, "
+        "and emit ZERO invented currency amounts, hourly rates, percentages, invented turnaround hours, page-count norms, or fake break-even day arithmetic. "
+        "Reference ONLY contract forms and statutes present in the brief (never introduce excluded forms). "
+        "If referencing HGCRA 1996 timetables, state s.108(2)(d) accurately: the 28-day decision period may be extended by up to 14 days with the referring party's "
+        "consent alone, and beyond 14 days only with the agreement of both parties; 7-day Response/Reply windows are typical adjudicator directions, not statutory deadlines. "
+        "Emit zero unresolved double-brace template placeholders, zero internal field IDs in visible prose, and capitalize acronyms (UK, JCT, HGCRA)."
+    ),
+    "L4-907": (
+        "Return valid JSON with EXACTLY 10 unique, deep FAQs grounded in the page sections (never 11-15, never fewer than 10). "
+        "In visible summary, questions, and answers, emit ZERO internal field IDs (L[1-7]-xxx), ZERO pipeline jargon such as 'SEO FAQs', "
+        "ZERO trailing 'Grounded in Part...' text, and ZERO unresolved double-brace template placeholders (use 'grounded_in' strictly as a JSON metadata key). "
+        "Reference ONLY contract forms and statutes present in the brief, state HGCRA 1996 s.108(2)(d) accurately (28-day decision extendable by up to 14 days "
+        "with the referring party's consent alone, beyond 14 days requires both parties; 7-day Response/Reply windows are typical adjudicator directions, not statutory), "
+        "and capitalize acronyms (UK, JCT, HGCRA)."
+    ),
+    "L2-101": (
+        "Provide concise, domain-grounded search intent classification and rationale strictly scoped to the brief and target market. "
+        "Reference ONLY services, contract forms, and statutes present in the brief, emit zero unresolved double-brace template placeholders or internal field IDs, "
+        "avoid invented metrics, and capitalize acronyms (UK, JCT, HGCRA, SEO, GEO)."
+    ),
+    "_default": (
+        "Provide concise, grounded output strictly scoped to the supplied brief and upstream context. "
+        "Reference ONLY facts, contract forms, and statutes present in the brief, emit zero unresolved double-brace template placeholders or internal field IDs in visible prose, "
+        "avoid invented pricing or unverified claims, and capitalize acronyms (UK, JCT, HGCRA, SEO, GEO)."
+    ),
+}
+
 PROMPT_VARIANTS: dict[str, str] = {
     "baseline": "Produce the requested field accurately from the brief and upstream context.",
     "hardened_positive_scope": (
@@ -73,7 +128,18 @@ PROMPT_VARIANTS: dict[str, str] = {
         "in visible prose, titles, summaries, questions, or answers (use internal IDs only in dedicated JSON metadata keys like grounded_in when required by schema). "
         "Reference ONLY contract forms and statutes present in the brief, capitalize acronyms (UK, JCT, HGCRA, SEO, GEO), and never invent currency or rates."
     ),
+    "field_tailored_v3": (
+        "Apply per-field tailored precision rules (FIELD_OVERLAYS) scoped strictly to the target column's format, "
+        "length/schema constraints, brief-only contracts and statutes, zero unresolved template placeholders, and accurate HGCRA s.108(2)(d) precision."
+    ),
 }
+
+
+def get_field_overlay(field_id: str, variant: str) -> str:
+    """Return the exact prompt overlay for (field_id, variant), isolating field-specific rules in field_tailored_v3."""
+    if variant == "field_tailored_v3":
+        return FIELD_OVERLAYS.get(field_id) or FIELD_OVERLAYS["_default"]
+    return PROMPT_VARIANTS[variant]
 
 
 def _fetch_secret_in_memory(secret_name: str) -> str:
@@ -115,11 +181,96 @@ def hydrate_env_from_secret_manager(*, include_anthropic: bool = True, include_l
     return loaded
 
 
-def _format_system_instruction(raw: Any, *, expect_json: bool) -> str:
-    if isinstance(raw, dict):
-        txt = json.dumps(raw, ensure_ascii=False)
+_ROW_PLACEHOLDER_RE = re.compile(r"\{\{\s*row\.([A-Za-z0-9-]+)(?:\.([A-Za-z0-9_.-]+))?\s*\}\}")
+_SKELETON_PLACEHOLDER_RE = re.compile(r"\{\{\s*([a-zA-Z][a-zA-Z0-9_]*)\s*\}\}")
+
+
+def resolve_template_placeholders(
+    text: str,
+    upstream: dict[str, Any] | None = None,
+    brief: dict[str, Any] | None = None,
+) -> str:
+    """Resolve {{row.<FIELD_ID>...}} and {{skeleton_var}} placeholders using real upstream/brief values or clean phrases."""
+    raw = str(text or "")
+    if "{{" not in raw:
+        return raw
+    up = upstream or {}
+    br = brief or (up.get("L1-000") if isinstance(up.get("L1-000"), dict) else {}) or {}
+
+    def _to_text(val: Any) -> str:
+        return val.strip() if isinstance(val, str) else json.dumps(val, ensure_ascii=False)
+
+    def _replace_row(match: re.Match[str]) -> str:
+        fid = match.group(1)
+        subkey = match.group(2) or ""
+        val = up.get(fid)
+        if val is None and fid == "L1-000" and br:
+            val = br
+        if val is not None and val != "" and val != {} and val != []:
+            if subkey and isinstance(val, dict) and subkey in val and val[subkey] not in (None, ""):
+                val = val[subkey]
+            return _to_text(val)
+        if subkey:
+            clean_sub = re.sub(r"^longform_part_\d+_", "part ", subkey).replace("_", " ").strip()
+            return f"the supplied {clean_sub}"
+        return "the supplied upstream context"
+
+    resolved = _ROW_PLACEHOLDER_RE.sub(_replace_row, raw)
+
+    skeleton_map: dict[str, Any] = {
+        "excel_base_brief": br or up.get("L1-000"),
+        "overall_site_description": br.get("overall_site_description") or up.get("L1-903"),
+        "content_type_profile": br.get("content_type_profile") or up.get("L1-901"),
+        "keyword": br.get("main_keyword") or up.get("L1-001"),
+        "page_topics_and_outcome": up.get("L1-904")
+        or (
+            {"topics": br.get("topics"), "desired_outcome": br.get("desired_outcome")}
+            if (br.get("topics") or br.get("desired_outcome"))
+            else None
+        ),
+        "location": br.get("target_market") or up.get("L1-002"),
+        "site_base_url": br.get("site_base_url") or up.get("L1-007"),
+        "analysis_date": br.get("analysis_date") or up.get("L1-902"),
+    }
+
+    def _replace_skel(match: re.Match[str]) -> str:
+        key = match.group(1)
+        val = skeleton_map.get(key)
+        if val in (None, "", {}, []):
+            val = br.get(key)
+        if val not in (None, "", {}, []):
+            return _to_text(val)
+        return f"the supplied {key.replace('_', ' ')}"
+
+    return _SKELETON_PLACEHOLDER_RE.sub(_replace_skel, resolved)
+
+
+def _resolve_structure(
+    obj: Any,
+    upstream: dict[str, Any] | None = None,
+    brief: dict[str, Any] | None = None,
+) -> Any:
+    if isinstance(obj, str):
+        return resolve_template_placeholders(obj, upstream, brief)
+    if isinstance(obj, dict):
+        return {k: _resolve_structure(v, upstream, brief) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_resolve_structure(v, upstream, brief) for v in obj]
+    return obj
+
+
+def _format_system_instruction(
+    raw: Any,
+    *,
+    expect_json: bool,
+    upstream: dict[str, Any] | None = None,
+    brief: dict[str, Any] | None = None,
+) -> str:
+    resolved = _resolve_structure(raw, upstream, brief)
+    if isinstance(resolved, dict):
+        txt = json.dumps(resolved, ensure_ascii=False)
     else:
-        txt = str(raw or "").strip() or "Follow instructions accurately."
+        txt = str(resolved or "").strip() or "Follow instructions accurately."
     if expect_json and "json" not in txt.lower():
         txt = f"{txt}\nReturn valid JSON only."
     return txt
@@ -150,15 +301,27 @@ def _build_field_context(
     }
 
 
-def _build_field_task_prompt(field_id: str, field_def: dict[str, Any], brief: dict[str, Any]) -> str:
-    """Assemble the real column dynamic_prompt plus output-contract instructions (zero truncation)."""
+def _build_field_task_prompt(
+    field_id: str,
+    field_def: dict[str, Any],
+    brief: dict[str, Any],
+    *,
+    upstream: dict[str, Any] | None = None,
+) -> str:
+    """Assemble the real column dynamic_prompt (with templates resolved) plus output-contract instructions (zero truncation)."""
     output_type = str(field_def.get("output_type") or "json").strip().lower()
-    base_dyn = str(field_def.get("dynamic_prompt") or "").strip()
+    raw_dyn = str(field_def.get("dynamic_prompt") or "").strip()
+    base_dyn = resolve_template_placeholders(raw_dyn, upstream, brief) if raw_dyn else ""
     parts = [base_dyn] if base_dyn else [f"Produce field {field_id} ({field_def.get('field_name', field_id)})."]
 
     contract = field_def.get("output_contract")
     if contract:
-        c_txt = json.dumps(contract, ensure_ascii=False) if isinstance(contract, (dict, list)) else str(contract)
+        resolved_contract = _resolve_structure(contract, upstream, brief)
+        c_txt = (
+            json.dumps(resolved_contract, ensure_ascii=False)
+            if isinstance(resolved_contract, (dict, list))
+            else str(resolved_contract)
+        )
         parts.append(f"OUTPUT CONTRACT:\n{c_txt}")
 
     if field_id == "L4-301":
@@ -174,7 +337,8 @@ def _build_field_task_prompt(field_id: str, field_def: dict[str, Any], brief: di
     elif field_id == "L4-904" and not re.search(r"[£$€]\s*\d", json.dumps(brief, ensure_ascii=False)):
         parts.append(
             "QUOTE-DRIVEN PRICING RULE: Brief publishes NO prices or hourly rates. Begin immediately with '## '. "
-            "Use qualitative break-even criteria and comparison tables; zero invented currency amounts or rates."
+            "Do NOT output INSUFFICIENT_EVIDENCE; write qualitative scoping methodology, pricing criteria, and comparison tables "
+            "strictly grounded in the brief—zero invented currency amounts, hourly rates, turnaround hours, page-count norms, or fake break-even day arithmetic."
         )
     elif field_id == "L4-907":
         parts.append(
@@ -245,7 +409,7 @@ def score_tier1_and_tier2(
             scope_ok = 0.0
             issues.append("scope_purity: leaked NEC reference absent from JCT-only brief")
 
-    template_leak = bool(re.search(r"\{\{\s*row\.", val_str))
+    template_leak = bool(re.search(r"\{\{\s*(?:row\.[A-Za-z0-9_.-]+|[a-z][a-z0-9_]*)\s*\}\}", val_str))
     if template_leak:
         issues.append("zero_slot_leak: unresolved {{row.*}} template placeholder in candidate output")
 
@@ -430,14 +594,19 @@ def run_benchmark(
         fdef = active_fields[fid]
         output_type = str(fdef.get("output_type") or "json").strip().lower()
         expect_json = output_type == "json"
-        sys_txt = _format_system_instruction(fdef.get("system_instruction"), expect_json=expect_json)
-        base_task = _build_field_task_prompt(fid, fdef, brief)
+        sys_txt = _format_system_instruction(
+            fdef.get("system_instruction"),
+            expect_json=expect_json,
+            upstream=upstream,
+            brief=brief,
+        )
+        base_task = _build_field_task_prompt(fid, fdef, brief, upstream=upstream)
         ctx_subset = _build_field_context(fid, fdef, upstream)
 
         arms: list[dict[str, Any]] = []
         for model_id in models:
             for variant in variants:
-                v_rule = PROMPT_VARIANTS[variant]
+                v_rule = get_field_overlay(fid, variant)
                 prompt = (
                     f"FIELD: {fid} ({fdef.get('field_name', fid)}) | OUTPUT_TYPE: {output_type}\n\n"
                     f"TASK:\n{base_task}\n\n"
@@ -511,7 +680,7 @@ def run_benchmark(
             winners[fid] = {
                 "model_id": top.get("model_id"),
                 "prompt_variant": w_variant,
-                "prompt_overlay": PROMPT_VARIANTS.get(w_variant, ""),
+                "prompt_overlay": get_field_overlay(fid, w_variant) if w_variant in PROMPT_VARIANTS else "",
                 "system_overlay": "",
                 "overall_score": top.get("overall_score"),
                 "disqualified": top.get("disqualified"),
@@ -538,9 +707,10 @@ def apply_winners_to_policy_and_langfuse(
     *,
     policy_path: Path | None = None,
     sync_langfuse: bool = True,
+    only_if_better: bool = True,
 ) -> dict[str, Any]:
     """Promote passing winners to optimal_routing_policy.json and optionally sync to Langfuse prompts."""
-    promo = promote_winners_to_policy(report, existing_path=policy_path)
+    promo = promote_winners_to_policy(report, existing_path=policy_path, only_if_better=only_if_better)
     prompt_sync: dict[str, Any] = {}
     if sync_langfuse:
         cols = promo.get("columns") or {}
@@ -576,6 +746,12 @@ def main() -> int:
     ap.add_argument("--variants", default="baseline,hardened_positive_scope,editorial_precision")
     ap.add_argument("--snapshot-dir", default=str(LIVE_PROOF_DIR))
     ap.add_argument("--apply-winners", action="store_true")
+    ap.add_argument(
+        "--only-if-better",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Only overwrite an existing column winner when new overall_score >= existing score (default: True).",
+    )
     ap.add_argument("--no-langfuse", action="store_true")
     args = ap.parse_args()
     hydrate_env_from_secret_manager(include_anthropic=True, include_langfuse=not args.no_langfuse)
@@ -595,6 +771,7 @@ def main() -> int:
         summary["applied"] = apply_winners_to_policy_and_langfuse(
             rep,
             sync_langfuse=not args.no_langfuse,
+            only_if_better=args.only_if_better,
         )
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0

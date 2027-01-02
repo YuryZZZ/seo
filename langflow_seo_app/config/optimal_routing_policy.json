@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2027-01-02T00:59:21Z",
+  "updated_at": "2027-01-02T01:40:26Z",
   "defaults": {
     "model_id": "deepseek-chat",
     "fallback_model": "deepseek-reasoner",
@@ -11,15 +11,35 @@
     "judge_model": ""
   },
   "columns": {
+    "L2-101": {
+      "model_id": "deepseek-reasoner",
+      "fallback_model": "deepseek-chat",
+      "prompt_variant": "field_tailored_v3",
+      "system_overlay": "",
+      "prompt_overlay": "Provide concise, domain-grounded search intent classification and rationale strictly scoped to the brief and target market. Reference ONLY services, contract forms, and statutes present in the brief, emit zero unresolved double-brace template placeholders or internal field IDs, avoid invented metrics, and capitalize acronyms (UK, JCT, HGCRA, SEO, GEO).",
+      "score": 0.886,
+      "judge_model": "claude-sonnet-5-6",
+      "latency_s": 2.62
+    },
     "L3-904": {
       "model_id": "deepseek-chat",
       "fallback_model": "deepseek-reasoner",
+      "prompt_variant": "field_tailored_v3",
+      "system_overlay": "",
+      "prompt_overlay": "Return valid JSON for the 3-second confidence hero with a sharp buyer pain-point headline and concrete subheadline grounded strictly in the brief. State the free confidential initial enquiry and written fee proposal before paid work ONCE clearly—never repeat the same boilerplate across every hero slot, and never leak internal policy wording such as 'no fixed prices published'. Reference ONLY contract forms and statutes present in the brief, capitalize acronyms (UK, JCT, HGCRA), and include zero invented figures, rates, or internal field IDs.",
+      "score": 0.752,
+      "judge_model": "claude-sonnet-5-6",
+      "latency_s": 2.12
+    },
+    "L3-905": {
+      "model_id": "deepseek-reasoner",
+      "fallback_model": "deepseek-chat",
       "prompt_variant": "editorial_precision",
       "system_overlay": "",
       "prompt_overlay": "Write in crisp, senior UK practitioner prose with zero filler or AI clichés. Reference ONLY facts, contracts, and statutes present in the brief; never introduce excluded forms. Ensure exact consistency across title, meta description, hero, offer stack, body sections, and FAQs.",
-      "score": 0.732,
+      "score": 0.652,
       "judge_model": "claude-sonnet-5-6",
-      "latency_s": 2.05
+      "latency_s": 18.34
     },
     "L4-301": {
       "model_id": "deepseek-chat",
@@ -32,24 +52,24 @@
       "latency_s": 0.94
     },
     "L4-302": {
-      "model_id": "deepseek-chat",
-      "fallback_model": "deepseek-reasoner",
-      "prompt_variant": "domain_precision_v2",
-      "system_overlay": "",
-      "prompt_overlay": "Apply strict statutory and factual precision: never invent statutory deadlines or misstate HGCRA 1996 s.108(2)(d) (the 28-day decision period may be extended by up to 14 days with the referring party's consent, or further by agreement of both parties; 7-day Response/Reply windows are typical adjudicator directions, not statutory deadlines). For SEO titles (L4-301), write a crisp, buyer-benefit title <= 60 characters on one plain-text line with zero labels or markdown. Eliminate repetitive free-enquiry boilerplate—state the engagement sequence clearly without robotic repetition across every bullet. For FAQs, produce EXACTLY 10 unique deep items grounded in the article. Never emit internal field IDs (e.g. L4-90X, L4-901, L3-905) or pipeline jargon (such as 'SEO FAQs' or 'longform_part') in visible prose, titles, summaries, questions, or answers (use internal IDs only in dedicated JSON metadata keys like grounded_in when required by schema). Reference ONLY contract forms and statutes present in the brief, capitalize acronyms (UK, JCT, HGCRA, SEO, GEO), and never invent currency or rates.",
-      "score": 0.826,
-      "judge_model": "claude-sonnet-5-6",
-      "latency_s": 1.04
-    },
-    "L4-904": {
       "model_id": "deepseek-reasoner",
       "fallback_model": "deepseek-chat",
       "prompt_variant": "editorial_precision",
       "system_overlay": "",
       "prompt_overlay": "Write in crisp, senior UK practitioner prose with zero filler or AI clichés. Reference ONLY facts, contracts, and statutes present in the brief; never introduce excluded forms. Ensure exact consistency across title, meta description, hero, offer stack, body sections, and FAQs.",
-      "score": 0.408,
+      "score": 0.854,
       "judge_model": "claude-sonnet-5-6",
-      "latency_s": 39.56
+      "latency_s": 11.81
+    },
+    "L4-904": {
+      "model_id": "deepseek-chat",
+      "fallback_model": "deepseek-reasoner",
+      "prompt_variant": "field_tailored_v3",
+      "system_overlay": "",
+      "prompt_overlay": "Write Part 4 starting immediately with a unique '## ' markdown heading (zero orphan lead-in prose). Provide quote-driven qualitative scoping methodology, fee-tier trade-offs, and pricing criteria ONLY—do NOT output INSUFFICIENT_EVIDENCE, and emit ZERO invented currency amounts, hourly rates, percentages, invented turnaround hours, page-count norms, or fake break-even day arithmetic. Reference ONLY contract forms and statutes present in the brief (never introduce excluded forms). If referencing HGCRA 1996 timetables, state s.108(2)(d) accurately: the 28-day decision period may be extended by up to 14 days with the referring party's consent alone, and beyond 14 days only with the agreement of both parties; 7-day Response/Reply windows are typical adjudicator directions, not statutory deadlines. Emit zero unresolved double-brace template placeholders, zero internal field IDs in visible prose, and capitalize acronyms (UK, JCT, HGCRA).",
+      "score": 0.544,
+      "judge_model": "claude-sonnet-5-6",
+      "latency_s": 11.85
     },
     "L4-907": {
       "model_id": "deepseek-reasoner",

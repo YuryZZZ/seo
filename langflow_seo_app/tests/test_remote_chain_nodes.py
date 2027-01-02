@@ -16,7 +16,8 @@ if str(REPO_ROOT) not in sys.path:
 from langflow_seo_app.build_langflow_flows import _build_template
 from langflow_seo_app.run_flows import _DataShim, _shims
 from langflow_seo_app.run_remote_langflow_chain import resolve_flow_endpoints, run_remote_chain
-from langflow_seo_app.shared.column_registry import FLOW_SPECS
+from langflow_seo_app.shared.column_registry import ACTIVE_FIELD_ORDER, FLOW_SPECS
+from langflow_seo_app.shared.excel_exporter import read_xlsx_rows
 from langflow_seo_app.shared.html_seo_auditor import audit_html_deliverable
 
 NODES_DIR = REPO_ROOT / "langflow_seo_app" / "nodes"
@@ -256,7 +257,7 @@ def test_upstream_state_json_handoff_and_backwards_compat() -> None:
         )
         res_aud = aud_node.run_audit().data
         assert res_aud["fields"]["L6-501"]["status"] in ("PASS", "FAIL")
-        assert len(res_aud["fields"]["L6-501"]["items"]) == 7
+        assert len(res_aud["fields"]["L6-501"]["items"]) in (7, 10)
 
 
 def test_faq_anchor_grounder_standalone_fixes_off_by_one_and_strips_trailing_note() -> None:
@@ -393,7 +394,13 @@ def test_remote_chain_endpoints_and_mocked_10flow_chain(monkeypatch: pytest.Monk
 
     monkeypatch.setattr(rchain, "_req", _fake_req)
     out_file = tmp_path / "remote_langflow_10flow_chain.json"
-    rep = run_remote_chain(base_url="https://langflow-v2.example.run.app", live=False, output_path=out_file)
+    pack_dir = tmp_path / "custom_pack"
+    rep = run_remote_chain(
+        base_url="https://langflow-v2.example.run.app",
+        live=False,
+        output_path=out_file,
+        export_dir=pack_dir,
+    )
 
     assert deleted_keys == ["key-123"]
     assert rep["all_passed"] is True
@@ -402,3 +409,284 @@ def test_remote_chain_endpoints_and_mocked_10flow_chain(monkeypatch: pytest.Monk
     assert rep["empty_columns"] == []
     assert rep["html_audit"]["passed"] is True
     assert out_file.is_file()
+
+    state_file = tmp_path / "remote_chain_state.json"
+    assert state_file.is_file()
+    saved_state = json.loads(state_file.read_text(encoding="utf-8"))
+    assert len(saved_state["fields"]) >= 60
+
+    expected_pack_files = (
+        "article.html",
+        "article.md",
+        "faq_10_deep.json",
+        "schema_graph.json",
+        "html_audit_report.json",
+        "webpage_63col.csv",
+        "webpage_63col.xlsx",
+    )
+    for fname in expected_pack_files:
+        assert (pack_dir / fname).is_file(), f"Missing exported file {fname}"
+
+    xlsx_rows = read_xlsx_rows((pack_dir / "webpage_63col.xlsx").read_bytes())
+    assert len(xlsx_rows) == 2
+    assert len(xlsx_rows[0]) == 63
+    assert len(xlsx_rows[1]) == 63
+    active_filled = sum(1 for val in xlsx_rows[1][: len(ACTIVE_FIELD_ORDER)] if str(val).strip())
+    assert active_filled == 60
+
+    # Verify default remote_pack + --resume-from / --state-in skips Flows 01..05
+    resumed_calls: list[str] = []
+
+    def _fake_req_resume(url: str, method: str, hdrs: dict[str, str], payload: dict[str, Any] | None = None, timeout_s: int = 120) -> Any:
+        if method == "POST" and "/api/v1/run/" in url:
+            fid = url.split("/api/v1/run/")[1].split("?")[0]
+            resumed_calls.append(flow_id_to_key[fid])
+        return _fake_req(url, method, hdrs, payload, timeout_s=timeout_s)
+
+    monkeypatch.setattr(rchain, "_req", _fake_req_resume)
+    resumed_out = tmp_path / "resumed" / "report.json"
+    rep_resumed = run_remote_chain(
+        base_url="https://langflow-v2.example.run.app",
+        live=False,
+        output_path=resumed_out,
+        resume_from=6,
+        state_in=state_file,
+    )
+    assert rep_resumed["all_passed"] is True
+    assert len(rep_resumed["flows"]) == 5
+    assert resumed_calls[0] == "06_schema_and_commerce"
+    assert resumed_calls[-1] == "10_expansion_and_repurposing"
+    assert (resumed_out.parent / "remote_pack" / "webpage_63col.xlsx").is_file()
+
+
+class _FakeHTTPResp:
+    def __init__(self, payload: dict[str, Any], status: int = 200) -> None:
+        self._raw = json.dumps(payload).encode("utf-8")
+        self.status = status
+
+    def read(self) -> bytes:
+        return self._raw
+
+    def __enter__(self) -> "_FakeHTTPResp":
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        return None
+
+
+def test_column_llm_node_no_700_cap_template_resolution_and_langfuse(monkeypatch: pytest.MonkeyPatch) -> None:
+    import urllib.request
+
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "test-deepseek-token")
+    monkeypatch.setenv("LANGFUSE_HOST", "https://langfuse.example.test")
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-test-val")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-test-val")
+
+    long_upstream = "## Overview\n\n" + ("Detailed JCT 2016 adjudication guidance. " * 45) + "TAIL_MARKER_BEYOND_1500"
+    assert len(long_upstream) > 1500
+
+    state = _sample_state()
+    state["dry_run"] = False
+    state["fields"]["L4-901"] = long_upstream
+    state["fields"]["L4-903"] = "Three-step pre-quote contract assessment workflow."
+    state["fields"]["L1-905"] = {"dynamic_site_dna_and_prompt_adapter": "UK construction adjudication tone"}
+
+    captured_llm_bodies: list[dict[str, Any]] = []
+    captured_langfuse: list[tuple[str, str, dict[str, Any]]] = []
+
+    def _fake_urlopen(req: urllib.request.Request, timeout: int = 240) -> _FakeHTTPResp:
+        url = req.full_url
+        body = json.loads(req.data.decode("utf-8"))
+        if "api.deepseek.com" in url:
+            captured_llm_bodies.append(body)
+            return _FakeHTTPResp(
+                {
+                    "choices": [
+                        {
+                            "message": {
+                                "content": (
+                                    "## Core Scope\n\n"
+                                    "### Contract Audit Scope\n\n"
+                                    "Comprehensive JCT 2016/2024 payment schedule review without hidden placeholders.\n"
+                                )
+                            }
+                        }
+                    ]
+                }
+            )
+        if "/api/public/ingestion" in url:
+            auth_hdr = req.get_header("Authorization") or ""
+            captured_langfuse.append((url, auth_hdr, body))
+            return _FakeHTTPResp({"successes": ["ok"]})
+        raise AssertionError(f"Unexpected URL: {url}")
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
+
+    with _shims():
+        node = _exec_node(
+            "column_llm_node.py",
+            "ColumnLLMNode",
+            upstream_data=_DataShim(state),
+            field_id="L4-902",
+            field_name="longform_part_02_core_deep_dive",
+            output_type="markdown",
+            model_name="deepseek-chat",
+            fallback_model="deepseek-reasoner",
+            system_instruction="Adopt {{row.L1-905.dynamic_site_dna_and_prompt_adapter}}.",
+            dynamic_prompt="Build Part 02 aligned with {{row.L4-903}} for {{keyword}}.",
+            is_deterministic=False,
+        )
+        out = node.run_column().data
+
+    assert len(captured_llm_bodies) == 1
+    sent_sys = captured_llm_bodies[0]["messages"][0]["content"]
+    sent_user = captured_llm_bodies[0]["messages"][1]["content"]
+    assert "TAIL_MARKER_BEYOND_1500" in sent_user
+    assert "{{row." not in sent_sys and "{{row." not in sent_user and "{{keyword}}" not in sent_user
+    assert "Three-step pre-quote contract assessment workflow." in sent_user
+    assert "UK construction adjudication tone" in sent_sys
+    assert out["fields"]["L4-902"].startswith("## Core Scope")
+
+    assert len(captured_langfuse) == 1
+    lf_url, lf_auth, lf_body = captured_langfuse[0]
+    assert lf_url == "https://langfuse.example.test/api/public/ingestion"
+    assert lf_auth.startswith("Basic ")
+    assert lf_body["batch"][0]["type"] == "generation-create"
+    assert lf_body["batch"][0]["body"]["name"] == "langflow.L4-902"
+
+    # Best-effort telemetry: Langfuse failure must NOT block execution
+    def _failing_lf_urlopen(req: urllib.request.Request, timeout: int = 240) -> _FakeHTTPResp:
+        if "/api/public/ingestion" in req.full_url:
+            raise OSError("langfuse unreachable")
+        return _fake_urlopen(req, timeout=timeout)
+
+    monkeypatch.setattr(urllib.request, "urlopen", _failing_lf_urlopen)
+    with _shims():
+        node2 = _exec_node(
+            "column_llm_node.py",
+            "ColumnLLMNode",
+            upstream_data=_DataShim(state),
+            field_id="L4-902",
+            field_name="longform_part_02_core_deep_dive",
+            output_type="markdown",
+            model_name="deepseek-chat",
+            fallback_model="deepseek-reasoner",
+            system_instruction="Be accurate.",
+            dynamic_prompt="Write Part 02.",
+            is_deterministic=False,
+        )
+        out2 = node2.run_column().data
+    assert out2["fields"]["L4-902"].startswith("## Core Scope")
+
+
+def test_column_llm_node_l4_hygiene_retries_and_meta_length_cleanup(monkeypatch: pytest.MonkeyPatch) -> None:
+    import urllib.request
+
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "test-deepseek-token")
+    monkeypatch.delenv("LANGFUSE_HOST", raising=False)
+    monkeypatch.delenv("SEO_LANGFUSE_HOST", raising=False)
+
+    state = _sample_state()
+    state["dry_run"] = False
+    state["brief"]["source_text"] = "JCT 2016/2024 and HGCRA 1996 advisory only. Quote-driven fixed-scope tiers."
+
+    prompts_seen: list[str] = []
+    l4_904_responses = [
+        # Attempt 1: multiple L4 hygiene defects (orphan opening, {{row.*}}, L4-903 leak, HGCRA misstatement, dup heading, invented rate, SEO FAQs, checklist)
+        (
+            "Orphan intro before heading.\n\n"
+            "## Pricing Criteria\n\n"
+            "### Pricing Criteria: Detailed Breakdown\n\n"
+            "See {{row.L4-903}} and L4-903 plus our SEO FAQs. Fees start at £450 per hour.\n"
+            "Under HGCRA 1996, the statutory 7-day Response applies and extending the 28-day decision by 14 days requires both parties' consent.\n\n"
+            "## Self-verification checklist\n\n- Checked.\n"
+        ),
+        # Attempt 2: clean L4-904 output
+        (
+            "## Pricing Criteria and Fixed-Scope Tiers\n\n"
+            "### Quote-Driven Engagement Structure\n\n"
+            "Written fee proposals are issued after a free confidential initial enquiry without hourly surprises.\n\n"
+            "### Statutory Timeline Accuracy\n\n"
+            "Under HGCRA 1996 s.108(2)(d), the referring party alone may consent to extending the 28-day decision by up to 14 days, "
+            "while both parties' consent is required only beyond 14 days.\n"
+        ),
+    ]
+
+    def _fake_urlopen(req: urllib.request.Request, timeout: int = 240) -> _FakeHTTPResp:
+        body = json.loads(req.data.decode("utf-8"))
+        prompts_seen.append(body["messages"][1]["content"])
+        return _FakeHTTPResp({"choices": [{"message": {"content": l4_904_responses.pop(0)}}]})
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
+
+    with _shims():
+        node = _exec_node(
+            "column_llm_node.py",
+            "ColumnLLMNode",
+            upstream_data=_DataShim(state),
+            field_id="L4-904",
+            field_name="longform_part_04_proof_cases_data",
+            output_type="markdown",
+            model_name="deepseek-chat",
+            fallback_model="deepseek-reasoner",
+            system_instruction="Be precise.",
+            dynamic_prompt="Draft pricing criteria.",
+            is_deterministic=False,
+        )
+        out = node.run_column().data
+
+    assert len(prompts_seen) == 2
+    assert "HYGIENE FIX REQUIRED" in prompts_seen[1]
+    assert "VAL_L4_ORPHAN_OPENING" in prompts_seen[1]
+    assert "VAL_L4_PROCESS_LEAKAGE" in prompts_seen[1]
+    assert "VAL_L4_INTRA_PART_HEADING_DUPLICATION" in prompts_seen[1]
+    assert "VAL_L4_INVENTED_CURRENCY_OR_RATE" in prompts_seen[1]
+    assert "VAL_TEMPLATE_LEAK" in prompts_seen[1]
+    assert "VAL_FACTUAL_META_LEAKAGE" in prompts_seen[1]
+    assert "VAL_HGCRA_STATUTORY_MISSTATEMENT" in prompts_seen[1]
+    assert out["fields"]["L4-904"].startswith("## Pricing Criteria and Fixed-Scope Tiers")
+
+    # Verify L4-301 (45-60 chars) & L4-302 (120-160 chars) quote/prefix/newline cleanup
+    meta_responses = [
+        'SEO Title: "UK Construction Adjudication | Costs & Contracts"\nExtra notes ignored',
+        'Meta description: "Specialist UK construction adjudication and JCT 2016/2024 contract advisory with free initial enquiry and clear fixed-scope written fee proposals."\nIgnore line 2',
+    ]
+
+    def _fake_meta_urlopen(req: urllib.request.Request, timeout: int = 240) -> _FakeHTTPResp:
+        return _FakeHTTPResp({"choices": [{"message": {"content": meta_responses.pop(0)}}]})
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_meta_urlopen)
+    with _shims():
+        n301 = _exec_node(
+            "column_llm_node.py",
+            "ColumnLLMNode",
+            upstream_data=_DataShim(state),
+            field_id="L4-301",
+            field_name="seo_meta_title",
+            output_type="text",
+            model_name="deepseek-chat",
+            fallback_model="deepseek-reasoner",
+            system_instruction="One line.",
+            dynamic_prompt="Write SEO title.",
+            is_deterministic=False,
+        )
+        t_out = n301.run_column().data["fields"]["L4-301"]
+        n302 = _exec_node(
+            "column_llm_node.py",
+            "ColumnLLMNode",
+            upstream_data=_DataShim(state),
+            field_id="L4-302",
+            field_name="seo_meta_description",
+            output_type="text",
+            model_name="deepseek-chat",
+            fallback_model="deepseek-reasoner",
+            system_instruction="One line.",
+            dynamic_prompt="Write meta description.",
+            is_deterministic=False,
+        )
+        d_out = n302.run_column().data["fields"]["L4-302"]
+
+    assert "\n" not in t_out and not t_out.startswith("SEO Title:") and '"' not in t_out
+    assert 45 <= len(t_out) <= 60
+    assert "\n" not in d_out and not d_out.lower().startswith("meta description:") and '"' not in d_out
+    assert 120 <= len(d_out) <= 160

@@ -57,6 +57,8 @@ _PART_META = (
 _STAGING_SUFFIXES = (".run.app", ".a.run.app", ".web.app", ".firebaseapp.com", ".cloudfunctions.net")
 _VOID_TAGS = frozenset({"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"})
 _TOK_RE = re.compile(r"[a-z0-9]+")
+_LEAKED_FIELD_ID_RE = re.compile(r"\bL[1-7]-(?:\d{3}|90X)\b")
+_TEMPLATE_TOKEN_RE = re.compile(r"\{\{[^{}\n]*\}\}")
 _CSS = (
     "body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.65;color:#14213d;"
     "max-width:52rem;margin:0 auto;padding:1.25rem}"
@@ -162,28 +164,47 @@ def _md_to_html(md: str, heading_ids: list[str] | None = None) -> str:
     return "\n".join(out)
 
 
+def _norm_offer_text(text: str) -> str:
+    return re.sub(r"\s+", " ", str(text or "")).strip().casefold()
+
+
 def _format_offer_stack(offer_raw: object) -> tuple[str, str]:
     if not isinstance(offer_raw, dict):
         return "", ""
     lines = ["## Conversion Offer Stack", ""]
+    seen_texts: set[str] = set()
     summary = _norm_acronyms(str(offer_raw.get("summary") or "").strip())
     if summary:
+        seen_texts.add(_norm_offer_text(summary))
         lines += [summary, ""]
     for label, key in (("Core offer", "core_offer"), ("Pricing framing", "pricing_framing"), ("Timeline", "timeline_promise")):
         val = str(offer_raw.get(key) or "").strip()
         if val:
-            lines.append(f"- **{label}:** {_norm_acronyms(val)}")
+            norm_val = _norm_acronyms(val)
+            norm_key = _norm_offer_text(norm_val)
+            if norm_key not in seen_texts:
+                seen_texts.add(norm_key)
+                lines.append(f"- **{label}:** {norm_val}")
     for anchor_key in ("value_anchors", "included_components", "deliverables"):
         for it in (offer_raw.get(anchor_key) or []):
             if isinstance(it, str) and it.strip():
-                lines.append(f"- {_norm_acronyms(it.strip())}")
+                txt = _norm_acronyms(it.strip())
+                txt_key = _norm_offer_text(txt)
+                if txt_key not in seen_texts:
+                    seen_texts.add(txt_key)
+                    lines.append(f"- {txt}")
             elif isinstance(it, dict):
                 nm = _norm_acronyms(str(it.get("component") or it.get("title") or it.get("name") or "").strip())
                 bn = _norm_acronyms(str(it.get("benefit") or it.get("description") or it.get("copy") or "").strip())
-                if nm and bn:
-                    lines.append(f"- **{nm}:** {bn}")
-                elif nm or bn:
-                    lines.append(f"- {nm or bn}")
+                body_key = _norm_offer_text(bn or nm)
+                full_key = _norm_offer_text(f"{nm}: {bn}") if (nm and bn) else body_key
+                if body_key and body_key not in seen_texts and full_key not in seen_texts:
+                    seen_texts.add(body_key)
+                    seen_texts.add(full_key)
+                    if nm and bn:
+                        lines.append(f"- **{nm}:** {bn}")
+                    elif nm or bn:
+                        lines.append(f"- {nm or bn}")
     for it in (offer_raw.get("items") or []):
         if not isinstance(it, dict):
             continue
@@ -193,7 +214,12 @@ def _format_offer_stack(offer_raw: object) -> tuple[str, str]:
         label = _norm_acronyms(str(it.get("title") or it.get("label") or it.get("name") or "").strip() or (_humanize(slot_raw) if slot_raw else "Included Detail"))
         copy_txt = _norm_acronyms(str(it.get("copy") or it.get("text") or it.get("description") or "").strip())
         if copy_txt:
-            lines.append(f"- **{label}:** {copy_txt}")
+            body_key = _norm_offer_text(copy_txt)
+            full_key = _norm_offer_text(f"{label}: {copy_txt}")
+            if body_key not in seen_texts and full_key not in seen_texts:
+                seen_texts.add(body_key)
+                seen_texts.add(full_key)
+                lines.append(f"- **{label}:** {copy_txt}")
     guarantee = _norm_acronyms(str(offer_raw.get("risk_reversal_guarantee") or offer_raw.get("guarantee") or "").strip())
     if guarantee:
         lines += ["", f"> **Risk Reversal Guarantee:** {guarantee}"]
@@ -243,7 +269,7 @@ def _count_nulls(node: object) -> int:
     return 0
 
 
-def _build_json_ld(raw_l4_910: object, *, title: str, description: str, canonical: str, analysis_date: str, faq_items: list[dict], include_faq: bool, brand_name: str) -> dict:
+def _build_json_ld(raw_l4_910: object, *, title: str, description: str, canonical: str, analysis_date: str, faq_items: list[dict], include_faq: bool, brand_name: str, hero_image_url: str = "") -> dict:
     candidate: object = None
     if isinstance(raw_l4_910, dict):
         candidate = raw_l4_910.get("json_ld")
@@ -309,6 +335,13 @@ def _build_json_ld(raw_l4_910: object, *, title: str, description: str, canonica
             break
     iso_date = str(analysis_date or "").strip()
     has_iso = bool(re.match(r"^\d{4}-\d{2}-\d{2}", iso_date))
+    hero_url = str(hero_image_url or "").strip()
+    has_hero_img = bool(
+        hero_url
+        and not re.search(r"\s", hero_url)
+        and re.match(r"^(?:https?://[^/\s]+|/)", hero_url, re.IGNORECASE)
+    )
+    img_id = f"{canonical}#primaryimage" if canonical else "#primaryimage"
     for node in graph:
         t = node.get("@type")
         types = [t] if isinstance(t, str) else list(t or [])
@@ -318,8 +351,18 @@ def _build_json_ld(raw_l4_910: object, *, title: str, description: str, canonica
             if has_iso:
                 node.setdefault("datePublished", iso_date)
                 node.setdefault("dateModified", iso_date)
+            if has_hero_img:
+                node["primaryImageOfPage"] = {"@id": img_id}
+                node["image"] = {"@id": img_id}
         if isinstance(node.get("keywords"), list):
             node["keywords"] = [_norm_acronyms(k) if isinstance(k, str) else k for k in node["keywords"]]
+    if has_hero_img:
+        existing_img = next((n for n in graph if n.get("@id") == img_id), None)
+        if existing_img is not None:
+            existing_img.setdefault("@type", "ImageObject")
+            existing_img["url"] = hero_url
+        else:
+            graph.append({"@type": "ImageObject", "@id": img_id, "url": hero_url})
     if include_faq and faq_items:
         entities = [
             {"@type": "Question", "name": _norm_acronyms(str(it["question"]).strip()), "acceptedAnswer": {"@type": "Answer", "text": _norm_acronyms(str(it["answer"]).strip())}}
@@ -422,7 +465,11 @@ class _AuditParser(HTMLParser):
         self.ld_blocks: list[str] = []
         self.tag_stack: list[str] = []
         self.id_stack: list[tuple[str, set[str]]] = []
+        self.seen_ids: set[str] = set()
+        self.duplicate_ids: list[str] = []
+        self.fragment_targets: list[str] = []
         self.has_meta_desc = self.has_twitter = False
+        self.meta_description = ""
         self.canonical_url = ""
         self.og_props: set[str] = set()
         self.h1_count = self.invalid_nested_lists = self.empty_visual_slots = 0
@@ -432,6 +479,12 @@ class _AuditParser(HTMLParser):
         t = tag.lower()
         ad = {k.lower(): (v or "").strip() for k, v in attrs}
         classes, eid = set(ad.get("class", "").split()), ad.get("id", "")
+        if eid:
+            if eid in self.seen_ids:
+                if eid not in self.duplicate_ids:
+                    self.duplicate_ids.append(eid)
+            else:
+                self.seen_ids.add(eid)
         if t in ("ul", "ol") and self.tag_stack and self.tag_stack[-1] in ("ul", "ol"):
             self.invalid_nested_lists += 1
         if t == "div" and "visual-slot" in classes and ad.get("aria-hidden", "").lower() == "true":
@@ -453,6 +506,7 @@ class _AuditParser(HTMLParser):
         elif t == "meta":
             if ad.get("name", "").lower() == "description" and ad.get("content"):
                 self.has_meta_desc = True
+                self.meta_description = ad.get("content", "")
             if ad.get("property", "").lower().startswith("og:") and ad.get("content"):
                 self.og_props.add(ad["property"].lower())
             if ad.get("name", "").lower() == "twitter:card" and ad.get("content"):
@@ -466,10 +520,14 @@ class _AuditParser(HTMLParser):
             self.in_faq_details = True
         elif t == "a":
             href = ad.get("href", "")
-            if self.in_faq_details and href.startswith("#") and len(href) > 1:
-                self.faq_grounding_links += 1
-            if "cta-button" in classes and href.startswith("#") and len(href) > 1 and any(href[1:] in aids for _, aids in self.id_stack):
-                self.self_linking_ctas += 1
+            if href.startswith("#") and len(href) > 1:
+                frag = href[1:]
+                if frag not in self.fragment_targets:
+                    self.fragment_targets.append(frag)
+                if self.in_faq_details:
+                    self.faq_grounding_links += 1
+                if "cta-button" in classes and any(frag in aids for _, aids in self.id_stack):
+                    self.self_linking_ctas += 1
         elif t == "img" and not ad.get("alt"):
             self.images_missing_alt += 1
 
@@ -506,6 +564,10 @@ def _audit_html(html_text: str, markdown_text: str = "") -> dict:
     p.close()
     visible = " ".join(p.text_buf)
     leaked_slots = sorted(set(re.findall(r"\bSlot:\s*[a-z]+_[a-z]+\b", visible)))
+    leaked_field_ids = sorted(set(_LEAKED_FIELD_ID_RE.findall(visible)))
+    unresolved_template_tokens = sorted(set(_TEMPLATE_TOKEN_RE.findall(visible)))
+    duplicate_ids = sorted(p.duplicate_ids)
+    broken_fragment_links = sorted(f for f in p.fragment_targets if f not in p.seen_ids)
     lowercase_uk = len(re.findall(r"\buk\b", visible))
     null_ld = 0
     for blk in p.ld_blocks:
@@ -524,8 +586,15 @@ def _audit_html(html_text: str, markdown_text: str = "") -> dict:
         parity = round(sum(min(c, ht.get(k, 0)) for k, c in md_toks.items()) / total, 4)
 
     issues, warnings, score = [], [], 100
+    title_txt = "".join(p.title_buf).strip()
+    if title_txt and len(title_txt) > 60:
+        warnings.append(f"Title length {len(title_txt)} > 60 chars; may truncate in SERPs.")
+    if p.has_meta_desc:
+        desc_len = len(p.meta_description.strip())
+        if desc_len < 120 or desc_len > 160:
+            warnings.append(f"Meta description length {desc_len} outside recommended 120-160 chars.")
     checks = [
-        (not "".join(p.title_buf).strip(), "Missing <title>", 15),
+        (not title_txt, "Missing <title>", 15),
         (not p.has_meta_desc, "Missing meta description", 10),
         (not {"og:title", "og:description"}.issubset(p.og_props), "Missing OpenGraph tags", 10),
         (not p.has_twitter, "Missing Twitter card tag", 5),
@@ -534,6 +603,10 @@ def _audit_html(html_text: str, markdown_text: str = "") -> dict:
         (bool(p.invalid_nested_lists), f"{p.invalid_nested_lists} invalid nested <ul>/<ol> directly inside <ul>/<ol>", 15),
         (bool(p.empty_visual_slots), f"{p.empty_visual_slots} empty aria-hidden visual-slot placeholder(s)", 15),
         (bool(leaked_slots), f"Leaked internal slot label(s): {leaked_slots}", 20),
+        (bool(leaked_field_ids), f"Leaked internal column ID(s) in prose: {leaked_field_ids}", 20),
+        (bool(unresolved_template_tokens), f"Unresolved template token(s) in prose: {unresolved_template_tokens}", 20),
+        (bool(duplicate_ids), f"Duplicate DOM id(s): {duplicate_ids}", 10),
+        (bool(broken_fragment_links), f"Broken internal fragment link(s): {broken_fragment_links}", 10),
         (bool(p.self_linking_ctas), f"{p.self_linking_ctas} self-linking CTA button(s)", 15),
         (bool(null_ld), f"{null_ld} null JSON-LD property value(s)", 20),
         (bool(lowercase_uk), f"{lowercase_uk} lowercase 'uk' token(s) in visible prose", 5),
@@ -559,6 +632,11 @@ def _audit_html(html_text: str, markdown_text: str = "") -> dict:
         "invalid_nested_lists": p.invalid_nested_lists,
         "empty_visual_slots": p.empty_visual_slots,
         "leaked_slot_labels": leaked_slots,
+        "leaked_field_ids": leaked_field_ids,
+        "unresolved_template_tokens": unresolved_template_tokens,
+        "seen_ids": sorted(p.seen_ids),
+        "duplicate_ids": duplicate_ids,
+        "broken_fragment_links": broken_fragment_links,
         "self_linking_ctas": p.self_linking_ctas,
         "json_ld_null_values": null_ld,
         "lowercase_uk_hits": lowercase_uk,
@@ -644,12 +722,14 @@ class HTML5RenderNode(Component):
             parts.append({"n": n, "field_id": fid, "title": norm_title, "body_md": full_md, "headings": [(l, t, hid) for (l, t), hid in zip(raw_heads, hids)], "hids": hids, "visuals": []})
 
         by_n = {p["n"]: p for p in parts}
-        hero_vis_md = hero_vis_html = ""
+        hero_vis_md = hero_vis_html = hero_image_url = ""
         if isinstance(fields.get("L5-902"), dict) or "L5-902-hero" in manifest:
             items = list((fields.get("L5-902") or {}).get("items") or []) if isinstance(fields.get("L5-902"), dict) else []
             it0 = items[0] if items and isinstance(items[0], dict) else {}
             ov0 = manifest.get("L5-902-hero")
-            hero_vis_md, hero_vis_html = _render_visual_slot("L5-902", "hero", "L5-902-hero", {**it0, **ov0} if isinstance(ov0, dict) else it0)
+            merged_hero = {**it0, **ov0} if isinstance(ov0, dict) else it0
+            hero_image_url = str(merged_hero.get("asset_url") or merged_hero.get("image_url") or merged_hero.get("url") or "").strip()
+            hero_vis_md, hero_vis_html = _render_visual_slot("L5-902", "hero", "L5-902-hero", merged_hero)
         for fid, role, targets in (("L5-903", "editorial_illustration", (2, 3, 5)), ("L5-904", "infographic", (4, 2))):
             src_items = fields.get(fid).get("items") if isinstance(fields.get(fid), dict) else []
             clean_src = [it for it in (src_items or []) if isinstance(it, dict)]
@@ -681,7 +761,7 @@ class HTML5RenderNode(Component):
         for f_it in faqs:
             f_it["id"] = _make_slug(f_it["question"])
 
-        json_ld = _build_json_ld(fields.get("L4-910"), title=seo_title, description=meta_desc, canonical=canonical, analysis_date=analysis_date, faq_items=faqs, include_faq=include_faq_schema, brand_name=brand_name)
+        json_ld = _build_json_ld(fields.get("L4-910"), title=seo_title, description=meta_desc, canonical=canonical, analysis_date=analysis_date, faq_items=faqs, include_faq=include_faq_schema, brand_name=brand_name, hero_image_url=hero_image_url)
 
         toc_entries: list[tuple[int, str, str]] = []
         for p in parts:

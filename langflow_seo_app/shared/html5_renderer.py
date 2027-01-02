@@ -116,29 +116,48 @@ def _md_to_html(md: str, heading_ids: list[str] | None = None) -> str:
     return "\n".join(out)
 
 
+def _norm_offer_text(text: str) -> str:
+    return re.sub(r"\s+", " ", str(text or "")).strip().casefold()
+
+
 def _format_offer_stack(offer_raw: Any) -> tuple[str, str]:
-    """Render L3-905 Conversion Offer Stack with zero leaked internal slot labels or primary_cta dupes."""
+    """Render L3-905 Conversion Offer Stack with zero leaked internal slot labels, primary_cta dupes, or duplicate copy."""
     if not isinstance(offer_raw, dict):
         return "", ""
     lines = ["## Conversion Offer Stack", ""]
+    seen_texts: set[str] = set()
     summary = normalize_acronym_casing(str(offer_raw.get("summary") or "").strip())
     if summary:
+        seen_texts.add(_norm_offer_text(summary))
         lines += [summary, ""]
     for label, key in (("Core offer", "core_offer"), ("Pricing framing", "pricing_framing"), ("Timeline", "timeline_promise")):
         val = str(offer_raw.get(key) or "").strip()
         if val:
-            lines.append(f"- **{label}:** {normalize_acronym_casing(val)}")
+            norm_val = normalize_acronym_casing(val)
+            norm_key = _norm_offer_text(norm_val)
+            if norm_key not in seen_texts:
+                seen_texts.add(norm_key)
+                lines.append(f"- **{label}:** {norm_val}")
     for anchor_key in ("value_anchors", "included_components", "deliverables"):
         for it in (offer_raw.get(anchor_key) or []):
             if isinstance(it, str) and it.strip():
-                lines.append(f"- {normalize_acronym_casing(it.strip())}")
+                txt = normalize_acronym_casing(it.strip())
+                txt_key = _norm_offer_text(txt)
+                if txt_key not in seen_texts:
+                    seen_texts.add(txt_key)
+                    lines.append(f"- {txt}")
             elif isinstance(it, dict):
                 nm = normalize_acronym_casing(str(it.get("component") or it.get("title") or it.get("name") or "").strip())
                 bn = normalize_acronym_casing(str(it.get("benefit") or it.get("description") or it.get("copy") or "").strip())
-                if nm and bn:
-                    lines.append(f"- **{nm}:** {bn}")
-                elif nm or bn:
-                    lines.append(f"- {nm or bn}")
+                body_key = _norm_offer_text(bn or nm)
+                full_key = _norm_offer_text(f"{nm}: {bn}") if (nm and bn) else body_key
+                if body_key and body_key not in seen_texts and full_key not in seen_texts:
+                    seen_texts.add(body_key)
+                    seen_texts.add(full_key)
+                    if nm and bn:
+                        lines.append(f"- **{nm}:** {bn}")
+                    elif nm or bn:
+                        lines.append(f"- {nm or bn}")
     for it in (offer_raw.get("items") or []):
         if not isinstance(it, dict):
             continue
@@ -151,7 +170,12 @@ def _format_offer_stack(offer_raw: Any) -> tuple[str, str]:
         )
         copy_txt = normalize_acronym_casing(str(it.get("copy") or it.get("text") or it.get("description") or "").strip())
         if copy_txt:
-            lines.append(f"- **{label}:** {copy_txt}")
+            body_key = _norm_offer_text(copy_txt)
+            full_key = _norm_offer_text(f"{label}: {copy_txt}")
+            if body_key not in seen_texts and full_key not in seen_texts:
+                seen_texts.add(body_key)
+                seen_texts.add(full_key)
+                lines.append(f"- **{label}:** {copy_txt}")
     guarantee = normalize_acronym_casing(str(offer_raw.get("risk_reversal_guarantee") or offer_raw.get("guarantee") or "").strip())
     if guarantee:
         lines += ["", f"> **Risk-Reversal Guarantee:** {guarantee}"]
