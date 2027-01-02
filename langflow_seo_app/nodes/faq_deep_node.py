@@ -49,7 +49,8 @@ _HGCRA_7DAY_PATTERNS = (
 _HGCRA_NEG_BEFORE_RE = re.compile(r"\b(?:no|not|isn't|aren't|neither|without|never)\s+(?:a\s+)?$", re.IGNORECASE)
 _HGCRA_14DAY_CLAUSE_SPLIT_RE = re.compile(
     r";\s*|\s*(?:\u2014|\u2013|--)\s*|\b(?:whereas|while|although|though|but|however)\b|"
-    r",?\s+(?:and\s+)?(?=\b(?:beyond|after|past)\s+(?:that|this|these|those|which)\b)",
+    r",?\s+(?:and\s+)?(?=\b(?:beyond|after|past)\s+(?:that|this|these|those|which)\b)|"
+    r",?\s+and\s+(?=when\b|where\b|how\b)",
     re.IGNORECASE,
 )
 _HGCRA_14DAY_RE = re.compile(r"\b(?:14|fourteen)[-\s]*days?\b", re.IGNORECASE)

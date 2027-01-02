@@ -52,7 +52,8 @@ _HGCRA_7DAY_PATTERNS = (
 _HGCRA_NEG_BEFORE_RE = re.compile(r"\b(?:no|not|isn't|aren't|neither|without|never)\s+(?:a\s+)?$", re.IGNORECASE)
 _HGCRA_14DAY_CLAUSE_SPLIT_RE = re.compile(
     r";\s*|\s*(?:\u2014|\u2013|--)\s*|\b(?:whereas|while|although|though|but|however)\b|"
-    r",?\s+(?:and\s+)?(?=\b(?:beyond|after|past)\s+(?:that|this|these|those|which)\b)",
+    r",?\s+(?:and\s+)?(?=\b(?:beyond|after|past)\s+(?:that|this|these|those|which)\b)|"
+    r",?\s+and\s+(?=when\b|where\b|how\b)",
     re.IGNORECASE,
 )
 _HGCRA_14DAY_RE = re.compile(r"\b(?:14|fourteen)[-\s]*days?\b", re.IGNORECASE)
@@ -236,25 +237,30 @@ class ColumnLLMNode(Component):
             sys_msg = system_txt
             if expect_json and "json" not in f"{system_txt}\n{cur_prompt}".lower():
                 sys_msg = f"{system_txt}\n\nReturn valid JSON only."
-            if m.startswith("claude") and os.getenv("ANTHROPIC_API_KEY"):
+            anth_key = os.getenv("ANTHROPIC_API_KEY", "").strip()
+            ds_key = os.getenv("DEEPSEEK_API_KEY", "").strip()
+            proxy_base = os.getenv("STATELESS_LLM_PROXY_URL", "").strip().rstrip("/")
+            is_anthropic = False
+            if m.lower().startswith("claude") and anth_key:
+                is_anthropic = True
                 url = "https://api.anthropic.com/v1/messages"
                 body = {"model": m, "max_tokens": 32768, "system": sys_msg, "messages": [{"role": "user", "content": cur_prompt}]}
-                hdrs = {"x-api-key": os.getenv("ANTHROPIC_API_KEY", ""), "anthropic-version": "2023-06-01", "Content-Type": "application/json"}
-            elif m.startswith("deepseek") and os.getenv("DEEPSEEK_API_KEY"):
+                hdrs = {"x-api-key": anth_key, "anthropic-version": "2023-06-01", "Content-Type": "application/json"}
+            elif m.lower().startswith("deepseek") and ds_key:
                 url = "https://api.deepseek.com/chat/completions"
                 body = {"model": m, "messages": [{"role": "system", "content": sys_msg}, {"role": "user", "content": cur_prompt}]}
                 if expect_json and m != "deepseek-reasoner":
                     body["response_format"] = {"type": "json_object"}
-                hdrs = {"Authorization": f"Bearer {os.getenv('DEEPSEEK_API_KEY', '')}", "Content-Type": "application/json"}
-            elif os.getenv("STATELESS_LLM_PROXY_URL"):
-                base = os.getenv("STATELESS_LLM_PROXY_URL", "").rstrip("/")
-                url = f"{base}/v1/chat/completions" if not base.endswith("/chat/completions") else base
+                hdrs = {"Authorization": f"Bearer {ds_key}", "Content-Type": "application/json"}
+            elif proxy_base:
+                url = f"{proxy_base}/v1/chat/completions" if not proxy_base.endswith("/chat/completions") else proxy_base
                 body = {"model": m, "messages": [{"role": "system", "content": sys_msg}, {"role": "user", "content": cur_prompt}]}
                 if expect_json:
                     body["response_format"] = {"type": "json_object"}
                 hdrs = {"Content-Type": "application/json"}
-                if os.getenv("STATELESS_LLM_PROXY_API_KEY"):
-                    hdrs["Authorization"] = f"Bearer {os.getenv('STATELESS_LLM_PROXY_API_KEY', '')}"
+                proxy_key = os.getenv("STATELESS_LLM_PROXY_API_KEY", "").strip()
+                if proxy_key:
+                    hdrs["Authorization"] = f"Bearer {proxy_key}"
             else:
                 continue
             t0 = time.perf_counter()
@@ -264,7 +270,7 @@ class ColumnLLMNode(Component):
                     payload = json.loads(resp.read().decode("utf-8"))
                 txt = (
                     "".join(str(b.get("text") or "") for b in payload.get("content", []) if isinstance(b, dict))
-                    if m.startswith("claude")
+                    if is_anthropic
                     else str(payload["choices"][0]["message"]["content"] or "")
                 )
                 parsed = self._extract_json(txt) if expect_json else txt.strip()

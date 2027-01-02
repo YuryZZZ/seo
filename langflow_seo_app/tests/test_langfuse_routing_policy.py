@@ -760,4 +760,59 @@ def test_cycle6_nine_overlays_present_and_isolated() -> None:
     assert "langfuse_experiment_and_ab_test_plan" in opt.FIELD_OVERLAYS["L7-612"]
 
 
+def test_cycle7_flow08_overlays_and_l3905_anti_repetition() -> None:
+    import langflow_seo_app.langfuse_optimizer as opt
+
+    flow08_fields = (
+        "L5-907", "L5-908", "L5-909", "L5-910",
+        "L5-911", "L5-912", "L5-913", "L5-914",
+    )
+    for fid in flow08_fields:
+        assert fid in opt.FIELD_OVERLAYS
+        ov = opt.get_field_overlay(fid, "field_tailored_v3")
+        assert ov == opt.FIELD_OVERLAYS[fid]
+        assert ov != opt.FIELD_OVERLAYS["_default"]
+        assert "double-brace" in ov.lower() or "{{" not in ov
+        # No cross-field rule soup from FAQs, SEO title length, or HGCRA timetable clauses
+        assert "EXACTLY 10" not in ov
+        assert "SEO FAQs" not in ov
+        assert "s.108(2)(d)" not in ov
+        assert "45 and 60" not in ov
+        # Positive-scoping only: no off-scope NEC term leakage
+        assert "NEC" not in ov
+        if fid == "L5-910":
+            assert "<speak>" in ov
+            assert "do NOT wrap in JSON" in ov
+        else:
+            assert "json" in ov.lower()
+
+    assert "video_creative_brief" in opt.FIELD_OVERLAYS["L5-907"]
+    assert "target_runtime_sec" in opt.FIELD_OVERLAYS["L5-907"]
+    assert "video_scene_storyboard_json" in opt.FIELD_OVERLAYS["L5-908"]
+    assert "video_ai_generation_prompts" in opt.FIELD_OVERLAYS["L5-909"]
+    assert "voice_casting_and_prosody_profile" in opt.FIELD_OVERLAYS["L5-911"]
+    assert "loudness_target_lufs" in opt.FIELD_OVERLAYS["L5-911"]
+    assert "audio_sound_design_and_music_spec" in opt.FIELD_OVERLAYS["L5-912"]
+    assert "voiceover_ducking_db" in opt.FIELD_OVERLAYS["L5-912"]
+    assert "video_captions_srt_and_chapters" in opt.FIELD_OVERLAYS["L5-913"]
+    assert "video_object_json_ld" in opt.FIELD_OVERLAYS["L5-913"]
+    assert "shortform_repurpose_cutdowns" in opt.FIELD_OVERLAYS["L5-914"]
+    assert "9:16" in opt.FIELD_OVERLAYS["L5-914"]
+
+    # L3-905 must include explicit CTA anti-repetition directive across cta_ladder
+    ov_3905 = opt.get_field_overlay("L3-905", "field_tailored_v3")
+    assert "conversion_offer_stack" in ov_3905
+    assert "cta_ladder" in ov_3905
+    assert "AT MOST ONCE" in ov_3905
+    assert "distinct action verb" in ov_3905
+    assert "Start / Book / Confirm / Request / Outline / Send" in ov_3905
+
+    # L2-904 must forbid invented lift percentages and stay isolated
+    ov_2904 = opt.get_field_overlay("L2-904", "field_tailored_v3")
+    assert "device_segmented_cro_baseline" in ov_2904
+    assert "4.5%-5.0%" in ov_2904
+    assert "percentage lift targets" in ov_2904
+
+
+
 

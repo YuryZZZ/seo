@@ -75,11 +75,15 @@ FIELD_OVERLAYS: dict[str, str] = {
         "capitalize acronyms (UK, JCT, HGCRA), and include zero invented figures, rates, or internal field IDs."
     ),
     "L3-905": (
-        "Return clean structured Conversion Offer Stack JSON grounded strictly in the brief. "
+        "Return ONE valid JSON object matching the conversion_offer_stack schema with exact keys summary, core_offer, core_deliverable, "
+        "value_anchors (array of >=3 items), risk_reversal_guarantee, timeline_promise, pricing_framing, cta_ladder (array of 3-4 distinct non-overlapping steps), items (array of >=3 entries), and confidence (0..1). "
         "Use human-readable titles and labels inside items and value_anchors with zero leaked 'Slot:' labels, zero duplicated primary_cta entries, "
-        "zero fake prices, percentages, or hourly rates, and zero leaked policy jargon. Write clear value-led descriptions explaining scope, deliverables, "
-        "the free confidential enquiry and written fee proposal before paid work, and risk reversal, referencing ONLY contract forms and statutes present in the brief "
-        "with proper acronym casing (UK, JCT, HGCRA)."
+        "zero fake prices, percentages, hourly rates, or invented turnaround hours (frame timeline_promise qualitatively around the written fee proposal before paid work without inventing hour/day SLAs), and zero leaked policy/drafting jargon. "
+        "Do NOT invent 'free initial reviews', scoping calls, upload portals, or cancel-anytime guarantees absent from the brief: keep Tier 1 (Rapid Document & Notice Review) strictly as the first paid engagement after written proposal approval. "
+        "STRICT ANTI-REPETITION RULE: Use the exact brief desired_outcome phrase ('request a free confidential initial enquiry and written fee proposal') AT MOST ONCE across the entire JSON object, "
+        "and NEVER repeat any 8-word phrase (including service lists such as 'Payment Notice, Pay Less Notice, and final account') across summary, core_offer, items, value_anchors, or cta_ladder—state the full service list once in core_offer and use concise varied wording elsewhere. "
+        "Every cta_ladder entry's action and deliverable MUST open with a distinct action verb and varied phrasing (vary across Start / Book / Confirm / Request / Outline / Send) with zero overlap between steps. "
+        "Reference ONLY contract forms and statutes present in the brief with proper acronym casing (UK, JCT, HGCRA) and zero unresolved double-brace placeholders or internal field IDs (L[1-7]-xxx)."
     ),
     "L4-901": (
         "Write Part 1 (600-900 words) opening with a unique '## ' heading and a crisp <=16-word first sentence stating the core buyer outcome. "
@@ -187,13 +191,13 @@ FIELD_OVERLAYS: dict[str, str] = {
         "emit zero unresolved double-brace placeholders or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized."
     ),
     "L2-904": (
-        "Return ONE valid JSON object matching the device_segmented_cro_baseline schema with required keys summary (string) and items (non-empty array of 3-4 concise unblended desktop vs mobile CRO baseline objects), "
-        "plus desktop_cvr_benchmark_pct ('4.5%-5.0%'), mobile_cvr_benchmark_pct ('2.0%-2.5%'), top_quartile_cvr_pct ('2.9%-4.1%+'), and confidence (0..1). "
-        "In summary, state ONCE concisely that 4.5%-5.0% (desktop) and 2.0%-2.5% (mobile) are external B2B service-page reference bands (distinct from the 2.9%-4.1%+ cross-sector commerce reference band) and that no first-party site analytics are published; "
-        "never invent extra lift percentages, conversion counts, prices, hourly rates, or turnaround hours. "
-        "Write in natural, persuasive UK commercial prose for a main service and pricing page—NEVER echo pipeline jargon ('landing_page_sales', 'the brief', 'archetype', 'Site-DNA'), NEVER invent extra deliverable names, "
+        "Return ONE valid JSON object matching the device_segmented_cro_baseline schema with required keys summary (string) and items (non-empty array of 3 concise unblended CRO baseline objects: desktop enquiry band, mobile enquiry band, and mobile UX friction levers), "
+        "plus desktop_cvr_benchmark_pct ('4.5%-5.0%'), mobile_cvr_benchmark_pct ('2.0%-2.5%'), top_quartile_cvr_pct ('2.9%-4.1%+'), and confidence (0..1, set <= 0.55 because first-party analytics are absent). "
+        "In summary, write crisp buyer-facing UK commercial prose explaining clearly ONCE that the brief includes no first-party site analytics, so 4.5%-5.0% (desktop) and 2.0%-2.5% (mobile) are external B2B service-page planning benchmarks (while 2.9%-4.1%+ is a separate cross-sector e-commerce reference band, not comparable to B2B advisory desktop); "
+        "define mobile improvement priorities qualitatively through concrete UX friction levers (scannable Tier 1-3 scoping summary, concise mobile enquiry steps, clear written fee proposal before paid work) and NEVER invent extra percentage lift targets, conversion counts, prices, hourly rates, or turnaround hours. "
+        "NEVER echo pipeline jargon ('landing_page_sales', 'the brief', 'archetype', 'Site-DNA', 'YMYL', 'CRO/CVR') in buyer-facing descriptions, NEVER invent extra deliverable names or unsupported regulatory claims, "
         "and state the free confidential initial enquiry, written fee proposal before paid work, Tier 1-3 scoping, and advisory-only boundary ONCE cleanly without repeating them across every item. "
-        "Use positive-scoping only (reference ONLY JCT 2016/2024 and HGCRA 1996 services present in the brief without echoing excluded contract-form terms), emit zero unresolved double-brace placeholders or internal field IDs (L[1-7]-xxx), and capitalize UK and brief domain acronyms."
+        "Use positive-scoping only (reference ONLY services, contract forms, and statutes present in the brief without echoing excluded contract-form terms), emit zero unresolved double-brace placeholders or internal field IDs (L[1-7]-xxx), and capitalize UK and brief domain acronyms."
     ),
     "L3-901": (
         "Return ONE valid JSON object matching the master_outline_multipart schema with required keys summary (string) and items (non-empty array mapping Parts 01-06 with H2/H3/H4 hierarchy and word-count budgets aligned to the archetype), "
@@ -269,6 +273,53 @@ FIELD_OVERLAYS: dict[str, str] = {
         "Ground every hook strictly in the brief, Part 06 CTA/synthesis, brand art direction, and advisory-only boundary (zero sensationalism, zero guaranteed outcomes, zero fabricated image URLs). "
         "Use positive-scoping only (reference ONLY services and contract forms present in the brief without echoing excluded contract-form terms into prompts or negative_prompt), "
         "emit zero invented prices, hourly rates, turnaround hours, statistics, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized."
+    ),
+    "L5-907": (
+        "Return ONE valid JSON object matching the video_creative_brief schema with required keys summary (string) and items (non-empty array of video creative brief beat objects covering the 3-second hook, retention structure, 16:9 main + 9:16 cutdown formats, and audience intent), "
+        "plus target_runtime_sec (integer >= 15), cta_destination (string referencing the brief's real enquiry route with zero fabricated external URLs), and confidence (0..1). "
+        "Ground video positioning, engagement flow (free confidential initial enquiry and written fee proposal before paid work; Tier 1-3 quote-driven scoping), and advisory-only boundary (zero outcome guarantees) strictly in the brief, Site-DNA, Part 01 intro, and brand art direction. "
+        "Use positive-scoping only (reference ONLY services, contract forms, and statutes present in the brief), emit zero invented prices, hourly rates, turnaround hours, statistics, case counts, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized."
+    ),
+    "L5-908": (
+        "Return ONE valid JSON object matching the video_scene_storyboard_json schema with required keys summary (string) and items (non-empty array of contiguous shot-by-shot storyboard scenes each with scene_id, start_sec, end_sec, framing, camera_movement, visual_broll_or_animation, kinetic_text, transition, and sfx_cue), plus confidence (0..1). "
+        "Ground every scene, on-screen kinetic text overlay, and closing CTA sequence strictly in the video creative brief, closing CTA synthesis, Site-DNA, and brief (document-led commercial office/site scenes; zero courtroom/gavel clichés; free confidential initial enquiry and written fee proposal before paid work; advisory-only boundary with zero outcome guarantees). "
+        "Use positive-scoping only (reference ONLY services, contract forms, and statutes present in the brief), emit zero invented prices, hourly rates, turnaround hours, statistics, fabricated URLs, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized."
+    ),
+    "L5-909": (
+        "Return ONE valid JSON object matching the video_ai_generation_prompts schema with required keys summary (string) and items (non-empty array of per-scene AI video generation prompt objects aligned 1:1 to storyboard scenes, specifying subject_action, camera_vector, lighting_continuity, seed_lock, start_frame_image_prompt, duration_sec in 4/8/12, fps, and scene_negative_prompt), "
+        "plus negative_prompt (global video motion negative prompt string) and confidence (0..1). "
+        "Lock visual palette, lighting continuity, and commercial realism strictly to the brand art direction, storyboard, Site-DNA, and brief (document-led commercial site/office visuals; zero courtroom/gavel clichés, zero garbled on-screen text/watermarks, zero fabricated asset URLs). "
+        "Use positive-scoping only (reference ONLY services and contract forms present in the brief without echoing excluded contract-form terms or negative exclusions into prompts or negative_prompt), "
+        "emit zero invented prices, hourly rates, turnaround hours, statistics, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized."
+    ),
+    "L5-910": (
+        "Return ONE clean, valid SSML voiceover script wrapped in <speak>...</speak> (plain SSML text output—do NOT wrap in JSON or markdown code fences) synchronized to the storyboard timestamps, "
+        "including <break> pauses, <emphasis> or <prosody> markers, pacing notes (WPM), acronym pronunciation cues, and TTS tone directions. "
+        "Match the senior UK commercial practitioner voice from Site-DNA and ground every spoken claim, service explanation, free confidential initial enquiry + written fee proposal sequence, Tier 1-3 scoping overview, and advisory-only boundary strictly in the brief and storyboard with zero outcome guarantees. "
+        "Use positive-scoping only (reference ONLY services, contract forms, and statutes present in the brief), emit zero invented prices, hourly rates, turnaround hours, statistics, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx), and capitalize UK and brief domain acronyms."
+    ),
+    "L5-911": (
+        "Return ONE valid JSON object matching the voice_casting_and_prosody_profile schema with required keys summary (string) and items (non-empty array covering primary voice archetype, UK accent/locale, target WPM, scene-by-scene emotional arc synchronized to the SSML script, and alternate A/B voice), "
+        "plus provider ('fish_audio'), tts_engine (string), fallback_tts_engine (string), reference_id (string slot), loudness_target_lufs (-14.0), prosody_tags (array), parameters (object with speed, temperature, top_p, volume), and confidence (0..1). "
+        "Ground voice register, compliance tone, and delivery pacing strictly in Site-DNA, the SSML voiceover script, and the brief without inventing real-person names, fake credentials, prices, hourly rates, or turnaround hours. "
+        "Use positive-scoping only (reference ONLY services, contract forms, and statutes present in the brief), emit zero unresolved double-brace placeholders or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized."
+    ),
+    "L5-912": (
+        "Return ONE valid JSON object matching the audio_sound_design_and_music_spec schema with required keys summary (string) and items (non-empty array covering genre/mood/BPM, instrument palette, AI music prompt, and SFX timestamp table aligned to storyboard scenes), "
+        "plus loudness_target_lufs (-14.0), voiceover_ducking_db (numeric dB value within -18 to -12), and confidence (0..1). "
+        "Align sonic restraint, authoritative commercial pacing, and scene cues strictly to the storyboard, voice casting profile, Site-DNA, and brief (calm, credible UK commercial advisory tone; zero courtroom/gavel sound clichés or sensational stings). "
+        "Use positive-scoping only (reference ONLY services and contract forms present in the brief), emit zero invented prices, hourly rates, turnaround hours, fabricated licensing URLs, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized."
+    ),
+    "L5-913": (
+        "Return ONE valid JSON object matching the video_captions_srt_and_chapters schema with required keys summary (string) and items (non-empty array of accessible SRT/VTT caption cues, YouTube timestamped chapters, and thumbnail pairings synchronized to the storyboard and SSML voiceover script), "
+        "plus video_object_json_ld (valid zero-null Schema.org VideoObject JSON-LD object grounded in the brief's site_base_url and brand without fabricated external URLs or invented view/upload metrics) and confidence (0..1). "
+        "Ground every caption cue, chapter title, and VideoObject description strictly in the brief and SSML script (free confidential initial enquiry and written fee proposal before paid work; advisory-only boundary with zero outcome guarantees). "
+        "Use positive-scoping only (reference ONLY services, contract forms, and statutes present in the brief), emit zero invented prices, hourly rates, turnaround hours, statistics, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized."
+    ),
+    "L5-914": (
+        "Return ONE valid JSON object matching the shortform_repurpose_cutdowns schema with required keys summary (string) and items (array of 3-5 vertical 9:16 short-form cutdown specs, 30-60s each, with distinct non-repetitive opening hooks, on-screen captions, voiceover trims, and social CTAs), plus confidence (0..1). "
+        "Ground every cutdown strictly in the storyboard, SSML voiceover script, Site-DNA, and brief (varied natural phrasing for the free confidential initial enquiry and written fee proposal before paid work, Tier 1-3 quote-driven clarity, and advisory-only boundary with zero outcome guarantees). "
+        "Use positive-scoping only (reference ONLY services, contract forms, and statutes present in the brief), emit zero invented prices, hourly rates, turnaround hours, statistics, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized."
     ),
     "L6-904": (
         "Return ONE valid JSON object matching the pmax_governance_config schema with required keys summary (string) and items (non-empty array of PMax and AI Max paid media governance directives covering campaign priority rules, asset governance, and brand-safe AI Max exclusions), "
