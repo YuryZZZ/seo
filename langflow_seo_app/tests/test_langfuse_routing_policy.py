@@ -933,6 +933,94 @@ def test_all_44_overlays_and_policy_prompts_are_domain_agnostic() -> None:
     assert "quote-driven" in opt.FIELD_OVERLAYS["L5-904"].lower()
 
 
+def test_tier3_judge_transient_retry_no_400_retry_and_same_vendor_reporting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import langflow_seo_app.langfuse_optimizer as opt
+    import langflow_seo_app.shared.llm_client as llm_client
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "dummy-anth")
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "dummy-ds")
+    monkeypatch.setattr(llm_client, "_log_langfuse_event", lambda *a, **kw: None)
+
+    sleep_calls: list[float] = []
+    monkeypatch.setattr(opt.time, "sleep", lambda sec: sleep_calls.append(float(sec)))
+
+    judge_payload = {
+        "judge_factual_grounding": 0.88,
+        "judge_cross_section_consistency": 0.86,
+        "judge_positioning_clarity": 0.84,
+        "judge_buyer_persuasion": 0.82,
+        "judge_human_editorial_quality": 0.85,
+        "rationale": "Grounded and clear.",
+    }
+
+    # 1) Billing HTTP 400 -> NEVER retried on Claude; falls back once to deepseek-chat; same_vendor_fallback=True
+    anth_calls_400: list[str] = []
+    ds_calls_400: list[str] = []
+
+    def _anth_400(model_id: str, system: str, prompt: str, *, timeout_s: int) -> str:
+        anth_calls_400.append(model_id)
+        raise urllib.error.HTTPError(
+            "https://api.anthropic.com/v1/messages",
+            400,
+            "Bad Request",
+            {},
+            io.BytesIO(b'{"type":"error","error":{"type":"invalid_request_error","message":"credit balance is too low"}}'),
+        )
+
+    def _ds_fallback(model_id: str, system: str, prompt: str, *, json_mode: bool, timeout_s: int) -> str:
+        ds_calls_400.append(model_id)
+        return json.dumps(judge_payload)
+
+    monkeypatch.setattr(llm_client, "_call_anthropic", _anth_400)
+    monkeypatch.setattr(llm_client, "_call_deepseek", _ds_fallback)
+
+    res_400 = opt.run_tier3_judge("L4-902", "## Section\n\nBody.", {"main_keyword": "test"}, "deepseek-chat")
+    assert anth_calls_400 == ["claude-sonnet-5-6"]  # zero retries on billing 400
+    assert ds_calls_400 == ["deepseek-chat"]
+    assert sleep_calls == []
+    assert res_400["judge_model"] == "deepseek-chat"
+    assert res_400["same_vendor_fallback"] is True
+
+    # 2) Transient HTTP 529 then HTTP 429 -> retried with backoff; succeeds on 3rd attempt with claude-sonnet-5-6
+    anth_calls_retry: list[str] = []
+    ds_calls_retry: list[str] = []
+
+    def _anth_529_429_then_ok(model_id: str, system: str, prompt: str, *, timeout_s: int) -> str:
+        anth_calls_retry.append(model_id)
+        if len(anth_calls_retry) == 1:
+            raise urllib.error.HTTPError("https://api.anthropic.com/v1/messages", 529, "Overloaded", {}, io.BytesIO(b"overloaded"))
+        if len(anth_calls_retry) == 2:
+            raise urllib.error.HTTPError("https://api.anthropic.com/v1/messages", 429, "Rate Limited", {}, io.BytesIO(b"rate limit"))
+        return json.dumps(judge_payload)
+
+    def _ds_should_not_run(*args: Any, **kwargs: Any) -> str:
+        ds_calls_retry.append("called")
+        return json.dumps(judge_payload)
+
+    monkeypatch.setattr(llm_client, "_call_anthropic", _anth_529_429_then_ok)
+    monkeypatch.setattr(llm_client, "_call_deepseek", _ds_should_not_run)
+
+    res_retry = opt.run_tier3_judge("L4-911", {"summary": "ok"}, {"main_keyword": "test"}, "deepseek-reasoner")
+    assert anth_calls_retry == ["claude-sonnet-5-6", "claude-sonnet-5-6", "claude-sonnet-5-6"]
+    assert ds_calls_retry == []
+    assert sleep_calls == [1.0, 2.0]
+    assert res_retry["judge_model"] == "claude-sonnet-5-6"
+    assert res_retry["same_vendor_fallback"] is False
+
+    # 3) Monkeypatched call_approved_llm silently returning same-vendor model -> same_vendor_fallback=True
+    monkeypatch.setattr(
+        opt,
+        "call_approved_llm",
+        lambda **kwargs: (judge_payload, "deepseek-chat"),
+    )
+    res_patched = opt.run_tier3_judge("L5-905", {"summary": "ok"}, {"main_keyword": "test"}, "deepseek-reasoner")
+    assert res_patched["judge_model"] == "deepseek-chat"
+    assert res_patched["same_vendor_fallback"] is True
+
+
+
 
 
 

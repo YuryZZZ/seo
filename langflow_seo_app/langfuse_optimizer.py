@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 import uuid
 from pathlib import Path
@@ -31,6 +32,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+import langflow_seo_app.shared.llm_client as llm_client
 from langflow_seo_app.shared.column_registry import get_active_fields_by_id
 from langflow_seo_app.shared.faq_grounder import validate_deep_faqs
 from langflow_seo_app.shared.html5_renderer import render_deliverable
@@ -39,6 +41,8 @@ from langflow_seo_app.shared.llm_client import assert_model_approved, call_appro
 from langflow_seo_app.shared.routing_policy import promote_winners_to_policy, push_prompt_to_langfuse
 from langflow_seo_app.shared.schema_2026 import validate_json_ld_graph
 from langflow_seo_app.shared.text_hygiene import check_l4_part_hygiene
+
+_DEFAULT_CALL_APPROVED_LLM = call_approved_llm
 
 GCP_PROJECT = "leadenrich-a2b9d"
 LIVE_PROOF_DIR = Path(__file__).resolve().parent / "output" / "live_proof"
@@ -734,6 +738,100 @@ def score_tier1_and_tier2(
     return t1, t2, issues
 
 
+_TRANSIENT_JUDGE_HTTP_CODES: frozenset[int] = frozenset({429, 500, 502, 503, 504, 529})
+_JUDGE_RETRY_BACKOFFS_S: tuple[float, ...] = (1.0, 2.0)
+
+
+def _vendor_family(model_id: str) -> str:
+    """Return normalized vendor family ('claude', 'deepseek', etc.) for a model ID."""
+    m = str(model_id or "").strip().lower()
+    if m.startswith("claude"):
+        return "claude"
+    if m.startswith("deepseek"):
+        return "deepseek"
+    return m.split("-", 1)[0] if m else ""
+
+
+def _is_transient_judge_error(exc: Exception) -> bool:
+    """Return True for transient HTTP/network/timeout errors (never retry billing/auth 4xx)."""
+    if isinstance(exc, urllib.error.HTTPError):
+        return int(getattr(exc, "code", 0) or 0) in _TRANSIENT_JUDGE_HTTP_CODES
+    return isinstance(exc, (urllib.error.URLError, TimeoutError))
+
+
+def _call_judge_with_retry(
+    *,
+    system: str,
+    prompt: str,
+    judge_model: str,
+    fallback_model: str,
+    trace_name: str,
+) -> tuple[dict[str, Any], str]:
+    """Invoke Tier-3 judge with bounded transient retries before falling back."""
+    use_direct_anthropic = (
+        call_approved_llm is _DEFAULT_CALL_APPROVED_LLM
+        and judge_model.startswith("claude")
+        and bool(os.getenv("ANTHROPIC_API_KEY", "").strip())
+    )
+    max_attempts = 1 + len(_JUDGE_RETRY_BACKOFFS_S)
+    cur_prompt = prompt
+    last_exc: Exception | None = None
+
+    for attempt in range(max_attempts):
+        t0 = time.perf_counter()
+        try:
+            if use_direct_anthropic:
+                raw = llm_client._call_anthropic(judge_model, system, cur_prompt, timeout_s=240)
+                parsed = llm_client._extract_json_block(raw)
+                used = judge_model
+                llm_client._log_langfuse_event(trace_name, judge_model, (time.perf_counter() - t0) * 1000.0, "ok")
+            else:
+                parsed, used = call_approved_llm(
+                    system=system,
+                    prompt=cur_prompt,
+                    model_id=judge_model,
+                    fallback_model=fallback_model,
+                    expect_json=True,
+                    trace_name=trace_name,
+                )
+            if not isinstance(parsed, dict):
+                raise ValueError(f"Expected JSON object from Tier-3 judge, got {type(parsed).__name__}")
+            return parsed, used
+        except (json.JSONDecodeError, ValueError) as exc:
+            last_exc = exc
+            if use_direct_anthropic:
+                llm_client._log_langfuse_event(trace_name, judge_model, (time.perf_counter() - t0) * 1000.0, f"retry_json_{attempt}")
+            if attempt < max_attempts - 1:
+                cur_prompt = (
+                    f"{prompt}\n\nPREVIOUS ATTEMPT RETURNED INVALID OR TRUNCATED JSON ({exc}). "
+                    "Return ONE compact, complete, syntactically valid JSON object with all braces closed."
+                )
+                continue
+            break
+        except Exception as exc:
+            last_exc = exc
+            if use_direct_anthropic:
+                llm_client._log_langfuse_event(trace_name, judge_model, (time.perf_counter() - t0) * 1000.0, f"retry_{attempt}")
+            if _is_transient_judge_error(exc) and attempt < max_attempts - 1:
+                time.sleep(_JUDGE_RETRY_BACKOFFS_S[attempt])
+                continue
+            break
+
+    if fallback_model and fallback_model != judge_model:
+        parsed, used = call_approved_llm(
+            system=system,
+            prompt=prompt,
+            model_id=fallback_model,
+            fallback_model=fallback_model,
+            expect_json=True,
+            trace_name=trace_name,
+        )
+        if not isinstance(parsed, dict):
+            raise ValueError(f"Expected JSON object from Tier-3 judge fallback, got {type(parsed).__name__}")
+        return parsed, used
+    raise RuntimeError(f"Tier-3 judge failed for {trace_name} ({judge_model}): {last_exc}")
+
+
 def pick_judge_model(candidate_model: str) -> tuple[str, bool]:
     """Select an independent cross-vendor approved judge model."""
     cand = assert_model_approved(candidate_model).lower()
@@ -757,7 +855,7 @@ def run_tier3_judge(
     judge_model_override: str = "",
 ) -> dict[str, Any]:
     """Run blind rubric LLM-as-a-Judge returning 0..1 dimension scores."""
-    judge_model, same_vendor = (
+    judge_model, _ = (
         (assert_model_approved(judge_model_override), False)
         if judge_model_override
         else pick_judge_model(candidate_model)
@@ -779,12 +877,12 @@ def run_tier3_judge(
         f"BRIEF:\n{json.dumps(brief, ensure_ascii=False)}\n\n"
         f"CANDIDATE OUTPUT:\n{cand_text}"
     )
-    parsed, used = call_approved_llm(
+    fallback_model = "deepseek-chat" if judge_model.startswith("claude") else "claude-sonnet-5-6"
+    parsed, used = _call_judge_with_retry(
         system=sys_msg,
         prompt=prompt,
-        model_id=judge_model,
-        fallback_model="deepseek-chat" if judge_model.startswith("claude") else "claude-sonnet-5-6",
-        expect_json=True,
+        judge_model=judge_model,
+        fallback_model=fallback_model,
         trace_name=f"langfuse.judge.{field_id}",
     )
     dims = (
@@ -795,9 +893,12 @@ def run_tier3_judge(
         "judge_human_editorial_quality",
     )
     scores = {d: round(max(0.0, min(1.0, float(parsed.get(d, 0.0)))), 4) for d in dims}
+    cand_vendor = _vendor_family(candidate_model)
+    used_vendor = _vendor_family(used)
+    actual_same_vendor = bool(cand_vendor and used_vendor and cand_vendor == used_vendor)
     return {
         "judge_model": used,
-        "same_vendor_fallback": same_vendor,
+        "same_vendor_fallback": actual_same_vendor,
         "scores": scores,
         "rationale": str(parsed.get("rationale") or ""),
     }
