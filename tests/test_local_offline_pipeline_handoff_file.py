@@ -22,8 +22,10 @@ import copy
 import hashlib
 import json
 import os
+import struct
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -461,3 +463,386 @@ def test_real_silo_app_imported_loft_conversion_leeds_runs_cleanly_readonly(tmp_
     # Prove source file in silo-app/imported/ was strictly read-only
     after_sha256 = hashlib.sha256(REAL_HANDOFF_EXAMPLE.read_bytes()).hexdigest()
     assert after_sha256 == before_sha256
+
+
+def _load_pipeline_module() -> Any:
+    scripts_dir = str(REPO_ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import local_run_offline_pipeline as pipeline_mod  # noqa: E402
+
+    return pipeline_mod
+
+
+def _write_handoff_zip(
+    zip_path: Path,
+    entries: dict[str, bytes | str],
+) -> Path:
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for name, data in entries.items():
+            raw = data.encode("utf-8") if isinstance(data, str) else data
+            zf.writestr(name, raw)
+    return zip_path
+
+
+def test_handoff_zip_default_first_page_via_content_map_runs_all_stages(tmp_path: Path) -> None:
+    jct_payload = _make_valid_handoff_payload(
+        keyword="jct payment notice",
+        own_domain="costs-contracts.example.invalid",
+        first_party_evidence=[],
+    )
+    jct_payload["_meta"]["map_page"] = "jct-payment-notice"
+    other_payload = _make_valid_handoff_payload(
+        keyword="aaa earlier alpha keyword",
+        own_domain="costs-contracts.example.invalid",
+        first_party_evidence=[],
+    )
+    other_payload["_meta"]["map_page"] = "aaa-other"
+
+    content_map = {
+        "site_domain": "costs-contracts.example.invalid",
+        "country": "gb",
+        "pages": [
+            {"page_id": "jct-payment-notice", "file": "page-jct-payment-notice.json"},
+            {"page_id": "aaa-other", "file": "page-aaa-other.json"},
+        ],
+    }
+    jct_bytes = json.dumps(jct_payload, indent=2, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    other_bytes = json.dumps(other_payload, indent=2, ensure_ascii=False, allow_nan=False).encode("utf-8")
+
+    zip_path = _write_handoff_zip(
+        tmp_path / "handoff-bundle.zip",
+        {
+            "content_map.json": json.dumps(content_map, indent=2, allow_nan=False),
+            "page-aaa-other.json": other_bytes,
+            "page-jct-payment-notice.json": jct_bytes,
+        },
+    )
+    expected_zip_sha256 = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+    expected_member_sha256 = hashlib.sha256(jct_bytes).hexdigest()
+    out_dir = tmp_path / "pipeline_zip_default"
+
+    proc = _run_cli(
+        "--handoff-zip",
+        str(zip_path),
+        "--output-dir",
+        str(out_dir),
+        "--no-doctor",
+        "--json",
+    )
+    assert proc.returncode == 0, f"CLI failed (rc={proc.returncode}):\nSTDOUT: {proc.stdout}\nSTDERR: {proc.stderr}"
+
+    report = _strict_loads(proc.stdout)
+    assert report["ok"] is True
+    assert report["status"] == "ok"
+    assert report["zero_gcp"] is True
+    assert report["zero_network"] is True
+    assert report["zero_paid_apis"] is True
+    assert report["keyword"] == "jct payment notice"
+    assert report["own_domain"] == "costs-contracts.example.invalid"
+
+    s1 = report["stages"]["stage1_search_silo_brief"]
+    assert s1["ok"] is True
+    assert s1["mode"] == "handoff_zip"
+    assert s1["handoff_zip"] == str(zip_path.resolve())
+    assert s1["handoff_zip_sha256"] == expected_zip_sha256
+    assert s1["handoff_zip_member"] == "page-jct-payment-notice.json"
+    assert s1["handoff_sha256"] == expected_member_sha256
+
+    hs = report["handoff_source"]
+    assert hs["handoff_zip"] == str(zip_path.resolve())
+    assert hs["handoff_zip_sha256"] == expected_zip_sha256
+    assert hs["handoff_zip_member"] == "page-jct-payment-notice.json"
+    assert hs["filename"] == "page-jct-payment-notice.json"
+    assert hs["sha256"] == expected_member_sha256
+    assert hs["first_party_evidence_count"] == 0
+
+    handoff_case = _strict_loads(Path(s1["handoff_case_path"]).read_text(encoding="utf-8"))
+    brief_data = _strict_loads(Path(s1["brief_path"]).read_text(encoding="utf-8"))
+    assert handoff_case["user_input"]["first_party_evidence"] == []
+    assert handoff_case["research_brief"] == jct_payload["research_brief"]
+    assert brief_data == jct_payload["research_brief"]
+    assert not (out_dir / "stage2_waterfall" / "resolved_first_party_evidence.json").exists()
+    assert report["stages"]["stage3_quality_and_audit"]["evidence_gate"]["evidence_items_used"] == 0
+
+    s4 = report["stages"]["stage4_handoff_bundle"]
+    assert s4["ok"] is True
+    assert s4["verify_ok"] is True
+    assert s4["failed_count"] == 0
+    manifest = _assert_bundle_sha256_valid(Path(s4["bundle_dir"]))
+    assert any(a["relative_path"].endswith("handoff_case.json") for a in manifest["artifacts"])
+
+
+def test_handoff_zip_fallback_without_content_map_and_id_key_variants(tmp_path: Path) -> None:
+    pipeline_mod = _load_pipeline_module()
+
+    alpha_payload = _make_valid_handoff_payload(keyword="alpha commercial roofing")
+    beta_payload = _make_valid_handoff_payload(keyword="beta flat roof repair")
+    nested_payload = _make_valid_handoff_payload(keyword="nested should be ignored")
+
+    # 1. No content_map.json -> picks lexicographically first top-level page-*.json (ignores nested/)
+    no_cmap_zip = _write_handoff_zip(
+        tmp_path / "no_cmap.zip",
+        {
+            "nested/page-000.json": json.dumps(nested_payload, allow_nan=False),
+            "page-beta.json": json.dumps(beta_payload, allow_nan=False),
+            "page-alpha.json": json.dumps(alpha_payload, allow_nan=False),
+        },
+    )
+    _, _, member_name, _, loaded_payload = pipeline_mod._load_and_validate_handoff_zip(no_cmap_zip)
+    assert member_name == "page-alpha.json"
+    assert loaded_payload["research_brief"]["keyword"] == "alpha commercial roofing"
+
+    # 2. content_map.json using `id` or `map_page`
+    for key_name in ("id", "map_page"):
+        cmap_zip = _write_handoff_zip(
+            tmp_path / f"cmap_{key_name}.zip",
+            {
+                "content_map.json": json.dumps({"pages": [{key_name: "beta"}]}, allow_nan=False),
+                "page-alpha.json": json.dumps(alpha_payload, allow_nan=False),
+                "page-beta.json": json.dumps(beta_payload, allow_nan=False),
+            },
+        )
+        _, _, selected_member, _, selected_payload = pipeline_mod._load_and_validate_handoff_zip(cmap_zip)
+        assert selected_member == "page-beta.json"
+        assert selected_payload["research_brief"]["keyword"] == "beta flat roof repair"
+
+
+def test_handoff_zip_explicit_page_id_slug_and_filename_runs_all_stages(tmp_path: Path) -> None:
+    pipeline_mod = _load_pipeline_module()
+
+    first_payload = _make_valid_handoff_payload(keyword="first default page")
+    jct_payload = _make_valid_handoff_payload(
+        keyword="jct payment notice",
+        own_domain="contracts.example.invalid",
+        first_party_evidence=[],
+    )
+    jct_payload["_meta"]["map_page"] = "jct-payment-notice"
+
+    zip_path = _write_handoff_zip(
+        tmp_path / "multi_page.zip",
+        {
+            "content_map.json": json.dumps({"pages": [{"page_id": "first-default"}]}, allow_nan=False),
+            "page-first-default.json": json.dumps(first_payload, allow_nan=False),
+            "page-jct-payment-notice.json": json.dumps(jct_payload, allow_nan=False),
+        },
+    )
+
+    # Full 4-stage CLI run with bare slug `--handoff-page-id jct-payment-notice`
+    out_slug = tmp_path / "out_slug"
+    proc_slug = _run_cli(
+        "--handoff-zip",
+        str(zip_path),
+        "--handoff-page-id",
+        "jct-payment-notice",
+        "--output-dir",
+        str(out_slug),
+        "--no-doctor",
+        "--json",
+    )
+    assert proc_slug.returncode == 0, f"CLI failed:\nSTDOUT: {proc_slug.stdout}\nSTDERR: {proc_slug.stderr}"
+    report_slug = _strict_loads(proc_slug.stdout)
+    assert report_slug["keyword"] == "jct payment notice"
+    s1_slug = report_slug["stages"]["stage1_search_silo_brief"]
+    assert s1_slug["handoff_zip_member"] == "page-jct-payment-notice.json"
+    assert report_slug["stages"]["stage4_handoff_bundle"]["verify_ok"] is True
+    _assert_bundle_sha256_valid(Path(report_slug["stages"]["stage4_handoff_bundle"]["bundle_dir"]))
+
+    handoff_case = _strict_loads(Path(s1_slug["handoff_case_path"]).read_text(encoding="utf-8"))
+    assert handoff_case["user_input"]["first_party_evidence"] == []
+    assert handoff_case["research_brief"] == jct_payload["research_brief"]
+
+    # Normalized filename form `page-jct-payment-notice.json`
+    out_fname = tmp_path / "out_fname"
+    report_fname = pipeline_mod.run_offline_pipeline(
+        handoff_zip=zip_path,
+        handoff_page_id="page-jct-payment-notice.json",
+        output_dir=out_fname,
+        include_doctor=False,
+    )
+    assert report_fname["ok"] is True
+    assert report_fname["keyword"] == "jct payment notice"
+    assert report_fname["stages"]["stage1_search_silo_brief"]["handoff_zip_member"] == "page-jct-payment-notice.json"
+    assert report_fname["stages"]["stage4_handoff_bundle"]["verify_ok"] is True
+
+
+def test_handoff_zip_rejects_invalid_and_unsafe_inputs_with_exit_2(tmp_path: Path) -> None:
+    pipeline_mod = _load_pipeline_module()
+    valid_payload = _make_valid_handoff_payload(keyword="valid zip keyword")
+    valid_bytes = json.dumps(valid_payload, allow_nan=False).encode("utf-8")
+
+    good_zip = _write_handoff_zip(
+        tmp_path / "good.zip",
+        {"page-valid.json": valid_bytes},
+    )
+    good_json = tmp_path / "good.json"
+    good_json.write_bytes(valid_bytes)
+
+    # 1. Mutual exclusion: both --handoff-file and --handoff-zip
+    proc_both = _run_cli(
+        "--handoff-file",
+        str(good_json),
+        "--handoff-zip",
+        str(good_zip),
+        "--output-dir",
+        str(tmp_path / "out_both"),
+        "--json",
+    )
+    assert proc_both.returncode == 2
+    assert _strict_loads(proc_both.stdout)["ok"] is False
+
+    # 2. --handoff-page-id without --handoff-zip
+    proc_orphan_pid = _run_cli(
+        "--keyword",
+        "some keyword",
+        "--handoff-page-id",
+        "valid",
+        "--output-dir",
+        str(tmp_path / "out_orphan_pid"),
+        "--json",
+    )
+    assert proc_orphan_pid.returncode == 2
+    assert _strict_loads(proc_orphan_pid.stdout)["ok"] is False
+
+    # 3. Missing page_id inside archive
+    proc_missing_pid = _run_cli(
+        "--handoff-zip",
+        str(good_zip),
+        "--handoff-page-id",
+        "does-not-exist",
+        "--output-dir",
+        str(tmp_path / "out_missing_pid"),
+        "--json",
+    )
+    assert proc_missing_pid.returncode == 2
+
+    # 4. Corrupt ZIP
+    corrupt_zip = tmp_path / "corrupt.zip"
+    corrupt_zip.write_bytes(b"not a valid zip archive at all")
+    proc_corrupt = _run_cli(
+        "--handoff-zip",
+        str(corrupt_zip),
+        "--output-dir",
+        str(tmp_path / "out_corrupt"),
+        "--json",
+    )
+    assert proc_corrupt.returncode == 2
+
+    # 5. ZipSlip ../evil.json inside ZIP
+    zipslip_zip = _write_handoff_zip(
+        tmp_path / "zipslip.zip",
+        {
+            "page-valid.json": valid_bytes,
+            "../evil.json": b"{}",
+        },
+    )
+    proc_zipslip = _run_cli(
+        "--handoff-zip",
+        str(zipslip_zip),
+        "--output-dir",
+        str(tmp_path / "out_zipslip"),
+        "--json",
+    )
+    assert proc_zipslip.returncode == 2
+
+    # 6. NaN JSON inside ZIP page-*.json
+    nan_page_bytes = valid_bytes.replace(b"1420.0", b"NaN")
+    nan_zip = _write_handoff_zip(
+        tmp_path / "nan_page.zip",
+        {"page-valid.json": nan_page_bytes},
+    )
+    proc_nan = _run_cli(
+        "--handoff-zip",
+        str(nan_zip),
+        "--output-dir",
+        str(tmp_path / "out_nan"),
+        "--json",
+    )
+    assert proc_nan.returncode == 2
+
+    # 7. Additional security & validation checks (in-process unit assertions)
+    # 7a. Invalid --handoff-page-id formats
+    for bad_pid in (
+        "",
+        "has space",
+        "a/b",
+        "a\\b",
+        "../evil",
+        "page-.json",
+        "x\x00y",
+        "a" * 121,
+    ):
+        with pytest.raises(pipeline_mod.PipelineInputError):
+            pipeline_mod._load_and_validate_handoff_zip(good_zip, handoff_page_id=bad_pid)
+
+    # 7b. NaN inside content_map.json
+    nan_cmap_zip = _write_handoff_zip(
+        tmp_path / "nan_cmap.zip",
+        {
+            "content_map.json": '{"pages": [{"page_id": "valid"}], "score": NaN}',
+            "page-valid.json": valid_bytes,
+        },
+    )
+    with pytest.raises(pipeline_mod.PipelineInputError):
+        pipeline_mod._load_and_validate_handoff_zip(nan_cmap_zip)
+
+    # 7c. No page-*.json in ZIP
+    no_pages_zip = _write_handoff_zip(
+        tmp_path / "no_pages.zip",
+        {"content_map.json": '{"pages": []}'},
+    )
+    with pytest.raises(pipeline_mod.PipelineInputError):
+        pipeline_mod._load_and_validate_handoff_zip(no_pages_zip)
+
+    # 7d. Unsafe member names: leading /, backslash, drive letter
+    for unsafe_name in ("/page-valid.json", "dir\\page-valid.json", "C:page-valid.json"):
+        unsafe_zip = _write_handoff_zip(
+            tmp_path / f"unsafe_{abs(hash(unsafe_name))}.zip",
+            {unsafe_name: valid_bytes},
+        )
+        with pytest.raises(pipeline_mod.PipelineInputError):
+            pipeline_mod._load_and_validate_handoff_zip(unsafe_zip)
+
+    # 7e. Encrypted member (flag_bits & 0x1)
+    enc_zip = tmp_path / "encrypted.zip"
+    with zipfile.ZipFile(enc_zip, "w") as zf:
+        zf.writestr("page-valid.json", valid_bytes)
+    raw_enc = bytearray(enc_zip.read_bytes())
+    # Patch general purpose bit flag in both local header and central directory? Simpler: check flag_bits via ZipInfo?
+    # Build an explicit symlink ZipInfo first, and check flag_bits via ZipInfo.
+    sym_zip = tmp_path / "symlink.zip"
+    with zipfile.ZipFile(sym_zip, "w") as zf:
+        sym_info = zipfile.ZipInfo("page-valid.json")
+        sym_info.external_attr = (0o120777 << 16)
+        zf.writestr(sym_info, valid_bytes)
+    with pytest.raises(pipeline_mod.PipelineInputError):
+        pipeline_mod._load_and_validate_handoff_zip(sym_zip)
+
+    # Patch general-purpose bit 0 (encrypted) in central directory header (PK\x01\x02 + 8 -> flag_bits uint16)
+    cd_idx = raw_enc.index(b"PK\x01\x02")
+    flags = struct.unpack_from("<H", raw_enc, cd_idx + 8)[0]
+    struct.pack_into("<H", raw_enc, cd_idx + 8, flags | 0x1)
+    enc_zip.write_bytes(bytes(raw_enc))
+    with pytest.raises(pipeline_mod.PipelineInputError):
+        pipeline_mod._load_and_validate_handoff_zip(enc_zip)
+
+    # 7f. Too many members (> 5000)
+    many_zip = tmp_path / "too_many.zip"
+    with zipfile.ZipFile(many_zip, "w", compression=zipfile.ZIP_STORED) as zf:
+        for idx in range(5001):
+            zf.writestr(f"e-{idx}.txt", b"")
+    with pytest.raises(pipeline_mod.PipelineInputError):
+        pipeline_mod._load_and_validate_handoff_zip(many_zip)
+
+    # 7g. Member exceeding 16 MiB (both honest header and spoofed file_size header)
+    big_len = 16 * 1024 * 1024 + 64
+    big_bytes = b" " * big_len
+    big_zip = _write_handoff_zip(tmp_path / "too_big.zip", {"page-valid.json": big_bytes})
+    with pytest.raises(pipeline_mod.PipelineInputError):
+        pipeline_mod._load_and_validate_handoff_zip(big_zip)
+
+    spoofed_zip = tmp_path / "spoofed_big.zip"
+    raw_big = big_zip.read_bytes().replace(struct.pack("<I", big_len), struct.pack("<I", 10))
+    spoofed_zip.write_bytes(raw_big)
+    with pytest.raises(pipeline_mod.PipelineInputError):
+        pipeline_mod._load_and_validate_handoff_zip(spoofed_zip)

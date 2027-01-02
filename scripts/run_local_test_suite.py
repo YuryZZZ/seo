@@ -351,6 +351,7 @@ def build_steps(
                 "tests/test_validate_costs_contracts_outputs.py",
                 "tests/test_seo_cli_and_cost_contracts_hardening.py",
                 "tests/test_prepare_shards_urlsplit.py",
+                "tests/test_validate_cloud_search_silo.py",
                 "-q",
             ),
             cwd=repo_root,

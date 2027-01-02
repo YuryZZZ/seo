@@ -34,6 +34,8 @@ import sys
 import time
 from typing import Any, Sequence
 from urllib.parse import urlparse
+import zipfile
+import zlib
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS_DIR = Path(__file__).resolve().parent
@@ -76,6 +78,10 @@ _ALLOWED_ARCHETYPES: tuple[str, ...] = (
     "technical_deep_dive",
 )
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
+_DRIVE_PREFIX_RE = re.compile(r"^[A-Za-z]:")
+MAX_HANDOFF_ZIP_MEMBERS = 5000
+MAX_HANDOFF_ZIP_MEMBER_BYTES = 16 * 1024 * 1024
+_HANDOFF_PAGE_ID_MAX_LEN = 120
 
 
 class PipelineInputError(ValueError):
@@ -331,6 +337,43 @@ def _extract_raw_brief_metadata(raw_brief: str) -> dict[str, str]:
     }
 
 
+def _validate_handoff_json_bytes(
+    raw_bytes: bytes,
+    *,
+    source_label: str,
+) -> tuple[str, dict[str, Any]]:
+    """Validate strict RFC-8259 HANDOFF JSON payload bytes and return (sha256, payload)."""
+    try:
+        raw_text = raw_bytes.decode("utf-8")
+        payload = json.loads(raw_text, parse_constant=_reject_non_finite_constant)
+    except (UnicodeDecodeError, ValueError, RecursionError) as exc:
+        raise PipelineInputError(f"Invalid or non-finite JSON in {source_label}: {exc}") from exc
+
+    if not isinstance(payload, dict):
+        raise PipelineInputError(f"{source_label} must contain a JSON object.")
+
+    user_input = payload.get("user_input")
+    if not isinstance(user_input, dict):
+        raise PipelineInputError(f"{source_label} missing valid 'user_input' object.")
+    raw_brief = user_input.get("raw_brief")
+    if not isinstance(raw_brief, str) or not raw_brief.strip() or "\x00" in raw_brief:
+        raise PipelineInputError(f"{source_label} user_input.raw_brief must be a non-empty string.")
+    first_party_evidence = user_input.get("first_party_evidence")
+    if not isinstance(first_party_evidence, list):
+        raise PipelineInputError(f"{source_label} user_input.first_party_evidence must be a list.")
+
+    research_brief = payload.get("research_brief")
+    if not isinstance(research_brief, dict):
+        raise PipelineInputError(f"{source_label} missing valid 'research_brief' object.")
+    _validate_keyword(
+        research_brief.get("keyword", ""),
+        label=f"{source_label} research_brief.keyword",
+    )
+
+    handoff_sha256 = hashlib.sha256(raw_bytes).hexdigest()
+    return handoff_sha256, payload
+
+
 def _load_and_validate_handoff_file(
     handoff_file: str | Path,
 ) -> tuple[Path, str, dict[str, Any]]:
@@ -338,34 +381,229 @@ def _load_and_validate_handoff_file(
     validated_path = _validate_path_arg(handoff_file, "--handoff-file", must_exist_file=True)
     try:
         raw_bytes = validated_path.read_bytes()
-        raw_text = raw_bytes.decode("utf-8")
-        payload = json.loads(raw_text, parse_constant=_reject_non_finite_constant)
-    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as exc:
-        raise PipelineInputError(f"Invalid or non-finite JSON in --handoff-file: {exc}") from exc
+    except OSError as exc:
+        raise PipelineInputError(f"Unable to read --handoff-file: {exc}") from exc
+    handoff_sha256, payload = _validate_handoff_json_bytes(
+        raw_bytes,
+        source_label="--handoff-file",
+    )
+    return validated_path, handoff_sha256, payload
 
-    if not isinstance(payload, dict):
-        raise PipelineInputError("--handoff-file must contain a JSON object.")
 
-    user_input = payload.get("user_input")
-    if not isinstance(user_input, dict):
-        raise PipelineInputError("--handoff-file missing valid 'user_input' object.")
-    raw_brief = user_input.get("raw_brief")
-    if not isinstance(raw_brief, str) or not raw_brief.strip() or "\x00" in raw_brief:
-        raise PipelineInputError("--handoff-file user_input.raw_brief must be a non-empty string.")
-    first_party_evidence = user_input.get("first_party_evidence")
-    if not isinstance(first_party_evidence, list):
-        raise PipelineInputError("--handoff-file user_input.first_party_evidence must be a list.")
+def _normalize_handoff_page_id(
+    raw_page_id: str,
+    *,
+    label: str = "--handoff-page-id",
+) -> str:
+    """Validate and normalize a page selector (`<slug>` or `page-<slug>.json`) to `page-<slug>.json`."""
+    if not isinstance(raw_page_id, str) or not raw_page_id:
+        raise PipelineInputError(f"{label} must be a non-empty string.")
+    if "\x00" in raw_page_id or _has_control_or_null(raw_page_id):
+        raise PipelineInputError(f"{label} contains forbidden null or control characters.")
+    if any(ch.isspace() for ch in raw_page_id):
+        raise PipelineInputError(f"{label} must not contain whitespace.")
+    if "/" in raw_page_id or "\\" in raw_page_id or ".." in raw_page_id:
+        raise PipelineInputError(f"{label} contains forbidden path separators or traversal ('..').")
+    if len(raw_page_id) > _HANDOFF_PAGE_ID_MAX_LEN:
+        raise PipelineInputError(
+            f"{label} exceeds maximum length of {_HANDOFF_PAGE_ID_MAX_LEN} characters."
+        )
 
-    research_brief = payload.get("research_brief")
-    if not isinstance(research_brief, dict):
-        raise PipelineInputError("--handoff-file missing valid 'research_brief' object.")
-    _validate_keyword(
-        research_brief.get("keyword", ""),
-        label="--handoff-file research_brief.keyword",
+    if raw_page_id.startswith("page-") and raw_page_id.endswith(".json"):
+        slug = raw_page_id[len("page-") : -len(".json")]
+    else:
+        slug = raw_page_id
+
+    if not slug or slug == ".":
+        raise PipelineInputError(f"{label} must specify a valid page slug.")
+    return f"page-{slug}.json"
+
+
+def _validate_zip_member_name(name: str) -> None:
+    if not isinstance(name, str) or not name:
+        raise PipelineInputError("--handoff-zip contains an empty member filename.")
+    if "\x00" in name or _has_control_or_null(name):
+        raise PipelineInputError(
+            f"--handoff-zip member {name!r} contains forbidden null or control characters."
+        )
+    if "\\" in name or name.startswith("/"):
+        raise PipelineInputError(
+            f"--handoff-zip member {name!r} contains forbidden path separator or leading '/'."
+        )
+    if _DRIVE_PREFIX_RE.match(name) or PureWindowsPath(name).drive:
+        raise PipelineInputError(
+            f"--handoff-zip member {name!r} contains forbidden drive prefix."
+        )
+    if _has_traversal_segment(name):
+        raise PipelineInputError(
+            f"--handoff-zip member {name!r} contains forbidden path traversal segment ('..')."
+        )
+
+
+def _read_zip_member_bounded(zf: zipfile.ZipFile, info: zipfile.ZipInfo) -> bytes:
+    if info.is_dir():
+        raise PipelineInputError(f"--handoff-zip member is a directory: {info.filename!r}")
+    if info.file_size > MAX_HANDOFF_ZIP_MEMBER_BYTES:
+        raise PipelineInputError(
+            f"--handoff-zip member {info.filename!r} exceeds maximum uncompressed size of "
+            f"{MAX_HANDOFF_ZIP_MEMBER_BYTES} bytes."
+        )
+    chunks: list[bytes] = []
+    total = 0
+    try:
+        with zf.open(info, "r") as member_fh:
+            while True:
+                chunk = member_fh.read(65536)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > MAX_HANDOFF_ZIP_MEMBER_BYTES:
+                    raise PipelineInputError(
+                        f"--handoff-zip member {info.filename!r} exceeds maximum uncompressed size of "
+                        f"{MAX_HANDOFF_ZIP_MEMBER_BYTES} bytes."
+                    )
+                chunks.append(chunk)
+    except PipelineInputError:
+        raise
+    except (
+        zipfile.BadZipFile,
+        zipfile.LargeZipFile,
+        OSError,
+        EOFError,
+        NotImplementedError,
+        RuntimeError,
+        ValueError,
+        zlib.error,
+    ) as exc:
+        raise PipelineInputError(
+            f"Corrupt or unreadable member {info.filename!r} in --handoff-zip: {exc}"
+        ) from exc
+    return b"".join(chunks)
+
+
+def _load_and_validate_handoff_zip(
+    handoff_zip: str | Path,
+    *,
+    handoff_page_id: str | None = None,
+) -> tuple[Path, str, str, str, dict[str, Any]]:
+    """Safely inspect `--handoff-zip`, select target `page-*.json`, and validate HANDOFF JSON."""
+    validated_zip_path = _validate_path_arg(handoff_zip, "--handoff-zip", must_exist_file=True)
+    normalized_target_name = (
+        _normalize_handoff_page_id(handoff_page_id) if handoff_page_id is not None else None
     )
 
-    handoff_sha256 = hashlib.sha256(raw_bytes).hexdigest()
-    return validated_path, handoff_sha256, payload
+    hasher = hashlib.sha256()
+    try:
+        with validated_zip_path.open("rb") as fh:
+            while True:
+                chunk = fh.read(65536)
+                if not chunk:
+                    break
+                hasher.update(chunk)
+    except OSError as exc:
+        raise PipelineInputError(f"Unable to read --handoff-zip: {exc}") from exc
+    zip_sha256 = hasher.hexdigest()
+
+    try:
+        with zipfile.ZipFile(validated_zip_path, "r") as zf:
+            infos = zf.infolist()
+            if len(infos) > MAX_HANDOFF_ZIP_MEMBERS:
+                raise PipelineInputError(
+                    f"--handoff-zip exceeds maximum allowed member count ({MAX_HANDOFF_ZIP_MEMBERS})."
+                )
+
+            seen_names: set[str] = set()
+            member_by_name: dict[str, zipfile.ZipInfo] = {}
+            for info in infos:
+                name = info.filename
+                _validate_zip_member_name(name)
+                if info.flag_bits & 0x1:
+                    raise PipelineInputError(
+                        f"--handoff-zip contains encrypted member: {name!r}"
+                    )
+                if ((info.external_attr >> 16) & 0o170000) == 0o120000:
+                    raise PipelineInputError(
+                        f"--handoff-zip contains POSIX symlink member: {name!r}"
+                    )
+                if name in seen_names:
+                    raise PipelineInputError(
+                        f"--handoff-zip contains duplicate member: {name!r}"
+                    )
+                seen_names.add(name)
+                if not info.is_dir():
+                    member_by_name[name] = info
+
+            target_info: zipfile.ZipInfo | None = None
+            if normalized_target_name is not None:
+                target_info = member_by_name.get(normalized_target_name)
+                if target_info is None:
+                    raise PipelineInputError(
+                        f"Selected page {normalized_target_name!r} not found in --handoff-zip."
+                    )
+            else:
+                if "content_map.json" in member_by_name:
+                    cmap_bytes = _read_zip_member_bounded(zf, member_by_name["content_map.json"])
+                    try:
+                        cmap_payload = json.loads(
+                            cmap_bytes.decode("utf-8"),
+                            parse_constant=_reject_non_finite_constant,
+                        )
+                    except (UnicodeDecodeError, ValueError, RecursionError) as exc:
+                        raise PipelineInputError(
+                            f"Invalid or non-finite JSON in --handoff-zip content_map.json: {exc}"
+                        ) from exc
+                    if isinstance(cmap_payload, dict):
+                        pages = cmap_payload.get("pages")
+                        if isinstance(pages, list) and pages:
+                            first_page = pages[0]
+                            if isinstance(first_page, dict):
+                                raw_first_id = (
+                                    first_page.get("page_id")
+                                    or first_page.get("id")
+                                    or first_page.get("map_page")
+                                )
+                                if isinstance(raw_first_id, str) and raw_first_id.strip():
+                                    candidate_name = _normalize_handoff_page_id(
+                                        raw_first_id.strip(),
+                                        label="--handoff-zip content_map.json pages[0]",
+                                    )
+                                    target_info = member_by_name.get(candidate_name)
+
+                if target_info is None:
+                    top_level_pages = sorted(
+                        name
+                        for name in member_by_name
+                        if "/" not in name
+                        and name.startswith("page-")
+                        and name.endswith(".json")
+                        and len(name) > len("page-.json")
+                    )
+                    if not top_level_pages:
+                        raise PipelineInputError(
+                            "No top-level page-*.json member found in --handoff-zip."
+                        )
+                    target_info = member_by_name[top_level_pages[0]]
+
+            raw_page_bytes = _read_zip_member_bounded(zf, target_info)
+    except PipelineInputError:
+        raise
+    except (
+        zipfile.BadZipFile,
+        zipfile.LargeZipFile,
+        OSError,
+        EOFError,
+        NotImplementedError,
+        RuntimeError,
+        ValueError,
+        zlib.error,
+    ) as exc:
+        raise PipelineInputError(f"Invalid or corrupt ZIP archive for --handoff-zip: {exc}") from exc
+
+    handoff_sha256, payload = _validate_handoff_json_bytes(
+        raw_page_bytes,
+        source_label="--handoff-zip",
+    )
+    return validated_zip_path, zip_sha256, target_info.filename, handoff_sha256, payload
 
 
 def _run_stage1_handoff_file(
@@ -374,6 +612,11 @@ def _run_stage1_handoff_file(
     own_domain: str,
     country: str,
     stage_dir: Path,
+    mode: str = "handoff_file",
+    handoff_sha256: str | None = None,
+    handoff_zip: Path | None = None,
+    handoff_zip_sha256: str | None = None,
+    handoff_zip_member: str | None = None,
 ) -> dict[str, Any]:
     started = time.perf_counter()
     stage_dir.mkdir(parents=True, exist_ok=True)
@@ -394,10 +637,10 @@ def _run_stage1_handoff_file(
     )
 
     elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
-    return {
+    result: dict[str, Any] = {
         "stage": "search_silo_brief",
         "ok": True,
-        "mode": "handoff_file",
+        "mode": mode,
         "elapsed_ms": elapsed_ms,
         "own_domain": own_domain,
         "country": country,
@@ -406,6 +649,13 @@ def _run_stage1_handoff_file(
         "brief_filename": brief_path.name,
         "briefs_exported": 1,
     }
+    if handoff_sha256 is not None:
+        result["handoff_sha256"] = handoff_sha256
+    if handoff_zip is not None:
+        result["handoff_zip"] = str(handoff_zip)
+        result["handoff_zip_sha256"] = handoff_zip_sha256
+        result["handoff_zip_member"] = handoff_zip_member
+    return result
 
 
 def _run_stage2_waterfall_article(
@@ -638,20 +888,46 @@ def run_offline_pipeline(
     evidence_file: str | Path | None = None,
     site_files: Sequence[str | Path] = (),
     handoff_file: str | Path | None = None,
+    handoff_zip: str | Path | None = None,
+    handoff_page_id: str | None = None,
 ) -> dict[str, Any]:
     """Execute all 4 offline local pipeline stages inside `output_dir` and return a strict report."""
     started_total = time.perf_counter()
 
+    if handoff_file is not None and handoff_zip is not None:
+        raise PipelineInputError("--handoff-file and --handoff-zip are mutually exclusive.")
+    if handoff_page_id is not None and handoff_zip is None:
+        raise PipelineInputError("--handoff-page-id requires --handoff-zip.")
+
     validated_handoff_file: Path | None = None
+    validated_handoff_zip: Path | None = None
+    handoff_zip_sha256: str | None = None
+    handoff_zip_member: str | None = None
     handoff_sha256: str | None = None
     handoff_payload: dict[str, Any] | None = None
     handoff_user_input: dict[str, Any] | None = None
     handoff_research_brief: dict[str, Any] | None = None
     handoff_first_party_evidence: list[Any] = []
     brief_meta: dict[str, str] = {}
+    handoff_source_label = "--handoff-zip" if handoff_zip is not None else "--handoff-file"
 
     if handoff_file is not None:
         validated_handoff_file, handoff_sha256, handoff_payload = _load_and_validate_handoff_file(handoff_file)
+        handoff_user_input = handoff_payload["user_input"]
+        handoff_research_brief = handoff_payload["research_brief"]
+        handoff_first_party_evidence = handoff_user_input["first_party_evidence"]
+        brief_meta = _extract_raw_brief_metadata(handoff_user_input["raw_brief"])
+    elif handoff_zip is not None:
+        (
+            validated_handoff_zip,
+            handoff_zip_sha256,
+            handoff_zip_member,
+            handoff_sha256,
+            handoff_payload,
+        ) = _load_and_validate_handoff_zip(
+            handoff_zip,
+            handoff_page_id=handoff_page_id,
+        )
         handoff_user_input = handoff_payload["user_input"]
         handoff_research_brief = handoff_payload["research_brief"]
         handoff_first_party_evidence = handoff_user_input["first_party_evidence"]
@@ -662,10 +938,10 @@ def run_offline_pipeline(
     elif handoff_research_brief is not None:
         clean_keyword = _validate_keyword(
             handoff_research_brief["keyword"],
-            label="--handoff-file research_brief.keyword",
+            label=f"{handoff_source_label} research_brief.keyword",
         )
     else:
-        raise PipelineInputError("--keyword is required unless --handoff-file is provided.")
+        raise PipelineInputError("--keyword is required unless --handoff-file or --handoff-zip is provided.")
 
     out_dir = _validate_path_arg(output_dir, "--output-dir")
     if out_dir.exists() and not out_dir.is_dir():
@@ -730,21 +1006,21 @@ def run_offline_pipeline(
     if handoff_user_input is not None and handoff_user_input.get("site_url") is not None:
         raw_ui_url = handoff_user_input.get("site_url")
         if not isinstance(raw_ui_url, str):
-            raise PipelineInputError("--handoff-file user_input.site_url must be a string.")
+            raise PipelineInputError(f"{handoff_source_label} user_input.site_url must be a string.")
         if raw_ui_url.strip():
             ui_site_url, ui_site_host = _validate_url_arg(
                 raw_ui_url,
-                label="--handoff-file user_input.site_url",
+                label=f"{handoff_source_label} user_input.site_url",
             )
 
     rb_domain = ""
     if handoff_research_brief is not None and handoff_research_brief.get("own_domain") is not None:
         raw_rb_domain = handoff_research_brief.get("own_domain")
         if not isinstance(raw_rb_domain, str):
-            raise PipelineInputError("--handoff-file research_brief.own_domain must be a string.")
+            raise PipelineInputError(f"{handoff_source_label} research_brief.own_domain must be a string.")
         rb_domain = raw_rb_domain.strip().lower()
         if rb_domain and (_has_control_or_null(rb_domain) or any(ch.isspace() for ch in rb_domain)):
-            raise PipelineInputError("Invalid --handoff-file research_brief.own_domain value.")
+            raise PipelineInputError(f"Invalid {handoff_source_label} research_brief.own_domain value.")
 
     resolved_domain = (
         own_domain or rb_domain or url_host or site_url_host or ui_site_host or "example.invalid"
@@ -767,6 +1043,11 @@ def run_offline_pipeline(
             own_domain=resolved_domain,
             country=resolved_country,
             stage_dir=out_dir / "stage1_search_silo",
+            mode="handoff_zip" if validated_handoff_zip is not None else "handoff_file",
+            handoff_sha256=handoff_sha256,
+            handoff_zip=validated_handoff_zip,
+            handoff_zip_sha256=handoff_zip_sha256,
+            handoff_zip_member=handoff_zip_member,
         )
     else:
         stage1 = _run_stage1_search_silo_brief(
@@ -926,12 +1207,15 @@ def run_offline_pipeline(
             "stage4_handoff_bundle": stage4,
         },
     }
-    if validated_handoff_file is not None and handoff_payload is not None:
+    if handoff_payload is not None and (validated_handoff_file is not None or validated_handoff_zip is not None):
         meta_obj = handoff_payload.get("_meta")
         meta_dict = meta_obj if isinstance(meta_obj, dict) else {}
-        report["handoff_source"] = {
-            "handoff_file": str(validated_handoff_file),
-            "filename": validated_handoff_file.name,
+        handoff_source: dict[str, Any] = {
+            "filename": (
+                validated_handoff_file.name
+                if validated_handoff_file is not None
+                else handoff_zip_member
+            ),
             "sha256": handoff_sha256,
             "site_url": site_url_for_evidence,
             "map_page": str(meta_dict.get("map_page") or ""),
@@ -940,6 +1224,13 @@ def run_offline_pipeline(
             "synthetic": meta_dict.get("synthetic") if isinstance(meta_dict.get("synthetic"), bool) else None,
             "first_party_evidence_count": len(handoff_first_party_evidence),
         }
+        if validated_handoff_file is not None:
+            handoff_source["handoff_file"] = str(validated_handoff_file)
+        if validated_handoff_zip is not None:
+            handoff_source["handoff_zip"] = str(validated_handoff_zip)
+            handoff_source["handoff_zip_sha256"] = handoff_zip_sha256
+            handoff_source["handoff_zip_member"] = handoff_zip_member
+        report["handoff_source"] = handoff_source
 
     report_path = out_dir / REPORT_FILENAME
     report_path.write_text(
@@ -958,12 +1249,22 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--keyword",
         default=None,
-        help="Target keyword for brief + Waterfall dry-run article (required unless --handoff-file is provided).",
+        help="Target keyword for brief + Waterfall dry-run article (required unless --handoff-file or --handoff-zip is provided).",
     )
     parser.add_argument(
         "--handoff-file",
         default=None,
         help="Optional path to a Search Silo HANDOFF page-<id>.json file for offline Stages 1-4 execution.",
+    )
+    parser.add_argument(
+        "--handoff-zip",
+        default=None,
+        help="Optional path to a Search Silo handoff-bundle.zip archive for offline Stages 1-4 execution.",
+    )
+    parser.add_argument(
+        "--handoff-page-id",
+        default=None,
+        help="Optional page slug or page-<slug>.json selector inside --handoff-zip.",
     )
     parser.add_argument("--output-dir", required=True, help="Output directory for all 4 pipeline stages and handoff bundle.")
     parser.add_argument(
@@ -1041,6 +1342,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             evidence_file=args.evidence_file,
             site_files=args.site_files,
             handoff_file=args.handoff_file,
+            handoff_zip=args.handoff_zip,
+            handoff_page_id=args.handoff_page_id,
         )
     except PipelineInputError as exc:
         err = {

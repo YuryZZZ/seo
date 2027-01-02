@@ -14,6 +14,7 @@ import threading
 from typing import Any, Iterator
 from unittest.mock import patch
 import urllib.parse
+import zipfile
 
 import pytest
 
@@ -104,6 +105,40 @@ def _sample_handoff_page() -> dict[str, Any]:
     }
 
 
+def _build_sample_handoff_zip(
+    handoff_map: dict[str, Any],
+    handoff_page: dict[str, Any],
+    *,
+    include_content_map: bool = True,
+    include_pages: bool = True,
+) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        if include_content_map:
+            zf.writestr(
+                "content_map.json",
+                json.dumps(handoff_map, allow_nan=False).encode("utf-8"),
+            )
+        if include_pages:
+            for entry in handoff_map.get("pages") or []:
+                pid = str(entry.get("page_id") or "").strip()
+                if not pid:
+                    continue
+                if pid == TEST_PAGE_ID:
+                    page_payload = handoff_page
+                else:
+                    page_payload = copy.deepcopy(handoff_page)
+                    page_payload["_meta"]["map_page"] = pid
+                    page_payload["research_brief"]["keyword"] = str(
+                        entry.get("keyword") or "jct payment notice"
+                    )
+                zf.writestr(
+                    f"page-{pid}.json",
+                    json.dumps(page_payload, allow_nan=False).encode("utf-8"),
+                )
+    return buf.getvalue()
+
+
 @contextmanager
 def _stub_handoff_servers(
     *,
@@ -115,6 +150,8 @@ def _stub_handoff_servers(
     wf_gzip: bool = False,
     silo_error: tuple[int, str] | None = None,
     wf_error: tuple[int, str] | None = None,
+    silo_zip_bytes: bytes | None = None,
+    silo_zip_error: tuple[int, str] | None = None,
 ) -> Iterator[dict[str, Any]]:
     silo_requests: list[dict[str, Any]] = []
     wf_requests: list[dict[str, Any]] = []
@@ -123,6 +160,7 @@ def _stub_handoff_servers(
     page_silo = _sample_handoff_page() if silo_page is None else silo_page
     map_wf = _sample_handoff_map() if wf_map is None else wf_map
     page_wf = _sample_handoff_page() if wf_page is None else wf_page
+    zip_silo = _build_sample_handoff_zip(map_silo, page_silo) if silo_zip_bytes is None else silo_zip_bytes
 
     encoded_domain = urllib.parse.quote(TEST_DOMAIN, safe="")
     encoded_page_id = urllib.parse.quote(TEST_PAGE_ID, safe="")
@@ -145,6 +183,39 @@ def _stub_handoff_servers(
                     raw = gzip.compress(raw)
                 self.send_response(code)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
+                if silo_gzip:
+                    self.send_header("Content-Encoding", "gzip")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
+
+            if self.path == f"/silo/site/{encoded_domain}/handoff-bundle.zip":
+                if silo_zip_error is not None:
+                    code, msg = silo_zip_error
+                    raw = msg.encode("utf-8")
+                    if silo_gzip:
+                        raw = gzip.compress(raw)
+                    self.send_response(code)
+                    self.send_header("Content-Type", "application/json; charset=utf-8")
+                    if silo_gzip:
+                        self.send_header("Content-Encoding", "gzip")
+                    self.send_header("Content-Length", str(len(raw)))
+                    self.end_headers()
+                    self.wfile.write(raw)
+                    return
+
+                raw = gzip.compress(zip_silo) if silo_gzip else zip_silo
+                self.send_response(200)
+                self.send_header("Content-Type", "application/zip")
+                self.send_header(
+                    "X-Handoff-Total-Pages",
+                    str(len(map_silo.get("pages") or [])),
+                )
+                self.send_header(
+                    "X-Handoff-Problems-Count",
+                    str((map_silo.get("counts") or {}).get("handoff_problems_count", 0)),
+                )
                 if silo_gzip:
                     self.send_header("Content-Encoding", "gzip")
                 self.send_header("Content-Length", str(len(raw)))
@@ -273,6 +344,9 @@ class TestLocalBridgeHandoffRoundtrip:
         assert result["raw_brief_non_empty"] is True
         assert result["keyword"] == "construction contract adjudication uk"
         assert result["keyword_non_empty"] is True
+        assert result["zip_bundle_ok"] is True
+        assert result["zip_bytes"] > 0
+        assert result["zip_files_count"] == 3
         assert result["gzip_decoded"] == {
             "silo_map": True,
             "silo_page": True,
@@ -285,7 +359,7 @@ class TestLocalBridgeHandoffRoundtrip:
             "waterfall_map": 200,
             "waterfall_page": 200,
         }
-        assert len(ctx["silo_requests"]) == 2
+        assert len(ctx["silo_requests"]) == 3
         for req in ctx["silo_requests"]:
             assert "gzip" in req["headers"].get("accept-encoding", "").lower()
             assert req["headers"].get("x-silo-token") == token
@@ -350,6 +424,135 @@ class TestLocalBridgeHandoffRoundtrip:
         serialized = json.dumps(result, allow_nan=False)
         assert secret_token not in serialized
         assert "[REDACTED]" in serialized
+
+    def test_fail_case_zip_missing_content_map_or_page_file(self) -> None:
+        missing_map_zip = _build_sample_handoff_zip(
+            _sample_handoff_map(),
+            _sample_handoff_page(),
+            include_content_map=False,
+            include_pages=True,
+        )
+        with _stub_handoff_servers(silo_zip_bytes=missing_map_zip) as ctx:
+            res_no_map = bridge.run_handoff_roundtrip_check(
+                ctx["silo_url"],
+                ctx["waterfall_url"],
+                TEST_DOMAIN,
+            )
+        assert res_no_map["ok"] is False
+        assert res_no_map["zip_bundle_ok"] is False
+        assert res_no_map["zip_bytes"] == len(missing_map_zip)
+        assert res_no_map["zip_files_count"] == 2
+        assert "content_map.json" in " ".join(res_no_map["errors"])
+
+        missing_page_zip = _build_sample_handoff_zip(
+            _sample_handoff_map(),
+            _sample_handoff_page(),
+            include_content_map=True,
+            include_pages=False,
+        )
+        with _stub_handoff_servers(silo_zip_bytes=missing_page_zip) as ctx:
+            res_no_page = bridge.run_handoff_roundtrip_check(
+                ctx["silo_url"],
+                ctx["waterfall_url"],
+                TEST_DOMAIN,
+            )
+        assert res_no_page["ok"] is False
+        assert res_no_page["zip_bundle_ok"] is False
+        assert res_no_page["zip_bytes"] == len(missing_page_zip)
+        assert res_no_page["zip_files_count"] == 1
+        assert f"page-{TEST_PAGE_ID}.json" in " ".join(res_no_page["errors"])
+
+    def test_fail_case_zip_fabricated_evidence_or_mismatched_brief(self) -> None:
+        bad_zip_page = copy.deepcopy(_sample_handoff_page())
+        bad_zip_page["user_input"]["first_party_evidence"] = [{"fabricated": True}]
+        bad_zip_bytes = _build_sample_handoff_zip(_sample_handoff_map(), bad_zip_page)
+        with _stub_handoff_servers(silo_zip_bytes=bad_zip_bytes) as ctx:
+            res_ev = bridge.run_handoff_roundtrip_check(
+                ctx["silo_url"],
+                ctx["waterfall_url"],
+                TEST_DOMAIN,
+            )
+        assert res_ev["ok"] is False
+        assert res_ev["zip_bundle_ok"] is False
+        assert "first_party_evidence" in " ".join(res_ev["errors"])
+
+        bad_brief_page = copy.deepcopy(_sample_handoff_page())
+        bad_brief_page["research_brief"]["keyword"] = "mutated keyword"
+        bad_brief_zip = _build_sample_handoff_zip(_sample_handoff_map(), bad_brief_page)
+        with _stub_handoff_servers(silo_zip_bytes=bad_brief_zip) as ctx:
+            res_brief = bridge.run_handoff_roundtrip_check(
+                ctx["silo_url"],
+                ctx["waterfall_url"],
+                TEST_DOMAIN,
+            )
+        assert res_brief["ok"] is False
+        assert res_brief["zip_bundle_ok"] is False
+        assert "research_brief" in " ".join(res_brief["errors"])
+
+    def test_fail_case_zip_http_error_redacts_secret_token(self) -> None:
+        secret_token = "zip-secret-silo-token-554433"
+        err_payload = json.dumps(
+            {
+                "error": f"Unauthorized token={secret_token} Bearer {secret_token}",
+            },
+            allow_nan=False,
+        )
+        with _stub_handoff_servers(silo_gzip=True, silo_zip_error=(401, err_payload)) as ctx:
+            result = bridge.run_handoff_roundtrip_check(
+                ctx["silo_url"],
+                ctx["waterfall_url"],
+                TEST_DOMAIN,
+                silo_token=secret_token,
+            )
+        assert result["ok"] is False
+        assert result["zip_bundle_ok"] is False
+        assert result["zip_bytes"] == 0
+        assert result["zip_files_count"] == 0
+        serialized = json.dumps(result, allow_nan=False)
+        assert secret_token not in serialized
+        assert "[REDACTED]" in serialized
+
+    def test_mock_fetch_handoff_bundle_zip_called_and_corrupt_zip_rejected(self) -> None:
+        silo_bridge_mod = bridge._load_silo_bridge_module()
+        valid_zip = _build_sample_handoff_zip(_sample_handoff_map(), _sample_handoff_page())
+
+        with _stub_handoff_servers() as ctx:
+            with patch.object(
+                silo_bridge_mod,
+                "fetch_handoff_bundle_zip",
+                return_value=(valid_zip, {"zip_bytes": len(valid_zip), "files_count": 3}),
+            ) as mock_fetch:
+                ok_res = bridge.run_handoff_roundtrip_check(
+                    ctx["silo_url"],
+                    ctx["waterfall_url"],
+                    TEST_DOMAIN,
+                    silo_token="mock-token-123",
+                )
+            mock_fetch.assert_called_once()
+            call_args, call_kwargs = mock_fetch.call_args
+            assert call_args[0] == TEST_DOMAIN
+            assert call_kwargs["silo_url"] == ctx["silo_url"]
+            assert call_kwargs["silo_token"] == "mock-token-123"
+            assert ok_res["ok"] is True
+            assert ok_res["zip_bundle_ok"] is True
+            assert ok_res["zip_bytes"] == len(valid_zip)
+            assert ok_res["zip_files_count"] == 3
+
+            with patch.object(
+                silo_bridge_mod,
+                "fetch_handoff_bundle_zip",
+                return_value=(b"not-a-valid-zip", {"zip_bytes": 15, "files_count": 0}),
+            ):
+                bad_res = bridge.run_handoff_roundtrip_check(
+                    ctx["silo_url"],
+                    ctx["waterfall_url"],
+                    TEST_DOMAIN,
+                )
+            assert bad_res["ok"] is False
+            assert bad_res["zip_bundle_ok"] is False
+            assert bad_res["zip_bytes"] == len(b"not-a-valid-zip")
+            assert bad_res["zip_files_count"] == 0
+            assert "invalid archive" in " ".join(bad_res["errors"])
 
     def test_cli_help_and_check_handoff_flag_compatibility(self, tmp_path: Path) -> None:
         help_buf = io.StringIO()
@@ -440,6 +643,9 @@ class TestLocalBridgeHandoffRoundtrip:
                 assert pass_report["ok"] is True
                 assert pass_report["handoff_roundtrip"]["ok"] is True
                 assert pass_report["handoff_roundtrip"]["first_party_evidence_untouched"] is True
+                assert pass_report["handoff_roundtrip"]["zip_bundle_ok"] is True
+                assert pass_report["handoff_roundtrip"]["zip_bytes"] > 0
+                assert pass_report["handoff_roundtrip"]["zip_files_count"] == 3
 
             # --check-handoff fail case -> exit 1 and includes handoff_roundtrip with ok=False
             bad_wf_page = copy.deepcopy(_sample_handoff_page())

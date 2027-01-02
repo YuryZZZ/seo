@@ -180,6 +180,7 @@ def test_dry_run_json_cli_does_not_execute_and_strips_secrets_safely(profile: st
         assert "tests/test_local_bridge_handoff_e2e.py" in bridge_step["command"]
         root_step = next(s for s in payload["steps"] if s["id"] == "root_core_and_security")
         assert "tests/test_prepare_shards_urlsplit.py" in root_step["command"]
+        assert "tests/test_validate_cloud_search_silo.py" in root_step["command"]
     else:
         assert payload["total_steps"] == 9
         assert "search_silo_full" not in step_ids

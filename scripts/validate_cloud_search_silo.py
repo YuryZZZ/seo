@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import io
 import json
 import os
 import subprocess
@@ -14,6 +15,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 
 DEFAULT_URL = "https://search-silo-api-236059093063.europe-west2.run.app"
 DEFAULT_PROJECT = "redbuilt-websites"
@@ -45,6 +47,10 @@ def _fetch_api_token(project: str) -> str:
     return proc.stdout.strip()
 
 
+def _reject_non_finite_constant(token: str) -> object:
+    raise ValueError(f"Non-finite JSON constant not allowed: {token!r}")
+
+
 def _http_get_json(url: str, token: str | None = None, timeout: int = 120) -> tuple[int, dict]:
     headers = {"Accept": "application/json", "Accept-Encoding": "gzip"}
     if token:
@@ -54,7 +60,24 @@ def _http_get_json(url: str, token: str | None = None, timeout: int = 120) -> tu
         raw_bytes = resp.read()
         if (resp.headers.get("Content-Encoding") or "").lower() == "gzip":
             raw_bytes = gzip.decompress(raw_bytes)
-        return resp.status, json.loads(raw_bytes.decode("utf-8"))
+        return resp.status, json.loads(raw_bytes.decode("utf-8"), parse_constant=_reject_non_finite_constant)
+
+
+def _http_get_bytes(
+    url: str,
+    token: str | None = None,
+    timeout: int = 120,
+) -> tuple[int, dict[str, str], bytes]:
+    headers = {"Accept": "application/zip"}
+    if token:
+        headers["X-Silo-Token"] = token
+    req = urllib.request.Request(url, headers=headers, method="GET")
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        raw_bytes = resp.read()
+        if (resp.headers.get("Content-Encoding") or "").lower() == "gzip":
+            raw_bytes = gzip.decompress(raw_bytes)
+        hdrs = {str(k).lower(): str(v) for k, v in resp.headers.items()}
+        return resp.status, hdrs, raw_bytes
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -132,10 +155,69 @@ def _run_handoff_check(base_url: str, domain: str, token: str) -> dict:
     raw_brief = str(user_input.get("raw_brief") or "").strip()
     keyword = str(research_brief.get("keyword") or "").strip()
 
+    zip_status, zip_hdrs, zip_bytes = _http_get_bytes(
+        f"{base_url}/silo/site/{encoded_domain}/handoff-bundle.zip",
+        token=token,
+        timeout=180,
+    )
+    assert zip_status == 200, f"handoff-bundle.zip status={zip_status}"
+    content_type = str(zip_hdrs.get("content-type") or "").lower()
+    assert "application/zip" in content_type, f"Expected application/zip content-type, got {content_type!r}"
+
+    problems_hdr_raw = zip_hdrs.get("x-handoff-problems-count")
+    problems_hdr_int: int | None = None
+    if problems_hdr_raw is not None and str(problems_hdr_raw).strip() != "":
+        problems_hdr_int = int(str(problems_hdr_raw).strip())
+        assert problems_hdr_int == 0, f"Expected X-Handoff-Problems-Count==0, got {problems_hdr_int}"
+
+    total_pages_hdr_raw = zip_hdrs.get("x-handoff-total-pages")
+    if total_pages_hdr_raw is not None and str(total_pages_hdr_raw).strip() != "":
+        assert int(str(total_pages_hdr_raw).strip()) == pages_count, (
+            f"X-Handoff-Total-Pages={total_pages_hdr_raw!r} != pages_count={pages_count}"
+        )
+
+    with zipfile.ZipFile(io.BytesIO(zip_bytes), "r") as zf:
+        assert zf.testzip() is None, "Corrupt ZIP member detected in handoff-bundle.zip"
+        namelist = zf.namelist()
+        assert "content_map.json" in namelist, "Missing content_map.json in handoff-bundle.zip"
+        zip_map = json.loads(
+            zf.read("content_map.json").decode("utf-8"),
+            parse_constant=_reject_non_finite_constant,
+        )
+        zip_map_pages = zip_map.get("pages") if isinstance(zip_map, dict) else None
+        assert isinstance(zip_map_pages, list) and len(zip_map_pages) == pages_count, (
+            f"ZIP content_map.json pages={len(zip_map_pages) if isinstance(zip_map_pages, list) else None} "
+            f"!= pages_count={pages_count}"
+        )
+        page_entries = [n for n in namelist if n.startswith("page-") and n.endswith(".json") and "/" not in n]
+        assert len(page_entries) == pages_count, (
+            f"ZIP page-*.json count={len(page_entries)} != pages_count={pages_count}"
+        )
+        if first_page_id:
+            first_member = f"page-{first_page_id}.json"
+            assert first_member in namelist, f"Missing {first_member} in handoff-bundle.zip"
+            zip_first_page = json.loads(
+                zf.read(first_member).decode("utf-8"),
+                parse_constant=_reject_non_finite_constant,
+            )
+            zip_ui = zip_first_page.get("user_input") if isinstance(zip_first_page, dict) else None
+            zip_rb = zip_first_page.get("research_brief") if isinstance(zip_first_page, dict) else None
+            assert isinstance(zip_ui, dict) and isinstance(zip_ui.get("first_party_evidence"), list), (
+                "ZIP page entry missing valid user_input.first_party_evidence list"
+            )
+            assert isinstance(zip_rb, dict) and bool(str(zip_rb.get("keyword") or "").strip()), (
+                "ZIP page entry missing valid research_brief.keyword"
+            )
+
     return {
         "summary": {
             "handoff_map_http_status": map_status,
             "handoff_page_http_status": page_status,
+            "handoff_zip_http_status": zip_status,
+            "handoff_zip_bytes": len(zip_bytes),
+            "handoff_zip_files_count": len(namelist),
+            "handoff_zip_page_files_count": len(page_entries),
+            "handoff_zip_problems_header": problems_hdr_int,
             "pages_count": pages_count,
             "handoff_problems_count": handoff_problems_count,
             "first_page_id": first_page_id,
@@ -150,6 +232,7 @@ def _run_handoff_check(base_url: str, domain: str, token: str) -> dict:
             "first_party_evidence": first_party_evidence,
             "raw_brief": raw_brief,
             "keyword": keyword,
+            "handoff_zip_page_files_count": len(page_entries),
         },
     }
 
@@ -259,7 +342,7 @@ def main(argv: list[str] | None = None) -> int:
     }
     if handoff_check is not None:
         report["handoff_validation"] = handoff_check["summary"]
-    print(json.dumps(report, indent=2))
+    print(json.dumps(report, indent=2, allow_nan=False))
 
     # Strict assertions
     assert len(briefs) == 281, f"Expected 281 briefs, got {len(briefs)}"

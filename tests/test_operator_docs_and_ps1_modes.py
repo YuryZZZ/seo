@@ -129,6 +129,9 @@ def test_start_local_seo_stack_ps1_declares_all_modes_and_doctor_delegation() ->
     assert "[string[]]$LocalFiles" in content
     assert "[string]$AnswersFile" in content
     assert "[string]$EvidenceFile" in content
+    assert "[string]$HandoffFile" in content
+    assert "[string]$HandoffZip" in content
+    assert "[string]$HandoffPageId" in content
     assert "[string]$ExportEvidence" in content
     assert "[string]$MinScore" in content
     assert "[string]$OutputJson" in content
@@ -152,6 +155,9 @@ def test_start_local_seo_stack_ps1_declares_all_modes_and_doctor_delegation() ->
     assert "--local-files" in content
     assert "--answers-file" in content
     assert "--evidence-file" in content
+    assert "--handoff-file" in content
+    assert "--handoff-zip" in content
+    assert "--handoff-page-id" in content
     assert "--export-evidence" in content
     assert TEST_SUITE_SCRIPT_PATH.is_file(), f"Missing {TEST_SUITE_SCRIPT_PATH}"
     assert BUNDLE_SCRIPT_PATH.is_file(), f"Missing {BUNDLE_SCRIPT_PATH}"
@@ -444,6 +450,62 @@ def test_start_local_seo_stack_ps1_interview_and_pipeline_modes(tmp_path: Path) 
     assert pipe_payload["zero_gcp"] is True
     assert (pipe_out / "pipeline_report.json").is_file()
     assert (pipe_out / "handoff_bundle" / "bundle_manifest.json").is_file()
+
+
+def test_start_local_seo_stack_ps1_pipeline_handoff_zip_wiring_and_mutual_exclusion() -> None:
+    content = PS1_PATH.read_text(encoding="utf-8")
+    assert "$HandoffZip" in content
+    assert "$HandoffPageId" in content
+    assert "--handoff-zip" in content
+    assert "--handoff-page-id" in content
+    assert "$HandoffZip.Trim()" in content
+    assert "$HandoffPageId.Trim()" in content
+    assert "Cannot specify both -HandoffFile and -HandoffZip" in content
+    assert "-HandoffPageId requires -HandoffZip" in content
+
+    pwsh = _pwsh_executable()
+    rejection_cases = [
+        (
+            [
+                "-Mode",
+                "Pipeline",
+                "-HandoffFile",
+                "page.json",
+                "-HandoffZip",
+                "bundle.zip",
+            ],
+            "-HandoffFile and -HandoffZip",
+        ),
+        (
+            [
+                "-Mode",
+                "Pipeline",
+                "-HandoffPageId",
+                "page-1",
+                "-Keyword",
+                "construction adjudication",
+            ],
+            "-HandoffPageId requires -HandoffZip",
+        ),
+        (
+            [
+                "-Mode",
+                "Pipeline",
+            ],
+            "-HandoffZip",
+        ),
+    ]
+    for extra_args, expected_msg in rejection_cases:
+        proc = subprocess.run(
+            [pwsh, "-NoProfile", "-File", str(PS1_PATH), *extra_args],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        assert proc.returncode != 0, f"Expected non-zero exit for {extra_args}, got 0:\n{proc.stdout}\n{proc.stderr}"
+        combined = f"{proc.stdout}\n{proc.stderr}"
+        assert expected_msg in combined, f"Expected {expected_msg!r} in error output for {extra_args}:\n{combined}"
 
 
 def test_docs_document_bundle_site_audit_and_article_gate_modes() -> None:

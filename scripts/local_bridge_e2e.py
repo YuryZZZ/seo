@@ -32,6 +32,7 @@ from http.server import ThreadingHTTPServer
 from html.parser import HTMLParser
 import importlib
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -44,6 +45,7 @@ from typing import Any, Iterator, Mapping
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS_DIR = REPO_ROOT / "scripts"
@@ -1832,6 +1834,113 @@ def _count_handoff_problems(payload: Mapping[str, Any] | None) -> int:
     return count
 
 
+def _load_silo_bridge_module() -> Any:
+    """Load Waterfall's local_search_silo_bridge module from WATERFALL_SCRIPTS_DIR."""
+    _ensure_sys_path(WATERFALL_SCRIPTS_DIR)
+    return importlib.import_module("local_search_silo_bridge")
+
+
+def _verify_handoff_bundle_zip(
+    clean_domain: str,
+    *,
+    silo_url: str,
+    first_page_id: str,
+    silo_page: Mapping[str, Any] | None,
+    silo_token: str | None,
+    timeout: float,
+    secrets_to_redact: tuple[str, ...],
+) -> tuple[bool, int, int, list[str]]:
+    """Fetch and verify Search Silo handoff-bundle.zip contents against fetch_handoff_page."""
+    errors: list[str] = []
+    zip_bytes_len = 0
+    zip_files_count = 0
+
+    try:
+        bridge_mod = _load_silo_bridge_module()
+        zip_bytes, _zip_meta = bridge_mod.fetch_handoff_bundle_zip(
+            clean_domain,
+            silo_url=silo_url,
+            silo_token=silo_token,
+            timeout=max(1, int(round(timeout))),
+        )
+    except Exception as exc:
+        err_msg = _redact_handoff_secrets(str(exc), secrets_to_redact)
+        errors.append(
+            f"Search Silo GET /silo/site/{clean_domain}/handoff-bundle.zip failed ({err_msg})"
+        )
+        return False, zip_bytes_len, zip_files_count, errors
+
+    zip_bytes_len = len(zip_bytes)
+    expected_page_file = f"page-{first_page_id}.json"
+
+    try:
+        with zipfile.ZipFile(io.BytesIO(zip_bytes), "r") as zf:
+            bad_member = zf.testzip()
+            if bad_member is not None:
+                errors.append(f"handoff-bundle.zip corrupted member: {bad_member}")
+            namelist = zf.namelist()
+            zip_files_count = len(namelist)
+            has_content_map = "content_map.json" in namelist
+            has_page_file = expected_page_file in namelist
+            if not has_content_map:
+                errors.append("handoff-bundle.zip missing 'content_map.json'.")
+            if not has_page_file:
+                errors.append(f"handoff-bundle.zip missing {expected_page_file!r}.")
+            if bad_member is not None or not has_content_map or not has_page_file:
+                return False, zip_bytes_len, zip_files_count, errors
+
+            raw_map = zf.read("content_map.json").decode("utf-8")
+            parsed_map = json.loads(raw_map)
+            if not isinstance(parsed_map, dict):
+                errors.append("handoff-bundle.zip content_map.json must be a JSON object.")
+
+            raw_page = zf.read(expected_page_file).decode("utf-8")
+            zip_page = json.loads(raw_page)
+            if not isinstance(zip_page, dict):
+                errors.append(
+                    f"handoff-bundle.zip {expected_page_file} must be a JSON object."
+                )
+                return False, zip_bytes_len, zip_files_count, errors
+    except (zipfile.BadZipFile, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        errors.append(f"handoff-bundle.zip invalid archive ({type(exc).__name__}: {exc})")
+        return False, zip_bytes_len, zip_files_count, errors
+
+    zip_ui = zip_page.get("user_input")
+    zip_rb = zip_page.get("research_brief")
+    if not isinstance(zip_ui, dict):
+        errors.append(f"handoff-bundle.zip {expected_page_file} missing 'user_input' object.")
+    else:
+        zip_fpe = zip_ui.get("first_party_evidence")
+        if not (
+            "first_party_evidence" in zip_ui
+            and isinstance(zip_fpe, list)
+            and len(zip_fpe) == 0
+        ):
+            errors.append(
+                f"handoff-bundle.zip {expected_page_file} first_party_evidence must remain "
+                f"untouched as [] (got {zip_fpe!r})."
+            )
+
+    if not isinstance(zip_rb, dict):
+        errors.append(f"handoff-bundle.zip {expected_page_file} missing 'research_brief' object.")
+
+    if silo_page is not None:
+        if isinstance(zip_ui, dict) and zip_ui != silo_page.get("user_input"):
+            errors.append(
+                f"handoff-bundle.zip {expected_page_file} user_input does not match fetch_handoff_page."
+            )
+        if isinstance(zip_rb, dict) and zip_rb != silo_page.get("research_brief"):
+            errors.append(
+                f"handoff-bundle.zip {expected_page_file} research_brief does not match fetch_handoff_page."
+            )
+    else:
+        errors.append(
+            f"Cannot verify handoff-bundle.zip {expected_page_file} against fetch_handoff_page (page fetch failed)."
+        )
+
+    return len(errors) == 0, zip_bytes_len, zip_files_count, errors
+
+
 def run_handoff_roundtrip_check(
     silo_url: str,
     waterfall_url: str,
@@ -1883,6 +1992,9 @@ def run_handoff_roundtrip_check(
     first_party_evidence_untouched = False
     raw_brief_non_empty = False
     keyword = ""
+    zip_bytes_len = 0
+    zip_files_count = 0
+    zip_bundle_ok = False
 
     if not errors:
         encoded_domain = urllib.parse.quote(clean_domain, safe="")
@@ -1960,6 +2072,8 @@ def run_handoff_roundtrip_check(
             silo_page_url = f"{clean_silo_url}/silo/site/{encoded_domain}/handoff-pages/{encoded_page_id}"
             wf_page_qs = urllib.parse.urlencode({"domain": clean_domain, "page_id": first_page_id})
             wf_page_url = f"{clean_waterfall_url}/v2/handoff/page?{wf_page_qs}"
+            silo_page: dict[str, Any] | None = None
+            wf_page: dict[str, Any] | None = None
 
             silo_page_status, silo_page, silo_page_gzip, silo_page_err = _handoff_http_get_json(
                 silo_page_url,
@@ -2042,6 +2156,17 @@ def run_handoff_roundtrip_check(
                     else:
                         keyword = silo_kw
 
+            zip_bundle_ok, zip_bytes_len, zip_files_count, zip_errors = _verify_handoff_bundle_zip(
+                clean_domain,
+                silo_url=clean_silo_url,
+                first_page_id=first_page_id,
+                silo_page=silo_page,
+                silo_token=effective_token or None,
+                timeout=timeout,
+                secrets_to_redact=secrets_to_redact,
+            )
+            errors.extend(zip_errors)
+
     redacted_errors = [_redact_handoff_secrets(e, secrets_to_redact) for e in errors]
     elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
     ok = (
@@ -2053,6 +2178,7 @@ def run_handoff_roundtrip_check(
         and first_party_evidence_untouched
         and raw_brief_non_empty
         and bool(keyword)
+        and zip_bundle_ok
     )
     return {
         "stage": "handoff_roundtrip",
@@ -2074,6 +2200,9 @@ def run_handoff_roundtrip_check(
         "raw_brief_non_empty": raw_brief_non_empty,
         "keyword": keyword,
         "keyword_non_empty": bool(keyword),
+        "zip_bytes": zip_bytes_len,
+        "zip_files_count": zip_files_count,
+        "zip_bundle_ok": zip_bundle_ok,
         "gzip_decoded": {
             "silo_map": silo_map_gzip,
             "silo_page": silo_page_gzip,

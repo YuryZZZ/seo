@@ -107,6 +107,10 @@ param(
 
     [string]$HandoffFile = '',
 
+    [string]$HandoffZip = '',
+
+    [string]$HandoffPageId = '',
+
     [string]$ExportEvidence = '',
 
     [string]$VaultDir = '',
@@ -365,8 +369,14 @@ if ($Mode -eq 'Doctor') {
         [void]$cliArgs.Add('--json')
     }
 } elseif ($Mode -eq 'Pipeline') {
-    if ([string]::IsNullOrWhiteSpace($Keyword) -and [string]::IsNullOrWhiteSpace($HandoffFile)) {
-        throw 'Either -Keyword or -HandoffFile is required when -Mode Pipeline is used.'
+    if (-not [string]::IsNullOrWhiteSpace($HandoffFile) -and -not [string]::IsNullOrWhiteSpace($HandoffZip)) {
+        throw 'Cannot specify both -HandoffFile and -HandoffZip when -Mode Pipeline is used.'
+    }
+    if (-not [string]::IsNullOrWhiteSpace($HandoffPageId) -and [string]::IsNullOrWhiteSpace($HandoffZip)) {
+        throw '-HandoffPageId requires -HandoffZip when -Mode Pipeline is used.'
+    }
+    if ([string]::IsNullOrWhiteSpace($Keyword) -and [string]::IsNullOrWhiteSpace($HandoffFile) -and [string]::IsNullOrWhiteSpace($HandoffZip)) {
+        throw 'Either -Keyword, -HandoffFile, or -HandoffZip is required when -Mode Pipeline is used.'
     }
     [void]$cliArgs.Add($pipelineScript)
     if (-not [string]::IsNullOrWhiteSpace($Keyword)) {
@@ -376,6 +386,14 @@ if ($Mode -eq 'Doctor') {
     if (-not [string]::IsNullOrWhiteSpace($HandoffFile)) {
         [void]$cliArgs.Add('--handoff-file')
         [void]$cliArgs.Add($HandoffFile)
+    }
+    if (-not [string]::IsNullOrWhiteSpace($HandoffZip)) {
+        [void]$cliArgs.Add('--handoff-zip')
+        [void]$cliArgs.Add($HandoffZip.Trim())
+        if (-not [string]::IsNullOrWhiteSpace($HandoffPageId)) {
+            [void]$cliArgs.Add('--handoff-page-id')
+            [void]$cliArgs.Add($HandoffPageId.Trim())
+        }
     }
     if (-not [string]::IsNullOrWhiteSpace($OutputDir)) {
         [void]$cliArgs.Add('--output-dir')
