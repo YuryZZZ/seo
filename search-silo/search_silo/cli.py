@@ -131,6 +131,70 @@ def _atomic_write_json(target: str, payload: Any) -> None:
         raise
 
 
+def _atomic_write_bytes(target: str, data: bytes) -> None:
+    """Write `data` to `target` atomically via a temp file in the parent directory."""
+    parent = os.path.dirname(target)
+    base = os.path.basename(target)
+    fd, tmp_path = tempfile.mkstemp(prefix=f".{base}.", suffix=".tmp", dir=parent)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+        os.replace(tmp_path, target)
+    except Exception:
+        try:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+
+
+def _export_handoff_zip(
+    store: Store,
+    own_domain: str,
+    zip_target: str,
+    *,
+    country: str | None = None,
+) -> tuple[dict[str, Any], int]:
+    """Export a deterministic HANDOFF.md ZIP archive atomically to `zip_target`."""
+    if not isinstance(zip_target, str) or any(ord(c) < 32 or ord(c) == 127 for c in zip_target):
+        raise SiloError("output zip path must not contain null or control characters")
+    raw_zip = zip_target.strip()
+    if not raw_zip or raw_zip.endswith(("/", "\\")):
+        raise SiloError("output zip path must not be empty")
+    if ".." in re.split(r"[/\\]+", raw_zip):
+        raise SiloError(f"path traversal is not allowed in output zip path: {zip_target!r}")
+
+    zip_path = os.path.realpath(raw_zip)
+    if os.path.isdir(zip_path):
+        raise SiloError(f"output zip path is a directory: {raw_zip}")
+
+    dom = _site_domain(own_domain)
+    zip_bytes, meta = handoff_export.build_handoff_zip_bytes(store, dom, country=country)
+
+    parent = os.path.dirname(zip_path)
+    if parent:
+        if os.path.exists(parent) and not os.path.isdir(parent):
+            raise SiloError(f"output parent path is not a directory: {parent}")
+        os.makedirs(parent, exist_ok=True)
+    _atomic_write_bytes(zip_path, zip_bytes)
+
+    total_pages = int(meta.get("total_pages", 0))
+    valid_pages = int(meta.get("valid_pages", 0))
+    problems_count = int(meta.get("handoff_problems_count", 0))
+    files_written = int(meta.get("files_count", 0))
+    summary = {
+        "own_domain": dom,
+        "zip": str(zip_path),
+        "bytes": len(zip_bytes),
+        "total_pages": total_pages,
+        "valid_pages": valid_pages,
+        "handoff_problems_count": problems_count,
+        "files_written": files_written,
+    }
+    return summary, (0 if problems_count == 0 else 1)
+
+
 def _export_handoff(
     store: Store,
     own_domain: str,
@@ -220,7 +284,9 @@ def _main(argv: list[str] | None, opened: list[Store], env_report: dict | None =
     eb.add_argument("--top", type=int, default=10)
     eh = sub.add_parser("export-handoff", help="HANDOFF.md-compliant content_map.json and page-<id>.json files")
     eh.add_argument("--own-domain", required=True)
-    eh.add_argument("--out", required=True, help="output directory")
+    dest_group = eh.add_mutually_exclusive_group(required=True)
+    dest_group.add_argument("--out", default=None, help="output directory")
+    dest_group.add_argument("--zip", default=None, help="output .zip file path")
     eh.add_argument("--country", default=None, help="limit to one country (default: all in this DB)")
     g = sub.add_parser("import-gsc", help="pull Search Console data into the DB")
     g.add_argument("--site", required=True); g.add_argument("--own-domain", default=None)
@@ -313,7 +379,10 @@ def _main(argv: list[str] | None, opened: list[Store], env_report: dict | None =
                 out = export_brief.export_briefs(store, args.own_domain, args.out, args.top, country=args.country)
             elif args.cmd == "export-handoff":
                 dom = store.site_domain or _site_domain(args.own_domain)
-                out, exit_code = _export_handoff(store, dom, args.out, country=args.country)
+                if args.zip is not None:
+                    out, exit_code = _export_handoff_zip(store, dom, args.zip, country=args.country)
+                else:
+                    out, exit_code = _export_handoff(store, dom, args.out, country=args.country)
             elif args.cmd == "report":
                 out = competitors.full_report(store, args.own_domain, args.top, country=args.country)
             elif args.cmd == "import-gsc":

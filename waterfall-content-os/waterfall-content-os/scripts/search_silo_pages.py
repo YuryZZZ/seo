@@ -9,6 +9,8 @@ CLI:
     python search_silo_pages.py run <project> [--page ID] [--priority high|medium|low]
                                 [--dry-run | --go] [--bucket BUCKET]
                                 [--state-file PATH] [--output-dir DIR]
+    python search_silo_pages.py export-zip <project> --out <PATH.zip>
+                                [--priority high|medium|low] [--bucket BUCKET]
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ from __future__ import annotations
 import argparse
 import copy
 import importlib.util
+import inspect
 import json
 import os
 import re
@@ -28,9 +31,10 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 from collections import Counter
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, Callable
 
 DEFAULT_BUCKET = "redbuilt-websites-search-silo"
@@ -279,10 +283,22 @@ def get_gcp_access_token() -> str:
     )
 
 
-def _gcs_http_get(url: str, *, timeout_s: float = 20.0) -> tuple[int, bytes]:
+def _gcs_http_get(
+    url: str,
+    *,
+    timeout_s: float = 20.0,
+    token_provider: Callable[[], str] | None = None,
+) -> tuple[int, bytes]:
     if not url.startswith(GCS_API_BASE):
         raise ValueError(f"Refused non-GCS API URL: {url!r}")
-    token = get_gcp_access_token()
+    token = token_provider() if token_provider is not None else get_gcp_access_token()
+    if not token:
+        raise BucketAccessDeniedError(
+            bucket=get_default_bucket(),
+            status_code=401,
+            account=get_active_gcp_account(),
+            detail="empty access token from token_provider",
+        )
     req = urllib.request.Request(
         url,
         headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
@@ -340,7 +356,7 @@ def _call_fetcher(
     elif isinstance(raw, (bytes, bytearray)):
         raw_bytes = bytes(raw)
     elif isinstance(raw, (dict, list)):
-        raw_bytes = json.dumps(raw, ensure_ascii=False).encode("utf-8")
+        raw_bytes = json.dumps(raw, ensure_ascii=False, allow_nan=False).encode("utf-8")
     else:
         raw_bytes = b"" if raw is None else str(raw).encode("utf-8")
 
@@ -377,7 +393,10 @@ def _object_url(bucket: str, object_name: str, *, alt_media: bool = False) -> st
 
 
 def _domain_of(url: str) -> str:
-    host = urllib.parse.urlparse(url if "//" in url else "//" + url).netloc.lower()
+    try:
+        host = urllib.parse.urlparse(url if "//" in url else "//" + url).netloc.lower()
+    except ValueError:
+        return ""
     return host[4:] if host.startswith("www.") else host
 
 
@@ -713,7 +732,7 @@ def _normalize_problem_entries(raw: Any) -> list[str]:
     if isinstance(raw, str):
         return [raw.strip()] if raw.strip() else []
     if isinstance(raw, dict):
-        return [json.dumps(raw, ensure_ascii=False)]
+        return [json.dumps(raw, ensure_ascii=False, allow_nan=False)]
     return [str(raw).strip()] if str(raw).strip() else []
 
 
@@ -1260,6 +1279,243 @@ def run_project(
     }
 
 
+def _validate_out_zip_path(out_zip_path: str | Path) -> Path:
+    if out_zip_path is None:
+        raise SearchSiloError("Invalid output ZIP path: path must not be empty.")
+    raw = str(out_zip_path)
+    if not raw or not raw.strip():
+        raise SearchSiloError("Invalid output ZIP path: path must not be empty.")
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in raw):
+        raise SearchSiloError(
+            f"Invalid output ZIP path (control characters not allowed): {raw!r}"
+        )
+    if ".." in PurePosixPath(raw).parts or ".." in PureWindowsPath(raw).parts:
+        raise SearchSiloError(
+            f"Invalid output ZIP path (path traversal '..' not allowed): {raw!r}"
+        )
+    if raw.endswith(("/", "\\")):
+        raise SearchSiloError(
+            f"Invalid output ZIP path (must be a file path, not a directory): {raw!r}"
+        )
+    candidate = Path(raw)
+    if candidate.exists() and candidate.is_dir():
+        raise SearchSiloError(
+            f"Invalid output ZIP path (path is an existing directory): {raw!r}"
+        )
+    resolved = candidate.resolve()
+    if resolved.exists() and resolved.is_dir():
+        raise SearchSiloError(
+            f"Invalid output ZIP path (path is an existing directory): {raw!r}"
+        )
+    return resolved
+
+
+def _resolve_http_fetcher(
+    fetcher: Callable[..., Any] | None,
+    http_get: Callable[..., Any] | None,
+    token_provider: Callable[[], str] | None,
+) -> Callable[..., Any] | None:
+    if fetcher is not None:
+        return fetcher
+    if http_get is not None:
+        if token_provider is not None:
+            try:
+                params = inspect.signature(http_get).parameters
+            except (TypeError, ValueError):
+                params = {}
+            headers_param = params.get("headers")
+            if headers_param is not None and headers_param.kind in (
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                inspect.Parameter.KEYWORD_ONLY,
+            ):
+                return lambda url: http_get(
+                    url,
+                    headers={
+                        "Authorization": f"Bearer {token_provider()}",
+                        "Accept": "application/json",
+                    },
+                )
+            token_param = params.get("token")
+            if token_param is not None and token_param.kind in (
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                inspect.Parameter.KEYWORD_ONLY,
+            ):
+                return lambda url: http_get(url, token=token_provider())
+        return http_get
+    if token_provider is not None:
+        return lambda url: _gcs_http_get(url, token_provider=token_provider)
+    return None
+
+
+def _write_deterministic_zip_json(
+    zf: zipfile.ZipFile,
+    arcname: str,
+    payload: Any,
+) -> None:
+    info = zipfile.ZipInfo(filename=arcname, date_time=(2026, 1, 1, 0, 0, 0))
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.create_system = 3
+    info.external_attr = 0o644 << 16
+    serialized = json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False)
+    zf.writestr(info, serialized.encode("utf-8"))
+
+
+def export_project_handoff_zip(
+    project: str,
+    out_zip_path: str | Path,
+    *,
+    bucket: str | None = None,
+    priority: str | None = None,
+    token_provider: Callable[[], str] | None = None,
+    http_get: Callable[..., Any] | None = None,
+    fetcher: Callable[..., Any] | None = None,
+    account_resolver: Callable[[], str] | None = None,
+) -> dict[str, Any]:
+    """Read `briefs/<project>/` from GCS (strictly read-only) and export a deterministic handoff ZIP."""
+    clean_project = _validate_identifier(project, "project")
+    resolved_out = _validate_out_zip_path(out_zip_path)
+
+    clean_priority: str | None = None
+    if priority is not None:
+        clean_priority = str(priority).strip().lower()
+        if clean_priority not in PRIORITIES:
+            raise ValueError(f"Invalid priority {priority!r}; expected high, medium, or low.")
+
+    eff_bucket = _validate_identifier(
+        (bucket if bucket is not None else get_default_bucket()).strip(),
+        "bucket",
+    )
+    eff_fetcher = _resolve_http_fetcher(fetcher, http_get, token_provider)
+
+    prefix = f"briefs/{clean_project}/"
+    cm_object = f"{prefix}content_map.json"
+    cm_url = _object_url(eff_bucket, cm_object, alt_media=True)
+    cm_status, cm_raw = _call_fetcher(
+        cm_url,
+        bucket=eff_bucket,
+        object_name=cm_object,
+        fetcher=eff_fetcher,
+        account_resolver=account_resolver,
+    )
+    if cm_status == 404:
+        raise SearchSiloError(
+            f"content_map.json not found in bucket (HTTP 404): gs://{eff_bucket}/{cm_object}"
+        )
+    if cm_status >= 400:
+        raise SearchSiloError(
+            f"Failed to download gs://{eff_bucket}/{cm_object} (HTTP {cm_status})"
+        )
+
+    content_map = _parse_json_bytes(cm_raw, f"gs://{eff_bucket}/{cm_object}")
+    if not isinstance(content_map, dict):
+        raise SearchSiloError(f"gs://{eff_bucket}/{cm_object} must be a JSON object")
+    raw_pages = content_map.get("pages")
+    if not isinstance(raw_pages, list):
+        raise SearchSiloError(f"gs://{eff_bucket}/{cm_object} must contain a 'pages' list")
+
+    selected_entries: list[dict[str, Any]] = []
+    selected_ids: list[str] = []
+    seen_ids: set[str] = set()
+    for idx, entry in enumerate(raw_pages):
+        if not isinstance(entry, dict):
+            raise SearchSiloError(
+                f"gs://{eff_bucket}/{cm_object} pages[{idx}] must be a JSON object"
+            )
+        raw_pid = entry.get("id") if entry.get("id") is not None else entry.get("page_id")
+        try:
+            page_id = _validate_identifier(str(raw_pid or ""), f"pages[{idx}].id")
+        except ValueError as exc:
+            raise SearchSiloError(
+                f"Invalid page id in gs://{eff_bucket}/{cm_object}: {exc}"
+            ) from exc
+        if page_id in seen_ids:
+            continue
+        seen_ids.add(page_id)
+        if clean_priority is not None and _normalize_priority(entry.get("priority")) != clean_priority:
+            continue
+        selected_entries.append(copy.deepcopy(entry))
+        selected_ids.append(page_id)
+
+    exported_pages: list[tuple[str, dict[str, Any]]] = []
+    for page_id in selected_ids:
+        filename = f"page-{page_id}.json"
+        page_object = f"{prefix}{filename}"
+        page_url = _object_url(eff_bucket, page_object, alt_media=True)
+        p_status, p_raw = _call_fetcher(
+            page_url,
+            bucket=eff_bucket,
+            object_name=page_object,
+            fetcher=eff_fetcher,
+            account_resolver=account_resolver,
+        )
+        if p_status == 404:
+            raise SearchSiloError(
+                f"Page not found in bucket (HTTP 404): gs://{eff_bucket}/{page_object}"
+            )
+        if p_status >= 400:
+            raise SearchSiloError(
+                f"Failed to download gs://{eff_bucket}/{page_object} (HTTP {p_status})"
+            )
+        page_payload = _parse_json_bytes(p_raw, f"gs://{eff_bucket}/{page_object}")
+        if not isinstance(page_payload, dict):
+            raise SearchSiloError(f"gs://{eff_bucket}/{page_object} must be a JSON object")
+        shape_problems = _shape_problems(page_payload, HANDOFF_SHAPE, "")
+        if shape_problems:
+            raise SearchSiloError(
+                f"gs://{eff_bucket}/{page_object} failed HANDOFF_SHAPE validation: "
+                + "; ".join(shape_problems)
+            )
+        exported_pages.append((filename, copy.deepcopy(page_payload)))
+
+    exported_content_map = copy.deepcopy(content_map)
+    exported_content_map["pages"] = selected_entries
+    if clean_priority is not None:
+        exported_content_map["filter_priority"] = clean_priority
+
+    try:
+        resolved_out.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp_name = tempfile.mkstemp(
+            prefix=f".{resolved_out.stem}.",
+            suffix=".zip.tmp",
+            dir=str(resolved_out.parent),
+        )
+    except OSError as exc:
+        raise SearchSiloError(
+            f"Unable to prepare output ZIP path {resolved_out}: {exc}"
+        ) from exc
+
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "wb") as raw_fh:
+            with zipfile.ZipFile(raw_fh, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
+                _write_deterministic_zip_json(zf, "content_map.json", exported_content_map)
+                for filename, page_payload in exported_pages:
+                    _write_deterministic_zip_json(zf, filename, page_payload)
+        os.replace(tmp_path, resolved_out)
+    except OSError as exc:
+        raise SearchSiloError(
+            f"Failed writing output ZIP {resolved_out}: {exc}"
+        ) from exc
+    finally:
+        if tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
+
+    zip_bytes = resolved_out.stat().st_size
+    return {
+        "status": "ok",
+        "project": clean_project,
+        "bucket": eff_bucket,
+        "zip_path": str(resolved_out),
+        "zip_bytes": zip_bytes,
+        "pages_exported": len(exported_pages),
+        "files_count": 1 + len(exported_pages),
+        "filter_priority": clean_priority,
+    }
+
+
 def _format_run_report(report: dict[str, Any]) -> str:
     mode = "DRY-RUN" if report["dry_run"] else "GO"
     lines = [
@@ -1332,12 +1588,51 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=None,
         help="Optional LLM proxy URL when running with --go (defaults to LLM_PROXY_URL).",
     )
+
+    export_p = sub.add_parser(
+        "export-zip",
+        help="Export a read-only Search Silo project handoff bundle ZIP from GCS.",
+    )
+    export_p.add_argument("project", help="Project folder name under briefs/<project>/")
+    export_p.add_argument(
+        "--out",
+        required=True,
+        help="Output .zip file path to write atomically.",
+    )
+    export_p.add_argument(
+        "--priority",
+        choices=PRIORITIES,
+        default=None,
+        help="Optional priority filter (high, medium, or low).",
+    )
+    export_p.add_argument(
+        "--bucket",
+        default=None,
+        help=f"GCS bucket name (default: env SEARCH_SILO_BUCKET or {DEFAULT_BUCKET}).",
+    )
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_arg_parser()
     args = parser.parse_args(argv)
+    if args.command == "export-zip":
+        try:
+            summary = export_project_handoff_zip(
+                args.project,
+                args.out,
+                bucket=args.bucket,
+                priority=args.priority,
+            )
+        except BucketAccessDeniedError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 2
+        except (SearchSiloError, ValueError) as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
+        print(json.dumps(summary, ensure_ascii=False, indent=2, allow_nan=False))
+        return 0
+
     if args.command != "run":
         parser.error(f"Unsupported command: {args.command}")
 

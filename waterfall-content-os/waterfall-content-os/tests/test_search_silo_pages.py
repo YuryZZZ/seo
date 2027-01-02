@@ -8,6 +8,7 @@ import io
 import json
 import sys
 import urllib.parse
+import zipfile
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -573,3 +574,292 @@ def test_check_handoff_page_enforces_contract_rules() -> None:
     assert "own.positions.brave is 3" in joined
     assert "ai_citations.perplexity.own_cited" in joined
     assert "user_input.site_url is not a web address starting with http:// or https://" in joined
+
+
+def test_export_project_handoff_zip_full_export_and_cli_verbatim(tmp_path: Path) -> None:
+    fb = FakeBucket(bucket="redbuilt-websites-search-silo")
+    project = "acme.project"
+    p1 = _make_valid_page(
+        "loft-leeds",
+        keyword="loft conversion leeds",
+        priority="high",
+        first_party_evidence=[],
+    )
+    p2 = _make_valid_page(
+        "garage-leeds",
+        keyword="garage conversion leeds",
+        priority="medium",
+        first_party_evidence=[
+            {
+                "type": "owner_statement",
+                "statement": "We include structural steelwork quotes upfront.",
+                "source": ssp.OWNER_SOURCE,
+            }
+        ],
+    )
+    content_map = {
+        "site": project,
+        "counts": {"high": 1, "medium": 1, "low": 0},
+        "pages": [
+            {"id": "loft-leeds", "topic": "Loft Leeds", "priority": "high", "points": 8},
+            {"id": "garage-leeds", "topic": "Garage Leeds", "priority": "medium", "points": 5},
+        ],
+        "handoff_problems": {},
+    }
+    fb.put_json(f"briefs/{project}/content_map.json", content_map, generation="cm-1")
+    fb.put_json(f"briefs/{project}/page-loft-leeds.json", p1, generation="g-1")
+    fb.put_json(f"briefs/{project}/page-garage-leeds.json", p2, generation="g-2")
+
+    out_zip_a = tmp_path / "exports" / "full_a.zip"
+    summary = ssp.export_project_handoff_zip(
+        project,
+        out_zip_a,
+        bucket=fb.bucket,
+        http_get=fb.fetcher,
+        token_provider=lambda: "fake-token",
+    )
+    assert summary["status"] == "ok"
+    assert summary["project"] == project
+    assert summary["bucket"] == fb.bucket
+    assert summary["zip_path"] == str(out_zip_a.resolve())
+    assert summary["zip_bytes"] == out_zip_a.stat().st_size > 0
+    assert summary["pages_exported"] == 2
+    assert summary["files_count"] == 3
+    assert summary["filter_priority"] is None
+
+    with zipfile.ZipFile(out_zip_a, "r") as zf:
+        assert zf.testzip() is None
+        assert zf.namelist() == [
+            "content_map.json",
+            "page-loft-leeds.json",
+            "page-garage-leeds.json",
+        ]
+        for info in zf.infolist():
+            assert info.date_time == (2026, 1, 1, 0, 0, 0)
+            assert info.compress_type == zipfile.ZIP_DEFLATED
+            assert (info.external_attr >> 16) == 0o644
+
+        exported_cm = json.loads(zf.read("content_map.json").decode("utf-8"))
+        assert exported_cm == content_map
+
+        exported_p1 = json.loads(zf.read("page-loft-leeds.json").decode("utf-8"))
+        assert exported_p1["user_input"] == p1["user_input"]
+        assert exported_p1["user_input"]["first_party_evidence"] == []
+        assert exported_p1["research_brief"] == p1["research_brief"]
+
+        exported_p2 = json.loads(zf.read("page-garage-leeds.json").decode("utf-8"))
+        assert exported_p2["user_input"] == p2["user_input"]
+        assert exported_p2["research_brief"] == p2["research_brief"]
+
+    # Deterministic output + CLI export-zip verification
+    out_zip_cli = tmp_path / "exports" / "full_cli.zip"
+    stdout_buf = io.StringIO()
+    with mock.patch("search_silo_pages._gcs_http_get", side_effect=fb.fetcher), mock.patch(
+        "sys.stdout", stdout_buf
+    ):
+        rc = ssp.main(
+            [
+                "export-zip",
+                project,
+                "--out",
+                str(out_zip_cli),
+                "--bucket",
+                fb.bucket,
+            ]
+        )
+    assert rc == 0
+    cli_summary = json.loads(stdout_buf.getvalue())
+    assert cli_summary["status"] == "ok"
+    assert cli_summary["pages_exported"] == 2
+    assert cli_summary["files_count"] == 3
+    assert out_zip_cli.read_bytes() == out_zip_a.read_bytes()
+
+
+def test_export_project_handoff_zip_priority_high_filter(tmp_path: Path) -> None:
+    fb = FakeBucket(bucket="redbuilt-websites-search-silo")
+    project = "filter.project"
+    p_high = _make_valid_page("high-one", keyword="high keyword", priority="high")
+    p_med = _make_valid_page("med-one", keyword="med keyword", priority="medium")
+    p_low = _make_valid_page("low-one", keyword="low keyword", priority="low")
+
+    fb.put_json(
+        f"briefs/{project}/content_map.json",
+        {
+            "site": project,
+            "counts": {"high": 1, "medium": 1, "low": 1},
+            "pages": [
+                {"id": "high-one", "topic": "High One", "priority": "high", "points": 9},
+                {"id": "med-one", "topic": "Med One", "priority": "medium", "points": 5},
+                {"id": "low-one", "topic": "Low One", "priority": "low", "points": 2},
+            ],
+        },
+    )
+    fb.put_json(f"briefs/{project}/page-high-one.json", p_high)
+    fb.put_json(f"briefs/{project}/page-med-one.json", p_med)
+    fb.put_json(f"briefs/{project}/page-low-one.json", p_low)
+
+    out_zip = tmp_path / "high_only.zip"
+    stdout_buf = io.StringIO()
+    with mock.patch("search_silo_pages._gcs_http_get", side_effect=fb.fetcher), mock.patch(
+        "sys.stdout", stdout_buf
+    ):
+        rc = ssp.main(
+            [
+                "export-zip",
+                project,
+                "--out",
+                str(out_zip),
+                "--priority",
+                "high",
+                "--bucket",
+                fb.bucket,
+            ]
+        )
+    assert rc == 0
+    cli_summary = json.loads(stdout_buf.getvalue())
+    assert cli_summary["filter_priority"] == "high"
+    assert cli_summary["pages_exported"] == 1
+    assert cli_summary["files_count"] == 2
+
+    with zipfile.ZipFile(out_zip, "r") as zf:
+        assert zf.namelist() == ["content_map.json", "page-high-one.json"]
+        cm = json.loads(zf.read("content_map.json").decode("utf-8"))
+        assert cm["counts"] == {"high": 1, "medium": 1, "low": 1}
+        assert cm["filter_priority"] == "high"
+        assert [row["id"] for row in cm["pages"]] == ["high-one"]
+        assert json.loads(zf.read("page-high-one.json").decode("utf-8")) == p_high
+
+
+@pytest.mark.parametrize(
+    "bad_out",
+    [
+        "",
+        "   ",
+        "../escape.zip",
+        "nested/../escape.zip",
+        r"nested\..\escape.zip",
+        "bad\x00name.zip",
+        "bad\nname.zip",
+        "bad\x7fname.zip",
+    ],
+)
+def test_export_project_handoff_zip_rejects_unsafe_paths(
+    tmp_path: Path,
+    bad_out: str,
+) -> None:
+    fb = FakeBucket()
+    with pytest.raises(ssp.SearchSiloError):
+        ssp.export_project_handoff_zip(
+            "acme.project",
+            bad_out,
+            bucket=fb.bucket,
+            http_get=fb.fetcher,
+        )
+    assert fb.requested_urls == []
+
+    # Existing directory must also be rejected
+    with pytest.raises(ssp.SearchSiloError):
+        ssp.export_project_handoff_zip(
+            "acme.project",
+            tmp_path,
+            bucket=fb.bucket,
+            http_get=fb.fetcher,
+        )
+
+
+def test_export_project_handoff_zip_rejects_malformed_and_invalid_page_json(
+    tmp_path: Path,
+) -> None:
+    fb = FakeBucket()
+    project = "invalid.project"
+    fb.put_json(
+        f"briefs/{project}/content_map.json",
+        {"pages": [{"id": "bad-page", "topic": "Bad", "priority": "high", "points": 5}]},
+    )
+
+    # 1. Non-finite JSON (NaN)
+    fb.put_raw(
+        f"briefs/{project}/page-bad-page.json",
+        b'{"_meta": {}, "user_input": {}, "research_brief": {"val": NaN}}',
+    )
+    out_zip = tmp_path / "should_not_exist.zip"
+    with pytest.raises(ssp.SearchSiloError, match="Non-finite JSON constant"):
+        ssp.export_project_handoff_zip(
+            project,
+            out_zip,
+            bucket=fb.bucket,
+            http_get=fb.fetcher,
+        )
+    assert not out_zip.exists()
+
+    # 2. Fails HANDOFF_SHAPE validation (e.g., missing research_brief & wrong first_party_evidence type)
+    broken_shape = _make_valid_page("bad-page", keyword="bad page", priority="high")
+    broken_shape["user_input"]["first_party_evidence"] = "not-a-list"
+    del broken_shape["research_brief"]
+    fb.put_json(f"briefs/{project}/page-bad-page.json", broken_shape)
+
+    with pytest.raises(ssp.SearchSiloError, match="HANDOFF_SHAPE"):
+        ssp.export_project_handoff_zip(
+            project,
+            out_zip,
+            bucket=fb.bucket,
+            http_get=fb.fetcher,
+        )
+    assert not out_zip.exists()
+
+    # CLI exits 1 cleanly on SearchSiloError
+    stderr_buf = io.StringIO()
+    with mock.patch("search_silo_pages._gcs_http_get", side_effect=fb.fetcher), mock.patch(
+        "sys.stderr", stderr_buf
+    ):
+        rc = ssp.main(
+            [
+                "export-zip",
+                project,
+                "--out",
+                str(out_zip),
+                "--bucket",
+                fb.bucket,
+            ]
+        )
+    assert rc == 1
+    assert "HANDOFF_SHAPE" in stderr_buf.getvalue()
+
+
+def test_export_project_handoff_zip_403_raises_bucket_access_denied(tmp_path: Path) -> None:
+    fb = FakeBucket(bucket="redbuilt-websites-search-silo", refuse_status=403)
+    acct = "waterfall-reader@example-proj.iam.gserviceaccount.com"
+    out_zip = tmp_path / "denied.zip"
+
+    with pytest.raises(ssp.BucketAccessDeniedError) as exc_info:
+        ssp.export_project_handoff_zip(
+            "example.project",
+            out_zip,
+            bucket="redbuilt-websites-search-silo",
+            http_get=fb.fetcher,
+            account_resolver=lambda: acct,
+        )
+    msg = str(exc_info.value)
+    assert "403" in msg
+    assert acct in msg
+    assert "SERVICE ACCOUNT NEEDED:" in msg
+    assert not out_zip.exists()
+
+    stderr_buf = io.StringIO()
+    with mock.patch("search_silo_pages._gcs_http_get", return_value=(403, b"Forbidden")), mock.patch(
+        "search_silo_pages.get_active_gcp_account", return_value=acct
+    ), mock.patch("sys.stderr", stderr_buf):
+        rc = ssp.main(
+            [
+                "export-zip",
+                "example.project",
+                "--out",
+                str(out_zip),
+                "--bucket",
+                "redbuilt-websites-search-silo",
+            ]
+        )
+    assert rc == 2
+    assert acct in stderr_buf.getvalue()
+    assert "SERVICE ACCOUNT NEEDED:" in stderr_buf.getvalue()
+    assert not out_zip.exists()

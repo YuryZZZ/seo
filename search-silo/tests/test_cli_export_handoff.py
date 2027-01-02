@@ -6,6 +6,7 @@ import json
 import os
 import socket
 import urllib.request
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -401,3 +402,222 @@ def test_cli_export_handoff_real_costs_contracts_db(
     for pf in page_files:
         case = _parse_strict_json(pf.read_text(encoding="utf-8"))
         assert case["user_input"]["first_party_evidence"] == []
+
+
+def test_cli_export_handoff_zip_synthetic_db(
+    offline_env: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    domain = "acme.example.com"
+    db_base = offline_env / "silo.db"
+    _seed_synthetic_db(db_base, domain=domain)
+    zip_target = offline_env / "nested" / "bundle.zip"
+
+    rc = silo_cli.main(
+        ["--db", str(db_base), "export-handoff", "--own-domain", domain, "--zip", str(zip_target)]
+    )
+    cap = capsys.readouterr()
+    assert rc == 0
+    assert "Traceback (most recent call last)" not in (cap.out + cap.err)
+
+    summary = _parse_strict_json(cap.out)
+    resolved_zip = os.path.realpath(str(zip_target))
+    assert summary == {
+        "own_domain": domain,
+        "zip": resolved_zip,
+        "bytes": zip_target.stat().st_size,
+        "total_pages": 2,
+        "valid_pages": 2,
+        "handoff_problems_count": 0,
+        "files_written": 3,
+    }
+    assert summary["bytes"] > 0
+    assert zip_target.is_file()
+    assert [p.name for p in zip_target.parent.iterdir()] == ["bundle.zip"]
+
+    with zipfile.ZipFile(zip_target, "r") as zf:
+        names = sorted(zf.namelist())
+        assert names == [
+            "content_map.json",
+            "page-services-loft-conversions-dormer.json",
+            "page-services-loft-conversions.json",
+        ]
+        content_map = _parse_strict_json(zf.read("content_map.json").decode("utf-8"))
+        assert content_map["site_domain"] == domain
+        assert content_map["handoff_problems"] == {}
+        assert content_map["counts"]["total_pages"] == 2
+        assert content_map["counts"]["handoff_problems_count"] == 0
+        assert "cases" not in content_map
+
+        for fname in names[1:]:
+            case = _parse_strict_json(zf.read(fname).decode("utf-8"))
+            assert case["user_input"]["first_party_evidence"] == []
+            assert isinstance(case["research_brief"], dict)
+            assert handoff_export.check_handoff_case(case) == []
+
+
+def test_cli_export_handoff_zip_country_filter(
+    offline_env: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    domain = "acme.example.com"
+    db_base = offline_env / "silo.db"
+    _seed_synthetic_db(db_base, domain=domain)
+
+    zip_gb = offline_env / "bundle_gb.zip"
+    rc_gb = silo_cli.main(
+        ["--db", str(db_base), "export-handoff", "--own-domain", domain, "--zip", str(zip_gb), "--country", "gb"]
+    )
+    cap_gb = capsys.readouterr()
+    assert rc_gb == 0
+    summary_gb = _parse_strict_json(cap_gb.out)
+    assert summary_gb["total_pages"] == 2
+    assert summary_gb["valid_pages"] == 2
+    assert summary_gb["files_written"] == 3
+    with zipfile.ZipFile(zip_gb, "r") as zf:
+        assert sorted(zf.namelist()) == [
+            "content_map.json",
+            "page-services-loft-conversions-dormer.json",
+            "page-services-loft-conversions.json",
+        ]
+
+    zip_us = offline_env / "bundle_us.zip"
+    rc_us = silo_cli.main(
+        ["--db", str(db_base), "export-handoff", "--own-domain", domain, "--zip", str(zip_us), "--country", "us"]
+    )
+    cap_us = capsys.readouterr()
+    assert rc_us == 0
+    summary_us = _parse_strict_json(cap_us.out)
+    assert summary_us["total_pages"] == 0
+    assert summary_us["valid_pages"] == 0
+    assert summary_us["files_written"] == 1
+    with zipfile.ZipFile(zip_us, "r") as zf:
+        assert zf.namelist() == ["content_map.json"]
+
+
+def test_cli_export_handoff_out_and_zip_mutually_exclusive(
+    offline_env: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    domain = "acme.example.com"
+    db_base = offline_env / "silo.db"
+
+    with pytest.raises(SystemExit) as exc_both:
+        silo_cli.main(
+            [
+                "--db",
+                str(db_base),
+                "export-handoff",
+                "--own-domain",
+                domain,
+                "--out",
+                str(offline_env / "out"),
+                "--zip",
+                str(offline_env / "bundle.zip"),
+            ]
+        )
+    assert exc_both.value.code == 2
+    cap_both = capsys.readouterr()
+    assert "not allowed with argument" in cap_both.err
+
+    with pytest.raises(SystemExit) as exc_neither:
+        silo_cli.main(
+            ["--db", str(db_base), "export-handoff", "--own-domain", domain]
+        )
+    assert exc_neither.value.code == 2
+    cap_neither = capsys.readouterr()
+    assert "one of the arguments" in cap_neither.err
+
+
+def test_cli_export_handoff_zip_rejects_traversal_control_chars_and_directory(
+    offline_env: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    domain = "acme.example.com"
+    db_base = offline_env / "silo.db"
+    site_db = _seed_synthetic_db(db_base, domain=domain)
+    existing_dir = offline_env / "existing_dir"
+    existing_dir.mkdir(parents=True, exist_ok=True)
+
+    store = Store(str(site_db), site_domain=domain)
+    try:
+        for bad_target in (
+            "",
+            "   ",
+            "../escape.zip",
+            "sub/../escape.zip",
+            "sub\\..\\escape.zip",
+            "bad\x00.zip",
+            "bad\n.zip",
+            "bad\x7f.zip",
+            "dir_trailing/",
+            str(existing_dir),
+        ):
+            with pytest.raises(SiloError):
+                silo_cli._export_handoff_zip(store, domain, bad_target)
+    finally:
+        store.close()
+
+    for cli_bad_zip in ("../escape.zip", str(existing_dir)):
+        rc = silo_cli.main(
+            ["--db", str(db_base), "export-handoff", "--own-domain", domain, "--zip", cli_bad_zip]
+        )
+        cap = capsys.readouterr()
+        assert rc == 2
+        err = _parse_strict_json(cap.out)
+        assert err["status"] == "error"
+
+
+def test_cli_export_handoff_zip_returns_exit_1_when_handoff_problems_present(
+    offline_env: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    domain = "acme.example.com"
+    db_base = offline_env / "silo.db"
+    _seed_synthetic_db(db_base, domain=domain)
+    zip_target = offline_env / "problem_bundle.zip"
+
+    orig_builder = handoff_export.build_handoff_bundle
+
+    def _broken_bundle(store: Store, own_domain: str, *, country: str | None = None) -> dict[str, Any]:
+        bundle = orig_builder(store, own_domain, country=country)
+        first_id = bundle["pages"][0]["page_id"]
+        bundle["handoff_problems"][f"page-{first_id}.json"] = ["synthetic test problem"]
+        bundle["counts"]["handoff_problems_count"] = 1
+        bundle["counts"]["valid_pages"] = max(0, bundle["counts"]["total_pages"] - 1)
+        return bundle
+
+    monkeypatch.setattr(handoff_export, "build_handoff_bundle", _broken_bundle)
+
+    rc = silo_cli.main(
+        ["--db", str(db_base), "export-handoff", "--own-domain", domain, "--zip", str(zip_target)]
+    )
+    cap = capsys.readouterr()
+    assert rc == 1
+    summary = _parse_strict_json(cap.out)
+    assert summary["zip"] == os.path.realpath(str(zip_target))
+    assert summary["bytes"] == zip_target.stat().st_size
+    assert summary["handoff_problems_count"] == 1
+    assert summary["total_pages"] == 2
+    assert summary["valid_pages"] == 1
+    assert summary["files_written"] == 3
+    assert zip_target.is_file()
+
+
+def test_export_handoff_zip_atomic_replace_leaves_no_partial_file(
+    offline_env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    domain = "acme.example.com"
+    db_base = offline_env / "silo.db"
+    site_db = _seed_synthetic_db(db_base, domain=domain)
+    zip_target = offline_env / "atomic_fail.zip"
+
+    def _fail_replace(src: str, dst: str) -> None:
+        raise OSError("simulated replace failure")
+
+    monkeypatch.setattr(silo_cli.os, "replace", _fail_replace)
+
+    store = Store(str(site_db), site_domain=domain)
+    try:
+        with pytest.raises(OSError, match="simulated replace failure"):
+            silo_cli._export_handoff_zip(store, domain, str(zip_target))
+    finally:
+        store.close()
+
+    assert not zip_target.exists()
+    assert [p for p in offline_env.iterdir() if p.name.endswith(".tmp")] == []

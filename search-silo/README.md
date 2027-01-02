@@ -115,7 +115,7 @@ Run `python -m search_silo <command> --help` for every flag.
 **Exports and reports**
 - `report --own-domain D [--country C] [--top N]`: leaderboard of domains, and per keyword your position against the median of the ranking pages.
 - `export-briefs --own-domain D [--country C] [--out DIR] [--top N]`: one JSON brief per keyword, plus `index.json`.
-- `export-handoff --own-domain D --out DIR [--country C]`: exports HANDOFF.md-compliant `content_map.json` and per-page `page-<page_id>.json` files (`first_party_evidence` is always `[]`, never invented); exits `0` when `handoff_problems_count == 0` and `1` otherwise.
+- `export-handoff --own-domain D (--out DIR | --zip PATH.zip) [--country C]`: exports HANDOFF.md-compliant `content_map.json` and per-page `page-<page_id>.json` files either to a directory (`--out DIR`) or a single deterministic ZIP archive (`python -m search_silo export-handoff --own-domain <DOMAIN> --zip <PATH.zip>`); `first_party_evidence` is always `[]`, never invented; exits `0` when `handoff_problems_count == 0` and `1` otherwise.
 - `html-report --own-domain D [--country C] [--out FILE] [--top N]`: one self-contained HTML dashboard (inline CSS, no scripts, no external requests). Default file is `report.html`.
 - `trends --own-domain D [--top N]`: what changed between stored snapshots: rank moves, competitors entering or leaving the top N, AI citation share by day, AI Overview share by day. A change needs an earlier snapshot to compare with.
 
@@ -130,6 +130,11 @@ Run locally with `uvicorn search_silo.api:app --port 8090`, or deploy to Cloud R
 - **Live Production URL (`redbuilt-websites`, `europe-west2`, rev `search-silo-api-00010-dwf`):** `https://search-silo-api-236059093063.europe-west2.run.app` (wired to Cloud SQL PostgreSQL 16 database `search_silo` on `redbuilt-websites:europe-west2:websites` over Private VPC `websites`/`websites-run`, `--memory=1Gi`, `GZipMiddleware(minimum_size=1024)` for uncapped 38 MB content packs, hardened `handoff_export.py`, and `SEARCH_SILO_CORS_ORIGINS` allowing `costsandcontracts.co.uk` and `costs-and-contracts-ibqp4epapq-nw.a.run.app`). Legacy `leadenrich-a2b9d` (`search-silo-api-lbrrkcqwvq-nw.a.run.app`) is deprecated (`403 BILLING_DISABLED`).
 - **Automatic DB Recording of Every Search & Run (`GET /silo/runs`):** Every live `/serp`, `/audit`, `/site-audit`, `/research`, `/volumes`, `/serp-features`, `/backlinks`, `/ai/citations`, `/briefs`, `/silo/map`, `/silo/generate-page`, and `/silo/chat` call is automatically persisted to Cloud SQL PostgreSQL (`job_runs`, `serp_snapshots`, `serp_results`, `page_audits`, `site_content_briefs`, `site_silo_maps`) and queryable via `GET /silo/runs?own_domain=<domain>&limit=50` (limit `1..500`).
 - **Read-Only HANDOFF.md Endpoints (`GET /silo/site/{own_domain}/handoff-map`, `GET /silo/site/{own_domain}/handoff-pages/{page_id}`, `GET /silo/site/{own_domain}/handoff-bundle.zip`):** serve the lightweight site-wide `content_map` summary (with priority counts and `handoff_problems`), individual page case payloads (optional `?country=<code>` filter), and the 1-click ZIP bundle containing `content_map.json` plus all `page-*.json` files directly from stored briefs and audits without inventing `first_party_evidence` (live Costs & Contracts bundle verified `1,048,846` bytes, `282` files: `content_map.json` + `281` `page-*.json`, `0` problems).
+- **End-to-End 1-File ZIP Handoff Workflow (Search Silo -> Waterfall):**
+  1. **Produce ZIP in Search Silo:** fetch `GET /silo/site/{own_domain}/handoff-bundle.zip` (or run `python -m search_silo export-handoff --own-domain <DOMAIN> --zip <PATH.zip>` alongside `--out <DIR>`).
+  2. **Bridge / Download in Waterfall:** Waterfall exposes `GET /v2/handoff/bundle.zip` on both Local (`:8088`) and Cloud Run Waterfall servers, wired to Waterfall Studio's **Download All (ZIP)** button (`#btn_download_handoff_zip`).
+  3. **Run Offline Pipeline (1 command):** `python scripts/local_run_offline_pipeline.py --handoff-zip <PATH.zip> [--handoff-page-id <SLUG>]` (or `Start-LocalSEOStack.ps1 -Mode Pipeline -HandoffZip <PATH.zip> [-HandoffPageId <SLUG>]`).
+  4. **Read-Only GCS ZIP Export:** `python waterfall-content-os/waterfall-content-os/scripts/search_silo_pages.py export-zip <project> --out <PATH.zip>`.
 - **Cloud SQL Seed Job (`search-silo-seed`):** Idempotent Cloud Run Job (`python -m search_silo.seed_pack --force`) loading the full Costs & Contracts research bundle (`25,174` keywords, `281` briefs, `377` SERPs, `358` AI answers, `2,868` competitor audits, `1,522` uncapped leaderboard domains). Validate live anytime via `python scripts/validate_cloud_search_silo.py` (or pass `--check-handoff` to also verify `/handoff-map` and `/handoff-pages/{first_page_id}`).
 - **Studio UI (`GET /` -> `search_silo/web/studio.html`):** served with `Cache-Control: no-store`. Features accessible landmarks (`<main>`, `role="tablist"` / `role="tab"`, `aria-live` status/logs, labelled controls), strict XSS escaping (`escapeHtml` + delegated `data-action` handlers with zero inline `on*=` attributes), `sessionStorage`-only token persistence (never `localStorage`), `res.ok` checks before `res.json()`, hardened `try/catch`/`finally` handlers, and surfacing of `fallback_reason` when Langflow falls back. Defaults the model selector to **`gemini-4-carbon`**, and includes the **`HANDOFF Export & DB Runs`** tab (`data-view="handoff"`) for inspecting the read-only HANDOFF map (priority/search filters, problem badges, per-page JSON downloads, and the **"Download All (ZIP)"** button `data-action="download-handoff-zip"` hitting `GET /silo/site/{own_domain}/handoff-bundle.zip`) alongside the Cloud SQL `job_runs` audit log.
 - **Live OAuth Broker & Popup Auth Flow (`/oauth/start/{service}`, `/oauth/receive`, `/oauth/{family}/callback`):**
@@ -242,9 +247,14 @@ python scripts/local_bridge_e2e.py --check-handoff --json
 # Waterfall GCS read-only HANDOFF runner (--dry-run is the default; pass -Go to write outputs)
 pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Handoff -Project <project>
 
-# Offline 4-stage pipeline from a downloaded Search Silo HANDOFF page-*.json (or ZIP entry)
+# Offline 4-stage pipeline from a downloaded Search Silo HANDOFF page-*.json or 1-file handoff-bundle.zip
 pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Pipeline -HandoffFile <path>
-# or directly: python scripts/local_run_offline_pipeline.py --handoff-file <page-*.json>
+pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Pipeline -HandoffZip <PATH.zip> [-HandoffPageId <SLUG>]
+# or directly:
+python scripts/local_run_offline_pipeline.py --handoff-file <page-*.json>
+python scripts/local_run_offline_pipeline.py --handoff-zip <PATH.zip> [--handoff-page-id <SLUG>]
+# Read-only GCS ZIP export:
+python waterfall-content-os/waterfall-content-os/scripts/search_silo_pages.py export-zip <project> --out <PATH.zip>
 
 # Launch all 3 services locally / check live status
 pwsh -NoProfile -File scripts/Start-LocalSEOStack.ps1 -Mode Serve
