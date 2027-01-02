@@ -488,7 +488,7 @@ def test_field_tailored_v3_per_field_isolation_and_hgcra_rules() -> None:
     assert "## " in ov_904
     assert "EXACTLY 10" not in ov_904
 
-    ov_other = opt.get_field_overlay("L2-901", "field_tailored_v3")
+    ov_other = opt.get_field_overlay("L6-999", "field_tailored_v3")
     assert ov_other == opt.FIELD_OVERLAYS["_default"]
 
 
@@ -688,5 +688,39 @@ def test_cycle4_seven_core_overlays_present_and_isolated() -> None:
     assert "cta_context" in opt.FIELD_OVERLAYS["L4-908"]
     assert "palette_hex" in opt.FIELD_OVERLAYS["L5-901"]
     assert "newsletter" in opt.FIELD_OVERLAYS["L7-601"]
+
+
+def test_cycle5_eight_overlays_present_and_isolated() -> None:
+    import langflow_seo_app.langfuse_optimizer as opt
+
+    target_fields = ("L2-901", "L2-902", "L2-903", "L2-904", "L3-902", "L3-903", "L4-303", "L4-911")
+    for fid in target_fields:
+        assert fid in opt.FIELD_OVERLAYS
+        ov = opt.get_field_overlay(fid, "field_tailored_v3")
+        assert ov == opt.FIELD_OVERLAYS[fid]
+        assert ov != opt.FIELD_OVERLAYS["_default"]
+        assert "double-brace" in ov.lower() or "{{" not in ov
+        # No cross-field rule soup from FAQs, SEO title length, or HGCRA timetable clauses
+        assert "EXACTLY 10" not in ov
+        assert "SEO FAQs" not in ov
+        assert "s.108(2)(d)" not in ov
+        assert "45 and 60" not in ov
+        # No off-scope NEC term leakage in positive-scoping rules
+        assert "NEC" not in ov
+        if fid != "L4-303":
+            assert "json" in ov.lower()
+
+    assert "gsc_genai_surface_metrics" in opt.FIELD_OVERLAYS["L2-901"]
+    assert "INSUFFICIENT_DATA" in opt.FIELD_OVERLAYS["L2-901"]
+    assert "query_fan_out_lattice" in opt.FIELD_OVERLAYS["L2-902"]
+    assert "sub_queries" in opt.FIELD_OVERLAYS["L2-902"]
+    assert "discover_local_anti_clickbait_check" in opt.FIELD_OVERLAYS["L2-903"]
+    assert "device_segmented_cro_baseline" in opt.FIELD_OVERLAYS["L2-904"]
+    assert "4.5%-5.0%" in opt.FIELD_OVERLAYS["L2-904"]
+    assert "part_by_part_draft_plan" in opt.FIELD_OVERLAYS["L3-902"]
+    assert "internal_linking_graph_plan" in opt.FIELD_OVERLAYS["L3-903"]
+    assert "canonical URL slug" in opt.FIELD_OVERLAYS["L4-303"]
+    assert "agentic_commerce_feed_attrs" in opt.FIELD_OVERLAYS["L4-911"]
+    assert "min_product_image_px" in opt.FIELD_OVERLAYS["L4-911"]
 
 

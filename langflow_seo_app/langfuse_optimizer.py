@@ -63,6 +63,11 @@ FIELD_OVERLAYS: dict[str, str] = {
         "and written fee proposal before any paid work. Reference ONLY contract forms and statutes present in the brief, "
         "capitalize acronyms (UK, JCT, HGCRA), and output zero labels, quotes, markdown, or internal field IDs."
     ),
+    "L4-303": (
+        "Output ONLY one plain-text lowercase hyphenated canonical URL slug matching ^[a-z0-9]+(?:-[a-z0-9]+)*$ grounded in the main keyword and page archetype from the brief. "
+        "Emit zero leading or trailing slashes, zero domain or protocol prefixes, zero quotes, zero markdown, zero labels, zero commentary, "
+        "zero unresolved double-brace placeholders, zero internal field IDs (L[1-7]-xxx), and zero off-scope contract terms."
+    ),
     "L3-904": (
         "Return valid JSON for the 3-second confidence hero with a sharp buyer pain-point headline and concrete subheadline grounded strictly in the brief. "
         "State the free confidential initial enquiry and written fee proposal before paid work ONCE clearly—never repeat the same boilerplate across every hero slot, "
@@ -157,6 +162,34 @@ FIELD_OVERLAYS: dict[str, str] = {
         "never invent search volumes, SERP rankings, traffic metrics, prices, rates, or turnaround hours, and do not emit INSUFFICIENT_DATA across fields already grounded in the brief. "
         "Write in crisp UK practitioner language with zero unresolved double-brace placeholders or internal field IDs (L[1-7]-xxx), and capitalize UK and all domain acronyms from the brief."
     ),
+    "L2-901": (
+        "Return ONE valid JSON object matching the gsc_genai_surface_metrics schema with required keys summary (string) and items (non-empty array of query-group posture objects), "
+        "plus query_groups (array of strings), ai_impression_share_posture (string), ctr_risk_notes (string), and confidence (0..1). "
+        "Summarize link-bearing AI Overview and AI Mode visibility posture vs commodity CTR absorption risk and non-commodity opportunity without counting unlinked mentions. "
+        "Where first-party Search Console metrics are absent from the brief, explicitly mark those metric fields with INSUFFICIENT_DATA: <reason>—never invent or estimate impressions, clicks, CTR percentages, search volumes, rankings, prices, hourly rates, or turnaround hours. "
+        "Reference ONLY services, contract forms, and statutes present in the brief (never introduce excluded contract forms), emit zero unresolved double-brace placeholders or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized."
+    ),
+    "L2-902": (
+        "Return ONE valid JSON object matching the query_fan_out_lattice schema with required keys summary (1-sentence string), sub_queries (array of at least 5 distinct secondary/tertiary query strings), "
+        "items (array of at least 5 objects with sub_query, priority, intent_angle, and covered), fan_out_coverage (float >= 0.85 and <= 1.0), and confidence (0..1). "
+        "Map realistic commercial and informational AI Overview/AI Mode fan-out queries strictly grounded in the services, contract forms, statutes, and free-enquiry-first quote-driven flow in the brief—"
+        "never introduce excluded contract forms, and never invent search volumes, keyword difficulty scores, traffic metrics, prices, hourly rates, or turnaround hours. "
+        "Emit zero unresolved double-brace placeholders or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner phrasing with UK and brief domain acronyms capitalized."
+    ),
+    "L2-903": (
+        "Return ONE valid JSON object matching the discover_local_anti_clickbait_check schema with required keys summary (string) and items (non-empty array of alignment check objects), "
+        "plus clickbait_risk (low/medium/high), regional_relevance (string), author_authority_angle (string), and confidence (0..1). "
+        "Audit Feb 2026 Discover Core Update readiness—target market relevance, non-clickbait substantive framing, advisory-only compliance boundaries, and verifiable practitioner authority—strictly against the supplied brief and Site-DNA. "
+        "Reference ONLY services, contract forms, and statutes present in the brief (never introduce excluded contract forms), never invent credentials, awards, case counts, traffic figures, prices, hourly rates, or turnaround hours, "
+        "emit zero unresolved double-brace placeholders or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized."
+    ),
+    "L2-904": (
+        "Return ONE valid JSON object matching the device_segmented_cro_baseline schema with required keys summary (string) and items (non-empty array of unblended device-segmented CRO baseline objects), "
+        "plus desktop_cvr_benchmark_pct ('4.5%-5.0%'), mobile_cvr_benchmark_pct ('2.0%-2.5%'), top_quartile_cvr_pct ('2.9%-4.1%+'), and confidence (0..1). "
+        "Keep desktop and mobile CVR baselines strictly separated (never blend device rates) and ground mobile-lift and enquiry friction levers in the page archetype and the brief's real conversion event "
+        "(free confidential initial enquiry and written fee proposal before any paid work). Reference ONLY services, contract forms, and statutes present in the brief (never introduce excluded contract forms), "
+        "never invent proprietary site analytics, conversion counts, prices, hourly rates, or turnaround hours beyond the stated benchmark ranges, emit zero unresolved double-brace placeholders or internal field IDs (L[1-7]-xxx), and capitalize UK and brief domain acronyms."
+    ),
     "L3-901": (
         "Return ONE valid JSON object matching the master_outline_multipart schema with required keys summary (string) and items (non-empty array mapping Parts 01-06 with H2/H3/H4 hierarchy and word-count budgets aligned to the archetype), "
         "plus h1_title, target_word_count, fan_out_mapping, and confidence (0..1). "
@@ -164,12 +197,32 @@ FIELD_OVERLAYS: dict[str, str] = {
         "Map qualitative scoping, quote-driven fee tiers, and the free confidential enquiry and written fee proposal cleanly without inventing prices, hourly rates, turnaround hours, "
         "search metrics, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx) in headings, written in crisp UK practitioner tone with UK and domain acronyms capitalized."
     ),
+    "L3-902": (
+        "Return ONE valid JSON object matching the part_by_part_draft_plan schema with required keys summary (string) and items (non-empty array mapping Parts 01-06 with narrative_goal, reader_objection, proof_element, visual_cue, and transition_hook), "
+        "plus transition_hooks (array of strings) and confidence (0..1). "
+        "Align every part's proof element, table/visual cue, and transition hook strictly to the master outline, services, contract forms, statutes, quote-driven fee tiers, and advisory-only scope in the brief (never introduce excluded contract forms). "
+        "Never invent currency figures, hourly rates, turnaround hours, page-count norms, or case counts; keep the free confidential initial enquiry and written fee proposal sequence natural without robotic repetition, "
+        "emit zero unresolved double-brace placeholders or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized."
+    ),
+    "L3-903": (
+        "Return ONE valid JSON object matching the internal_linking_graph_plan schema with required keys summary (1-sentence string) and items (array of at least 5 link objects each with exact keys source_part, descriptive anchor_text, clean relative /slug-path href, and intent_bridge), "
+        "plus confidence (0..1). "
+        "Scope every hub-and-spoke anchor, relative URL slug, and intent bridge strictly to the outline parts, services, contract forms, statutes, and quote-driven fee structure in the brief (never introduce excluded contract forms, external URLs, or staging domains). "
+        "Write natural, descriptive non-generic anchor text with zero invented prices, hourly rates, turnaround hours, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx), and capitalize UK and brief domain acronyms."
+    ),
     "L4-908": (
         "Return ONE valid JSON object matching the objection_snapping_microcopy schema with top-level keys summary (1 sentence), "
         "items (array of at least 5 objects each with exact keys cta_context, microcopy of 8-20 words, and objection_resolved), and confidence (0..1). "
         "Ground every microcopy item strictly in the brief's real buyer assurances—free confidential initial enquiry, written fee proposal before any paid work begins, "
         "transparent quote-driven scoping, no obligation, and no hidden fees—while preserving the advisory-only boundary (never invent outcome guarantees, warranties, fixed prices, hourly rates, or turnaround hours such as 24/48-hour promises). "
         "Write crisp UK practitioner copy with zero unresolved double-brace placeholders, zero internal field IDs (L[1-7]-xxx), and UK and domain acronyms capitalized."
+    ),
+    "L4-911": (
+        "Return ONE valid JSON object matching the agentic_commerce_feed_attrs schema with required keys summary (string) and items (non-empty array of feed attribute objects), "
+        "plus min_product_image_px (integer >= 500), width (integer >= 500), height (integer >= 500), handling_cutoff_time (string stating quote-driven scheduling confirmed in written fee proposal without invented clock cutoffs or turnaround hours), "
+        "minimum_order_value (string stating quote-driven engagement with no published fixed prices and Tier 1 as first paid step after free initial enquiry and written fee proposal), and confidence (0..1). "
+        "Include conversational Q&As, compatible service pairings, non-substitute boundaries (advisory/drafting only—not legal advice or adjudicator appointment), and factual loyalty/assurance labels strictly grounded in the brief and offer stack. "
+        "Reference ONLY services, contract forms, and statutes present in the brief (never introduce excluded contract forms), emit zero invented currency amounts, hourly rates, turnaround hours, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized."
     ),
     "L5-901": (
         "Return ONE valid JSON object matching the visual_brand_art_direction schema with required keys summary (string) and items (non-empty array defining color hex palette, lighting mood, illustration style, typography hierarchy, and photography lens language), "

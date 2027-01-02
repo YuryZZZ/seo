@@ -45,7 +45,7 @@ DEFAULT_BRIEF_TWEAKS: dict[str, Any] = {
     "site_description": "Specialist UK construction adjudication and JCT 2016/2024 contract advisory.",
     "topic": "adjudication support, JCT 2016/2024 contract audits, payment notice packs",
     "desired_outcome": "Request a free confidential initial enquiry and written fee proposal",
-    "source_text": "JCT 2016/2024 and HGCRA 1996 advisory only (no NEC). Quote-driven fixed-scope tiers.",
+    "source_text": "JCT 2016/2024 and HGCRA 1996 advisory only. Quote-driven fixed-scope tiers.",
     "engagement_flow_rule": "Initial confidential enquiry and written fee proposal are provided free of charge before any paid Tier 1 work begins.",
     "analysis_date": "2027-01-01",
     "include_faq_schema": True,

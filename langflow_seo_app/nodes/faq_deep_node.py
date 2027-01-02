@@ -47,7 +47,11 @@ _HGCRA_7DAY_PATTERNS = (
     ),
 )
 _HGCRA_NEG_BEFORE_RE = re.compile(r"\b(?:no|not|isn't|aren't|neither|without|never)\s+(?:a\s+)?$", re.IGNORECASE)
-_HGCRA_14DAY_CLAUSE_SPLIT_RE = re.compile(r";\s*|\b(?:whereas|while|although|though|but|however)\b", re.IGNORECASE)
+_HGCRA_14DAY_CLAUSE_SPLIT_RE = re.compile(
+    r";\s*|\s*(?:\u2014|\u2013|--)\s*|\b(?:whereas|while|although|though|but|however)\b|"
+    r",?\s+(?:and\s+)?(?=\b(?:beyond|after|past)\s+(?:that|this|these|those|which)\b)",
+    re.IGNORECASE,
+)
 _HGCRA_14DAY_RE = re.compile(r"\b(?:14|fourteen)[-\s]*days?\b", re.IGNORECASE)
 _HGCRA_EXT_CTX_RE = re.compile(r"\b(?:exten\w*|28[-\s]*days?|decision|42[-\s]*days?)\b", re.IGNORECASE)
 _HGCRA_BOTH_CONSENT_RE = re.compile(
@@ -57,13 +61,22 @@ _HGCRA_BOTH_CONSENT_RE = re.compile(
     re.IGNORECASE,
 )
 _HGCRA_BEYOND_14_RE = re.compile(
-    r"\b(?:beyond|more\s+than|over|exceeding|longer\s+than|greater\s+than|further)\b[^.!?;\n]{0,30}\b(?:14|fourteen)[-\s]*days?\b",
+    r"(?:\b(?:beyond|after|past)\s+(?:(?:that|this|these|those|the|an?)\s+(?:initial\s+|first\s+)?)?(?:14|fourteen)[-\s]*days?\b|"
+    r"\b(?:more\s+than|over|exceeding|longer\s+than|greater\s+than)\b[^.!?;\n]{0,20}\b(?:14|fourteen)[-\s]*days?\b|"
+    r"\b(?:further|additional|another|extra|second|subsequent)\b[^.!?;\n]{0,25}\b(?:14|fourteen)[-\s]*days?\b)",
     re.IGNORECASE,
 )
 _HGCRA_NO_BOTH_RE = re.compile(
     r"\b(?:not|never|without|no\s+need\s+for|does\s+not\s+require|do\s+not\s+require|need\s+not)\b[^.!?;\n]{0,30}\b(?:both\s+parties|mutual|joint)\b",
     re.IGNORECASE,
 )
+_HGCRA_REF_CONSENT_RE = re.compile(
+    r"\breferring\s+part(?:y|ies)(?:'|\u2019s|s')?\s+(?:consent|agreement)|"
+    r"\breferring\s+part(?:y|ies)\b[^.!?;\n]{0,40}\b(?:consent|agree|alone)\b|"
+    r"\b(?:consent|agreement)\s+of\s+(?:the\s+)?referring\s+part(?:y|ies)\b",
+    re.IGNORECASE,
+)
+_HGCRA_ANAPHORIC_BEYOND_RE = re.compile(r"\b(?:beyond|after|past)\s+(?:that|this|these|those)\b", re.IGNORECASE)
 
 
 def _assert_approved_model(model_id: str) -> str:
@@ -136,6 +149,7 @@ def _check_hgcra_misstatements(prose: str) -> list[str]:
     sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", prose) if s.strip()]
     flagged_7day = False
     flagged_14day = False
+    prev_has_ref_14 = False
     for sent in sentences:
         if not flagged_7day:
             for pat in _HGCRA_7DAY_PATTERNS:
@@ -146,20 +160,27 @@ def _check_hgcra_misstatements(prose: str) -> list[str]:
                     )
                     flagged_7day = True
                     break
+        sent_flagged_14 = False
         if not flagged_14day and _HGCRA_14DAY_RE.search(sent) and _HGCRA_EXT_CTX_RE.search(sent):
+            clause_has_ref_14 = prev_has_ref_14
             for clause in _HGCRA_14DAY_CLAUSE_SPLIT_RE.split(sent):
                 if (
                     _HGCRA_14DAY_RE.search(clause)
                     and _HGCRA_BOTH_CONSENT_RE.search(clause)
                     and not _HGCRA_BEYOND_14_RE.search(clause)
                     and not _HGCRA_NO_BOTH_RE.search(clause)
+                    and not (clause_has_ref_14 and _HGCRA_ANAPHORIC_BEYOND_RE.search(clause))
                 ):
                     errors.append(
                         "VAL_HGCRA_STATUTORY_MISSTATEMENT: Extending 28-day adjudication decision by up to 14 days "
                         "only requires the referring party's consent (HGCRA s.108(2)(d)); both parties' consent is only needed beyond 14 days."
                     )
                     flagged_14day = True
+                    sent_flagged_14 = True
                     break
+                if _HGCRA_14DAY_RE.search(clause) and _HGCRA_REF_CONSENT_RE.search(clause):
+                    clause_has_ref_14 = True
+        prev_has_ref_14 = bool(not sent_flagged_14 and _HGCRA_14DAY_RE.search(sent) and _HGCRA_REF_CONSENT_RE.search(sent))
     return errors
 
 

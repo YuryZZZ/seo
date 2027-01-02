@@ -4,6 +4,7 @@ from __future__ import annotations
 import html as html_lib
 import json
 import re
+from html.parser import HTMLParser
 from typing import Any
 
 from .faq_grounder import SlugRegistry, reground_deep_faqs
@@ -210,6 +211,153 @@ def _render_visual_slot(field_id: str, role: str, slot_id: str, item: dict[str, 
             f'<figcaption>{_esc(alt)}</figcaption></figure>',
         )
     return comment, comment  # ZERO empty aria-hidden visual-slot divs
+
+
+_FRAG_STOPWORDS = frozenset({
+    "a", "an", "the", "of", "for", "to", "in", "on", "at", "by", "with", "from",
+    "and", "or", "is", "are", "be", "how", "what", "when", "where", "why",
+    "your", "our", "this", "that", "these", "those",
+})
+_CTA_FALLBACK_TOKENS = frozenset({
+    "enquiry", "inquiry", "review", "contact", "quote", "proposal",
+    "booking", "book", "cta", "start",
+})
+_CTA_FALLBACK_PHRASES = ("get-in-touch",)
+_FORM_CONTROL_TAGS = frozenset({"input", "textarea", "select", "option", "button", "label"})
+_HTML_SKIP_BLOCKS_RE = re.compile(r"(<script\b.*?</script>|<style\b.*?</style>|<!--.*?-->)", re.DOTALL | re.IGNORECASE)
+_A_FRAG_HREF_RE = re.compile(r'(<a\b[^>]*?\s+href\s*=\s*)(["\'])#([^"\'\s>]+)\2', re.IGNORECASE)
+
+
+class _DomIdCollector(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.dom_ids: set[str] = set()
+        self.target_ids: list[str] = []
+        self._in_hidden = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        t = tag.lower()
+        if t in ("script", "style"):
+            self._in_hidden = True
+            return
+        if self._in_hidden:
+            return
+        for k, v in attrs:
+            if k.lower() == "id" and v:
+                eid = v.strip()
+                if eid:
+                    if eid not in self.dom_ids:
+                        self.dom_ids.add(eid)
+                        if t not in _FORM_CONTROL_TAGS:
+                            self.target_ids.append(eid)
+                    break
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag.lower() in ("script", "style"):
+            self._in_hidden = False
+
+
+def _match_dom_fragment(slug: str, target_ids: list[str], dom_ids: set[str]) -> str | None:
+    raw_slug = str(slug or "").strip()
+    if not raw_slug or raw_slug in dom_ids:
+        return raw_slug or None
+    slug_low = raw_slug.lower()
+    if slug_low in dom_ids:
+        return slug_low
+    raw_toks = re.findall(r"[a-z0-9]+", slug_low)
+    if not raw_toks:
+        return None
+    core_toks = [t for t in raw_toks if t not in _FRAG_STOPWORDS] or raw_toks
+    raw_set = set(raw_toks)
+    core_set = set(core_toks)
+    core_joined = "-".join(core_toks)
+
+    best_cid: str | None = None
+    best_rank: tuple[int, int, float, int, int] = (-1, -1, 0.0, 0, 0)
+    for idx, cid in enumerate(target_ids):
+        cid_low = cid.lower()
+        c_raw_toks = re.findall(r"[a-z0-9]+", cid_low)
+        if not c_raw_toks:
+            continue
+        c_core_toks = [t for t in c_raw_toks if t not in _FRAG_STOPWORDS] or c_raw_toks
+        c_raw_set = set(c_raw_toks)
+        c_core_set = set(c_core_toks)
+        c_core_joined = "-".join(c_core_toks)
+
+        exact_core = core_joined == c_core_joined
+        exact_substr = len(raw_toks) >= 2 and (
+            bool(re.search(rf"(?:^|-){re.escape(slug_low)}(?:-|$)", cid_low))
+            or (len(core_toks) >= 2 and bool(re.search(rf"(?:^|-){re.escape(core_joined)}(?:-|$)", c_core_joined)))
+        )
+        jaccard_core = len(core_set & c_core_set) / len(core_set | c_core_set)
+        jaccard_raw = len(raw_set & c_raw_set) / len(raw_set | c_raw_set)
+        jaccard = max(jaccard_core, jaccard_raw)
+
+        if not (exact_core or exact_substr or jaccard >= 0.6):
+            continue
+        rank = (
+            1 if exact_core else 0,
+            1 if exact_substr else 0,
+            round(jaccard, 6),
+            -abs(len(c_raw_toks) - len(raw_toks)),
+            -idx,
+        )
+        if rank > best_rank:
+            best_rank = rank
+            best_cid = cid
+
+    if best_cid is not None:
+        return best_cid
+    if "request-review" in dom_ids and (
+        (raw_set & _CTA_FALLBACK_TOKENS) or any(p in slug_low for p in _CTA_FALLBACK_PHRASES)
+    ):
+        return "request-review"
+    return None
+
+
+def repair_internal_fragment_links(html_text: str, markdown_text: str = "") -> tuple[str, str]:
+    """Deterministically repair broken internal #fragment links against actual DOM IDs."""
+    html_s = str(html_text or "")
+    md_s = str(markdown_text or "")
+    if not html_s:
+        return html_s, md_s
+
+    collector = _DomIdCollector()
+    collector.feed(html_s)
+    collector.close()
+    if not collector.dom_ids:
+        return html_s, md_s
+
+    repairs: dict[str, str] = {}
+
+    def _repl(m: re.Match[str]) -> str:
+        prefix, quote, raw_frag = m.group(1), m.group(2), m.group(3)
+        frag = html_lib.unescape(raw_frag).strip()
+        if not frag or frag in collector.dom_ids:
+            return m.group(0)
+        target = _match_dom_fragment(frag, collector.target_ids, collector.dom_ids)
+        if not target or target == frag:
+            return m.group(0)
+        repairs[frag] = target
+        return f"{prefix}{quote}#{_esc(target)}{quote}"
+
+    chunks = _HTML_SKIP_BLOCKS_RE.split(html_s)
+    for idx in range(0, len(chunks), 2):
+        chunks[idx] = _A_FRAG_HREF_RE.sub(_repl, chunks[idx])
+    repaired_html = "".join(chunks)
+
+    repaired_md = md_s
+    if md_s and repairs:
+        md_chunks = re.split(r"(```[\s\S]*?```|`[^`]*`)", md_s)
+        for idx in range(0, len(md_chunks), 2):
+            md_chunks[idx] = re.sub(
+                r"\]\(#([^)\s]+)",
+                lambda mm: f"](#{repairs.get(mm.group(1), mm.group(1))}",
+                md_chunks[idx],
+            )
+        repaired_md = "".join(md_chunks)
+
+    return repaired_html, repaired_md
 
 
 def render_deliverable(
@@ -441,4 +589,5 @@ def render_deliverable(
         body.append("\n".join(faq_html))
     body += ["</article>", "</main>", "</body>", "</html>"]
     html_out = "\n".join(head + body) + "\n"
+    html_out, md_out = repair_internal_fragment_links(html_out, md_out)
     return {"markdown": md_out, "html": html_out, "faqs": faqs, "json_ld": json_ld, "canonical_url": canonical}

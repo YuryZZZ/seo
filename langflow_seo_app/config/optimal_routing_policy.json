@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2027-01-02T02:47:07Z",
+  "updated_at": "2027-01-02T03:21:00Z",
   "defaults": {
     "model_id": "deepseek-chat",
     "fallback_model": "deepseek-reasoner",
@@ -51,6 +51,46 @@
       "judge_model": "claude-sonnet-5-6",
       "latency_s": 25.99
     },
+    "L2-901": {
+      "model_id": "deepseek-reasoner",
+      "fallback_model": "deepseek-chat",
+      "prompt_variant": "field_tailored_v3",
+      "system_overlay": "",
+      "prompt_overlay": "Return ONE valid JSON object matching the gsc_genai_surface_metrics schema with required keys summary (string) and items (non-empty array of query-group posture objects), plus query_groups (array of strings), ai_impression_share_posture (string), ctr_risk_notes (string), and confidence (0..1). Summarize link-bearing AI Overview and AI Mode visibility posture vs commodity CTR absorption risk and non-commodity opportunity without counting unlinked mentions. Where first-party Search Console metrics are absent from the brief, explicitly mark those metric fields with INSUFFICIENT_DATA: <reason>—never invent or estimate impressions, clicks, CTR percentages, search volumes, rankings, prices, hourly rates, or turnaround hours. Reference ONLY services, contract forms, and statutes present in the brief (never introduce excluded contract forms), emit zero unresolved double-brace placeholders or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized.",
+      "score": 0.6,
+      "judge_model": "claude-sonnet-5-6",
+      "latency_s": 14.04
+    },
+    "L2-902": {
+      "model_id": "deepseek-chat",
+      "fallback_model": "deepseek-reasoner",
+      "prompt_variant": "field_tailored_v3",
+      "system_overlay": "",
+      "prompt_overlay": "Return ONE valid JSON object matching the query_fan_out_lattice schema with required keys summary (1-sentence string), sub_queries (array of at least 5 distinct secondary/tertiary query strings), items (array of at least 5 objects with sub_query, priority, intent_angle, and covered), fan_out_coverage (float >= 0.85 and <= 1.0), and confidence (0..1). Map realistic commercial and informational AI Overview/AI Mode fan-out queries strictly grounded in the services, contract forms, statutes, and free-enquiry-first quote-driven flow in the brief—never introduce excluded contract forms, and never invent search volumes, keyword difficulty scores, traffic metrics, prices, hourly rates, or turnaround hours. Emit zero unresolved double-brace placeholders or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner phrasing with UK and brief domain acronyms capitalized.",
+      "score": 0.782,
+      "judge_model": "claude-sonnet-5-6",
+      "latency_s": 4.46
+    },
+    "L2-903": {
+      "model_id": "deepseek-reasoner",
+      "fallback_model": "deepseek-chat",
+      "prompt_variant": "field_tailored_v3",
+      "system_overlay": "",
+      "prompt_overlay": "Return ONE valid JSON object matching the discover_local_anti_clickbait_check schema with required keys summary (string) and items (non-empty array of alignment check objects), plus clickbait_risk (low/medium/high), regional_relevance (string), author_authority_angle (string), and confidence (0..1). Audit Feb 2026 Discover Core Update readiness—target market relevance, non-clickbait substantive framing, advisory-only compliance boundaries, and verifiable practitioner authority—strictly against the supplied brief and Site-DNA. Reference ONLY services, contract forms, and statutes present in the brief (never introduce excluded contract forms), never invent credentials, awards, case counts, traffic figures, prices, hourly rates, or turnaround hours, emit zero unresolved double-brace placeholders or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized.",
+      "score": 0.744,
+      "judge_model": "claude-sonnet-5-6",
+      "latency_s": 14.36
+    },
+    "L2-904": {
+      "model_id": "deepseek-reasoner",
+      "fallback_model": "deepseek-chat",
+      "prompt_variant": "field_tailored_v3",
+      "system_overlay": "",
+      "prompt_overlay": "Return ONE valid JSON object matching the device_segmented_cro_baseline schema with required keys summary (string) and items (non-empty array of unblended device-segmented CRO baseline objects), plus desktop_cvr_benchmark_pct ('4.5%-5.0%'), mobile_cvr_benchmark_pct ('2.0%-2.5%'), top_quartile_cvr_pct ('2.9%-4.1%+'), and confidence (0..1). Keep desktop and mobile CVR baselines strictly separated (never blend device rates) and ground mobile-lift and enquiry friction levers in the page archetype and the brief's real conversion event (free confidential initial enquiry and written fee proposal before any paid work). Reference ONLY services, contract forms, and statutes present in the brief (never introduce excluded contract forms), never invent proprietary site analytics, conversion counts, prices, hourly rates, or turnaround hours beyond the stated benchmark ranges, emit zero unresolved double-brace placeholders or internal field IDs (L[1-7]-xxx), and capitalize UK and brief domain acronyms.",
+      "score": 0.488,
+      "judge_model": "claude-sonnet-5-6",
+      "latency_s": 27.36
+    },
     "L3-901": {
       "model_id": "deepseek-chat",
       "fallback_model": "deepseek-reasoner",
@@ -60,6 +100,26 @@
       "score": 0.658,
       "judge_model": "claude-sonnet-5-6",
       "latency_s": 11.03
+    },
+    "L3-902": {
+      "model_id": "deepseek-chat",
+      "fallback_model": "deepseek-reasoner",
+      "prompt_variant": "field_tailored_v3",
+      "system_overlay": "",
+      "prompt_overlay": "Return ONE valid JSON object matching the part_by_part_draft_plan schema with required keys summary (string) and items (non-empty array mapping Parts 01-06 with narrative_goal, reader_objection, proof_element, visual_cue, and transition_hook), plus transition_hooks (array of strings) and confidence (0..1). Align every part's proof element, table/visual cue, and transition hook strictly to the master outline, services, contract forms, statutes, quote-driven fee tiers, and advisory-only scope in the brief (never introduce excluded contract forms). Never invent currency figures, hourly rates, turnaround hours, page-count norms, or case counts; keep the free confidential initial enquiry and written fee proposal sequence natural without robotic repetition, emit zero unresolved double-brace placeholders or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized.",
+      "score": 0.7,
+      "judge_model": "claude-sonnet-5-6",
+      "latency_s": 9.48
+    },
+    "L3-903": {
+      "model_id": "deepseek-reasoner",
+      "fallback_model": "deepseek-chat",
+      "prompt_variant": "field_tailored_v3",
+      "system_overlay": "",
+      "prompt_overlay": "Return ONE valid JSON object matching the internal_linking_graph_plan schema with required keys summary (1-sentence string) and items (array of at least 5 link objects each with exact keys source_part, descriptive anchor_text, clean relative /slug-path href, and intent_bridge), plus confidence (0..1). Scope every hub-and-spoke anchor, relative URL slug, and intent bridge strictly to the outline parts, services, contract forms, statutes, and quote-driven fee structure in the brief (never introduce excluded contract forms, external URLs, or staging domains). Write natural, descriptive non-generic anchor text with zero invented prices, hourly rates, turnaround hours, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx), and capitalize UK and brief domain acronyms.",
+      "score": 0.692,
+      "judge_model": "claude-sonnet-5-6",
+      "latency_s": 10.74
     },
     "L3-904": {
       "model_id": "deepseek-chat",
@@ -100,6 +160,16 @@
       "score": 0.854,
       "judge_model": "claude-sonnet-5-6",
       "latency_s": 11.81
+    },
+    "L4-303": {
+      "model_id": "deepseek-reasoner",
+      "fallback_model": "deepseek-chat",
+      "prompt_variant": "field_tailored_v3",
+      "system_overlay": "",
+      "prompt_overlay": "Output ONLY one plain-text lowercase hyphenated canonical URL slug matching ^[a-z0-9]+(?:-[a-z0-9]+)*$ grounded in the main keyword and page archetype from the brief. Emit zero leading or trailing slashes, zero domain or protocol prefixes, zero quotes, zero markdown, zero labels, zero commentary, zero unresolved double-brace placeholders, zero internal field IDs (L[1-7]-xxx), and zero off-scope contract terms.",
+      "score": 0.856,
+      "judge_model": "claude-sonnet-5-6",
+      "latency_s": 0.98
     },
     "L4-901": {
       "model_id": "deepseek-reasoner",
@@ -180,6 +250,16 @@
       "score": 0.674,
       "judge_model": "claude-sonnet-5-6",
       "latency_s": 2.58
+    },
+    "L4-911": {
+      "model_id": "deepseek-reasoner",
+      "fallback_model": "deepseek-chat",
+      "prompt_variant": "field_tailored_v3",
+      "system_overlay": "",
+      "prompt_overlay": "Return ONE valid JSON object matching the agentic_commerce_feed_attrs schema with required keys summary (string) and items (non-empty array of feed attribute objects), plus min_product_image_px (integer >= 500), width (integer >= 500), height (integer >= 500), handling_cutoff_time (string stating quote-driven scheduling confirmed in written fee proposal without invented clock cutoffs or turnaround hours), minimum_order_value (string stating quote-driven engagement with no published fixed prices and Tier 1 as first paid step after free initial enquiry and written fee proposal), and confidence (0..1). Include conversational Q&As, compatible service pairings, non-substitute boundaries (advisory/drafting only—not legal advice or adjudicator appointment), and factual loyalty/assurance labels strictly grounded in the brief and offer stack. Reference ONLY services, contract forms, and statutes present in the brief (never introduce excluded contract forms), emit zero invented currency amounts, hourly rates, turnaround hours, unresolved double-brace placeholders, or internal field IDs (L[1-7]-xxx), and write crisp UK practitioner prose with UK and brief domain acronyms capitalized.",
+      "score": 0.65,
+      "judge_model": "claude-sonnet-5-6",
+      "latency_s": 25.42
     },
     "L5-901": {
       "model_id": "deepseek-reasoner",
