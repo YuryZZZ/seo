@@ -692,6 +692,110 @@ def check_prompt_domain_agnostic(policy_path: str | Path | None = None) -> dict[
     }
 
 
+def _model_vendor(model_id: Any) -> str:
+    """Classify a model ID into its vendor family ('anthropic', 'deepseek', or 'other')."""
+    if not isinstance(model_id, str):
+        return "other"
+    ml = model_id.strip().lower()
+    if ml.startswith("claude"):
+        return "anthropic"
+    if ml.startswith("deepseek"):
+        return "deepseek"
+    return "other"
+
+
+def check_judge_vendors(
+    policy_path: str | Path | None = None,
+    *,
+    require_cross_vendor: bool = False,
+) -> dict[str, Any]:
+    """Audit cross-vendor vs same-vendor judge coverage across policy columns."""
+    resolved_policy = Path(policy_path) if policy_path is not None else DEFAULT_POLICY_PATH
+    cross_vendor_count = 0
+    same_vendor_fields: list[str] = []
+    unknown_vendor_fields: list[str] = []
+    judge_split: dict[str, int] = {}
+    total_columns = 0
+    load_error: str | None = None
+
+    if not resolved_policy.is_file():
+        load_error = "policy file missing"
+    else:
+        try:
+            policy_raw = json.loads(resolved_policy.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            load_error = f"invalid policy JSON: {type(exc).__name__}"
+            policy_raw = None
+
+        if load_error is None and not isinstance(policy_raw, dict):
+            load_error = "policy root must be a JSON object"
+        elif isinstance(policy_raw, dict):
+            columns = policy_raw.get("columns")
+            if isinstance(columns, dict):
+                for fid, entry in sorted(columns.items()):
+                    if not isinstance(entry, dict):
+                        continue
+                    total_columns += 1
+                    cand_model = entry.get("model_id")
+                    judge_model = entry.get("judge_model")
+                    judge_key = (
+                        judge_model.strip()
+                        if isinstance(judge_model, str) and judge_model.strip()
+                        else "(missing)"
+                    )
+                    judge_split[judge_key] = judge_split.get(judge_key, 0) + 1
+
+                    cand_vendor = _model_vendor(cand_model)
+                    judge_vendor = _model_vendor(judge_model)
+                    if cand_vendor == "other" or judge_vendor == "other":
+                        unknown_vendor_fields.append(str(fid))
+                    elif cand_vendor == judge_vendor:
+                        same_vendor_fields.append(str(fid))
+                    else:
+                        cross_vendor_count += 1
+
+    if load_error is not None:
+        unknown_vendor_fields.append("<file>")
+
+    same_vendor_count = len(same_vendor_fields)
+    unknown_count = len(unknown_vendor_fields)
+    has_gap = same_vendor_count > 0 or unknown_count > 0
+
+    if require_cross_vendor:
+        passed = not has_gap
+        status = "PASS" if passed else "FAIL"
+    else:
+        passed = True
+        status = "WARN" if has_gap else "INFO"
+
+    if load_error is not None:
+        summary = f"0/0 cross-vendor ({load_error})"
+    else:
+        same_desc = (
+            f"{same_vendor_count}/{total_columns} same-vendor: [{', '.join(same_vendor_fields)}]"
+            if same_vendor_fields
+            else f"0/{total_columns} same-vendor"
+        )
+        parts = [f"{cross_vendor_count}/{total_columns} cross-vendor", same_desc]
+        if unknown_vendor_fields:
+            parts.append(f"{unknown_count}/{total_columns} unknown-vendor: [{', '.join(unknown_vendor_fields)}]")
+        summary = ", ".join(parts)
+
+    return {
+        "passed": passed,
+        "status": status,
+        "require_cross_vendor": require_cross_vendor,
+        "policy_checked": str(resolved_policy),
+        "total_columns": total_columns,
+        "cross_vendor_count": cross_vendor_count,
+        "same_vendor_count": same_vendor_count,
+        "same_vendor_fields": same_vendor_fields,
+        "unknown_vendor_fields": unknown_vendor_fields,
+        "judge_split": dict(sorted(judge_split.items())),
+        "summary": summary,
+    }
+
+
 def check_e2e_report(report_json: str | Path) -> dict[str, Any]:
     """Validate an E2E chain report.json against Cycle 9 release-readiness criteria."""
     resolved_path = Path(report_json)
@@ -789,6 +893,7 @@ def verify_release(
     min_score: float | None = None,
     pack_dir: str | Path | None = None,
     report_json: str | Path | None = None,
+    require_cross_vendor: bool = False,
     timeout_s: int = 10,
 ) -> dict[str, Any]:
     """Run all release-readiness checks and return a structured pass/fail report."""
@@ -804,6 +909,7 @@ def verify_release(
         timeout_s=timeout_s,
     )
     agnostic_res = check_prompt_domain_agnostic(policy_path=policy_path)
+    judge_res = check_judge_vendors(policy_path=policy_path, require_cross_vendor=require_cross_vendor)
     pack_res = check_pack_validation(pack_dir) if pack_dir is not None else None
     e2e_res = check_e2e_report(report_json) if report_json is not None else None
 
@@ -812,10 +918,13 @@ def verify_release(
         "model_allowlist": allowlist_res,
         "policy_scorecard": policy_res,
         "prompt_domain_agnostic": agnostic_res,
+        "judge_vendors": judge_res,
         "pack_validation": pack_res,
         "e2e_report": e2e_res,
     }
     enabled_checks = ["nodes_purity", "model_allowlist", "policy_scorecard", "prompt_domain_agnostic"]
+    if require_cross_vendor:
+        enabled_checks.append("judge_vendors")
     if pack_res is not None:
         enabled_checks.append("pack_validation")
     if e2e_res is not None:
@@ -827,6 +936,7 @@ def verify_release(
         "enabled_checks": enabled_checks,
         "failed_checks": failed_checks,
         "checks": checks,
+        "judge_vendor_summary": judge_res,
     }
 
 
@@ -837,6 +947,7 @@ def format_markdown(report: dict[str, Any]) -> str:
     allow_res = checks.get("model_allowlist") or {}
     pol_res = checks.get("policy_scorecard") or {}
     agn_res = checks.get("prompt_domain_agnostic") or {}
+    judge_res = report.get("judge_vendor_summary") or checks.get("judge_vendors") or {}
     sc = pol_res.get("scorecard") or {}
     stats = sc.get("score_stats") or {}
     lf = sc.get("langfuse_sync")
@@ -875,6 +986,10 @@ def format_markdown(report: dict[str, Any]) -> str:
         (
             f"| `prompt_domain_agnostic` | {'PASS' if agn_res.get('passed') else 'FAIL'} | "
             f"{agn_res.get('columns_checked', 0)} column(s), {len(agn_res.get('offenders') or [])} offender(s) |"
+        ),
+        (
+            f"| `judge_vendors` | {judge_res.get('status', 'INFO')} | "
+            f"{judge_res.get('summary', '')} |"
         ),
     ]
     if pack_res is not None:
@@ -932,6 +1047,35 @@ def format_markdown(report: dict[str, Any]) -> str:
         for msg in e2e_res["failures"]:
             lines.append(f"- {msg}")
 
+    if isinstance(judge_res, dict) and (
+        judge_res.get("same_vendor_fields")
+        or judge_res.get("unknown_vendor_fields")
+        or judge_res.get("judge_split")
+    ):
+        split_str = (
+            ", ".join(f"`{k}`={v}" for k, v in (judge_res.get("judge_split") or {}).items())
+            or "none"
+        )
+        lines.extend(
+            [
+                "",
+                "## Judge Vendor Coverage",
+                "",
+                f"- **Status:** `{judge_res.get('status', 'INFO')}` ({judge_res.get('summary', '')})",
+                f"- **Judge Split:** {split_str}",
+            ]
+        )
+        if judge_res.get("same_vendor_fields"):
+            lines.append(
+                "- **Same-Vendor Fields:** "
+                + ", ".join(f"`{fid}`" for fid in judge_res["same_vendor_fields"])
+            )
+        if judge_res.get("unknown_vendor_fields"):
+            lines.append(
+                "- **Unknown-Vendor Fields:** "
+                + ", ".join(f"`{fid}`" for fid in judge_res["unknown_vendor_fields"])
+            )
+
     return "\n".join(lines) + "\n"
 
 
@@ -970,6 +1114,11 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Optional E2E report.json path to validate (all_passed, 60/60 cols, l6_501 PASS, html_audit, l6_502 AWAITING_HUMAN_REVIEW)",
     )
+    parser.add_argument(
+        "--require-cross-vendor",
+        action="store_true",
+        help="Fail release gate if any policy column uses a same-vendor or unknown-vendor judge",
+    )
     parser.add_argument("--json", action="store_true", help="Output deterministic JSON instead of Markdown")
     args = parser.parse_args(argv)
 
@@ -986,6 +1135,7 @@ def main(argv: list[str] | None = None) -> int:
         min_score=args.min_score,
         pack_dir=args.pack_dir,
         report_json=args.report_json,
+        require_cross_vendor=args.require_cross_vendor,
     )
     if args.json:
         sys.stdout.write(json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False) + "\n")

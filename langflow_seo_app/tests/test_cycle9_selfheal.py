@@ -280,3 +280,205 @@ def test_cross_section_audit_domain_agnostic_item9_and_strict_hgcra() -> None:
         assert leak_res["fields"]["L6-501"]["status"] == "FAIL"
         assert leak_item9["status"] == "FAIL"
         assert "VAL_HGCRA_STATUTORY_MISSTATEMENT" in leak_item9["detail"]
+
+
+def test_column_llm_node_self_heals_boilerplate_across_all_fields_l3_904_l5_906_l7_604(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "test-deepseek-token")
+    monkeypatch.delenv("LANGFUSE_HOST", raising=False)
+    monkeypatch.delenv("SEO_LANGFUSE_HOST", raising=False)
+
+    # 1) Flow 03 L3-904: exact Cycle 10 live JCT finding (8-gram repeated 4x across a 9-key JSON dict)
+    phrase_jct = "advisory only within jct 2016 2024 and hgcra"
+    l3_904_bad = {
+        "headline": "UK Construction Adjudication & JCT Dispute Support",
+        "subheadline": f"Specialist {phrase_jct} guidance for contractors and employers.",
+        "value_proposition": f"Scope remains {phrase_jct} prior to any formal referral.",
+        "primary_cta": "Request Free Initial Enquiry",
+        "secondary_cta": "Review Fixed-Scope Fee Tiers",
+        "trust_bar": f"Transparent {phrase_jct} positioning before paid work begins.",
+        "proof_points": ["Quote-driven fixed-scope proposals", "Clear statutory timetable triage"],
+        "scope_boundary": f"Engagement strictly {phrase_jct} with no guaranteed tribunal result.",
+        "confidence": 0.92,
+    }
+    assert len(l3_904_bad) == 9
+    l3_904_clean = {
+        "headline": "UK Construction Adjudication & JCT Dispute Support",
+        "subheadline": "Specialist JCT 2016/2024 and HGCRA 1996 advisory guidance for contractors and employers.",
+        "value_proposition": "Receive a fixed-scope written fee proposal after your confidential initial enquiry.",
+        "primary_cta": "Request Free Initial Enquiry",
+        "secondary_cta": "Review Fixed-Scope Fee Tiers",
+        "trust_bar": "Transparent practitioner review before any paid instruction begins.",
+        "proof_points": ["Quote-driven fixed-scope proposals", "Clear statutory timetable triage"],
+        "scope_boundary": "Advisory support only; outcomes depend on the contract record and adjudicator.",
+        "confidence": 0.94,
+    }
+    assert len(l3_904_clean) == 9
+
+    prompts_l3: list[str] = []
+    l3_queue = [json.dumps(l3_904_bad), json.dumps(l3_904_clean)]
+
+    def _fake_urlopen_l3(req: urllib.request.Request, timeout: int = 240) -> _FakeHTTPResp:
+        body = json.loads(req.data.decode("utf-8"))
+        prompts_l3.append(body["messages"][1]["content"])
+        return _FakeHTTPResp({"choices": [{"message": {"content": l3_queue.pop(0)}}]})
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen_l3)
+    state_l3 = {"brief": dict(DEFAULT_BRIEF_TWEAKS), "fields": {}, "dry_run": False}
+    with _shims():
+        node_l3 = _exec_node(
+            "column_llm_node.py",
+            "ColumnLLMNode",
+            upstream_data=_DataShim(state_l3),
+            field_id="L3-904",
+            field_name="hero_confidence_block",
+            output_type="json",
+            model_name="deepseek-chat",
+            fallback_model="deepseek-reasoner",
+            system_instruction="Return valid 9-key hero JSON.",
+            dynamic_prompt="Draft hero confidence block for {{keyword}}.",
+            is_deterministic=False,
+        )
+        out_l3 = node_l3.run_column().data
+
+    assert len(prompts_l3) == 2
+    assert "NO BOILERPLATE REPETITION" in prompts_l3[0]
+    assert "HYGIENE FIX REQUIRED" in prompts_l3[1]
+    assert "ONE complete valid JSON object matching the required schema" in prompts_l3[1]
+    assert "VAL_BOILERPLATE_REPETITION" in prompts_l3[1]
+    assert phrase_jct in prompts_l3[1]
+    assert "4 times" in prompts_l3[1]
+    assert out_l3["fields"]["L3-904"] == l3_904_clean
+
+    # 2) Flow 07 L5-906 (social_thumbnail_variants) & Flow 10 L7-604 (topic_cluster_spoke_expansion_plan)
+    phrase_l5 = "request free initial enquiry before paid work begins"
+    l5_bad = {
+        "summary": f"Thumbnails highlight {phrase_l5} across channels.",
+        "items": [
+            {"variant_id": "v1", "on_image_headline": "Fixed-Scope JCT Review", "image_generation_prompt": f"Clean editorial card saying {phrase_l5}."},
+            {"variant_id": "v2", "on_image_headline": "Payment Notice Triage", "image_generation_prompt": f"Minimalist banner showing {phrase_l5}."},
+            {"variant_id": "v3", "on_image_headline": "Pay Less Timetable", "image_generation_prompt": f"High-contrast typographic layout with {phrase_l5}."},
+        ],
+        "confidence": 0.9,
+    }
+    l5_clean = {
+        "summary": "Distinct non-clickbait thumbnail hooks across search and social placements.",
+        "items": [
+            {"variant_id": "v1", "on_image_headline": "Fixed-Scope JCT Review", "image_generation_prompt": "Clean editorial card with written fee proposal badge."},
+            {"variant_id": "v2", "on_image_headline": "Payment Notice Triage", "image_generation_prompt": "Minimalist banner illustrating HGCRA notice milestones."},
+            {"variant_id": "v3", "on_image_headline": "Pay Less Timetable", "image_generation_prompt": "High-contrast typographic layout highlighting response deadlines."},
+        ],
+        "confidence": 0.93,
+    }
+    prompts_l5: list[str] = []
+    l5_queue = [json.dumps(l5_bad), json.dumps(l5_clean)]
+
+    def _fake_urlopen_l5(req: urllib.request.Request, timeout: int = 240) -> _FakeHTTPResp:
+        body = json.loads(req.data.decode("utf-8"))
+        prompts_l5.append(body["messages"][1]["content"])
+        return _FakeHTTPResp({"choices": [{"message": {"content": l5_queue.pop(0)}}]})
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen_l5)
+    with _shims():
+        node_l5 = _exec_node(
+            "column_llm_node.py",
+            "ColumnLLMNode",
+            upstream_data=_DataShim(state_l3),
+            field_id="L5-906",
+            field_name="social_thumbnail_variants",
+            output_type="json",
+            model_name="deepseek-chat",
+            fallback_model="deepseek-reasoner",
+            system_instruction="Return valid JSON.",
+            dynamic_prompt="Draft social thumbnail variants.",
+            is_deterministic=False,
+        )
+        out_l5 = node_l5.run_column().data
+
+    assert len(prompts_l5) == 2
+    assert "VAL_BOILERPLATE_REPETITION" in prompts_l5[1]
+    assert phrase_l5 in prompts_l5[1]
+    assert out_l5["fields"]["L5-906"] == l5_clean
+
+    phrase_l7 = "reciprocal hub and spoke internal link anchor text"
+    l7_bad = {
+        "summary": f"Cluster plan using {phrase_l7} throughout.",
+        "items": [
+            {"slug": "/pay-less-notices", "note": f"Include {phrase_l7} in intro."},
+            {"slug": "/referral-notice-timing", "note": f"Place {phrase_l7} near checklist."},
+            {"slug": "/jct-interim-payments", "note": f"Maintain {phrase_l7} across spokes."},
+        ],
+        "confidence": 0.9,
+    }
+    l7_clean = {
+        "summary": "Non-cannibalizing spoke plan with distinct sub-queries and reciprocal links.",
+        "items": [
+            {"slug": "/pay-less-notices", "note": "Link back to main adjudication guide from summary box."},
+            {"slug": "/referral-notice-timing", "note": "Cross-reference statutory referral steps cleanly."},
+            {"slug": "/jct-interim-payments", "note": "Bridge valuation timing queries to the hub overview."},
+        ],
+        "confidence": 0.95,
+    }
+    prompts_l7: list[str] = []
+    l7_queue = [json.dumps(l7_bad), json.dumps(l7_clean)]
+
+    def _fake_urlopen_l7(req: urllib.request.Request, timeout: int = 240) -> _FakeHTTPResp:
+        body = json.loads(req.data.decode("utf-8"))
+        prompts_l7.append(body["messages"][1]["content"])
+        return _FakeHTTPResp({"choices": [{"message": {"content": l7_queue.pop(0)}}]})
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen_l7)
+    with _shims():
+        node_l7 = _exec_node(
+            "column_llm_node.py",
+            "ColumnLLMNode",
+            upstream_data=_DataShim(state_l3),
+            field_id="L7-604",
+            field_name="topic_cluster_spoke_expansion_plan",
+            output_type="json",
+            model_name="deepseek-chat",
+            fallback_model="deepseek-reasoner",
+            system_instruction="Return valid JSON.",
+            dynamic_prompt="Draft spoke expansion plan.",
+            is_deterministic=False,
+        )
+        out_l7 = node_l7.run_column().data
+
+    assert len(prompts_l7) == 2
+    assert "VAL_BOILERPLATE_REPETITION" in prompts_l7[1]
+    assert phrase_l7 in prompts_l7[1]
+    assert out_l7["fields"]["L7-604"] == l7_clean
+
+    # 3) Exhausted 3-attempt retry budget emits best candidate cleanly without crashing
+    phrase_fb = "written fee proposal approved before paid work begins"
+    fb_5x = {"summary": "5x", "items": [f"A {phrase_fb}.", f"B {phrase_fb}.", f"C {phrase_fb}.", f"D {phrase_fb}.", f"E {phrase_fb}."]}
+    fb_4x = {"summary": "4x", "items": [f"A {phrase_fb}.", f"B {phrase_fb}.", f"C {phrase_fb}.", f"D {phrase_fb}."]}
+    fb_6x = {"summary": "6x", "items": [f"A {phrase_fb}.", f"B {phrase_fb}.", f"C {phrase_fb}.", f"D {phrase_fb}.", f"E {phrase_fb}.", f"F {phrase_fb}."]}
+    prompts_fb: list[str] = []
+    fb_queue = [json.dumps(fb_5x), json.dumps(fb_4x), json.dumps(fb_6x)]
+
+    def _fake_urlopen_fb(req: urllib.request.Request, timeout: int = 240) -> _FakeHTTPResp:
+        body = json.loads(req.data.decode("utf-8"))
+        prompts_fb.append(body["messages"][1]["content"])
+        return _FakeHTTPResp({"choices": [{"message": {"content": fb_queue.pop(0)}}]})
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen_fb)
+    with _shims():
+        node_fb = _exec_node(
+            "column_llm_node.py",
+            "ColumnLLMNode",
+            upstream_data=_DataShim(state_l3),
+            field_id="L2-101",
+            field_name="search_intent_map",
+            output_type="json",
+            model_name="deepseek-chat",
+            fallback_model="deepseek-reasoner",
+            system_instruction="Return valid JSON.",
+            dynamic_prompt="Draft intent map.",
+            is_deterministic=False,
+        )
+        out_fb = node_fb.run_column().data
+
+    assert len(prompts_fb) == 3
+    assert out_fb["fields"]["L2-101"] == fb_4x

@@ -13,7 +13,6 @@ from langflow.io import BoolInput, DataInput, MultilineInput, Output, StrInput
 from langflow.schema import Data
 
 _PART_ORDER = ("L4-901", "L4-902", "L4-903", "L4-904", "L4-905", "L4-906")
-_BOILERPLATE_JSON_FIELDS = ("L3-905", "L4-908")
 _PROCESS_LEAK_RE = re.compile(
     r"(?mi)^#{1,4}\s+(?:self[-\s]*verification\s+checklist|verification\s+checklist|"
     r"editorial\s+(?:checklist|notes)|quality\s+(?:checklist|audit\s+notes)|"
@@ -699,10 +698,9 @@ class ColumnLLMNode(Component):
                 )
         elif fid == "L4-910":
             extra_rules.append("ZERO NULL PROPERTIES RULE: Never emit null values in JSON-LD; populate datePublished/dateModified and author cleanly.")
-        if fid in _PART_ORDER or fid in _BOILERPLATE_JSON_FIELDS:
-            extra_rules.append(
-                "NO BOILERPLATE REPETITION: Vary wording naturally so no 8-word phrase appears 4 or more times in this field."
-            )
+        extra_rules.append(
+            "NO BOILERPLATE REPETITION: Vary wording naturally so no 8-word phrase appears 4 or more times in this field."
+        )
 
         raw_sys = str(self.system_instruction or "")
         raw_dyn = str(self.dynamic_prompt or "")
@@ -723,34 +721,28 @@ class ColumnLLMNode(Component):
             resolved_overlay = self._resolve_templates(lf_overlay, fields, brief)
             prompt_full = f"{prompt_full}\n\nLANGFUSE PRODUCTION OVERLAY:\n{resolved_overlay}"
         expect_json = str(self.output_type or "json").lower() == "json"
-        max_attempts = 3 if (fid in _PART_ORDER or fid in ("L4-301", "L4-302") or fid in _BOILERPLATE_JSON_FIELDS) else 1
+        max_attempts = 3
         val: object = ""
         used = ""
         cur_prompt = prompt_full
+        best_cand: tuple[tuple[int, int], object, str] | None = None
         for attempt in range(max_attempts):
             val, used = self._call_llm(sys_inst, cur_prompt, expect_json)
             if fid in _PART_ORDER and isinstance(val, str):
                 hyg_errs = self._check_l4_hygiene(fid, val, fields, brief_blob)
-                if hyg_errs and attempt < max_attempts - 1:
-                    cur_prompt = (
-                        f"{prompt_full}\n\nHYGIENE FIX REQUIRED (fix ALL items and return the complete corrected section):\n- "
-                        + "\n- ".join(hyg_errs)
-                    )
-                    continue
-            elif fid in _BOILERPLATE_JSON_FIELDS:
-                exclude = ("slot",) if fid == "L3-905" else ()
-                prose = "\n".join(
-                    re.sub(r"<!--.*?-->", " ", s, flags=re.DOTALL)
-                    for s in self._extract_strings(val, exclude_keys=exclude)
-                )
-                bp_errs = self._check_boilerplate_repetition(prose)
-                if bp_errs and attempt < max_attempts - 1:
-                    fmt_note = "ONE complete valid JSON object matching the required schema" if expect_json else "the complete corrected output"
-                    cur_prompt = (
-                        f"{prompt_full}\n\nHYGIENE FIX REQUIRED (fix ALL items and return {fmt_note}):\n- "
-                        + "\n- ".join(bp_errs)
-                    )
-                    continue
+                if hyg_errs:
+                    prose = re.sub(r"<!--.*?-->", " ", val, flags=re.DOTALL)
+                    rep_sum = sum(cnt for _, cnt in self._find_repeated_8grams(prose))
+                    score = (len(hyg_errs), rep_sum)
+                    if best_cand is None or score < best_cand[0]:
+                        best_cand = (score, val, used)
+                    if attempt < max_attempts - 1:
+                        cur_prompt = (
+                            f"{prompt_full}\n\nHYGIENE FIX REQUIRED (fix ALL items and return the complete corrected section):\n- "
+                            + "\n- ".join(hyg_errs)
+                        )
+                        continue
+                    val, used = best_cand[1], best_cand[2]
             elif fid in ("L4-301", "L4-302") and isinstance(val, str):
                 cleaned = self._clean_single_line_meta(val)
                 min_len, max_len = (45, 60) if fid == "L4-301" else (120, 160)
@@ -759,10 +751,43 @@ class ColumnLLMNode(Component):
                     meta_errs.append("Remove leaked template placeholders, internal column IDs, or 'SEO FAQs' jargon.")
                 if len(cleaned) < min_len or len(cleaned) > max_len:
                     meta_errs.append(f"Target length is {min_len}-{max_len} characters (currently {len(cleaned)} chars).")
-                if meta_errs and attempt < max_attempts - 1:
-                    cur_prompt = f"{prompt_full}\n\nHYGIENE FIX REQUIRED:\n- " + "\n- ".join(meta_errs)
-                    continue
-                val = self._shorten_at_boundary(cleaned, max_len, min_len=min_len, add_period=(fid == "L4-302"))
+                meta_errs.extend(self._check_boilerplate_repetition(cleaned))
+                shortened = self._shorten_at_boundary(cleaned, max_len, min_len=min_len, add_period=(fid == "L4-302"))
+                if meta_errs:
+                    rep_sum = sum(cnt for _, cnt in self._find_repeated_8grams(cleaned))
+                    score = (len(meta_errs), rep_sum)
+                    if best_cand is None or score < best_cand[0]:
+                        best_cand = (score, shortened, used)
+                    if attempt < max_attempts - 1:
+                        cur_prompt = f"{prompt_full}\n\nHYGIENE FIX REQUIRED:\n- " + "\n- ".join(meta_errs)
+                        continue
+                    val, used = best_cand[1], best_cand[2]
+                else:
+                    val = shortened
+            else:
+                exclude = ("slot",) if fid == "L3-905" else ()
+                prose = "\n".join(
+                    re.sub(r"<!--.*?-->", " ", s, flags=re.DOTALL)
+                    for s in self._extract_strings(val, exclude_keys=exclude)
+                )
+                bp_errs = self._check_boilerplate_repetition(prose)
+                if bp_errs:
+                    rep_sum = sum(cnt for _, cnt in self._find_repeated_8grams(prose))
+                    score = (len(bp_errs), rep_sum)
+                    if best_cand is None or score < best_cand[0]:
+                        best_cand = (score, val, used)
+                    if attempt < max_attempts - 1:
+                        fmt_note = (
+                            "ONE complete valid JSON array matching the required schema"
+                            if isinstance(val, list)
+                            else "ONE complete valid JSON object matching the required schema"
+                        ) if expect_json else "the complete corrected output"
+                        cur_prompt = (
+                            f"{prompt_full}\n\nHYGIENE FIX REQUIRED (fix ALL items and return {fmt_note}):\n- "
+                            + "\n- ".join(bp_errs)
+                        )
+                        continue
+                    val, used = best_cand[1], best_cand[2]
             break
 
         fields[fid] = val
