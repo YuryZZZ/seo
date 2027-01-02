@@ -18,6 +18,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from langflow_seo_app.deploy_to_langflow_v2 import DEFAULT_LANGFLOW_URL, _headers, _req
+from langflow_seo_app.preflight_check import run_preflight
 from langflow_seo_app.shared.column_registry import ACTIVE_FIELD_ORDER, FLOW_SPECS
 from langflow_seo_app.shared.excel_exporter import build_63col_row, export_csv_bytes, export_xlsx_bytes, read_xlsx_rows
 from langflow_seo_app.shared.schema_2026 import count_null_values
@@ -299,6 +300,26 @@ def validate_remote_pack(export_dir: Path | str) -> dict[str, Any]:
     }
 
 
+class PreflightError(RuntimeError):
+    """Raised when preflight guard fails before remote execution."""
+
+    def __init__(self, report: dict[str, Any]) -> None:
+        self.report = report
+        msg = "; ".join(report.get("errors") or ["Preflight check failed"])
+        super().__init__(msg)
+
+
+def _build_brief_cfg(brief_overrides: dict[str, Any] | None, *, live: bool) -> dict[str, Any]:
+    """Merge DEFAULT_BRIEF_TWEAKS with overrides and normalize asset_manifest / dry_run."""
+    brief_cfg = dict(DEFAULT_BRIEF_TWEAKS)
+    if brief_overrides:
+        brief_cfg.update(brief_overrides)
+    if isinstance(brief_cfg.get("asset_manifest"), dict) and "asset_manifest_json" not in brief_cfg:
+        brief_cfg["asset_manifest_json"] = json.dumps(brief_cfg.pop("asset_manifest"), ensure_ascii=False)
+    brief_cfg["dry_run"] = not live
+    return brief_cfg
+
+
 def run_remote_chain(
     *,
     base_url: str | None = None,
@@ -311,10 +332,27 @@ def run_remote_chain(
     resume_from: int = 1,
     state_in: Path | None = None,
     max_retries: int = 2,
+    run_preflight_check: bool = False,
+    preflight_check_providers: bool | None = None,
+    allow_secret_manager: bool = True,
 ) -> dict[str, Any]:
     """Execute Flows 01..10 sequentially against live langflow-v2 and write report, state checkpoint, and pack."""
     if resume_from < 1 or resume_from > len(FLOW_SPECS):
         raise ValueError(f"resume_from must be between 1 and {len(FLOW_SPECS)}, got {resume_from}")
+
+    target = (base_url or os.getenv("LANGFLOW_V2_URL") or DEFAULT_LANGFLOW_URL).strip().rstrip("/")
+    brief_cfg = _build_brief_cfg(brief_overrides, live=live)
+
+    if run_preflight_check:
+        check_prov = live if preflight_check_providers is None else preflight_check_providers
+        preflight_rep = run_preflight(
+            brief_cfg=brief_cfg,
+            check_providers=check_prov,
+            allow_secret_manager=allow_secret_manager,
+            base_url=target,
+        )
+        if not preflight_rep.get("passed"):
+            raise PreflightError(preflight_rep)
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     state_checkpoint_path = output_path.parent / "remote_chain_state.json"
@@ -338,7 +376,6 @@ def run_remote_chain(
         if isinstance(state.get("brief"), dict):
             state["brief"]["dry_run"] = not live
 
-    target = (base_url or os.getenv("LANGFLOW_V2_URL") or DEFAULT_LANGFLOW_URL).strip().rstrip("/")
     hdrs = _headers(target)
     key_id, api_key = "", ""
     run_hdrs = dict(hdrs)
@@ -346,13 +383,6 @@ def run_remote_chain(
         key_id, api_key = _create_ephemeral_api_key(target, hdrs)
         if api_key:
             run_hdrs["x-api-key"] = api_key
-
-    brief_cfg = dict(DEFAULT_BRIEF_TWEAKS)
-    if brief_overrides:
-        brief_cfg.update(brief_overrides)
-    if isinstance(brief_cfg.get("asset_manifest"), dict) and "asset_manifest_json" not in brief_cfg:
-        brief_cfg["asset_manifest_json"] = json.dumps(brief_cfg.pop("asset_manifest"), ensure_ascii=False)
-    brief_cfg["dry_run"] = not live
 
     report: dict[str, Any] = {
         "target": target,
@@ -476,7 +506,7 @@ def run_remote_chain(
     return report
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Chain all 10 SEO Langflow flows remotely on langflow-v2.")
     mode_grp = parser.add_mutually_exclusive_group()
     mode_grp.add_argument("--dry-run", action="store_true", help="Set Brief_Intake.dry_run=True for fast 10-flow Cloud Run graph proof (default).")
@@ -490,13 +520,67 @@ def main() -> int:
     parser.add_argument("--no-export-pack", dest="export_pack", action="store_false", help="Skip deliverable pack export unless --export-dir is given.")
     parser.add_argument("--resume-from", type=int, default=1, help="Optional 1-based flow index (1..10) to resume execution from.")
     parser.add_argument("--state-in", default="", help="Optional JSON state file path to seed resumed execution.")
-    args = parser.parse_args()
+    pf_grp = parser.add_mutually_exclusive_group()
+    pf_grp.add_argument(
+        "--preflight",
+        dest="preflight",
+        action="store_true",
+        default=None,
+        help="Run zero-token preflight check before chain execution.",
+    )
+    pf_grp.add_argument(
+        "--skip-preflight",
+        dest="preflight",
+        action="store_false",
+        help="Bypass automatic preflight check on --live or --brief-json runs.",
+    )
+    parser.add_argument(
+        "--no-secret-manager",
+        action="store_true",
+        help="Skip GCP Secret Manager fallback during preflight provider checks.",
+    )
+    args = parser.parse_args(argv)
 
-    brief_ov = json.loads(Path(args.brief_json).read_text(encoding="utf-8")) if args.brief_json else None
+    is_live = bool(args.live)
+    has_brief_json = bool(str(args.brief_json or "").strip())
+    brief_ov = json.loads(Path(args.brief_json).read_text(encoding="utf-8")) if has_brief_json else None
+
+    if args.preflight is False:
+        should_preflight = False
+    elif args.preflight is True or is_live or has_brief_json:
+        should_preflight = True
+    else:
+        should_preflight = False
+
+    if should_preflight:
+        target_url = (args.base_url or os.getenv("LANGFLOW_V2_URL") or DEFAULT_LANGFLOW_URL).strip().rstrip("/")
+        brief_cfg = _build_brief_cfg(brief_ov, live=is_live)
+        preflight_rep = run_preflight(
+            brief_cfg=brief_cfg,
+            check_providers=is_live,
+            allow_secret_manager=not args.no_secret_manager,
+            base_url=target_url,
+        )
+        if not preflight_rep.get("passed"):
+            err_msg = "; ".join(preflight_rep.get("errors") or ["Preflight check failed"])
+            print(
+                json.dumps(
+                    {
+                        "status": "preflight_failed",
+                        "error": err_msg,
+                        "preflight": preflight_rep,
+                    },
+                    indent=2,
+                    ensure_ascii=False,
+                )
+            )
+            print(f"Preflight failed: {err_msg}", file=sys.stderr)
+            return 1
+
     try:
         rep = run_remote_chain(
             base_url=args.base_url or None,
-            live=bool(args.live),
+            live=is_live,
             brief_overrides=brief_ov,
             output_path=Path(args.output),
             timeout_s=args.timeout,
@@ -505,6 +589,20 @@ def main() -> int:
             resume_from=int(args.resume_from),
             state_in=Path(args.state_in) if args.state_in else None,
         )
+    except PreflightError as exc:
+        print(
+            json.dumps(
+                {
+                    "status": "preflight_failed",
+                    "error": str(exc),
+                    "preflight": exc.report,
+                },
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
+        print(f"Preflight failed: {exc}", file=sys.stderr)
+        return 1
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", errors="replace")[:800]
         print(json.dumps({"status": "error", "http_status": exc.code, "body": body}, indent=2))

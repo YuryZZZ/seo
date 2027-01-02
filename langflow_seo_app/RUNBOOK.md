@@ -88,7 +88,7 @@ python -u langflow_seo_app/run_remote_langflow_chain.py --live \
   --timeout 900
 ```
 
-Other verified flags: `--base-url <URL>`, `--export-pack` (default enabled), `--no-export-pack`.
+Other verified flags: `--base-url <URL>`, `--export-pack` (default enabled), `--no-export-pack`, `--preflight`, `--skip-preflight`, `--no-secret-manager`.
 
 ### Multi-Arm Optimizer & Prompt Promotion (`langfuse_optimizer.py`)
 
@@ -141,6 +141,64 @@ python -u langflow_seo_app/verify_release.py \
 ```
 
 Other verified flags: `--policy <PATH>`, `--flows-dir <DIR>`, `--nodes-dir <DIR>`, `--no-secret-manager`, `--json`.
+
+### Cycle 13 Utilities (Preflight, Search Silo Handoff Adapter, Human Review)
+
+#### Zero-Token Preflight Guard (`preflight_check.py`)
+
+```bash
+# Validate brief JSON + live provider readiness (DeepSeek balance & seo-langfuse prompt check)
+python -u langflow_seo_app/preflight_check.py \
+  --brief-json langflow_seo_app/output/live_chain/brief.json \
+  --check-providers --json
+
+# Offline brief-only validation (no GCP Secret Manager lookup)
+python -u langflow_seo_app/preflight_check.py \
+  --brief-json langflow_seo_app/output/live_chain/brief.json \
+  --no-secret-manager
+```
+
+Verified flags: `--brief-json <PATH>`, `--check-providers`, `--no-secret-manager`, `--base-url <URL>`, `--json`. `run_remote_langflow_chain.py` runs preflight automatically on `--live` unless `--skip-preflight` is passed (and supports `--preflight` on `--dry-run`).
+
+#### Search Silo Handoff Adapter (`silo_handoff_adapter.py`)
+
+```bash
+# List pages inside a Search Silo handoff-bundle.zip (skips handoff-map.json / content_map.json)
+python -u langflow_seo_app/silo_handoff_adapter.py \
+  --input path/to/handoff-bundle.zip --list-pages --json
+
+# Convert a specific page (or single page-<id>.json) into a 12-key Brief_Intake JSON
+python -u langflow_seo_app/silo_handoff_adapter.py \
+  --input path/to/handoff-bundle.zip \
+  --page-id services-loft-conversions \
+  --webpage-kind main_service_page \
+  --output langflow_seo_app/output/live_chain/brief.json --json
+```
+
+Verified flags: `--input <PATH>`, `--list-pages`, `--page-id <ID>`, `--webpage-kind <KIND>`, `--brand-name <NAME>`, `--desired-outcome <TEXT>`, `--engagement-flow-rule <TEXT>`, `--form-action-url <URL>`, `--asset-manifest-json <JSON>`, `--output <PATH>`, `--json`.
+
+#### Human-Review Sign-Off & Bundle Export (`human_review.py`)
+
+```bash
+# 1) Read-only deliverable pack inspection & SHA-256 checksums
+python -u langflow_seo_app/human_review.py inspect-pack \
+  --pack-dir langflow_seo_app/output/live_chain/pack \
+  --report-json langflow_seo_app/output/live_chain/report.json --json
+
+# 2) Record human approval (writes approval_manifest.json only; optional immutable ZIP bundle)
+python -u langflow_seo_app/human_review.py approve \
+  --pack-dir langflow_seo_app/output/live_chain/pack \
+  --report-json langflow_seo_app/output/live_chain/report.json \
+  --approved-by "Reviewer Name" \
+  --notes "Verified claims and live intake wiring." \
+  --bundle-zip langflow_seo_app/output/live_chain/publish_bundle.zip --json
+
+# 3) Verify approval_manifest.json and byte-for-byte SHA-256 integrity across all 7 pack files
+python -u langflow_seo_app/human_review.py verify-approval \
+  --pack-dir langflow_seo_app/output/live_chain/pack --json
+```
+
+Verified subcommands & flags: `inspect-pack --pack-dir ... [--report-json ...] [--json]`, `approve --pack-dir ... --report-json ... --approved-by ... [--notes ...] [--bundle-zip ...] [--json]`, `verify-approval --pack-dir ... [--json]`.
 
 ### Automated Test Suite
 
@@ -209,7 +267,7 @@ Flow `09_audit_render_and_publish_gate` executes `HTMLGateNode` (`L6_502_HTML_Ga
 
 Verified against HEAD in this session:
 
-- **Test Suite (`pytest langflow_seo_app/tests`)**: `115 passed`
+- **Test Suite (`pytest langflow_seo_app/tests`)**: `148 passed`
 - **Routing Policy & Langfuse (`policy_scorecard.py --check-langfuse`)**:
   - `44/44` LLM columns promoted (`100.0%` LLM coverage; `44/60` = `73.33%` total active columns), `0` disqualified
   - Score stats: mean `0.7513`, min `0.572` (`L2-904`), max `0.908` (`L5-904`)
@@ -218,5 +276,7 @@ Verified against HEAD in this session:
   - Verdict: `PASS` (`nodes_purity`: 9 files, 0 offenders; `model_allowlist`: policy + 10 flows, 0 offenders; `prompt_domain_agnostic`: 44 columns, 0 offenders)
   - `judge_vendors`: `WARN` — `38/44 cross-vendor, 6/44 same-vendor: [L4-902, L4-911, L5-905, L5-907, L7-604, L7-612]` (judge split: `claude-sonnet-5-6`=36, `deepseek-chat`=6, `deepseek-reasoner`=2)
   - Strict `--require-cross-vendor`: `FAIL` (exit `1`) on `judge_vendors` until Anthropic credits are restored and those 6 fields are re-judged
+- **DeepSeek Balance Probe** (`GET https://api.deepseek.com/user/balance`, zero-token):
+  - `is_available: false`, `total_balance: -0.02 USD` (`HTTP 402 Insufficient Balance` on LLM calls)
 - **Anthropic Messages API Billing Probe** (`claude-sonnet-5-6`, `max_tokens=1`, in-memory key from Secret Manager):
   - `HTTP 400 Bad Request`: `{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."},"request_id":"req_011CidEetGBWBh4UjkrmfVez"}`
