@@ -1454,6 +1454,65 @@ __CONTENT_TYPE_OPTIONS__
 
       <div id="local_graphs_cards_list" class="status-msg">Click <strong>Refresh Local Graphs</strong> to inspect local graph readiness, node counts, and run endpoints.</div>
     </section>
+
+    <section id="handoff_map_panel" class="card" aria-label="Search Silo HANDOFF Map Browser" style="margin-top:4px;">
+      <div class="preview-toolbar" style="margin-bottom:10px;">
+        <div>
+          <span class="section-title" style="margin:0;">Search Silo HANDOFF Map Browser (GET /v2/handoff/map &amp; /v2/handoff/page)</span>
+          <h3 style="margin:2px 0 0;">Browse Ordered Silo Pages &amp; Load Verbatim Briefs</h3>
+        </div>
+        <div class="download-group">
+          <span id="handoff_status_badge" class="pill">Handoff Map: idle</span>
+          <button type="button" class="btn primary sm" id="btn_load_handoff_map" aria-label="Load Handoff Map">Load Handoff Map</button>
+        </div>
+      </div>
+
+      <div class="inline-form-grid" style="margin-bottom:10px;">
+        <div class="field" style="margin-bottom:0;grid-column:span 2;">
+          <label for="handoff_domain_input">Domain (defaults to Site Base URL host)</label>
+          <input id="handoff_domain_input" name="handoff_domain_input" type="text" placeholder="e.g. example.com (defaults to Site Base URL host)" aria-label="Handoff Map Domain">
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="handoff_priority_filter">Priority Filter</label>
+          <select id="handoff_priority_filter" name="handoff_priority_filter" aria-label="Handoff Priority Filter">
+            <option value="all" selected>all</option>
+            <option value="high">high</option>
+            <option value="medium">medium</option>
+            <option value="low">low</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="handoff_summary_badges" class="download-group" style="margin-bottom:10px;flex-wrap:wrap;" aria-label="Handoff Map Summary Badges">
+        <span id="handoff_badge_total_pages" class="pill">total_pages: —</span>
+        <span id="handoff_badge_high" class="pill">high: —</span>
+        <span id="handoff_badge_medium" class="pill">medium: —</span>
+        <span id="handoff_badge_low" class="pill">low: —</span>
+        <span id="handoff_badge_valid_pages" class="pill">valid_pages: —</span>
+        <span id="handoff_badge_problems_count" class="pill">handoff_problems_count: —</span>
+      </div>
+
+      <div id="handoff_evidence_notice" class="card" role="status" style="display:none;margin-bottom:10px;"></div>
+
+      <div style="overflow-x:auto;">
+        <table id="handoff_map_table" class="timing-table" aria-label="Search Silo Handoff Map Results">
+          <thead>
+            <tr>
+              <th>page_id</th>
+              <th>priority</th>
+              <th>keyword</th>
+              <th>serp_engines</th>
+              <th>competitor_count</th>
+              <th>valid</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="handoff_map_tbody">
+            <tr><td colspan="7" style="color:var(--text-muted);">Enter a domain (or fill Site Base URL) and click <strong>Load Handoff Map</strong> to browse Search Silo handoff pages.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
   </main>
 </div>
 
@@ -1485,6 +1544,8 @@ __CONTENT_TYPE_OPTIONS__
     lastEvidenceIngest: null,
     lastEvidenceSubmit: null,
     lastEvidenceVault: null,
+    lastHandoffMap: null,
+    lastHandoffPage: null,
     extractedEvidenceItems: [],
     tailoredQuestions: [],
     previewMode: "html",
@@ -2724,6 +2785,289 @@ __CONTENT_TYPE_OPTIONS__
       setStatus("Loaded preloaded brief for <strong>" + escHtml(data.keyword || fname) + "</strong>.");
     } catch (err) {
       setStatus("Failed to load preloaded brief: <strong>" + escHtml(err.message) + "</strong>");
+    }
+  }
+
+  function extractHandoffHost(rawValue) {
+    const raw = String(rawValue == null ? "" : rawValue).trim();
+    if (!raw) return "";
+    const candidate = /^https?:\\/\\//i.test(raw) ? raw : ("https://" + raw);
+    try {
+      const parsed = new URL(candidate);
+      return String(parsed.hostname || "").trim();
+    } catch (_err) {
+      return raw.replace(/^https?:\\/\\//i, "").split("/")[0].split("?")[0].split("#")[0].trim();
+    }
+  }
+
+  function syncHandoffDomainFromSiteUrl() {
+    const domainInput = $("handoff_domain_input");
+    const siteInput = $("site_base_url");
+    if (!domainInput || !siteInput) return "";
+    const current = domainInput.value.trim();
+    if (current) return current;
+    const host = extractHandoffHost(siteInput.value);
+    if (host) domainInput.value = host;
+    return host;
+  }
+
+  function resolveHandoffDomain() {
+    const domainInput = $("handoff_domain_input");
+    const raw = domainInput ? domainInput.value.trim() : "";
+    if (raw) return extractHandoffHost(raw) || raw;
+    return syncHandoffDomainFromSiteUrl();
+  }
+
+  function isHandoffPageValid(page) {
+    if (!page || typeof page !== "object") return false;
+    if (typeof page.valid === "boolean") return page.valid;
+    if (typeof page.has_problems === "boolean") return !page.has_problems;
+    if (Array.isArray(page.handoff_problems)) return page.handoff_problems.length === 0;
+    return true;
+  }
+
+  function renderHandoffSummaryBadges(data, pages) {
+    const counts = (data && data.counts && typeof data.counts === "object") ? data.counts : {};
+    const list = Array.isArray(pages) ? pages : [];
+    const totalPages = data && data.total_pages != null
+      ? Number(data.total_pages)
+      : (counts.total_pages != null ? Number(counts.total_pages) : (counts.pages != null ? Number(counts.pages) : list.length));
+    const countByPriority = (prio) => list.filter((p) => String((p && p.priority) || "").trim().toLowerCase() === prio).length;
+    const highCount = counts.high != null ? Number(counts.high) : countByPriority("high");
+    const mediumCount = counts.medium != null ? Number(counts.medium) : countByPriority("medium");
+    const lowCount = counts.low != null ? Number(counts.low) : countByPriority("low");
+    const validPages = data && data.valid_pages != null
+      ? Number(data.valid_pages)
+      : (counts.valid_pages != null ? Number(counts.valid_pages) : list.filter(isHandoffPageValid).length);
+
+    let problemsCount = 0;
+    if (data && data.handoff_problems_count != null) {
+      problemsCount = Number(data.handoff_problems_count);
+    } else if (counts.handoff_problems_count != null) {
+      problemsCount = Number(counts.handoff_problems_count);
+    } else if (Array.isArray(data && data.handoff_problems)) {
+      problemsCount = data.handoff_problems.length;
+    } else if (data && data.handoff_problems && typeof data.handoff_problems === "object") {
+      problemsCount = Object.keys(data.handoff_problems).length;
+    }
+
+    const setBadge = (id, label, cls) => {
+      const el = $(id);
+      if (!el) return;
+      if (cls) el.className = cls;
+      el.textContent = label;
+    };
+    setBadge("handoff_badge_total_pages", "total_pages: " + String(Number.isFinite(totalPages) ? totalPages : 0), "pill");
+    setBadge("handoff_badge_high", "high: " + String(Number.isFinite(highCount) ? highCount : 0), highCount > 0 ? "pill warn" : "pill");
+    setBadge("handoff_badge_medium", "medium: " + String(Number.isFinite(mediumCount) ? mediumCount : 0), "pill");
+    setBadge("handoff_badge_low", "low: " + String(Number.isFinite(lowCount) ? lowCount : 0), "pill");
+    setBadge("handoff_badge_valid_pages", "valid_pages: " + String(Number.isFinite(validPages) ? validPages : 0), validPages > 0 ? "pill ok" : "pill");
+    setBadge("handoff_badge_problems_count", "handoff_problems_count: " + String(Number.isFinite(problemsCount) ? problemsCount : 0), problemsCount > 0 ? "pill warn" : "pill ok");
+  }
+
+  function renderHandoffEvidenceNotice(pageId, userInput) {
+    const noticeEl = $("handoff_evidence_notice");
+    if (!noticeEl) return;
+    const fpe = (userInput && Array.isArray(userInput.first_party_evidence)) ? userInput.first_party_evidence : [];
+    noticeEl.style.display = "block";
+    if (fpe.length === 0) {
+      noticeEl.style.borderColor = "rgba(245, 158, 11, 0.55)";
+      noticeEl.style.background = "var(--warn-soft)";
+      const titleEl = document.createElement("strong");
+      titleEl.textContent = "0 owner statements — proof left blank";
+      const detailEl = document.createTextNode(
+        " (Page '" + String(pageId || "") + "' returned first_party_evidence: []; left empty without inventing proof.)"
+      );
+      noticeEl.replaceChildren(titleEl, detailEl);
+    } else {
+      noticeEl.style.borderColor = "rgba(34, 197, 94, 0.45)";
+      noticeEl.style.background = "var(--ok-soft)";
+      const titleEl = document.createElement("strong");
+      titleEl.textContent = String(fpe.length) + " owner statement(s) present";
+      const detailEl = document.createTextNode(" (first_party_evidence preserved verbatim from Search Silo.)");
+      noticeEl.replaceChildren(titleEl, detailEl);
+    }
+  }
+
+  function formatSerpEngines(rawEngines) {
+    if (Array.isArray(rawEngines)) return rawEngines.map((e) => String(e)).filter(Boolean).join(", ") || "—";
+    if (rawEngines && typeof rawEngines === "object") {
+      const keys = Object.keys(rawEngines).filter(Boolean);
+      return keys.length ? keys.join(", ") : "—";
+    }
+    if (rawEngines != null && String(rawEngines).trim()) return String(rawEngines).trim();
+    return "—";
+  }
+
+  function renderHandoffMapTable(domain, data) {
+    const tbody = $("handoff_map_tbody");
+    if (!tbody) return;
+    const pages = (data && Array.isArray(data.pages)) ? data.pages : [];
+    renderHandoffSummaryBadges(data, pages);
+
+    if (!pages.length) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 7;
+      td.style.color = "var(--text-muted)";
+      td.textContent = "No handoff pages matched for '" + String(domain || "") + "'.";
+      tr.appendChild(td);
+      tbody.replaceChildren(tr);
+      return;
+    }
+
+    const rows = pages.map((page) => {
+      const p = (page && typeof page === "object") ? page : {};
+      const pageId = String(p.page_id || p.id || "").trim();
+      const priority = String(p.priority || "—").trim();
+      const keyword = String(p.keyword || p.primary_keyword || p.label || p.topic || "—");
+      const serpEngines = formatSerpEngines(p.serp_engines);
+      const compCount = p.competitor_count != null ? String(p.competitor_count) : "—";
+      const valid = isHandoffPageValid(p);
+
+      const tr = document.createElement("tr");
+
+      const tdId = document.createElement("td");
+      const codeId = document.createElement("code");
+      codeId.textContent = pageId || "—";
+      tdId.appendChild(codeId);
+
+      const tdPrio = document.createElement("td");
+      const prioSpan = document.createElement("span");
+      prioSpan.className = priority.toLowerCase() === "high" ? "pill warn" : "pill";
+      prioSpan.textContent = priority;
+      tdPrio.appendChild(prioSpan);
+
+      const tdKw = document.createElement("td");
+      tdKw.textContent = keyword;
+
+      const tdEngines = document.createElement("td");
+      tdEngines.textContent = serpEngines;
+
+      const tdComps = document.createElement("td");
+      tdComps.textContent = compCount;
+
+      const tdValid = document.createElement("td");
+      const validSpan = document.createElement("span");
+      validSpan.className = valid ? "pill ok" : "pill warn";
+      validSpan.textContent = valid ? "valid" : "invalid";
+      tdValid.appendChild(validSpan);
+
+      const tdAction = document.createElement("td");
+      const loadBtn = document.createElement("button");
+      loadBtn.type = "button";
+      loadBtn.className = "btn sm primary";
+      loadBtn.textContent = "Load into Brief";
+      loadBtn.setAttribute("aria-label", "Load " + (pageId || "page") + " into Brief");
+      loadBtn.disabled = !pageId;
+      loadBtn.addEventListener("click", () => runLoadHandoffPage(domain, pageId, loadBtn));
+      tdAction.appendChild(loadBtn);
+
+      tr.append(tdId, tdPrio, tdKw, tdEngines, tdComps, tdValid, tdAction);
+      return tr;
+    });
+    tbody.replaceChildren.apply(tbody, rows);
+  }
+
+  async function runLoadHandoffMap() {
+    const btn = $("btn_load_handoff_map");
+    const badge = $("handoff_status_badge");
+    const domain = resolveHandoffDomain();
+    if (!domain) {
+      if (badge) {
+        badge.className = "pill warn";
+        badge.textContent = "Handoff Map: missing domain";
+      }
+      setStatus("Enter a <strong>Domain</strong> (or fill <strong>Site Base URL</strong>) before loading the Handoff Map.");
+      return;
+    }
+
+    const priorityEl = $("handoff_priority_filter");
+    const priority = priorityEl ? String(priorityEl.value || "all").trim().toLowerCase() : "all";
+    let path = "/v2/handoff/map?domain=" + encodeURIComponent(domain);
+    if (priority === "high" || priority === "medium" || priority === "low") {
+      path += "&priority=" + encodeURIComponent(priority);
+    }
+
+    if (btn) btn.disabled = true;
+    if (badge) {
+      badge.className = "pill";
+      badge.textContent = "Handoff Map: loading...";
+    }
+    setStatus("Loading Search Silo handoff map via <strong>GET " + escHtml(path) + "</strong>...");
+    try {
+      const data = await apiFetch(path, { method: "GET" });
+      state.lastHandoffMap = data;
+      renderHandoffMapTable(domain, data);
+      const shownCount = Array.isArray(data && data.pages) ? data.pages.length : 0;
+      if (badge) {
+        badge.className = "pill ok";
+        badge.textContent = "Handoff Map: " + String(shownCount) + " page(s)";
+      }
+      setStatus("Loaded Search Silo handoff map for <strong>" + escHtml(domain) + "</strong> (" + escHtml(shownCount) + " page(s)).");
+    } catch (err) {
+      const errMsg = err && err.message ? err.message : String(err);
+      if (badge) {
+        badge.className = "pill err";
+        badge.textContent = "Handoff Map: error";
+      }
+      const tbody = $("handoff_map_tbody");
+      if (tbody) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 7;
+        td.style.color = "var(--err)";
+        td.textContent = "Failed to load handoff map: " + errMsg;
+        tr.appendChild(td);
+        tbody.replaceChildren(tr);
+      }
+      setStatus("Handoff Map load failed: <strong>" + escHtml(errMsg) + "</strong>");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function runLoadHandoffPage(domain, pageId, rowBtn) {
+    const cleanDomain = String(domain || resolveHandoffDomain() || "").trim();
+    const cleanPageId = String(pageId || "").trim();
+    if (!cleanDomain || !cleanPageId) {
+      setStatus("Both <strong>domain</strong> and <strong>page_id</strong> are required to load a handoff page.");
+      return;
+    }
+    const path = "/v2/handoff/page?domain=" + encodeURIComponent(cleanDomain) + "&page_id=" + encodeURIComponent(cleanPageId);
+    if (rowBtn) rowBtn.disabled = true;
+    setStatus("Loading handoff page via <strong>GET " + escHtml(path) + "</strong>...");
+    try {
+      const data = await apiFetch(path, { method: "GET" });
+      state.lastHandoffPage = data;
+      const userInput = (data && data.user_input && typeof data.user_input === "object") ? data.user_input : {};
+      const researchBrief = (data && data.research_brief && typeof data.research_brief === "object") ? data.research_brief : {};
+
+      if ($("keyword") && researchBrief.keyword != null && String(researchBrief.keyword).trim()) {
+        $("keyword").value = String(researchBrief.keyword).trim();
+      }
+      if ($("location") && researchBrief.country != null && String(researchBrief.country).trim()) {
+        $("location").value = String(researchBrief.country).trim();
+      }
+      if ($("site_base_url") && userInput.site_url != null && String(userInput.site_url).trim()) {
+        $("site_base_url").value = String(userInput.site_url).trim();
+      }
+      if ($("page_topics_and_outcome") && userInput.raw_brief != null) {
+        $("page_topics_and_outcome").value = String(userInput.raw_brief);
+      }
+
+      renderHandoffEvidenceNotice(cleanPageId, userInput);
+      const badge = $("handoff_status_badge");
+      if (badge) {
+        badge.className = "pill ok";
+        badge.textContent = "Loaded page: " + cleanPageId;
+      }
+      setStatus("Loaded handoff page <strong>" + escHtml(cleanPageId) + "</strong> into the Article Brief form.");
+    } catch (err) {
+      const errMsg = err && err.message ? err.message : String(err);
+      setStatus("Failed to load handoff page <strong>" + escHtml(cleanPageId) + "</strong>: <strong>" + escHtml(errMsg) + "</strong>");
+    } finally {
+      if (rowBtn) rowBtn.disabled = false;
     }
   }
 
@@ -4258,6 +4602,11 @@ __CONTENT_TYPE_OPTIONS__
   $("btn_load_preloaded_batch").addEventListener("click", loadSelectedPreloadedBatch);
   $("btn_refresh_preloaded_batches").addEventListener("click", () => refreshPreloadedPacks(false));
   $("btn_load_preloaded_brief").addEventListener("click", loadSelectedPreloadedBrief);
+  $("btn_load_handoff_map").addEventListener("click", runLoadHandoffMap);
+  $("handoff_priority_filter").addEventListener("change", () => {
+    if (state.lastHandoffMap) runLoadHandoffMap();
+  });
+  $("site_base_url").addEventListener("change", syncHandoffDomainFromSiteUrl);
   $("btn_silo_attach_brief").addEventListener("click", () => {
     if (state.lastSiloBrief && state.lastSiloBrief.research_brief_path) {
       attachSiloBriefToForm(state.lastSiloBrief);
@@ -4320,6 +4669,7 @@ __CONTENT_TYPE_OPTIONS__
   // Auto-populate Live Provider Status Bar, Local Config, Council Field Selector & 60-Column Spec Explorer
   populateCouncilFieldOptions();
   hydrateFromQueryParams();
+  syncHandoffDomainFromSiteUrl();
   renderWaterfallTab();
   refreshProviderStatusBar(true);
   runLocalConfig(true);

@@ -338,6 +338,17 @@ def fetch_html(url: str) -> tuple[int, str, str]:
         return resp.status, html, resp.geturl()
 
 
+def _safe_urlsplit(base_url: str, href: str) -> urllib.parse.SplitResult | None:
+    """Resolve href against base_url and split it, returning None on malformed URLs."""
+    try:
+        abs_url = urllib.parse.urljoin(base_url, href).split("#", 1)[0]
+        parts = urllib.parse.urlsplit(abs_url)
+        _ = parts.hostname
+        return parts
+    except ValueError:
+        return None
+
+
 def extract_live_links(overview_html: str) -> list[dict[str, str]]:
     parser = AnchorExtractor()
     parser.feed(overview_html)
@@ -345,8 +356,9 @@ def extract_live_links(overview_html: str) -> list[dict[str, str]]:
     for href, label in parser.anchors:
         if href.startswith(("#", "mailto:", "tel:", "javascript:")):
             continue
-        abs_url = urllib.parse.urljoin(BASE_ORIGIN, href).split("#", 1)[0]
-        parts = urllib.parse.urlsplit(abs_url)
+        parts = _safe_urlsplit(BASE_ORIGIN, href)
+        if parts is None:
+            continue
         host = (parts.hostname or "").lower()
         if not host.endswith("costsandcontracts.co.uk"):
             continue
@@ -426,8 +438,9 @@ def audit_single_live_page(entry: dict[str, Any]) -> dict[str, Any]:
     for href, _ in anchor_parser.anchors:
         if href.startswith(("#", "mailto:", "tel:", "javascript:")):
             continue
-        absu = urllib.parse.urljoin(final_url, href).split("#", 1)[0]
-        parts = urllib.parse.urlsplit(absu)
+        parts = _safe_urlsplit(final_url, href)
+        if parts is None:
+            continue
         host = (parts.hostname or "").lower()
         if not host.endswith("costsandcontracts.co.uk"):
             continue
